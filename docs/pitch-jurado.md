@@ -21,6 +21,8 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 - Sí usamos datos abiertos reales para validar el diseño, no para el puntaje: en el Atlántico la UNGRD registra 552 incendios de cobertura vegetal, 184 vendavales, 160 inundaciones y 43 movimientos en masa. Eso respalda incluir las tres amenazas y darle peso a las emergencias históricas.
 - Ya probamos las capas oficiales de Barranquilla (Inundación2024 y Remoción2024, ArcGIS público de la Alcaldía). Son el reemplazo directo de `zonas_amenaza.geojson`.
 - Los costos también son de referencia del reto y ficticios. Lo decimos en cada lámina.
+- **Con datos reales, el riesgo por vivienda sale solo de fuentes abiertas:** catastro del IGAC (R1 y R2, CC BY-SA, mensual: área, pisos, uso y tipificación de la construcción, sin propietarios), DANE por manzana (población por edad, estrato, servicios), UNGRD (emergencias con viviendas afectadas), SGC SIMMA (6.826 movimientos en masa) e IDEAM (lluvia y alerta de incendio). Cartagena ya publica su catastro en datos.gov.co.
+- **El detalle por hogar** (SISBÉN, damnificados del RUD, matrícula, propietarios) **requiere convenio con la alcaldía**.
 
 ## 3. Privacidad (Ley 1581 de 2012)
 
@@ -31,13 +33,14 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 - Mensajes dirigidos solo a hogares con `acepta_notificaciones = True`: en ZI-01 se envían 106 y se omiten 25. Las alertas generales por zona no tienen esa restricción, como dice el reto.
 - Teléfonos siempre enmascarados. Sin nombres ni documentos.
 - La IA corre en local: no hay transferencia a terceros ni a la nube.
+- **Base legal:** la Ley 1581, art. 10 a), permite a la entidad pública usar los datos para sus funciones (gestión del riesgo, Ley 1523) sin autorización individual. Si nosotros operamos la herramienta, lo hacemos como encargados del tratamiento por convenio con la alcaldía y solo para esa finalidad.
 - **Límite honesto:** en la demo el rol va en una cabecera, sin login. En producción va detrás de la autenticación de la entidad (está en `docs/integracion.md`).
 
 ## 4. ¿Cuánto cuesta?
 
 **El plan: $34.705 millones con los costos de referencia del reto. La tecnología: $0 en licencias y $0 por consulta.**
 
-- Plan: reubicar $19.045 M, mitigar con limpieza de cauces $15.482 M, vigilar con franjas cortafuego $99 M, comunicar $0.
+- Plan: reubicar $19.048 M, mitigar con limpieza de cauces $15.558 M, vigilar con franjas cortafuego $99 M, comunicar $0.
 - Comparación: reubicar todo lo alto y crítico costaría $67.770 M; canalizar todos los cauces, $252.741 M. El plan cuesta la mitad de reubicar todo y deja 5 críticos de 110.
 - Tecnología: software libre (Node, React, MapLibre, QVAC), un servidor y un portátil con unos 8 GB de RAM, sin GPU ni nube obligatoria.
 - Mantenimiento: un técnico actualiza los CSV o conecta los lectores y vuelve a correr `node scripts/modelo.js`.
@@ -48,7 +51,9 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 **Un municipio es un archivo JSON. El modelo no cambia: cambian los datos de entrada.**
 
 - `territorios/<municipio>.json` con el código DIVIPOLA, los archivos de datos, los rangos y los supuestos de costeo. `TERRITORIO=<municipio> node scripts/modelo.js`.
-- Fuentes nacionales por DIVIPOLA: DANE (MGN y censo 2018), IDEAM (lluvia), SGC SIMMA (movimientos en masa), UNGRD (emergencias).
+- Fuentes abiertas por DIVIPOLA: catastro del IGAC, DANE (MGN y censo 2018), IDEAM (lluvia), SGC SIMMA (movimientos en masa) y UNGRD (emergencias). Se cruzan por el número predial (sus 5 primeros dígitos son el DIVIPOLA) y espacialmente: predio con manzana y predio con amenaza.
+- El detalle por hogar (SISBÉN, RUD) entra por convenio y por dirección geocodificada.
+- Si preguntan por el SISBÉN: está en transición hacia un registro de ingresos. **No citar la norma exacta**: no está verificada.
 - El cálculo crece en línea recta con el número de inmuebles. Una amenaza nueva es un bloque de variables y reglas.
 - Estándares abiertos: GeoJSON, API REST documentada, CAP 1.2 para alertas.
 - **Límite honesto:** los adaptadores de las fuentes nacionales están documentados pero todavía no construidos.

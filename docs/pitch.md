@@ -49,7 +49,7 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
   - reubicar todo lo que está en riesgo alto o crítico, $67.770 millones;
   - **el plan cuesta $34.705 millones**.
 - Alineado con la norma: aplicamos la prueba oficial de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18). Si mitigar no saca al inmueble del riesgo alto, se reubica: 91 reubicaciones.
-- Capa oficial: con la matriz MinAmbiente, 418 inmuebles quedan en riesgo alto y 90 son no mitigables. La norma no dice por cuál empezar; **nuestro puntaje ordena dentro de cada categoría** (sus pesos son supuesto nuestro, y lo decimos).
+- Capa oficial: con la matriz MinAmbiente, 419 inmuebles quedan en riesgo alto y 90 son no mitigables. La norma no dice por cuál empezar; **nuestro puntaje ordena dentro de cada categoría** (sus pesos son supuesto nuestro, y lo decimos).
 
 **3:30 – 4:15 · Demo 4: la meta y los más vulnerables**
 - **Los inmuebles críticos pasan de 110 a 5 (−95 %)** y **1.791 personas bajan al menos un nivel**.

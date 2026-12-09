@@ -2,7 +2,7 @@
 
 Contra el documento del reto («Entregables» y «Criterios de evaluación»). Se entrega al cierre del día 2, **a mediodía**, en un repositorio público o un ZIP. **El reto no pide video**; se recomienda uno corto solo como respaldo de la demo.
 
-Estado revisado el 9 de diciembre de 2026 sobre `main` 5b5572c.
+Estado revisado el 9 de diciembre de 2026 sobre `main` fc0a135.
 
 ## Los cinco entregables
 
@@ -10,8 +10,8 @@ Estado revisado el 9 de diciembre de 2026 sobre `main` 5b5572c.
 |---|---|---|---|
 | 1 | Prototipo funcional: URL desplegada o ejecutable en local con instrucciones claras | `README.md` (requisitos, instalación, arranque) | ☐ Probar las instrucciones desde un clon limpio, con `npm install` y sin `web/dist` |
 | 2 | Modelo: variables, pesos, rangos de nivel y justificación | `docs/modelo.md` | ☐ Revisar que las cifras sean las finales |
-| 2 | Archivo de resultados `id_inmueble, puntaje, nivel, posicion` | `data/derivados/resultados_riesgo.csv` | ☐ **Hoy no está en git** (`data/derivados/` está en `.gitignore`). Incluirlo en el ZIP o versionar ese archivo para la entrega |
-| 3 | Plan por zona: medida, inmuebles y personas, orden, justificación y meta de reducción | Vista «Plan por zona» y `data/derivados/plan_por_zona.csv` | ☐ Mismo problema: el CSV no está en git |
+| 2 | Archivo de resultados `id_inmueble, puntaje, nivel, posicion` | `data/derivados/resultados_riesgo.csv` | ☑ Versionado en git desde `main` 11acdea. Regenerarlo con la versión final |
+| 3 | Plan por zona: medida, inmuebles y personas, orden, justificación y meta de reducción | Vista «Plan por zona» y `data/derivados/plan_por_zona.csv` | ☑ Versionado en git (`main` 11acdea) |
 | 4 | Documento de integración, **máximo 3 páginas** | `docs/integracion.md` (unas 960 palabras) | ☐ Exportar a PDF y comprobar que no pase de 3 páginas |
 | 5 | Pitch: 5 minutos con demo en vivo, más 5 de preguntas | `docs/deck/index.html`, `docs/pitch.md`, `docs/demo.md`, `docs/pitch-jurado.md` | ☐ Ensayo cronometrado |
 
@@ -48,7 +48,7 @@ Generarlo desde la versión final de `main`, después de `node scripts/modelo.js
 git archive --format=zip -o territorio-previene.zip HEAD
 ```
 
-`git archive` no incluye lo ignorado. Añadir a mano `data/derivados/resultados_riesgo.csv`, `data/derivados/plan_por_zona.csv` e `indicadores.json`, más el PDF de `docs/integracion.md`. **No** incluir `node_modules`, los modelos de QVAC (1,5 GB) ni `respuestas_ia.json`.
+Los tres entregables de `data/derivados/` ya están versionados y entran en el ZIP. Añadir a mano el PDF de `docs/integracion.md`. **No** incluir `node_modules`, los modelos de QVAC (1,5 GB) ni `respuestas_ia.json`.
 
 ## Día de la demo
 
