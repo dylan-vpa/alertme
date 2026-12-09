@@ -109,7 +109,7 @@ function Subir({ rol, opciones, alGuardar }: { rol: Rol; opciones: ListaKb['opci
           <DialogHeader>
             <DialogTitle>Vista previa de la conversión</DialogTitle>
             <DialogDescription>
-              {previa && <>{previa.archivo.nombre} · {FORMATO[previa.formato] ?? previa.formato}{previa.hojas !== undefined ? ` · ${previa.hojas} ${previa.hojas === 1 ? 'hoja' : 'hojas'}` : ''}{previa.ocr ? ` · leído con OCR local (${previa.ocr.motor}, ${previa.ocr.total && previa.ocr.total > previa.ocr.paginas ? `${previa.ocr.paginas} de ${previa.ocr.total} páginas` : `${previa.ocr.paginas} ${previa.ocr.paginas === 1 ? 'página' : 'páginas'}`}): revise el texto` : ''} · {n(previa.caracteres)} caracteres · {n(previa.fragmentos)} fragmentos para el chat. Así quedará el texto; después lo puede editar.</>}
+              {previa && <>{previa.archivo.nombre} · {FORMATO[previa.formato] ?? previa.formato}{previa.hojas !== undefined ? ` · ${previa.hojas} ${previa.hojas === 1 ? 'hoja' : 'hojas'}` : ''}{previa.ocr ? ` · leído con OCR local (${previa.ocr.motor}, ${previa.ocr.total && previa.ocr.total > previa.ocr.paginas ? `${previa.ocr.paginas} de ${previa.ocr.total} páginas` : `${previa.ocr.paginas} ${previa.ocr.paginas === 1 ? 'página' : 'páginas'}`}): revise el texto, puede perder tildes` : ''} · {n(previa.caracteres)} caracteres · {n(previa.fragmentos)} fragmentos para el chat. Así quedará el texto; después lo puede editar.</>}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2 sm:grid-cols-[1fr_10rem_12rem]">
