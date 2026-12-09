@@ -16,6 +16,7 @@ import { tareas, transmitir } from '../ia/index.js';
 import { resumenZonas, resumenIndicadores, tareaPropagacion } from '../ia/tareas-chat.js';
 import { explicarCalidad } from '../datos/validacion.js';
 import { propagacionPublica } from '../datos/propagacion.js';
+import { ajustesAgente, instruccionesAjustes } from '../agente/flujos.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
 const MAX_PREGUNTA = 500;
@@ -333,6 +334,7 @@ export function crearChat(datos) {
     const rol = ctx.rol;
     const publico = rol === 'publico';
     const int = detectarIntencion(texto, idx, rol);
+    const ajustes = await ajustesAgente(); // tono, citas y máximo de viviendas (Configuración → Agente)
     const meta = { intencion: int.intencion, rol };
     let origen = null, msPrimerData = null, msPrimerTexto = null;
     // «Detener» en la web (stop() de useChat) cierra la conexión: se cancela la generación en QVAC.
@@ -359,7 +361,8 @@ export function crearChat(datos) {
         // `extra(texto)` puede devolver una frase obligatoria que se agrega si el modelo no la dijo.
         // Si QVAC no da el primer token en LIMITE_IA_MS (cola ocupada, modelo caído…), se responde con la
         // plantilla armada con los mismos datos; lo que QVAC genere después se ignora aquí (queda en caché).
-        const ia = async (tarea, extra) => {
+        const ia = async (tareaBase, extra) => {
+          const tarea = { ...tareaBase, sistema: `${tareaBase.sistema}\n${instruccionesAjustes(ajustes)}` };
           abrir();
           let cortado = false, recibio = false;
           const r = await Promise.race([
@@ -564,7 +567,7 @@ ${tarea.plantilla()}`);
             }
             if (zona && !idx.porId.get(zona)) { textoFijo(`No encontré la zona ${zona}. Las zonas del plan son: ${datos.plan.map((p) => p.id_zona).join(', ')}.`); origen = 'sin_datos'; break; }
             const todas = visitasPendientes(datos, { zona, registradas: await leerVisitas() });
-            const lista = todas.slice(0, 10);
+            const lista = todas.slice(0, ajustes.max_viviendas);
             const z = zona ? idx.porId.get(zona) : null;
             const ids = z ? [z.id_zona] : datos.plan.map((p) => p.id_zona).filter((id) => lista.some((x) => x.id_zona === id));
             data('accion', { tipo: 'filtrar', amenaza: z ? z.tipo_amenaza : 'todas', zonas: ids, bbox: bboxDe(ids) });

@@ -12,6 +12,7 @@ import { estadoServicios } from './servicios.js';
 import { elegirProveedor } from '../ia/fabric.js';
 import { rutasVoz } from './voz.js';
 import { registrarPublico } from './publico.js';
+import { rutasAgente } from '../agente/rutas.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -194,6 +195,9 @@ export function crearRutas(datos) {
 
   // ---- Voz con IA local (todos los roles; ver api/voz.js) ----
   rutasVoz(r);
+
+  // ---- Flujos de análisis y ajustes del agente (solo Prevención; ver server/agente) ----
+  rutasAgente(r, datos);
 
   return async function manejar(req, res, url, rol) {
     const m = r.buscar(req.method, url.pathname);
