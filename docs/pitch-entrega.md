@@ -15,6 +15,17 @@ Estado revisado el 9 de diciembre de 2026 sobre `main` fc0a135.
 | 4 | Documento de integración, **máximo 3 páginas** | `docs/integracion.md` (unas 960 palabras) | ☐ Exportar a PDF y comprobar que no pase de 3 páginas |
 | 5 | Pitch: 5 minutos con demo en vivo, más 5 de preguntas | `docs/deck/index.html`, `docs/pitch.md`, `docs/demo.md`, `docs/pitch-jurado.md` | ☐ Ensayo cronometrado |
 
+## Reto QVAC (Tether)
+
+| Pide el reto | Dónde está | Estado |
+|---|---|---|
+| Repositorio abierto | Por crear | ☐ **Requiere el OK de Dylan** |
+| Desglose arquitectónico con la ruta de datos e inferencia | `docs/arquitectura.md` (integrador) y lámina «Todo corre en este portátil» | ☐ |
+| Pasos de configuración | `README.md` | ☐ Probar desde un clon limpio |
+| Demo en vivo en hardware local | `docs/demo.md`, con el wifi apagado | ☐ Ensayo |
+| 0 inferencia en la nube | `test/sin-nube.test.js` (2 de 2 pasan el 9 de diciembre) | ☑ |
+| Topología de red limpia (p. ej., Holesail) | Todo en un equipo, sin puertos abiertos | ☐ Holesail no implementado: se presenta como próximo paso |
+
 ## Requisitos mínimos del prototipo
 
 | Requisito | Dónde se ve en la demo | ☐ |
