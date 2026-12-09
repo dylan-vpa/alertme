@@ -6,3 +6,4 @@ data/derivados/*
 !data/derivados/plan_por_zona.csv
 !data/derivados/indicadores.json
 web/dist/
+!data/derivados/registro_calidad.csv
