@@ -441,6 +441,8 @@ test.describe('notificaciones vía ZommIA (simuladas) y PWA', () => {
       const n = await (await request.post('/api/notificaciones/simular', { headers: H('funcionario'), data: { id_zona: zona } })).json();
       expect(n.enviados).toBe(enviados);
       expect(n.no_notificables_sin_canal).toBe(sinCanal);
+      expect(n.sin_canal_por_valor).toEqual({ 'Visita presencial': sinCanal });
+      expect(Object.values(n.canales as Record<string, number>).reduce((x, y) => x + y, 0)).toBe(enviados);
       expect(n.omitidos_sin_consentimiento).toBe(omitidos);
       expect(n.por_canal.some((c: any) => c.canal === 'sin_canal'), 'por_canal no debe traer la fila sin_canal').toBe(false);
       expect(n.por_canal.reduce((a: number, c: any) => a + c.hogares, 0)).toBe(n.enviados);

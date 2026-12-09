@@ -369,3 +369,45 @@ test.describe('mapa sin red', () => {
     });
   }
 });
+
+// ---------------- Vistas de la barra lateral ----------------
+const TITULO: Record<string, RegExp> = {
+  'Mapa': /Mapa de riesgo|Riesgo por zona/, 'Plan por zona': /Plan de prevención por zona/, 'Indicadores': /Indicadores|Meta/,
+  'Alerta por lluvia': /Alerta por lluvia/, 'Lista priorizada': /Lista priorizada|prioriza/i, 'Calidad de datos': /Calidad/, 'Configuración': /Configuración/,
+};
+const CON_MAPA = new Set(['Mapa', 'Alerta por lluvia']);
+
+async function irAVista(page: Page, nombre: string) {
+  const boton = page.getByRole('button', { name: nombre, exact: true }).filter({ visible: true });
+  if (!(await boton.count())) await page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first().click();
+  await boton.first().click();
+}
+
+test.describe('vistas', () => {
+  for (const rol of ['funcionario', 'publico'] as const) {
+    const vistas = Object.keys(TITULO).filter((v) => rol === 'funcionario' || !['Lista priorizada', 'Configuración'].includes(v));
+    test(`${rol}: cada vista abre sin errores, sin scroll horizontal${rol === 'publico' ? ' y sin inmuebles' : ''}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const errores: string[] = [];
+      const pedidas: string[] = [];
+      page.on('pageerror', (x) => errores.push(x.message));
+      page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errores.push(m.text()); });
+      page.on('request', (r) => pedidas.push(new URL(r.url()).pathname));
+      await abrir(page, rol);
+      for (const v of vistas) {
+        await irAVista(page, v);
+        await expect(page.getByRole('heading', { level: 1, name: TITULO[v] }).first(), `título de «${v}»`).toBeVisible();
+        if (CON_MAPA.has(v)) await expect(page.getByRole('region', { name: /Mapa de zonas/ }).locator('canvas').first(), `mapa en «${v}»`).toBeVisible();
+        await page.waitForTimeout(600);
+        await sinScrollHorizontal(page);
+        await page.screenshot({ path: test.info().outputPath(`${rol}-${v.replace(/\s+/g, '-')}.png`) });
+        if (rol === 'publico') expect((await page.locator('body').innerText()).match(RE_ID)?.[0] ?? null, `id visible en «${v}»`).toBeNull();
+      }
+      if (rol === 'publico') {
+        await expect(page.getByRole('button', { name: 'Lista priorizada', exact: true })).toHaveCount(0);
+        expect(pedidas.filter((u) => /^\/api\/(inmuebles|hogares|servicios)|\/assets\/inmuebles-/.test(u))).toEqual([]);
+      }
+      expect(errores).toEqual([]);
+    });
+  }
+});
