@@ -35,7 +35,7 @@ export default defineConfig({
   webServer: process.env.TP_URL || process.argv.some((a) => a.includes('qvac-real')) ? undefined : {
     command: 'node server/index.js',
     cwd: '..',
-    env: { PORT: String(PORT), IA: 'off', NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'simulado' }, // nunca envío real
+    env: { PORT: String(PORT), IA: 'off', NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'simulado', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // nunca envío real
     url: `${BASE}/api/estado`,
     reuseExistingServer: true,
     timeout: 60_000,
