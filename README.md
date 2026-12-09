@@ -30,12 +30,24 @@ node scripts/modelo.js      # limpia, calcula y exporta los entregables a data/d
 node server/index.js        # API e interfaz en http://localhost:4321
 ```
 
-Abra **http://localhost:4321**. El servidor responde de inmediato; los modelos de IA cargan en segundo plano y `GET /api/estado` muestra el progreso. Mientras cargan, las explicaciones salen de una plantilla armada con los mismos datos del modelo.
+Abra **http://localhost:4321** (consulta ciudadana) y **http://localhost:4321/app/** (app de Gestión del Riesgo; ingreso en `/app/login`, o `DEMO=1` para elegir el rol sin login). El servidor responde de inmediato; los modelos de IA cargan en segundo plano y `GET /api/estado` muestra el progreso. Mientras cargan, las explicaciones salen de una plantilla armada con los mismos datos del modelo.
 
 Para comprobar que los datos cumplen el contrato:
 
 ```bash
 node scripts/verificar-contrato.js
+```
+
+Arquitectura, ruta de datos e inferencia y topología de red: [`docs/arquitectura.md`](docs/arquitectura.md). **Toda la inferencia es local (QVAC)**; `npm test` incluye una prueba que falla si aparece un proveedor de IA en la nube.
+
+**Comprobación desde cero** (equipo limpio, Node 26):
+
+```bash
+git clone <repo> && cd territorio-previene
+npm install && (cd web && npm install && npm run build)
+node scripts/modelo.js && node scripts/verificar-contrato.js
+npm test
+DEMO=1 node server/index.js      # PowerShell: $env:DEMO='1'; node server/index.js
 ```
 
 ### Variables de entorno
