@@ -20,32 +20,37 @@ Si existe `web/dist`, el mismo servidor sirve la interfaz compilada.
 
 ## Roles y privacidad (Ley 1581 de 2012)
 
-En la demo no hay login: el rol se envía en la cabecera **`X-Rol: funcionario | publico`**. Si falta o tiene otro valor, el rol es **`publico`**. La respuesta trae la cabecera `X-Rol-Efectivo`.
+En la demo no hay login: el rol se envía en la cabecera **`X-Rol: funcionario | campo | publico`**. Si falta o tiene otro valor, el rol es **`publico`**. La respuesta trae la cabecera `X-Rol-Efectivo`.
 
 - **publico**: solo agregados por zona o barrio (indicadores, plan, agregados, alertas, zonas). Las rutas por inmueble u hogar responden **403**. En `/api/ia/preguntar`, el contexto de la IA solo contiene documentos agregados y la Ley 1523.
-- **funcionario**: además ve inmuebles y la composición de sus hogares, **sin `telefono_enmascarado`**.
+- **campo** (funcionario de campo): ve los inmuebles con sus **datos físicos** (material, estado, pendiente, muro, distancia al cauce y a la vegetación, año, visita, nivel, puntaje, medida y motivo) y **solo conteos** de personas (`num_personas`, `num_vulnerables`). No ve hogares, SISBÉN, tenencia ni teléfonos: `/api/hogares` y las rutas de IA por inmueble responden 403. Programa y registra visitas técnicas.
+- **funcionario** (equipo de prevención): además ve inmuebles completos y la composición de sus hogares. En `/api/inmuebles/:id` los hogares van **sin `telefono_enmascarado`**; en `/api/hogares` el teléfono va **siempre enmascarado** (3 primeros y 2 últimos dígitos).
 - Notificaciones: los mensajes individuales solo van (simulados) a hogares con `acepta_notificaciones = True`; los demás se cuentan como omitidos. La alerta general por zona no usa datos personales y no requiere consentimiento.
 
 ## Rutas
 
 | Método y ruta | Rol | Respuesta |
 |---|---|---|
-| `GET /api/estado` | ambos | `{ ia: {llm, embeddings, error, indice: {documentos, indexados, pct}, ms_carga}, modelos, datos: {inmuebles, zonas, hogares, modelo} }` |
-| `GET /api/zonas` | ambos | GeoJSON de zonas (polígonos alta/media) y cauces |
-| `GET /api/indicadores` | ambos | `Indicadores` |
-| `GET /api/plan` | ambos | `ZonaPlan[]` ordenado por `orden` |
-| `GET /api/modelo` | ambos | versión, pesos, rangos y descripción del modelo |
-| `GET /api/agregados?por=zona\|barrio` | ambos | `{ clave, inmuebles, personas, por_nivel, personas_por_nivel, puntaje_promedio, vulnerables_criticos, localidad, … }[]` |
-| `GET /api/inmuebles?zona=&barrio=&localidad=&tipo=&nivel=` | funcionario | `InmuebleRiesgo[]` (sin hogares). Filtros opcionales; barrio, zona y localidad no distinguen mayúsculas ni tildes |
-| `GET /api/inmuebles/:id` | funcionario | `InmuebleRiesgo & { hogares: HogarSinTelefono[] }` |
-| `GET /api/alertas/lluvia?fecha_hora=2026-09-20 13:00` | ambos | `{ id_zona, nombre_zona, tipo_amenaza, estacion, nombre_estacion, fecha_hora, lluvia_mm_h, umbral, en_alerta, pct_umbral }[]`. Sin `fecha_hora` usa la hora más lluviosa de septiembre de 2026 (demo). Las zonas de incendio no tienen umbral (`umbral: null`, `en_alerta: false`) |
-| `GET /api/propagacion?zona=` | ambos | Propagación en cascada por zona (ver abajo). Sin `zona`, todas; con `zona=ZI-01`, una sola (404 si no existe). El rol público recibe solo agregados |
-| `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | ambos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Ver abajo |
+| `GET /api/estado` | todos | `{ ia: {llm, embeddings, error, indice: {documentos, indexados, pct}, ms_carga}, modelos, datos: {inmuebles, zonas, hogares, modelo} }` |
+| `GET /api/zonas` | todos | GeoJSON de zonas (polígonos alta/media) y cauces |
+| `GET /api/indicadores` | todos | `Indicadores` |
+| `GET /api/plan` | todos | `ZonaPlan[]` ordenado por `orden` |
+| `GET /api/modelo` | todos | versión, pesos, rangos y descripción del modelo |
+| `GET /api/agregados?por=zona\|barrio` | todos | `{ clave, inmuebles, personas, por_nivel, personas_por_nivel, puntaje_promedio, vulnerables_criticos, localidad, … }[]` |
+| `GET /api/inmuebles?zona=&barrio=&localidad=&tipo=&nivel=` | funcionario, campo | funcionario: `InmuebleRiesgo[]` (sin hogares). campo: `InmuebleCampo[]` (datos físicos y conteos). Filtros opcionales; barrio, zona y localidad no distinguen mayúsculas ni tildes |
+| `GET /api/hogares?inmueble=&zona=` | funcionario | Hogares con el teléfono enmascarado. campo y publico: 403 |
+| `GET /api/visitas/pendientes?zona=` | funcionario, campo | Inmuebles sin visita técnica o construidos en 2026, de mayor a menor puntaje: `InmuebleCampo & { motivos, visita_registrada }` |
+| `GET /api/visitas` | funcionario, campo | Visitas registradas (`data/visitas/visitas.json`) |
+| `POST /api/visitas` `{ id_inmueble, estado_estructural, material, tiene_muro, observaciones, requiere_reubicacion }` | funcionario, campo | 201 con la visita (`id_visita`, `fecha`, `estado: 'pendiente_revision'`). 400 con todos los errores. **No recalcula el modelo**: queda pendiente de revisión por el equipo de prevención |
+| `GET /api/inmuebles/:id` | funcionario, campo | funcionario: `InmuebleRiesgo & { hogares: HogarSinTelefono[] }`. campo: `InmuebleCampo` |
+| `GET /api/alertas/lluvia?fecha_hora=2026-09-20 13:00` | todos | `{ id_zona, nombre_zona, tipo_amenaza, estacion, nombre_estacion, fecha_hora, lluvia_mm_h, umbral, en_alerta, pct_umbral }[]`. Sin `fecha_hora` usa la hora más lluviosa de septiembre de 2026 (demo). Las zonas de incendio no tienen umbral (`umbral: null`, `en_alerta: false`) |
+| `GET /api/propagacion?zona=` | todos | Propagación en cascada por zona (ver abajo). Sin `zona`, todas; con `zona=ZI-01`, una sola (404 si no existe). El rol público recibe solo agregados |
+| `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | todos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Ver abajo |
 | `POST /api/notificaciones/simular` `{ id_zona, niveles? }` | funcionario | `{ simulado, enviados, omitidos_sin_consentimiento, omitidos_por_nivel, canales, mensaje_individual, alerta_general, nota }`. No envía nada |
 | `POST /api/ia/explicar` `{ id_inmueble }` | funcionario | NDJSON: por qué el inmueble tiene ese puntaje (solo con sus contribuciones, componentes y medida) |
 | `POST /api/ia/plan-zona` `{ id_zona }` | funcionario | NDJSON: justificación del orden, la medida, la meta y el costo de la zona |
 | `POST /api/ia/ficha-familia` `{ id_inmueble }` | funcionario | NDJSON: ficha en lenguaje sencillo (nivel, por qué, qué hacer antes y durante), sin datos personales |
-| `POST /api/ia/preguntar` `{ pregunta }` | ambos | NDJSON: respuesta con búsqueda semántica (RAG) y citas `[n]` |
+| `POST /api/ia/preguntar` `{ pregunta }` | todos | NDJSON: respuesta con búsqueda semántica (RAG) y citas `[n]` |
 
 ## Alerta en CAP 1.2 (`GET /api/alertas/lluvia/cap`)
 
@@ -176,3 +181,15 @@ Tiempos medidos en este equipo (CPU, Ryzen con Radeon 780M):
 | Plan de zona | 12–21 s | ~0 s |
 | Ficha familiar | 19 s | ~0 s |
 | Pregunta (RAG) | 4–9 s | ~0 s |
+
+## Visitas técnicas (rol campo)
+
+- `estado_estructural`: `Bueno`, `Regular` o `Malo`. `material`: `Bloque/concreto`, `Mixto`, `Bahareque`, `Madera` o `Materiales recuperados`. `tiene_muro` y `requiere_reubicacion`: booleanos. `observaciones`: texto opcional de hasta 1000 caracteres (sin datos personales).
+- Se guarda en `data/visitas/visitas.json` (ignorado por git; otra ruta con `VISITAS_ARCHIVO`). Las escrituras van en cola y se reemplaza el archivo de forma atómica.
+
+```bash
+curl -s -H "X-Rol: campo" "$B/api/visitas/pendientes?zona=ZD-01"
+curl -s -X POST -H "X-Rol: campo" -H "Content-Type: application/json" \
+  -d '{"id_inmueble":"INM-00532","estado_estructural":"Malo","material":"Madera","tiene_muro":false,"observaciones":"Grieta en muro posterior","requiere_reubicacion":true}' $B/api/visitas
+curl -s -H "X-Rol: campo" $B/api/hogares          # 403
+```

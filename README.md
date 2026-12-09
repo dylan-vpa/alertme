@@ -59,8 +59,16 @@ $env:IA='off'; $env:PORT='4323'; node server/index.js       # PowerShell
 
 En la demo no hay login: el rol va en la cabecera `X-Rol`. Si falta, el rol es `publico`.
 
-- **`publico`**: solo ve agregados por zona o barrio (mapa, indicadores, plan, alertas y propagación sin viviendas). Las rutas por inmueble u hogar responden 403.
-- **`funcionario`**: además ve cada inmueble, la composición de sus hogares (sin teléfono), la explicación del puntaje y la ficha para la familia.
+Hay 3 roles, que son los 3 actores del reto. Se eligen en la barra lateral de la interfaz.
+
+| Rol (`X-Rol`) | En la interfaz | Quién es | Qué ve | Qué no ve |
+|---|---|---|---|---|
+| `funcionario` | Prevención | Equipo que planea zonas, medidas y orden | Todo: inmuebles completos (puntaje, contribuciones, medida), hogares con el teléfono **enmascarado** (`GET /api/hogares`), plan, propagación con viviendas, registro completo de calidad. Simula notificaciones, descarga la alerta CAP y genera la ficha para la familia | — |
+| `campo` | Campo | Funcionario que programa y registra visitas | Datos físicos del inmueble (material, estado, pendiente, muro, distancias al cauce y a la vegetación, año, visita, nivel, puntaje, medida y motivo) y **solo conteos** de personas (`num_personas`, `num_vulnerables`). Visitas pendientes y registro de visitas. Registro de calidad sin la tabla de hogares | Hogares, SISBÉN, tenencia, teléfonos, desglose por hogar, explicación del puntaje (IA) |
+| `publico` | Ciudadanía | Familias | Agregados por zona o barrio: nivel de riesgo del barrio, alertas de lluvia, plan e indicadores en lenguaje simple, qué hacer antes y durante | Cualquier dato por inmueble u hogar (403) |
+
+- Las visitas que registra el funcionario de campo quedan en `data/visitas/visitas.json` como **pendientes de revisión por el equipo de prevención**: no recalculan el modelo.
+- El chat guarda el historial **por rol** en el navegador (`localStorage`) y tiene comandos con «/» (`/zona`, `/inmueble`, `/plan`, `/indicadores`, `/lluvia`, `/propagacion`, `/ficha`, `/alerta-cap`, `/visitas`, `/reviso`, `/calidad`, `/barrio`).
 - Las notificaciones son simuladas. Solo van a hogares con `acepta_notificaciones = True`.
 
 Detalle de las rutas: `docs/api.md`.

@@ -10,7 +10,7 @@ Si un worktree necesita un cambio, lo pide en su informe final y no lo edita.
 - Lista priorizada de inmuebles, con filtros por localidad, barrio, zona y tipo de amenaza, y explicación de cada inmueble.
 - Plan por zona: medida (`mitigar`, `reubicar`, `vigilar`, `comunicar`), inmuebles y personas que cubre, orden, regla que lo justifica y meta de reducción.
 - Indicadores: inmuebles y personas por nivel; menores de 5 años, adultos mayores y personas con discapacidad en riesgo crítico; meta de reducción.
-- Privacidad (Ley 1581): rol `publico` solo ve agregados por zona o barrio; rol `funcionario` ve inmuebles. A un hogar concreto solo se le envían mensajes si `acepta_notificaciones = True`.
+- Privacidad (Ley 1581): rol `publico` solo ve agregados por zona o barrio; rol `campo` ve datos físicos de inmuebles y solo conteos de personas; rol `funcionario` ve inmuebles y hogares (teléfono enmascarado). A un hogar concreto solo se le envían mensajes si `acepta_notificaciones = True`.
 - Bonus: alerta por lluvia según el umbral de la zona, ficha para la familia, costeo mitigar vs. reubicar, notificaciones simuladas, interfaz estética.
 - Requisito propio del equipo: usar **QVAC** (IA local de Tether).
 
@@ -83,7 +83,7 @@ interface Datos {
 ```
 
 ## API REST local (`server/index.js`, puerto **4321**)
-Para elegir el rol se envía la cabecera `X-Rol: funcionario | publico`. Si no se envía, el rol es `publico`. En la demo no hay login real; así se documenta.
+Para elegir el rol se envía la cabecera `X-Rol: funcionario | campo | publico`. Si no se envía, el rol es `publico`. En la demo no hay login real; así se documenta.
 
 | Método y ruta | Rol | Respuesta |
 |---|---|---|
@@ -92,7 +92,7 @@ Para elegir el rol se envía la cabecera `X-Rol: funcionario | publico`. Si no s
 | `GET /api/indicadores` | ambos | `Indicadores` |
 | `GET /api/plan` | ambos | `ZonaPlan[]` |
 | `GET /api/agregados?por=barrio\|zona` | ambos | `{ clave, inmuebles, personas, por_nivel }[]`: lo que ve el público en el mapa |
-| `GET /api/inmuebles?zona=&barrio=&localidad=&tipo=&nivel=` | funcionario | `InmuebleRiesgo[]` sin hogares |
+| `GET /api/inmuebles?zona=&barrio=&localidad=&tipo=&nivel=` | funcionario, campo | funcionario: `InmuebleRiesgo[]` sin hogares. campo: `InmuebleCampo[]` (ver «Roles») |
 | `GET /api/inmuebles/:id` | funcionario | `InmuebleRiesgo & { hogares: HogarSinTelefono[] }` |
 | `GET /api/modelo` | ambos | `Datos['modelo']` |
 | `GET /api/propagacion?zona=` | ambos* | Propagación en cascada por zona (ver sección «Propagación»). *El rol público solo recibe agregados |
@@ -161,3 +161,35 @@ interface Propagacion {
 - `GET /api/propagacion` devuelve todas las zonas; `?zona=ZI-01`, una sola.
 - Rol `funcionario`: completo. Rol `publico`: sin `expuestas`, sin `origen.ids` y sin puntos de vivienda en `geojson` (solo punto de desborde, tramo de cauce o polígono de la zona). Ley 1581 de 2012.
 - Reglas y supuestos: `docs/modelo.md`, sección «Propagación en cascada».
+
+## Roles (Ley 1581 de 2012: minimización por rol)
+
+| Rol (`X-Rol`) | En la interfaz | Quién es | Qué ve | Qué no ve |
+|---|---|---|---|---|
+| `funcionario` | Prevención | Equipo que planea zonas, medidas y orden | Todo: inmuebles completos (puntaje, contribuciones, medida), hogares con el teléfono **enmascarado** (`GET /api/hogares`), plan, propagación con viviendas, registro completo de calidad. Simula notificaciones, descarga la alerta CAP y genera la ficha para la familia | — |
+| `campo` | Campo | Funcionario que programa y registra visitas | Datos físicos del inmueble (material, estado, pendiente, muro, distancias al cauce y a la vegetación, año, visita, nivel, puntaje, medida y motivo) y **solo conteos** de personas (`num_personas`, `num_vulnerables`). Visitas pendientes y registro de visitas. Registro de calidad sin la tabla de hogares | Hogares, SISBÉN, tenencia, teléfonos, desglose por hogar, explicación del puntaje (IA) |
+| `publico` | Ciudadanía | Familias | Agregados por zona o barrio: nivel de riesgo del barrio, alertas de lluvia, plan e indicadores en lenguaje simple, qué hacer antes y durante | Cualquier dato por inmueble u hogar (403) |
+
+```ts
+// Lo que recibe el rol campo (server/api/privacidad.js, inmuebleCampo)
+interface InmuebleCampo {
+  id_inmueble; barrio; localidad; id_zona; tipo_amenaza; nivel_amenaza; lat; lon;
+  material_predominante; estado_estructural; pendiente_terreno_pct; tiene_muro_contencion; tiene_alcantarillado;
+  distancia_cauce_m; distancia_vegetacion_m; anio_construccion_aprox; fecha_ultima_visita; uso; tipo_ocupacion;
+  nivel; puntaje; posicion; medida; motivo_medida; num_personas; alertas_calidad;
+  num_vulnerables: number;  // menores_5 + adultos_mayores + personas_discapacidad
+}
+
+// POST /api/visitas (campo y funcionario). Se guarda en data/visitas/visitas.json; no recalcula el modelo.
+interface NuevaVisita { id_inmueble: string; estado_estructural: 'Bueno' | 'Regular' | 'Malo'; material: 'Bloque/concreto' | 'Mixto' | 'Bahareque' | 'Madera' | 'Materiales recuperados'; tiene_muro: boolean; observaciones?: string; requiere_reubicacion: boolean }
+interface Visita extends NuevaVisita { id_visita: string; fecha: string; registrada_por: 'campo' | 'funcionario'; id_zona: string; barrio: string; estado: 'pendiente_revision'; estado_texto: string }
+```
+
+| Método y ruta | Rol | Respuesta |
+|---|---|---|
+| `GET /api/inmuebles/:id` | funcionario, campo | funcionario: con `hogares` sin teléfono. campo: `InmuebleCampo` |
+| `GET /api/hogares?inmueble=&zona=` | funcionario | Hogares con `telefono_enmascarado` re-enmascarado (3 primeros y 2 últimos dígitos). campo y publico: 403 |
+| `GET /api/visitas/pendientes?zona=` | funcionario, campo | `InmuebleCampo & { motivos: string[], visita_registrada }[]`: sin visita técnica o construidos en 2026, por puntaje |
+| `GET /api/visitas` | funcionario, campo | `Visita[]` |
+| `POST /api/visitas` | funcionario, campo | 201 `Visita`; 400 con todos los errores de validación |
+| `GET /api/calidad` | los 3 | funcionario: resumen + `registro`. campo: resumen + `registro` sin la tabla hogares. publico: solo resumen, sin ejemplos |
