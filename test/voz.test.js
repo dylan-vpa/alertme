@@ -238,7 +238,7 @@ test('api: la card QVAC trae modelos, RAM y modelo elegido, sin rutas ni secreto
 
 // ------------------------------------------------------------------ QVAC Fabric (proveedor opcional)
 test('fabric: apagado por defecto; con fabric genera por SSE y nunca expone el token', async () => {
-  const { proveedor, estadoFabric, generarFabric } = await import('../server/ia/fabric.js');
+  const { proveedor, estadoFabric, generarFabric, _permitirDestinoPrueba } = await import('../server/ia/fabric.js');
   assert.equal(proveedor(), 'local');
   let auth = null;
   // Servidor falso solo en loopback, dentro de la prueba.
@@ -251,8 +251,9 @@ test('fabric: apagado por defecto; con fabric genera por SSE y nunca expone el t
   await new Promise((ok) => falso.listen(0, '127.0.0.1', ok));
   const TOKEN = 'tok-SECRETO-123';
   Object.assign(process.env, { QVAC_PROVEEDOR: 'fabric', QVAC_FABRIC_URL: `http://127.0.0.1:${falso.address().port}`, QVAC_FABRIC_TOKEN: TOKEN });
+  _permitirDestinoPrueba(process.env.QVAC_FABRIC_URL); // en producción solo https://64.226.114.64
   try {
-    assert.deepEqual(estadoFabric(), { proveedor: 'fabric', url_configurada: true, token_configurado: true, listo: true });
+    assert.deepEqual(estadoFabric(), { proveedor: 'fabric', url_configurada: true, url_valida: true, motivo: null, token_configurado: true, listo: true });
     const trozos = [];
     const t = await generarFabric({ history: [{ role: 'user', content: 'hola' }], onDelta: (d) => trozos.push(d) });
     assert.equal(t, 'Hola mundo');
@@ -265,6 +266,7 @@ test('fabric: apagado por defecto; con fabric genera por SSE y nunca expone el t
     assert.equal(ia.inferencia.token_configurado, true);
   } finally {
     for (const k of ['QVAC_PROVEEDOR', 'QVAC_FABRIC_URL', 'QVAC_FABRIC_TOKEN']) delete process.env[k];
+    _permitirDestinoPrueba(null);
     falso.close();
   }
   const { ia } = await (await fetch(`${url}/api/servicios`, { headers: { 'X-Rol': 'funcionario' } })).json();

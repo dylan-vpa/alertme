@@ -59,7 +59,8 @@ export interface Indicadores {
 
 export interface Modelo { version: string; pesos: Record<string, number>; rangos: Record<Nivel, [number, number]>; descripcion: string }
 
-export interface Agregado { clave: string; inmuebles: number; personas: number; por_nivel: Record<Nivel, number> }
+// personas es null si el grupo tiene menos de 5 viviendas (supresión de celdas pequeñas).
+export interface Agregado { clave: string; inmuebles: number; personas: number | null; por_nivel: Record<Nivel, number> }
 
 export interface AlertaLluvia { id_zona: string; estacion: string; nombre_estacion?: string; lluvia_mm_h: number; umbral: number | null; en_alerta: boolean }
 
