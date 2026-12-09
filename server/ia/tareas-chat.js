@@ -60,6 +60,8 @@ const legible = (v) => {
   if (v === null || v === undefined || v === '') return null;
   if (typeof v !== 'object') return String(v);
   if (Array.isArray(v)) return v.map(legible).filter(Boolean).join('; ');
+  if (v.tipo === 'punto_desborde') return 'el punto donde el cauce se desborda, al entrar en la franja de amenaza alta';
+  if (v.tipo === 'viviendas') { const n = v.n ?? v.ids?.length; return n ? `${n} ${n === 1 ? 'vivienda' : 'viviendas'} de origen` : 'las viviendas de origen'; }
   return v.descripcion || v.nombre || v.texto || Object.entries(v).filter(([k, x]) => !['lat', 'lon', 'latitud', 'longitud', 'id_inmueble', 'geometry'].includes(k) && typeof x !== 'object').map(([k, x]) => `${k}: ${x}`).join(', ') || null;
 };
 const vulnerablesTexto = (v) => (v && typeof v === 'object'
