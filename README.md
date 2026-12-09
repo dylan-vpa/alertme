@@ -1,4 +1,6 @@
-# Territorio Previene
+# AlertMe
+
+Nuestra solución al reto «Territorio Previene» (Tether Caribe Hack, Barranquilla, 2026).
 
 Herramienta para que una Oficina de Gestión del Riesgo sepa **qué viviendas atender primero, con qué medida y por qué**. Hace cinco cosas:
 

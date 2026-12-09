@@ -1,4 +1,4 @@
-// Servidor local de Territorio Previene. Uso: npm start  →  http://localhost:4321
+// Servidor local de AlertMe (reto Territorio Previene). Uso: npm start  →  http://localhost:4321
 // Variables: PORT (4321), IA=off (sin QVAC), IA_PRECALENTAR=n, CORS_ORIGINS, DEMO=1 (X-Rol sin login), AUTH_DB, SESION_HORAS.
 // Lee .env si existe (ver .env.example).
 import http from 'node:http';
@@ -89,7 +89,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Territorio Previene API en http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (docs/api.md)${LOOPBACK.has(HOST) ? ' · solo este equipo' : ` · abierto en la red (${HOST})`}`);
+  console.log(`AlertMe API en http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (docs/api.md)${LOOPBACK.has(HOST) ? ' · solo este equipo' : ` · abierto en la red (${HOST})`}`);
   // La IA carga en segundo plano: el servidor responde desde ya y /api/estado muestra el progreso.
   iniciarIA(datos).catch((e) => console.error('[ia] no se pudo iniciar', e));
 });

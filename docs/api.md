@@ -1,4 +1,4 @@
-# API de Territorio Previene
+# API de AlertMe
 
 API REST local (Node.js, sin framework) en `http://localhost:4321`. La IA es 100 % local con **QVAC** (Tether): ningún dato sale del equipo.
 

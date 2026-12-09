@@ -1,6 +1,6 @@
 # Modelo de riesgo, plan por zona y tratamiento de datos
 
-**Territorio Previene** · módulo `server/datos/` · versión del modelo 1.2.0
+**AlertMe** · módulo `server/datos/` · versión del modelo 1.2.0
 
 Todas las cifras de este documento las produce el código. Para regenerarlas:
 

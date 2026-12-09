@@ -46,9 +46,9 @@ const aparece = {
 
 function Logo() {
   return (
-    <a href="/" className="flex items-center gap-2.5 rounded-lg font-semibold tracking-tight" aria-label="Territorio Previene, inicio">
+    <a href="/" className="flex items-center gap-2.5 rounded-lg font-semibold tracking-tight" aria-label="AlertMe, inicio">
       <img src="/favicon.svg" alt="" className="size-8" />
-      <span className="text-[1.0625rem] whitespace-nowrap">Territorio Previene</span>
+      <span className="text-[1.0625rem] whitespace-nowrap">AlertMe</span>
     </a>
   );
 }

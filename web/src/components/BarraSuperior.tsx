@@ -160,7 +160,7 @@ export function BarraLateral({ rol, setRol, vista, setVista, sesion }: { rol: Ro
       <SidebarHeader className="gap-3 px-3 pt-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
         <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
           <span className="group-data-[collapsible=icon]:hidden"><Logo /></span>
-          <span className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold tracking-tight group-data-[collapsible=icon]:hidden">Territorio Previene</span>
+          <span className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold tracking-tight group-data-[collapsible=icon]:hidden">AlertMe</span>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" className="size-9 text-muted-foreground [&_svg]:size-[1.125rem] group-data-[collapsible=icon]:size-8" onClick={toggleSidebar} aria-label="Cerrar o abrir barra lateral">
@@ -214,7 +214,7 @@ export function BarraSuperior({ rol, vista }: { rol: Rol; vista: Vista }) {
       </Button>
       <span className="md:hidden"><Logo /></span>
       <h1 className="min-w-0 truncate text-[0.9375rem] font-semibold tracking-tight">
-        <span className="max-sm:hidden">Territorio Previene · </span>{VISTAS.find((v) => v.id === vista)?.nombre}
+        <span className="max-sm:hidden">AlertMe · </span>{VISTAS.find((v) => v.id === vista)?.nombre}
       </h1>
       <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium">
         <span className="sr-only">Rol activo:</span><r.Icono className="size-3.5" aria-hidden /> {r.nombre}

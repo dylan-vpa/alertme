@@ -4,7 +4,7 @@ Lo que sigue después del hackatón. El trabajo futuro del modelo (fragilidad de
 
 ## Milestone «Omnicanal»
 
-**Meta:** que Territorio Previene llegue a cada usuario por el canal que ya usa: PC, móvil (PWA o app), WhatsApp, Telegram, llamadas de voz y SMS.
+**Meta:** que AlertMe llegue a cada usuario por el canal que ya usa: PC, móvil (PWA o app), WhatsApp, Telegram, llamadas de voz y SMS.
 
 **Proveedor de comunicaciones:** los canales de WhatsApp, Telegram, llamadas y SMS van **vía ZommIA**.
 
