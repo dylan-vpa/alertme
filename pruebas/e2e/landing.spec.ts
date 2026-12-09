@@ -37,6 +37,11 @@ test('landing: buscar un barrio muestra solo agregados, alerta y qué hacer', as
 
   expect(await page.locator('body').innerText()).not.toMatch(RE_ID);
   expect(pedidas.filter((p) => /\/api\/(inmuebles|hogares|servicios)/.test(p))).toEqual([]);
+
+  // Ley 1581: el mapa público solo tiene zonas; ningún punto de vivienda.
+  const mapa = page.getByRole('region', { name: 'Mapa de zonas de amenaza', exact: true });
+  await expect(mapa).toHaveAttribute('data-inmuebles', '0');
+  await expect(page.getByText(/no es un sitio oficial/).first()).toBeVisible();
 });
 
 test('landing: inscripción a alertas exige consentimiento y es simulada', async ({ page }) => {
