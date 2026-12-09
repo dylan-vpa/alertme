@@ -435,21 +435,32 @@ test.describe('divisor del panel', () => {
 
       const x0 = await x();
       await scrollPegado();
-      // Arrastrar
-      const d = page.viewportSize()!.width >= 1200 ? 120 : 60;
-      const b = (await div.boundingBox())!;
-      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(b.x + b.width / 2 + d / 2, b.y + b.height / 2, { steps: 4 });
-      await page.mouse.move(b.x + b.width / 2 + d, b.y + b.height / 2, { steps: 4 });
-      await page.mouse.up();
-      const x1 = await x();
-      // Mismo tope que useAnchoPanel: el mapa conserva min(360 px, 40 %) del grid y el panel no pasa de 760 px.
+      // Mismos límites que useAnchoPanel: tope = el mapa conserva min(360 px, 40 %) del grid y el panel no pasa del
+      // máximo de la vista; piso = min(mínimo de la vista, ancho al empezar el gesto, tope).
       const { izq, total } = await div.evaluate((el) => { const g = el.parentElement!.parentElement!.getBoundingClientRect(); return { izq: g.left, total: g.width }; });
       const tope = izq + Math.min(c.max, total - Math.min(360, total * 0.4));
-      const piso = izq + Math.min(c.min, tope - izq);
-      const limitar = (v: number) => Math.max(piso, Math.min(v, tope));
-      const esperado = limitar(x0 + d);
+      const limitar = (v: number, desde: number) => Math.max(izq + Math.min(c.min, desde - izq, tope - izq), Math.min(v, tope));
+      const arrastrar = async (dx: number) => {
+        const b = (await div.boundingBox())!;
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(b.x + b.width / 2 + dx / 2, b.y + b.height / 2, { steps: 4 });
+        await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2, { steps: 4 });
+        await page.mouse.up();
+      };
+      // Bajo el mínimo (800 px): un arrastre corto avanza lo arrastrado, no salta al mínimo.
+      if (x0 - izq < c.min) {
+        await arrastrar(10);
+        expect(Math.abs((await x()) - limitar(x0 + 10, x0)), 'arrastre de 10 px bajo el mínimo no debe saltar').toBeLessThanOrEqual(2);
+        await div.dblclick();
+        expect(Math.abs((await x()) - x0)).toBeLessThanOrEqual(2);
+      }
+      // Arrastrar
+      const d = page.viewportSize()!.width >= 1200 ? 120 : 60;
+      await arrastrar(d);
+      const x1 = await x();
+      const piso = izq + Math.min(c.min, x0 - izq, tope - izq);
+      const esperado = limitar(x0 + d, x0);
       expect(Math.abs(x1 - esperado), `el divisor debe moverse ${d} px (tope ${Math.round(tope - izq)} px)`).toBeLessThanOrEqual(3);
       test.info().annotations.push({ type: 'divisor', description: `inicio ${Math.round(x0 - izq)} px, mínimo ${Math.round(piso - izq)}, tope ${Math.round(tope - izq)}${esperado !== x0 + d ? ' (limitado)' : ''}` });
       expect(Number(await guardado())).toBeGreaterThan(0);
@@ -466,7 +477,7 @@ test.describe('divisor del panel', () => {
       // Teclado: flecha derecha = +16 px, Enter restablece
       await div.focus();
       await page.keyboard.press('ArrowLeft');
-      expect(Math.abs((await x()) - limitar(x1 - 16)), 'flecha izquierda = −16 px').toBeLessThanOrEqual(2);
+      expect(Math.abs((await x()) - limitar(x1 - 16, x1)), 'flecha izquierda = −16 px').toBeLessThanOrEqual(2);
       await page.keyboard.press('Enter');
       expect(Math.abs((await x()) - x0), 'Enter restablece').toBeLessThanOrEqual(2);
       expect(await guardado()).toBeNull();
@@ -474,7 +485,7 @@ test.describe('divisor del panel', () => {
       // Doble clic restablece
       await div.focus();
       await page.keyboard.press('Shift+ArrowRight');
-      expect(Math.abs((await x()) - limitar(x0 + 64)), 'Shift+flecha = +64 px').toBeLessThanOrEqual(2);
+      expect(Math.abs((await x()) - limitar(x0 + 64, x0)), 'Shift+flecha = +64 px').toBeLessThanOrEqual(2);
       await div.dblclick();
       expect(Math.abs((await x()) - x0), 'doble clic restablece').toBeLessThanOrEqual(2);
       expect(await guardado()).toBeNull();
