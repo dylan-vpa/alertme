@@ -228,7 +228,7 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
       <div><div class="row small"><span>ZI-06 Puerto Nuevo (umbral 25)</span><span class="spacer"></span><b style="color:var(--critico)">188 %</b></div><div class="bar"><span style="width:100%;background:var(--critico)"></span></div></div>
       <div><div class="row small"><span>ZI-07 Las Garzas (umbral 40)</span><span class="spacer"></span><b style="color:var(--alto)">118 %</b></div><div class="bar"><span style="width:62.8%;background:var(--alto)"></span></div></div>
       <div class="sep"></div>
-      <p class="small"><b>Notificación simulada en ZI-01:</b> 106 hogares reciben el mensaje; <b>25 se omiten</b> porque no aceptaron (Ley 1581).</p>
+      <p class="small"><b>Notificación simulada en ZI-06:</b> 52 hogares reciben el mensaje; <b>7 se omiten</b> porque no aceptaron (Ley 1581).</p>
     </div>
     <div class="card">
       <div class="row"><h3>Propagación en cascada</h3><span class="spacer"></span><span class="badge">3 amenazas</span></div>
@@ -328,10 +328,18 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
     <div class="card"><h3>Ronda hídrica como motivo de reubicación</h3><p class="small">Decreto 2811 de 1974, art. 83. <b>+10 reubicaciones</b> (40 personas). El ancho real lo fija la autoridad ambiental.</p></div>
     <div class="card"><h3>Amenaza oficial por predio</h3><p class="small">Profundidad, velocidad y periodo de retorno (IDEAM 2017), factor de seguridad de ladera, estudios AFD/POT de Barranquilla.</p></div>
   </div>
-  <div class="grid g3">
+  <div class="grid g2">
     <div class="card soft"><h3>Adaptadores DIVIPOLA</h3><p class="small">Lectores de catastro IGAC, DANE, IDEAM, SGC y UNGRD hacia el contrato de datos. Piloto con un catastro ya publicado, como el de Cartagena.</p></div>
     <div class="card soft"><h3>Calibrar pesos</h3><p class="small">Con daños observados por vivienda, cuando existan.</p></div>
-    <div class="card soft"><h3>Canales reales</h3><p class="small">SMS o WhatsApp con números de prueba, y visitas de campo desde el celular.</p></div>
+  </div>
+  <div class="card" style="gap:10px">
+    <div class="row"><h3>Milestone «Omnicanal»</h3><span class="spacer"></span><span class="badge dark">canales vía ZommIA</span></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px"><span class="badge">PC</span><span class="badge">Móvil (PWA o app)</span><span class="badge">WhatsApp</span><span class="badge">Telegram</span><span class="badge">Llamadas de voz</span><span class="badge">SMS</span></div>
+    <div class="grid g3" style="gap:12px">
+      <p class="small"><b>Ciudadanía:</b> consulta su barrio y la alerta por WhatsApp o Telegram.</p>
+      <p class="small"><b>Campo:</b> registra visitas técnicas desde el celular.</p>
+      <p class="small"><b>Alerta CAP:</b> SMS y llamada automatizada a las familias en riesgo que aceptaron (Ley 1581).</p>
+    </div>
   </div>
 </section>
 

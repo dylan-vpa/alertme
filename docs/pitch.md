@@ -55,7 +55,7 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
 - **Los inmuebles críticos pasan de 110 a 5 (−95 %)** y **1.791 personas bajan al menos un nivel**.
 - Mostramos cuántos menores de 5 años, adultos mayores y personas con discapacidad viven hoy en riesgo crítico.
 - Bonus de alerta por lluvia: el 20 de septiembre a la 1 p. m. caen 47 mm/h en la Estación Norte, y **ZI-06 llega al 188 % de su umbral**.
-- «Simular notificación»: se envían mensajes solo a los hogares que aceptaron recibirlos (106 en ZI-01) y se omiten los 25 que no, como exige la Ley 1581.
+- «Simular notificación»: se envían mensajes solo a los hogares que aceptaron recibirlos (52 en ZI-06, la zona en alerta) y se omiten los 7 que no, como exige la Ley 1581.
 
 **4:15 – 4:45 · Privacidad y viabilidad**
 - Tres roles: **prevención** (todo, hogares sin teléfono), **campo** (datos físicos y checklist de visita, sin hogares) y **ciudadanía**.
@@ -86,6 +86,12 @@ En Colombia, lo más cercano es [SIAGRD-Meta](https://github.com/corpofuturo/sia
 - **Fragilidad del SGC dentro del puntaje** (SGC 2016, Tablas 4-10 a 4-12): cambiaría los valores del material y del estado; los críticos pasarían de 110 a 97. Hoy la fragilidad solo alimenta la capa oficial.
 - **Ronda hídrica de 30 m como motivo de reubicación en cualquier nivel** (Decreto 2811 de 1974, art. 83): sumaría 10 reubicaciones (40 personas). El ancho real lo fija la autoridad ambiental.
 - **Datos que faltan para la amenaza oficial:** profundidad, velocidad y periodo de retorno por predio (IDEAM 2017), factor de seguridad de la ladera, y los estudios AFD/POT de Barranquilla.
+
+## Milestone «Omnicanal»
+Territorio Previene en PC, móvil (PWA o app), WhatsApp, Telegram, llamadas de voz y SMS, con **canales vía ZommIA** como proveedor de comunicaciones. Detalle en `docs/roadmap.md`.
+- **Ciudadanía:** consulta su barrio y la alerta por WhatsApp o Telegram.
+- **Funcionario de campo:** registra visitas técnicas desde el celular.
+- **Alerta temprana CAP:** sale por SMS y llamada automatizada a las familias en zona de riesgo que aceptaron recibirla (Ley 1581).
 
 ## Preguntas probables del jurado
 - **¿Por qué esos pesos?**
