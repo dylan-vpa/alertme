@@ -69,6 +69,7 @@ const AMENAZA_VERBO = [
   { amenaza: 'incendio_forestal', re: /\b(incendia\w*|quema\w*)\b/ },
   { amenaza: 'deslizamiento', re: /\b(derrumba\w*|viene abajo|se cae la loma)\b/ },
 ];
+const RE_CALIDAD = /(calidad (de (los )?datos|de la data)|que (errores|problemas|fallas) (tenia|tiene|habia|hay) (la data|los datos|el sample)|que se corrigi\w*|datos corregidos|limpieza de (los )?datos|errores (de|en) (la data|los datos))/;
 const RE_VISITAS = /\b(visit\w*|que (inspecciono|reviso hoy))\b/;
 const RE_REVISO = /\b(que|q) (reviso|revisar|reviso alli|miro|mirar|verifico|verificar|inspecciono|inspeccionar|chequeo|chequear)\b|\b(checklist|lista de (chequeo|verificacion))\b/;
 const RE_MI_BARRIO = /\bmi (barrio|sector|casa|vivienda|cuadra)\b/;
@@ -128,6 +129,7 @@ export const COMANDOS = [
   { cmd: 'alerta-cap', arg: null, descripcion: 'Descarga la alerta por lluvia en CAP 1.2 (XML)', roles: ['funcionario', 'campo', 'publico'] },
   { cmd: 'visitas', arg: 'zona (opcional)', descripcion: 'Inmuebles pendientes de visita técnica', roles: ['funcionario', 'campo'] },
   { cmd: 'reviso', arg: 'INM-00352', descripcion: 'Checklist de la visita a un inmueble', roles: ['funcionario', 'campo'] },
+  { cmd: 'calidad', arg: null, descripcion: 'Qué errores tenía la data y qué se corrigió', roles: ['funcionario', 'campo', 'publico'] },
   { cmd: 'barrio', arg: 'nombre', descripcion: 'Nivel de riesgo de un barrio y qué hacer', roles: ['funcionario', 'campo', 'publico'] },
 ];
 
@@ -161,6 +163,7 @@ export function detectarComando(texto, idx, rol) {
       return { intencion: cmd === 'reviso' || rol === 'campo' ? 'que_reviso' : 'inmueble', id };
     }
     case 'indicadores': return { intencion: 'indicadores' };
+    case 'calidad': return { intencion: 'calidad' };
     case 'lluvia': {
       const v = q ? Number((q.match(/(\d+(?:[.,]\d+)?)/)?.[1] ?? '').replace(',', '.')) : NaN;
       return { intencion: 'lluvia', mm: Number.isFinite(v) && q ? v : null, que_hacer: rol === 'publico' };
@@ -200,6 +203,9 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
     const id = zonaNombrada || (tipo && idx.primeraDe.get(tipo)) || idx.primeraDe.get('*');
     return { intencion: 'propagacion', id_zona: id };
   }
+
+  // 2a. Calidad de datos
+  if (RE_CALIDAD.test(q)) return { intencion: 'calidad' };
 
   // 2b. Visitas técnicas pendientes («¿qué visito hoy en ZD-01?», «visitas pendientes»)
   if (RE_VISITAS.test(q)) return { intencion: 'visitas', id_zona: mz ? zonaNombrada : null, barrio };
@@ -466,6 +472,21 @@ ${tarea.plantilla()}`);
             const lista = COMANDOS.filter((c) => c.roles.includes(rol)).map((c) => `/${c.cmd}`).join(', ');
             textoFijo(`${int.error} Comandos disponibles: ${lista}.`);
             origen = 'sin_datos';
+            break;
+          }
+
+          case 'calidad': {
+            const cal = datos.calidad;
+            if (!cal) { textoFijo('El resumen de calidad de datos no está disponible en este servidor.'); origen = 'sin_datos'; break; }
+            const { registro, ...resumen } = cal; // eslint-disable-line no-unused-vars
+            // Sin ejemplos (pueden traer valores de un registro concreto): la tarjeta es el resumen.
+            data('tarjeta', { tipo: 'calidad', datos: { ...resumen, por_regla: resumen.por_regla.map(({ ejemplo, ...x }) => x) } }); // eslint-disable-line no-unused-vars
+            const top = [...resumen.por_regla].sort((a, b) => b.registros - a.registros).slice(0, 3).map((x) => `${x.nombre.toLowerCase()} (${x.registros})`).join(', ');
+            const baja = resumen.confiabilidad_por_zona.filter((z) => z.nivel === 'baja').map((z) => z.id_zona);
+            textoFijo(`La validación encontró **${resumen.hallazgos} hallazgos**: ${resumen.corregidos} corregidos, ${resumen.imputados} imputados, ${resumen.excluidos} excluidos y ${resumen.marcados} marcados para revisar. ` +
+              `Los más frecuentes: ${top}. ` + (baja.length ? `Zonas con confiabilidad baja: ${baja.join(', ')}. ` : '') +
+              'Nada se borra en silencio: cada cambio queda registrado con su valor original. El detalle está en la vista «Calidad de datos».');
+            origen = 'reglas';
             break;
           }
 
