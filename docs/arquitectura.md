@@ -65,6 +65,20 @@ Sin internet siguen funcionando: el mapa (fondo local, zonas, cauces e inmuebles
 | Mapa | `web/src/components/Mapa.tsx`, `scripts/basemap-offline.mjs` | MapLibre con teselas vectoriales locales de Protomaps (© OpenStreetMap, ODbL). Si faltan, usa OSM en línea; si tampoco hay red, queda un fondo liso. |
 | Interfaz | `web/` | Vite + React. Dos entradas: `index.html` (landing) y `app/index.html` (app). PWA con service worker. |
 
+## IA local medida en este equipo (CPU, Ryzen 7, 13,7 GB de RAM)
+
+Medido el 9-dic-2026 con los modelos reales de QVAC, sin GPU:
+
+| Función | Modelo | Resultado |
+|---|---|---|
+| Texto a voz | Supertonic 2 Q8_0 | 9,8 s de audio generados en 0,57 s |
+| Voz a texto | Whisper tiny español Q8_0 | ese audio transcrito en 1,7 s, con un error de una palabra |
+| OCR | docTR | imagen de 4 líneas leída sin errores en 1,9 s |
+| Búsqueda en la base de conocimiento (13 preguntas, 309 fragmentos) | GTE-Large | top-1 12/13 (92 %) |
+| ídem con reranking | GTE-Large + BGE reranker v2 m3 | top-1 13/13 (100 %), +1,8 s por pregunta |
+
+`node scripts/medir-rerank.js` repite la medición de búsqueda. El reranking queda en `IA_RERANK=auto`: se usa si el modelo está en disco.
+
 ## Red
 
 - Todo el tráfico es **HTTP dentro del equipo o de la red local** (`http://<ip-del-pc>:4321`). No hay servicios en la nube en la ruta de datos ni de inferencia.
