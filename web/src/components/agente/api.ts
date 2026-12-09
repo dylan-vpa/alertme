@@ -1,7 +1,7 @@
 // Llamadas a /api/agente (solo Prevención). Sin respaldo de mocks: son lecturas y escrituras de configuración.
 import type { Rol } from '@/lib/types';
 import { avisarSesionVencida, cabecerasCsrf } from '@/lib/sesion';
-import type { AjustesAgente, EntradaBitacora, Flujo, ListaFlujos, ResultadoPrueba, Version } from './tipos';
+import type { AjustesAgente, Conexiones, Ejecucion, EntradaBitacora, Flujo, ListaFlujos, ResultadoPrueba, SalidaEjecutar, Version } from './tipos';
 
 /** Error con la lista de problemas que devolvió la validación del servidor. */
 export class ErrorFlujo extends Error {
@@ -27,7 +27,14 @@ export const apiAgente = {
   flujo: (rol: Rol, id: string) => pedir<Flujo>(`/api/agente/flujos/${encodeURIComponent(id)}`, rol),
   guardar: (rol: Rol, f: Flujo) => pedir<{ flujo: Flujo; cambios: string[] }>(`/api/agente/flujos/${encodeURIComponent(f.id)}`, rol, { method: 'PUT', body: { ...sinMeta(f), version: f.version } }),
   activar: (rol: Rol, id: string, activo: boolean, version: number) => pedir<{ flujo: Flujo; cambios: string[] }>(`/api/agente/flujos/${encodeURIComponent(id)}`, rol, { method: 'PUT', body: { activo, version } }),
-  probar: (rol: Rol, f: Flujo) => pedir<ResultadoPrueba>(`/api/agente/flujos/${encodeURIComponent(f.id)}/probar`, rol, { method: 'POST', body: { flujo: f } }),
+  /** Vista previa con el clima real del momento. No envía ni guarda. */
+  vistaPrevia: (rol: Rol, f: Flujo) => pedir<ResultadoPrueba>(`/api/agente/flujos/${encodeURIComponent(f.id)}/vista-previa`, rol, { method: 'POST', body: { flujo: f } }),
+  /** Corre el flujo guardado de verdad: deja el borrador en la bandeja (o publica si no lleva aprobación). */
+  ejecutar: (rol: Rol, id: string) => pedir<SalidaEjecutar>(`/api/agente/flujos/${encodeURIComponent(id)}/ejecutar`, rol, { method: 'POST', body: {} }),
+  ejecuciones: (rol: Rol) => pedir<{ ejecuciones: Ejecucion[] }>('/api/agente/ejecuciones?limite=30', rol),
+  aprobar: (rol: Rol, id: string) => pedir<Ejecucion>(`/api/agente/ejecuciones/${encodeURIComponent(id)}/aprobar`, rol, { method: 'POST', body: {} }),
+  descartar: (rol: Rol, id: string) => pedir<Ejecucion>(`/api/agente/ejecuciones/${encodeURIComponent(id)}/cancelar`, rol, { method: 'POST', body: {} }),
+  conexiones: (rol: Rol) => pedir<Conexiones>('/api/agente/conexiones', rol),
   historial: (rol: Rol, id: string) => pedir<{ versiones: Version[] }>(`/api/agente/flujos/${encodeURIComponent(id)}/historial`, rol),
   restaurar: (rol: Rol, id: string, version: number) => pedir<{ flujo: Flujo; cambios: string[] }>(`/api/agente/flujos/${encodeURIComponent(id)}/restaurar`, rol, { method: 'POST', body: { version } }),
   bitacora: (rol: Rol) => pedir<{ bitacora: EntradaBitacora[] }>('/api/agente/bitacora?limite=20', rol),

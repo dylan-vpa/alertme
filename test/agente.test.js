@@ -1,5 +1,6 @@
 // Flujos de análisis del agente (server/agente): validación estricta, permisos (solo Prevención),
-// aprobación humana obligatoria en el aviso a hogares, corrida en seco que no envía nada, versiones,
+// aprobación humana obligatoria en el aviso a hogares, vista previa que no envía nada, ejecución real con
+// bandeja de aprobación (clima y mensajería con conectores de prueba que registran cada llamada), versiones,
 // ajustes que lee el chat y CSRF con una sesión real.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,8 +17,27 @@ const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-agente-'));
 const ARCHIVO = path.join(DIR, 'flujos.json');
 process.env.AGENTE_ARCHIVO = ARCHIVO;
 process.env.IA = 'off';
+process.env.AGENTE_MOTOR = 'off';
 
 const ag = await import('../server/agente/flujos.js');
+const motor = await import('../server/agente/motor.js');
+const { fijarConectores } = await import('../server/agente/conectores.js');
+
+// Conectores de prueba: lluvia por zona con la forma de Open-Meteo y una mensajería que anota cada envío.
+const LLUVIA = { 'ZI-06': { actual: 30, max24: 47 }, 'ZI-07': { actual: 2, max24: 12 } };
+let climaOk = true;
+const enviados = [];
+let faltantes = { whatsapp: ['NOTIF_WHATSAPP_PLANTILLA'], sms: [], llamada: ['ZOMMIA_AGENTE_AVISO_ID'] };
+const conectoresPrueba = {
+  clima: async (d) => (climaOk ? {
+    ok: true, fuente: 'open-meteo', actualizado_en: '2026-12-09T15:00:00Z', desactualizado: false,
+    zonas: d.plan.map((z) => ({ id_zona: z.id_zona, actual: { lluvia_mm_h: LLUVIA[z.id_zona]?.actual ?? 0 }, max_6h_mm_h: 0, max_24h_mm_h: LLUVIA[z.id_zona]?.max24 ?? 0, probabilidad_max_pct: 80, hora_pico: null })),
+  } : { ok: false, problema: 'Sin conexión al servicio de clima (Open-Meteo). Revise la conexión a internet del servidor.' }),
+  mensajeria: async () => ({
+    configurar: () => ({ modo: 'prueba', confirmado: false, faltantes, proveedores: { whatsapp: 'zommia', sms: 'twilio', llamada: 'zommia' } }),
+    enviar: async (m) => { enviados.push(m); return { id: `SM${enviados.length}`, estado: 'aceptado' }; },
+  }),
+};
 let datos, server, url;
 const servidores = [];
 
@@ -26,6 +46,7 @@ before(async () => {
   const { crearRutas } = await import('../server/api/rutas.js');
   const { rolDe } = await import('../server/api/privacidad.js');
   datos = await cargarTodo();
+  fijarConectores(conectoresPrueba);
   const manejar = crearRutas(datos);
   server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -95,7 +116,9 @@ test('agente: Campo y Ciudadanía reciben 403 en todo', async () => {
   for (const rol of ['campo', 'publico']) {
     for (const [ruta, method, body] of [
       ['/api/agente/flujos', 'GET'], ['/api/agente/flujos/alerta-lluvia', 'GET'], ['/api/agente/flujos/alerta-lluvia/historial', 'GET'],
-      ['/api/agente/flujos/alerta-lluvia', 'PUT', { ...f, activo: false }], ['/api/agente/flujos/alerta-lluvia/probar', 'POST', {}],
+      ['/api/agente/flujos/alerta-lluvia', 'PUT', { ...f, activo: false }], ['/api/agente/flujos/alerta-lluvia/vista-previa', 'POST', {}],
+      ['/api/agente/flujos/aviso-hogares/ejecutar', 'POST', {}], ['/api/agente/ejecuciones', 'GET'], ['/api/agente/ejecuciones/x/aprobar', 'POST', {}],
+      ['/api/agente/ejecuciones/x/cancelar', 'POST', {}], ['/api/agente/conexiones', 'GET'],
       ['/api/agente/flujos/alerta-lluvia/restaurar', 'POST', { version: 1 }], ['/api/agente/ajustes', 'GET'], ['/api/agente/ajustes', 'PUT', { tono: 'cercano' }],
       ['/api/agente/bitacora', 'GET'],
     ]) {
@@ -116,7 +139,7 @@ test('agente: no se puede quitar ni apagar la aprobación humana del aviso a hog
   const apagada = await pedir('/api/agente/flujos/aviso-hogares', { method: 'PUT', body: { pasos: f.pasos.map((p) => (p.tipo === 'aprobacion' ? { ...p, activo: false } : p)) } });
   assert.equal(apagada.status, 400);
   // Ni probando un borrador ni restaurando una versión se salta la regla.
-  const probar = await pedir('/api/agente/flujos/aviso-hogares/probar', { method: 'POST', body: { flujo: { ...f, pasos: f.pasos.filter((p) => p.tipo !== 'aprobacion') } } });
+  const probar = await pedir('/api/agente/flujos/aviso-hogares/vista-previa', { method: 'POST', body: { flujo: { ...f, pasos: f.pasos.filter((p) => p.tipo !== 'aprobacion') } } });
   assert.equal(probar.status, 400);
   // Tampoco a hogares sin consentimiento ni por el canal interno.
   const sinConsent = await pedir('/api/agente/flujos/aviso-hogares', { method: 'PUT', body: { destinatarios: { internos: [], hogares: { solo_con_consentimiento: false } } } });
@@ -126,44 +149,167 @@ test('agente: no se puede quitar ni apagar la aprobación humana del aviso a hog
   assert.equal((await flujo('aviso-hogares')).version, f.version, 'no se guardó ninguna versión');
 });
 
-// ------------------------------------------------------------------ corrida en seco
-test('agente: la corrida en seco no envía nada ni guarda nada', async () => {
-  // Aun con un proveedor «real» configurado, la prueba no lo toca (si lo hiciera, ZommIA lanzaría «integración pendiente»).
-  const antes = { NOTIF_PROVEEDOR: process.env.NOTIF_PROVEEDOR, NOTIF_MODO: process.env.NOTIF_MODO };
-  process.env.NOTIF_PROVEEDOR = 'zommia'; process.env.NOTIF_MODO = 'real';
-  try {
-    const existia = fs.existsSync(ARCHIVO);
-    const mtime = existia ? fs.statSync(ARCHIVO).mtimeMs : null;
-    const v = (await flujo('aviso-hogares')).version;
-    const r = await pedir('/api/agente/flujos/aviso-hogares/probar', { method: 'POST', body: {} });
-    assert.equal(r.status, 200);
-    const p = r.json;
-    assert.equal(p.simulacion, true);
-    assert.equal(p.enviado, false);
-    assert.equal(p.requiere_aprobacion, true);
-    assert.ok(p.zonas_disparadas > 0, 'con la hora pico de la demo alguna zona llega al umbral');
-    assert.ok(p.hogares.reciben > 0 && p.hogares.reciben <= p.hogares.con_consentimiento, 'solo hogares con consentimiento');
-    assert.equal(p.hogares.en_zonas, p.hogares.con_consentimiento + p.hogares.sin_consentimiento);
-    assert.deepEqual(p.mensajes.map((m) => m.canal), ['whatsapp', 'sms', 'llamada']);
-    const sms = p.mensajes.find((m) => m.canal === 'sms');
-    assert.doesNotMatch(sms.texto, /[áéíóú]/, 'el SMS va sin tildes');
-    assert.ok(sms.caracteres <= 306 && sms.segmentos >= 1);
-    assert.match(p.mensajes.find((m) => m.canal === 'llamada').texto, /^Mensaje de la Alcaldía\..*uno, dos, tres/);
-    assert.match(p.pasos.at(-1).resultado, /no se envió nada/);
-    assert.equal((await flujo('aviso-hogares')).version, v, 'la prueba no crea versiones');
-    assert.equal(fs.existsSync(ARCHIVO), existia);
-    if (existia) assert.equal(fs.statSync(ARCHIVO).mtimeMs, mtime, 'la prueba no escribe en disco');
-  } finally {
-    for (const [k, val] of Object.entries(antes)) if (val === undefined) delete process.env[k]; else process.env[k] = val;
-  }
+// ------------------------------------------------------------------ vista previa (clima real por conector, no envía)
+test('agente: la vista previa usa el clima del conector, dice qué falta configurar y no envía ni guarda', async () => {
+  const existia = fs.existsSync(ARCHIVO);
+  const mtime = existia ? fs.statSync(ARCHIVO).mtimeMs : null;
+  const v = (await flujo('aviso-hogares')).version;
+  const r = await pedir('/api/agente/flujos/aviso-hogares/vista-previa', { method: 'POST', body: {} });
+  assert.equal(r.status, 200);
+  const p = r.json;
+  assert.equal(p.vista_previa, true);
+  assert.equal(p.enviado, false);
+  assert.equal(p.requiere_aprobacion, true);
+  assert.deepEqual(p.zonas.filter((z) => z.dispara).map((z) => z.id_zona), ['ZI-06'], 'solo la zona con lluvia sobre su umbral (30 ≥ 25 mm/h)');
+  assert.equal(p.zonas.find((z) => z.id_zona === 'ZI-06').lluvia_mm_h, 30);
+  assert.equal(p.zonas.find((z) => z.id_zona === 'ZI-07').dispara, false, '2 mm/h no llega a 40');
+  assert.equal(p.escenario.clima.fuente, 'open-meteo');
+  assert.equal(p.listo, false);
+  assert.ok(p.problemas.some((x) => /Falta configurar ZommIA para WhatsApp: NOTIF_WHATSAPP_PLANTILLA/.test(x)), p.problemas.join(' | '));
+  assert.ok(p.problemas.some((x) => /teléfonos verificados/.test(x)), 'sin teléfonos reales no finge destinatarios');
+  assert.equal(p.canales.sms.listo, true);
+  assert.equal(p.hogares.recibirian, 0);
+  assert.ok(p.hogares.con_consentimiento > 0 && p.hogares.en_zonas === p.hogares.con_consentimiento + p.hogares.sin_consentimiento);
+  assert.deepEqual(p.mensajes.map((m) => m.canal), ['whatsapp', 'sms', 'llamada']);
+  const sms = p.mensajes.find((m) => m.canal === 'sms');
+  assert.doesNotMatch(sms.texto, /[áéíóú]/, 'el SMS va sin tildes');
+  assert.ok(sms.caracteres <= 306 && sms.segmentos >= 1);
+  assert.match(p.mensajes.find((m) => m.canal === 'llamada').texto, /^Mensaje de la Alcaldía\..*uno, dos, tres/);
+  assert.doesNotMatch(JSON.stringify(p), /demo|simulad/i, 'no habla de datos simulados');
+  assert.equal(enviados.length, 0, 'la vista previa no llama a la mensajería');
+  assert.equal((await flujo('aviso-hogares')).version, v, 'no crea versiones');
+  assert.equal(fs.existsSync(path.join(DIR, 'ejecuciones.json')), false, 'no crea ejecuciones');
+  assert.equal(fs.existsSync(ARCHIVO), existia);
+  if (existia) assert.equal(fs.statSync(ARCHIVO).mtimeMs, mtime, 'no escribe en disco');
 });
 
-test('agente: probar un borrador con umbral global alto no dispara ninguna zona', async () => {
+test('agente: sin servicio de clima no se inventa lluvia: ninguna zona y el problema a la vista', async () => {
+  climaOk = false;
+  try {
+    const r = await pedir('/api/agente/flujos/alerta-lluvia/vista-previa', { method: 'POST', body: {} });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.zonas_disparadas, 0);
+    assert.ok(r.json.zonas.every((z) => z.lluvia_mm_h === null));
+    assert.equal(r.json.mensajes.length, 0);
+    assert.match(r.json.problemas[0], /Sin conexión al servicio de clima/);
+    assert.equal(r.json.escenario.clima, null);
+    const ej = await pedir('/api/agente/flujos/alerta-lluvia/ejecutar', { method: 'POST', body: {} });
+    assert.equal(ej.status, 200);
+    assert.equal(ej.json.creada, false);
+    assert.match(ej.json.motivo, /Sin conexión/);
+    const c = (await pedir('/api/agente/conexiones')).json;
+    assert.equal(c.clima.listo, false);
+    assert.equal(c.canales.app_interna.listo, true);
+    assert.equal(c.canales.whatsapp.listo, false);
+  } finally { climaOk = true; }
+  // Un flujo que no depende de la lluvia sigue funcionando con los datos del territorio.
+  const pr = await pedir('/api/agente/flujos/priorizacion-visitas/vista-previa', { method: 'POST', body: {} });
+  assert.equal(pr.status, 200);
+  assert.equal(pr.json.escenario.clima, null);
+  assert.ok(pr.json.prioridad.length > 0);
+});
+
+test('agente: un borrador con umbral global alto no dispara ninguna zona', async () => {
   const f = await flujo('alerta-lluvia');
-  const r = await pedir('/api/agente/flujos/alerta-lluvia/probar', { method: 'POST', body: { flujo: { ...f, condiciones: { ...f.condiciones, umbral: { modo: 'global', global_mm_h: 290 } } } } });
+  const r = await pedir('/api/agente/flujos/alerta-lluvia/vista-previa', { method: 'POST', body: { flujo: { ...f, condiciones: { ...f.condiciones, umbral: { modo: 'global', global_mm_h: 290 } } } } });
   assert.equal(r.status, 200);
   assert.equal(r.json.zonas_disparadas, 0);
   assert.equal(r.json.mensajes.length, 0);
+});
+
+// ------------------------------------------------------------------ ejecución real, bandeja y aprobación
+test('agente: el aviso a hogares queda en la bandeja; aprobar exige sesión y envía con tope y sin guardar teléfonos', async () => {
+  const ej = await pedir('/api/agente/flujos/aviso-hogares/ejecutar', { method: 'POST', body: {} });
+  assert.equal(ej.status, 201);
+  const e = ej.json.ejecucion;
+  assert.equal(e.estado, 'esperando_aprobacion');
+  assert.deepEqual(e.zonas, ['ZI-06']);
+  assert.equal(enviados.length, 0, 'nada sale sin aprobación');
+  const bandeja = (await pedir('/api/agente/ejecuciones')).json.ejecuciones;
+  assert.equal(bandeja[0].id, e.id);
+
+  // Con la cabecera del modo de pruebas no se aprueba: hace falta una persona con sesión.
+  const sinSesion = await pedir(`/api/agente/ejecuciones/${e.id}/aprobar`, { method: 'POST', body: {} });
+  assert.equal(sinSesion.status, 403);
+  assert.match(sinSesion.json.error, /inicie sesión/);
+
+  // Mensajería configurada y teléfonos verificados (de prueba) para los hogares.
+  const antes = { faltantes, tope: process.env.AGENTE_TOPE_ENVIO };
+  faltantes = { whatsapp: [], sms: [], llamada: [] };
+  process.env.AGENTE_TOPE_ENVIO = '3';
+  datos.telefonosNotificacion = new Map(datos.hogares.map((h, i) => [h.id_hogar, `+57300${String(i).padStart(7, '0')}`]));
+  try {
+    const a = await motor.aprobarEjecucion(e.id, datos, { usuario: 'ana', rol: 'funcionario' });
+    assert.equal(a.estado, 'finalizada');
+    assert.equal(a.aprobado_por, 'ana');
+    assert.equal(enviados.length, 3, 'respeta el tope de envíos por aprobación');
+    assert.equal(a.resumen.enviado, 3);
+    assert.equal(a.resumen.no_enviado, e.destinatarios - 3);
+    assert.ok(a.resultados.filter((x) => x.estado === 'no_enviado').every((x) => /tope de 3/.test(x.motivo)));
+    for (const m of enviados) {
+      assert.match(m.destino, /^\+57300\d{7}$/);
+      assert.ok(['whatsapp', 'sms', 'llamada'].includes(m.canal));
+      if (m.canal === 'sms') assert.doesNotMatch(m.mensaje, /[áéíóú]/);
+      else assert.match(m.mensaje, /Puerto Nuevo/);
+    }
+    const otra = await pedir(`/api/agente/ejecuciones/${e.id}/aprobar`, { method: 'POST', body: {} });
+    assert.equal(otra.status, 403);
+    await assert.rejects(motor.aprobarEjecucion(e.id, datos, { usuario: 'ana' }), /ya está finalizada/);
+    assert.doesNotMatch(fs.readFileSync(path.join(DIR, 'ejecuciones.json'), 'utf8'), /\+57300/, 'los teléfonos no se guardan');
+  } finally {
+    faltantes = antes.faltantes;
+    if (antes.tope === undefined) delete process.env.AGENTE_TOPE_ENVIO; else process.env.AGENTE_TOPE_ENVIO = antes.tope;
+    delete datos.telefonosNotificacion;
+    enviados.length = 0;
+  }
+});
+
+test('agente: sin teléfonos o con un canal sin configurar, el aprobado queda «no enviado» con el motivo', async () => {
+  const { ejecucion } = await motor.ejecutarFlujo('aviso-hogares', datos, { origen: 'manual', quien: { usuario: 'prueba' } });
+  const a = await motor.aprobarEjecucion(ejecucion.id, datos, { usuario: 'ana' });
+  assert.equal(enviados.length, 0);
+  assert.equal(a.resumen.no_enviado, a.resultados.length);
+  assert.ok(a.resultados.filter((x) => x.canal === 'whatsapp').every((x) => /Falta configurar ZommIA/.test(x.motivo)));
+  assert.ok(a.resultados.filter((x) => x.canal === 'sms').every((x) => /teléfonos verificados/.test(x.motivo)));
+});
+
+test('agente: un flujo interno sin aprobación publica en la app al ejecutarse', async () => {
+  const r = await pedir('/api/agente/flujos/alerta-lluvia/ejecutar', { method: 'POST', body: {} });
+  assert.equal(r.status, 201);
+  const e = r.json.ejecucion;
+  assert.equal(e.estado, 'finalizada');
+  assert.ok(e.resultados.length > 0 && e.resultados.every((x) => x.estado === 'publicado' && x.canal === 'app_interna'));
+  assert.equal(enviados.length, 0);
+  const off = await pedir('/api/agente/flujos/alerta-lluvia', { method: 'PUT', body: { activo: false } });
+  assert.equal(off.status, 200);
+  assert.equal((await pedir('/api/agente/flujos/alerta-lluvia/ejecutar', { method: 'POST', body: {} })).json.motivo, 'El flujo está apagado.');
+  await pedir('/api/agente/flujos/alerta-lluvia', { method: 'PUT', body: { activo: true } });
+});
+
+test('agente: la revisión automática no repite el mismo aviso; descartar, vencer y cambiar el flujo bloquean el envío', async () => {
+  const pendientes = (await motor.listarEjecuciones()).filter((e) => e.estado === 'esperando_aprobacion');
+  for (const p of pendientes) await pedir(`/api/agente/ejecuciones/${p.id}/cancelar`, { method: 'POST', body: {} });
+  const t = Date.now();
+  const r1 = await motor.revisarAhora(datos, t);
+  assert.deepEqual(r1.filter((x) => x.creada).map((x) => x.id).sort(), ['alerta-lluvia', 'aviso-hogares'], 'solo los flujos por lluvia; los manuales no corren solos');
+  const r2 = await motor.revisarAhora(datos, t + 60_000);
+  assert.ok(r2.every((x) => !x.creada), 'mismas zonas: no se repite');
+  const pend = r1.find((x) => x.id === 'aviso-hogares').ejecucion;
+  const c = await pedir(`/api/agente/ejecuciones/${pend}/cancelar`, { method: 'POST', body: {} });
+  assert.equal(c.json.estado, 'cancelada');
+  await assert.rejects(motor.aprobarEjecucion(pend, datos, { usuario: 'ana' }), /ya está cancelada/);
+
+  const vieja = await motor.ejecutarFlujo('aviso-hogares', datos, { origen: 'manual', ahora: Date.now() - 3 * 60 * 60_000 });
+  assert.equal((await motor.listarEjecuciones()).find((e) => e.id === vieja.ejecucion.id).estado, 'vencida');
+  await assert.rejects(motor.aprobarEjecucion(vieja.ejecucion.id, datos, { usuario: 'ana' }), /venció/);
+
+  const nueva = await motor.ejecutarFlujo('aviso-hogares', datos, { origen: 'manual' });
+  const f = await flujo('aviso-hogares');
+  const g = await pedir('/api/agente/flujos/aviso-hogares', { method: 'PUT', body: { plantillas: { ...f.plantillas, whatsapp: `${f.plantillas.whatsapp} Gracias.` } } });
+  assert.equal(g.status, 200);
+  await assert.rejects(motor.aprobarEjecucion(nueva.ejecucion.id, datos, { usuario: 'ana' }), /El flujo cambió/);
+  assert.equal(enviados.length, 0);
+  await pedir('/api/agente/flujos/aviso-hogares/restaurar', { method: 'POST', body: { version: f.version } });
 });
 
 // ------------------------------------------------------------------ versiones, restaurar, bitácora
@@ -180,7 +326,7 @@ test('agente: guardar crea versión con bitácora; restaurar vuelve atrás; 409 
   assert.equal(vieja.status, 409);
 
   const h = (await pedir('/api/agente/flujos/alerta-lluvia/historial')).json.versiones;
-  assert.deepEqual(h.map((x) => x.version), [f.version + 1, f.version]);
+  assert.deepEqual(h.slice(0, 2).map((x) => x.version), [f.version + 1, f.version]);
   assert.equal(h[0].usuario, 'prueba');
 
   const rest = await pedir('/api/agente/flujos/alerta-lluvia/restaurar', { method: 'POST', body: { version: f.version } });
@@ -233,7 +379,7 @@ test('agente: con sesión, guardar exige el token CSRF; Campo con sesión recibe
   const port = await puertoLibre();
   const p = spawn(process.execPath, ['server/index.js'], {
     cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, PORT: String(port), IA: 'off', AUTH_DB: DB, DEMO: '', AUTH_DEMO: '', ADMIN_USUARIO: '', ADMIN_CLAVE: '', AGENTE_ARCHIVO: path.join(DIR, 'csrf.json') },
+    env: { ...process.env, PORT: String(port), IA: 'off', AUTH_DB: DB, DEMO: '', AUTH_DEMO: '', ADMIN_USUARIO: '', ADMIN_CLAVE: '', AGENTE_ARCHIVO: path.join(DIR, 'csrf', 'flujos.json'), AGENTE_MOTOR: 'off' },
   });
   servidores.push(p);
   let log = '';
@@ -261,4 +407,8 @@ test('agente: con sesión, guardar exige el token CSRF; Campo con sesión recibe
   const campo = await entrar(F.campo);
   const c = await fetch(`${base}/api/agente/flujos`, { headers: { Cookie: campo.cookie } });
   assert.equal(c.status, 403);
+
+  // Con sesión de Prevención la aprobación pasa el control de sesión (aquí el aviso no existe: 404).
+  const ap = await fetch(`${base}/api/agente/ejecuciones/no-existe/aprobar`, { method: 'POST', headers: { Cookie: prev.cookie, 'Content-Type': 'application/json', 'X-CSRF': prev.csrf }, body: '{}' });
+  assert.equal(ap.status, 404);
 });

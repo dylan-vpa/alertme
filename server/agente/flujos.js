@@ -6,7 +6,7 @@
 //   umbralesVigentes()    → umbral de lluvia por zona que usa el flujo «alerta-lluvia» (y el de hogares)
 //   ajustesAgente()       → tono, citar fuentes y máximo de viviendas por respuesta (lo lee el chat)
 //
-// La corrida en seco (probarFlujo) NUNCA envía: no importa el proveedor de envío y no escribe en disco.
+// La vista previa y la ejecución real viven en motor.js.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,10 +15,6 @@ import {
   VARIABLES, LINEA_EMERGENCIA, textoEnCanal, segmentosSms,
 } from './catalogo.js';
 import { SEMILLAS, AJUSTES_POR_DEFECTO } from './semillas.js';
-import { alertasLluvia, horaPico } from '../api/alertas.js';
-import { aceptaNotificaciones } from '../api/privacidad.js';
-import { mapearCanal } from '../notificaciones/canales.js';
-import { motivosPendiente } from '../api/visitas.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const archivo = () => process.env.AGENTE_ARCHIVO || path.join(ROOT, 'data/agente/flujos.json');
@@ -346,7 +342,7 @@ export function variablesZona(datos, z, { hogares = false, lluvia = null, umbral
 
 export const rellenar = (t, vars) => t.replace(RE_VAR, (m, k) => (k in vars ? vars[k] : m));
 
-function vistaPrevia(canal, plantilla, vars) {
+export function vistaPrevia(canal, plantilla, vars) {
   const cf = CANALES_FLUJO[canal];
   const completo = textoEnCanal(canal, rellenar(plantilla, vars));
   return {
@@ -466,179 +462,6 @@ export async function guardarAjustes(body, quien) {
   s.bitacora.push({ fecha: s.ajustes.actualizado, usuario: quien.usuario, rol: quien.rol, accion: 'ajustes', id: 'ajustes', version: s.ajustes.version, cambios });
   await guardar();
   return copia(s.ajustes);
-}
-
-// ------------------------------------------------------------------ corrida en seco
-/**
- * Corre el flujo con los datos de la demo y dice qué pasaría, SIN enviar nada ni guardar nada.
- * `flujo` puede ser el guardado o uno en edición (ya validado).
- */
-export async function probarFlujo(flujo, datos = datosRef) {
-  const ajustes = await ajustesAgente();
-  const hogaresFlujo = flujo.tipo === 'aviso_hogares';
-  const activo = (t) => flujo.pasos.some((p) => p.tipo === t && p.activo);
-  const cfg = (t) => flujo.pasos.find((p) => p.tipo === t)?.config ?? {};
-  const { niveles, amenazas, umbral, probabilidad_min_pct } = flujo.condiciones;
-  const traza = [];
-  const anotar = (tipo, texto) => traza.push({ tipo, nombre: PASOS[tipo].nombre, activo: activo(tipo), resultado: activo(tipo) ? texto : 'Paso desactivado: se salta.' });
-
-  // Escenario: la demo no tiene pronóstico conectado; se usa la lluvia registrada en la hora pico del mes.
-  const pico = horaPico(datos);
-  const porLluvia = flujo.disparador.tipo === 'pronostico' || flujo.disparador.tipo === 'lluvia_observada';
-  const escenario = {
-    disparador: DISPARADORES[flujo.disparador.tipo].nombre,
-    fecha_hora: porLluvia ? pico?.fecha_hora ?? null : null,
-    nota: flujo.disparador.tipo === 'pronostico'
-      ? `Aún no hay pronóstico conectado: la prueba usa la lluvia registrada en la hora pico de la demo (${pico?.fecha_hora}) como si fuera el pronóstico, con probabilidad 100 %.`
-      : flujo.disparador.tipo === 'lluvia_observada'
-        ? `Lluvia registrada en la hora pico de la demo (${pico?.fecha_hora}).`
-        : flujo.disparador.tipo === 'horario'
-          ? `Se simula la corrida de las ${flujo.disparador.hora} con los datos actuales de la demo.`
-          : 'Se simula que un funcionario lo pide ahora, con los datos actuales de la demo.',
-  };
-
-  // 1. Calcular el riesgo (el modelo ya corrió al cargar los datos)
-  const conNivel = datos.inmuebles.filter((x) => niveles.includes(x.nivel) && amenazas.includes(x.tipo_amenaza));
-  anotar('calcular_riesgo', `Modelo ${datos.modelo.version}: ${datos.inmuebles.length} viviendas con puntaje; ${conNivel.length} en los niveles y amenazas elegidos.`);
-
-  // 2. Elegir las zonas
-  const umbrales = {};
-  for (const z of datos.plan) {
-    const delPlan = z.umbral_lluvia_mm_h === null || z.umbral_lluvia_mm_h === '' || z.umbral_lluvia_mm_h === undefined ? null : Number(z.umbral_lluvia_mm_h);
-    umbrales[z.id_zona] = umbral.modo === 'global' ? (delPlan === null ? null : umbral.global_mm_h) : umbral.modo === 'por_zona' ? (umbral.por_zona[z.id_zona] ?? delPlan) : null;
-  }
-  let zonas;
-  if (porLluvia && umbral.modo !== 'ninguno') {
-    const lluvia = new Map();
-    for (const f of alertasLluvia(datos, pico?.fecha_hora)) {
-      if (f.lluvia_mm_h === null) continue;
-      if (!lluvia.has(f.id_zona) || f.lluvia_mm_h > lluvia.get(f.id_zona).mm) lluvia.set(f.id_zona, { mm: f.lluvia_mm_h, estacion: f.nombre_estacion });
-    }
-    zonas = datos.plan.filter((z) => amenazas.includes(z.tipo_amenaza)).map((z) => {
-      const l = lluvia.get(z.id_zona), u = umbrales[z.id_zona];
-      const dispara = u != null && l != null && l.mm >= u && (probabilidad_min_pct == null || probabilidad_min_pct <= 100);
-      return { id_zona: z.id_zona, nombre_zona: z.nombre_zona, tipo_amenaza: z.tipo_amenaza, lluvia_mm_h: l?.mm ?? null, estacion: l?.estacion ?? null, umbral_mm_h: u, pct_umbral: u && l ? Math.round((100 * l.mm) / u) : null, dispara };
-    });
-  } else {
-    zonas = datos.plan.filter((z) => amenazas.includes(z.tipo_amenaza)).map((z) => ({ id_zona: z.id_zona, nombre_zona: z.nombre_zona, tipo_amenaza: z.tipo_amenaza, lluvia_mm_h: null, estacion: null, umbral_mm_h: umbrales[z.id_zona], pct_umbral: null, dispara: true }));
-  }
-  if (!activo('filtrar_zonas')) zonas = zonas.map((z) => ({ ...z, dispara: true }));
-  zonas.sort((a, b) => Number(b.dispara) - Number(a.dispara) || (b.pct_umbral ?? -1) - (a.pct_umbral ?? -1));
-  const disparadas = zonas.filter((z) => z.dispara);
-  const idsDisp = new Set(disparadas.map((z) => z.id_zona));
-  if (flujo.pasos.some((p) => p.tipo === 'filtrar_zonas')) {
-    anotar('filtrar_zonas', porLluvia && umbral.modo !== 'ninguno'
-      ? `${disparadas.length} de ${zonas.length} zonas llegan al umbral${disparadas.length ? `: ${disparadas.slice(0, 5).map((z) => `${z.nombre_zona} (${dec(z.lluvia_mm_h)} de ${dec(z.umbral_mm_h)} mm/h)`).join('; ')}${disparadas.length > 5 ? '…' : ''}` : ''}.`
-      : `${disparadas.length} zonas con las amenazas elegidas.`);
-  }
-
-  // 3. Priorizar viviendas
-  const viviendas = conNivel.filter((x) => idsDisp.has(x.id_zona));
-  const vuln = (o) => (o.menores_5 || 0) + (o.adultos_mayores || 0) + (o.personas_discapacidad || 0);
-  let prioridad = [];
-  if (flujo.pasos.some((p) => p.tipo === 'priorizar_viviendas')) {
-    const c = cfg('priorizar_viviendas');
-    let xs = viviendas;
-    if (c.motivos?.length) {
-      xs = xs.filter((x) => {
-        const m = motivosPendiente(x);
-        return (c.motivos.includes('sin_visita') && m.includes('Sin visita técnica')) || (c.motivos.includes('construccion_2026') && m.some((t) => t.startsWith('Construcción')));
-      });
-    }
-    const orden = c.orden === 'vulnerables_primero'
-      ? (a, b) => vuln(b) - vuln(a) || b.puntaje - a.puntaje
-      : (a, b) => b.puntaje - a.puntaje;
-    xs = [...xs].sort(orden);
-    prioridad = xs.slice(0, ajustes.max_viviendas).map((x) => ({ id_inmueble: x.id_inmueble, barrio: x.barrio, id_zona: x.id_zona, nivel: x.nivel, puntaje: x.puntaje, personas_vulnerables: vuln(x), motivos: motivosPendiente(x) }));
-    anotar('priorizar_viviendas', `${xs.length} viviendas en la lista, ordenadas por «${ORDENES[c.orden].toLowerCase()}». Se muestran las primeras ${Math.min(xs.length, ajustes.max_viviendas)} (máximo de los ajustes).`);
-    if (!activo('priorizar_viviendas')) prioridad = [];
-    else viviendas.splice(0, viviendas.length, ...xs);
-  }
-
-  // Hogares (solo aviso a hogares): consentimiento y canal preferido.
-  let hogares = null;
-  if (hogaresFlujo) {
-    const ids = new Set(viviendas.map((x) => x.id_inmueble));
-    const hs = datos.hogares.filter((h) => ids.has(h.id_inmueble));
-    const con = hs.filter(aceptaNotificaciones);
-    const por_canal = Object.fromEntries(flujo.canales.map((k) => [k, 0]));
-    let fuera = 0, sinCanal = 0;
-    for (const h of con) {
-      const k = mapearCanal(h.canal_contacto_preferido);
-      if (!k) sinCanal++;
-      else if (k in por_canal) por_canal[k]++;
-      else fuera++;
-    }
-    const reciben = Object.values(por_canal).reduce((a, b) => a + b, 0);
-    const conVulnerables = con.filter((h) => vuln({ menores_5: Number(h.menores_5), adultos_mayores: Number(h.adultos_mayores), personas_discapacidad: Number(h.personas_discapacidad) }) > 0).length;
-    hogares = {
-      en_zonas: hs.length, con_consentimiento: con.length, reciben, por_canal,
-      sin_consentimiento: hs.length - con.length, sin_canal_digital: sinCanal, canal_fuera_del_flujo: fuera, con_personas_vulnerables: conVulnerables,
-    };
-  }
-
-  // 4. Redactar
-  const z0 = disparadas[0] ? datos.plan.find((z) => z.id_zona === disparadas[0].id_zona) : null;
-  const porVivienda = !hogaresFlujo && !flujo.pasos.some((p) => p.tipo === 'priorizar_viviendas'); // p. ej. explicación de una vivienda
-  const v0 = porVivienda || (!hogaresFlujo && prioridad.length) ?(prioridad[0] ? datos.inmuebles.find((x) => x.id_inmueble === prioridad[0].id_inmueble) : [...conNivel].sort((a, b) => b.puntaje - a.puntaje)[0]) : null;
-  const zDeV = v0 ? datos.plan.find((z) => z.id_zona === v0.id_zona) : null;
-  const zonaMsg = z0 ?? zDeV;
-  let mensajes = [];
-  if (zonaMsg && flujo.pasos.some((p) => p.tipo === 'redactar')) {
-    const z1 = disparadas.find((z) => z.id_zona === zonaMsg.id_zona);
-    const vars = variablesZona(datos, zonaMsg, {
-      hogares: hogaresFlujo, lluvia: z1?.lluvia_mm_h ?? null, umbral: z1?.umbral_mm_h ?? null, niveles, vivienda: v0,
-      viviendas: cfg('priorizar_viviendas').motivos?.length ? viviendas.filter((x) => x.id_zona === zonaMsg.id_zona).length : undefined,
-    });
-    mensajes = flujo.canales.filter((k) => flujo.plantillas[k]).map((k) => vistaPrevia(k, flujo.plantillas[k], vars));
-    anotar('redactar', `${cfg('redactar').usar_ia ? 'El modelo local redacta el texto con estas cifras; si tarda, se usa la plantilla. ' : ''}Vista previa con los datos de ${zonaMsg.nombre_zona}${v0 && porVivienda ?` y la vivienda ${v0.id_inmueble}` : ''}.`);
-  } else if (flujo.pasos.some((p) => p.tipo === 'redactar')) {
-    anotar('redactar', 'No hay nada que redactar: ninguna zona cumple las condiciones.');
-  }
-
-  // 5. Aprobación humana
-  const requiereAprobacion = activo('aprobacion');
-  if (flujo.pasos.some((p) => p.tipo === 'aprobacion')) {
-    anotar('aprobacion', 'El borrador quedaría en espera hasta que una persona de Prevención lo apruebe. En la prueba no se pide aprobación.');
-  }
-
-  // 6. Enviar (nunca en la prueba)
-  if (flujo.pasos.some((p) => p.tipo === 'enviar')) {
-    const a = hogaresFlujo
-      ? `Irían ${hogares.reciben} mensajes (${flujo.canales.map((k) => `${CANALES_FLUJO[k].nombre}: ${hogares.por_canal[k]}`).join(', ')}).`
-      : `Lo verían: ${flujo.destinatarios.internos.map((r) => ROLES_INTERNOS[r]).join(' y ')} (${flujo.canales.map((k) => CANALES_FLUJO[k].nombre).join(', ')}).`;
-    anotar('enviar', `${a} Prueba en seco: no se envió nada.`);
-  }
-
-  return {
-    simulacion: true, enviado: false,
-    flujo: { id: flujo.id, nombre: flujo.nombre, version: flujo.version ?? null, activo: flujo.activo },
-    escenario,
-    zonas, zonas_disparadas: disparadas.length,
-    viviendas: viviendas.length,
-    prioridad,
-    hogares,
-    destinatarios_internos: flujo.destinatarios.internos.map((r) => ({ id: r, nombre: ROLES_INTERNOS[r] })),
-    mensajes,
-    requiere_aprobacion: requiereAprobacion,
-    pasos: traza,
-    nota: `Prueba en seco con los datos de la demo: no se envió ningún mensaje ni se guardó nada.${hogaresFlujo ? ' Los mensajes individuales solo irían a hogares que aceptaron notificaciones (Ley 1581 de 2012); a los demás se les avisa con la alerta general de la zona o por visita.' : ''}`,
-  };
-}
-
-/**
- * Valores de ejemplo de las variables para la vista previa del editor: la zona con más lluvia en la hora pico
- * de la demo (entre las que tienen umbral) y la vivienda de mayor puntaje de esa zona.
- */
-export function variablesEjemplo(datos = datosRef) {
-  if (!datos?.plan?.length) return null;
-  const pico = horaPico(datos);
-  const filas = alertasLluvia(datos, pico?.fecha_hora).filter((f) => f.umbral != null && f.lluvia_mm_h != null);
-  const f = filas.sort((a, b) => (b.pct_umbral ?? 0) - (a.pct_umbral ?? 0))[0];
-  const z = datos.plan.find((p) => p.id_zona === f?.id_zona) ?? datos.plan[0];
-  const v = datos.inmuebles.filter((x) => x.id_zona === z.id_zona).sort((a, b) => b.puntaje - a.puntaje)[0] ?? null;
-  const base = { lluvia: f?.lluvia_mm_h ?? null, umbral: f?.umbral ?? null, vivienda: v };
-  return { interno: variablesZona(datos, z, base), hogares: variablesZona(datos, z, { ...base, hogares: true }), zona: z.nombre_zona };
 }
 
 /** Catálogo para la interfaz (nombres en lenguaje de funcionario). */

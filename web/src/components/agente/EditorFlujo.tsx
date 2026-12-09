@@ -2,8 +2,8 @@
 // Cada tarjeta se edita en un panel lateral. Los cambios quedan en borrador hasta «Guardar cambios».
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle, BellRing, Calculator, CheckCircle2, ClipboardPenLine, Filter, FlaskConical, History, ListOrdered, Loader2, Lock,
-  MessageSquareText, RotateCcw, Save, Send, ShieldCheck, SlidersHorizontal, Users, Zap,
+  AlertCircle, BellRing, Calculator, CheckCircle2, ClipboardPenLine, Eye, Filter, History, ListOrdered, Loader2, Lock,
+  MessageSquareText, Play, RotateCcw, Save, Send, ShieldCheck, SlidersHorizontal, Users, Zap,
 } from 'lucide-react';
 import type { Rol, ZonaPlan } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -83,8 +83,8 @@ function Nodo({ Icono, titulo, resumen, apagado, candado, alAbrir, etiqueta, des
 }
 
 /* ------------------------------------------------------------------ editor */
-export function EditorFlujo({ rol, id, lista, plan, alGuardar }: {
-  rol: Rol; id: string; lista: ListaFlujos; plan: ZonaPlan[]; alGuardar: () => void;
+export function EditorFlujo({ rol, id, lista, plan, alGuardar, alEjecutar }: {
+  rol: Rol; id: string; lista: ListaFlujos; plan: ZonaPlan[]; alGuardar: () => void; alEjecutar: () => void;
 }) {
   const cat: Catalogo = lista.catalogo;
   const [guardado, setGuardado] = useState<Flujo | null>(null);
@@ -98,6 +98,8 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar }: {
   const [verHistorial, setVerHistorial] = useState(false);
   const [restaurar, setRestaurar] = useState<Version | null>(null);
   const [canalPl, setCanalPl] = useState<CanalFlujo | null>(null);
+  const [confirmarEjecutar, setConfirmarEjecutar] = useState(false);
+  const [ejecutando, setEjecutando] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -131,10 +133,21 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar }: {
       setErrores(e instanceof ErrorFlujo && e.errores.length ? e.errores : [mensaje(e)]);
     } finally { setGuardando(false); }
   };
-  const probar = async () => {
+  const verPrevia = async () => {
     setPrueba({ cargando: true });
-    try { setPrueba({ cargando: false, r: await apiAgente.probar(rol, f) }); }
+    try { setPrueba({ cargando: false, r: await apiAgente.vistaPrevia(rol, f) }); }
     catch (e) { setPrueba({ cargando: false, error: e instanceof ErrorFlujo && e.errores.length ? e.errores.join(' ') : mensaje(e) }); }
+  };
+  const ejecutar = async () => {
+    setEjecutando(true); setErrores([]); setAviso(null);
+    try {
+      const r = await apiAgente.ejecutar(rol, f.id);
+      if (!r.creada) setAviso(`No se preparó ningún aviso: ${r.motivo}`);
+      else if (r.ejecucion.estado === 'esperando_aprobacion') setAviso(`Aviso preparado para ${r.ejecucion.zonas.length === 1 ? '1 zona' : `${r.ejecucion.zonas.length} zonas`}. Quedó en la bandeja esperando aprobación; nadie lo ha recibido todavía.`);
+      else setAviso(`Flujo ejecutado: ${Object.entries(r.ejecucion.resumen ?? {}).map(([k, v]) => `${v} ${({ enviado: 'enviados', publicado: 'publicados en la app', no_enviado: 'sin enviar', error: 'con error' } as Record<string, string>)[k] ?? k}`).join(', ') || 'sin destinatarios'}.`);
+      alEjecutar();
+    } catch (e) { setErrores([mensaje(e)]); }
+    finally { setEjecutando(false); setConfirmarEjecutar(false); }
   };
   const abrirHistorial = async () => {
     setVerHistorial(true); setHistorial(null);
@@ -179,7 +192,9 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar }: {
             <input type="time" className={campo} value={f.disparador.hora ?? ''} onChange={(e) => set({ disparador: { tipo: 'horario', hora: e.target.value } })} />
           </label>
         )}
-        {f.disparador.tipo === 'pronostico' && <p className="text-xs text-muted-foreground">El pronóstico se conecta desde el módulo de clima. Mientras no llegue, «Probar» usa la lluvia registrada de la demo.</p>}
+        {f.disparador.tipo === 'pronostico' && <p className="text-xs text-muted-foreground">Usa el pronóstico de Open-Meteo para cada zona: el máximo de lluvia por hora de las próximas 24 horas.</p>}
+        {f.disparador.tipo === 'lluvia_observada' && <p className="text-xs text-muted-foreground">Usa la lluvia de la hora actual en cada zona según Open-Meteo.</p>}
+        {f.disparador.tipo !== 'manual' && <p className="text-xs text-muted-foreground">El servidor revisa los flujos activos cada 15 minutos. Ningún aviso a hogares sale sin aprobación.</p>}
       </fieldset>
     );
     if (abierta.tipo === 'condiciones') return (
@@ -315,7 +330,11 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar }: {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={abrirHistorial}><History /> Historial</Button>
-          <Button variant="outline" size="sm" onClick={probar}><FlaskConical /> Probar con datos de la demo</Button>
+          <Button variant="outline" size="sm" onClick={verPrevia}><Eye /> Vista previa (no envía)</Button>
+          <Button variant="outline" size="sm" onClick={() => setConfirmarEjecutar(true)} disabled={sucio || !guardado.activo || ejecutando}
+            title={sucio ? 'Guarde los cambios antes de ejecutar' : !guardado.activo ? 'El flujo está apagado' : undefined}>
+            {ejecutando ? <Loader2 className="animate-spin" /> : <Play />} Ejecutar ahora
+          </Button>
           {sucio && <Button variant="ghost" size="sm" onClick={() => { setF(structuredClone(guardado)); setErrores([]); }}><RotateCcw /> Descartar</Button>}
           <Button size="sm" onClick={guardar} disabled={!sucio || guardando} className="bg-acento text-acento-foreground hover:bg-acento/90">
             {guardando ? <Loader2 className="animate-spin" /> : <Save />} Guardar cambios
@@ -328,7 +347,7 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar }: {
       </div>
       {errores.length > 0 && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
-          <p className="flex items-center gap-1.5 font-medium"><AlertCircle className="size-4" aria-hidden /> No se guardó. Corrija esto:</p>
+          <p className="flex items-center gap-1.5 font-medium"><AlertCircle className="size-4" aria-hidden /> No se pudo completar. Revise esto:</p>
           <ul className="mt-1 list-disc pl-6">{errores.map((e) => <li key={e}>{e}</li>)}</ul>
         </div>
       )}
@@ -361,14 +380,14 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar }: {
         </SheetContent>
       </Sheet>
 
-      {/* Prueba en seco */}
+      {/* Vista previa: no envía */}
       <Dialog open={!!prueba} onOpenChange={(o) => !o && setPrueba(null)}>
         <DialogContent className="flex max-h-[90dvh] flex-col gap-4 overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Prueba de «{f.nombre}»{sucio ? ' (borrador)' : ''}</DialogTitle>
-            <DialogDescription>Qué pasaría con los datos de la demo. No se envía ningún mensaje.</DialogDescription>
+            <DialogTitle>Vista previa de «{f.nombre}»{sucio ? ' (borrador)' : ''}</DialogTitle>
+            <DialogDescription>Qué pasaría ahora mismo con el clima real y los datos del territorio. No se envía ningún mensaje.</DialogDescription>
           </DialogHeader>
-          {prueba?.cargando && <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-busy="true"><Loader2 className="size-4 animate-spin" aria-hidden /> Corriendo el flujo…</p>}
+          {prueba?.cargando && <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-busy="true"><Loader2 className="size-4 animate-spin" aria-hidden /> Consultando el clima y los datos…</p>}
           {prueba?.error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{prueba.error}</p>}
           {prueba?.r && <ResultadoPrueba r={prueba.r} />}
         </DialogContent>
@@ -395,6 +414,23 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar }: {
           </ol>
         </SheetContent>
       </Sheet>
+
+      <Dialog open={confirmarEjecutar} onOpenChange={(o) => !ejecutando && setConfirmarEjecutar(o)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>¿Ejecutar «{f.nombre}» ahora?</DialogTitle>
+            <DialogDescription>
+              {guardado.pasos.some((p) => p.tipo === 'aprobacion' && p.activo)
+                ? 'Se revisa con el clima de este momento. Si alguna zona cumple las condiciones, el aviso queda en la bandeja y nadie lo recibe hasta que una persona de Prevención lo apruebe.'
+                : `Se revisa con el clima de este momento. Si alguna zona cumple las condiciones, se envía ya a ${guardado.destinatarios.internos.map((r) => cat.roles_internos[r]).join(' y ')} por ${guardado.canales.map((k) => cat.canales[k].nombre).join(', ')}.`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmarEjecutar(false)} disabled={ejecutando}>Cancelar</Button>
+            <Button onClick={ejecutar} disabled={ejecutando} className="bg-acento text-acento-foreground hover:bg-acento/90">{ejecutando ? <Loader2 className="animate-spin" /> : <Play />} Ejecutar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!restaurar} onOpenChange={(o) => !o && setRestaurar(null)}>
         <DialogContent>

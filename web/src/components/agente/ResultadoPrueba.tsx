@@ -1,5 +1,6 @@
-// Resultado de «Probar con datos de la demo»: qué zonas dispararía, a quién le llegaría y los mensajes. No se envió nada.
-import { CheckCircle2, CircleSlash, FlaskConical, ShieldCheck } from 'lucide-react';
+// Resultado de «Vista previa (no envía)»: con el clima real del momento, qué zonas disparan, a quién le llegaría,
+// qué falta configurar y los mensajes. No se envió nada.
+import { AlertTriangle, CheckCircle2, CircleSlash, Eye, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { n } from '@/lib/dominio';
 import type { ResultadoPrueba as R } from './tipos';
@@ -15,25 +16,37 @@ function Cifra({ valor, texto }: { valor: string | number; texto: string }) {
   );
 }
 
+/** Lo que impide enviar hoy («Falta configurar …»). Se muestra igual en la vista previa y en la bandeja. */
+export function Problemas({ problemas }: { problemas: string[] }) {
+  if (!problemas.length) return null;
+  return (
+    <div className="rounded-xl border border-amber-600/40 bg-amber-50/60 p-3 text-sm dark:bg-amber-950/20">
+      <p className="flex items-center gap-2 font-medium text-amber-900 dark:text-amber-200"><AlertTriangle className="size-4 shrink-0" aria-hidden /> Antes de poder enviar</p>
+      <ul className="mt-1 list-disc pl-6 text-amber-900/90 dark:text-amber-100/90">{problemas.map((p) => <li key={p}>{p}</li>)}</ul>
+    </div>
+  );
+}
+
 export function ResultadoPrueba({ r }: { r: R }) {
   const conUmbral = r.zonas.some((z) => z.umbral_mm_h != null && z.lluvia_mm_h != null);
   return (
     <div className="grid gap-5">
       <p className="flex items-start gap-2 rounded-xl border border-acento/30 bg-acento/5 p-3 text-sm">
-        <FlaskConical className="mt-0.5 size-4 shrink-0 text-acento" aria-hidden />
+        <Eye className="mt-0.5 size-4 shrink-0 text-acento" aria-hidden />
         <span><strong className="font-semibold">No se envió nada.</strong> {r.escenario.nota}</span>
       </p>
+      <Problemas problemas={r.problemas} />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Cifra valor={r.zonas_disparadas} texto={r.zonas_disparadas === 1 ? 'zona dispara el flujo' : 'zonas disparan el flujo'} />
         <Cifra valor={r.viviendas} texto="viviendas en esas zonas" />
         {r.hogares
-          ? <><Cifra valor={r.hogares.reciben} texto="hogares recibirían el aviso" /><Cifra valor={r.hogares.sin_consentimiento} texto="hogares sin consentimiento (no reciben)" /></>
+          ? <><Cifra valor={r.hogares.con_consentimiento} texto="hogares aceptaron notificaciones" /><Cifra valor={r.hogares.recibirian} texto="se podrían enviar hoy" /></>
           : <Cifra valor={r.destinatarios_internos.map((d) => d.nombre).join(' y ') || '—'} texto="lo verían" />}
       </div>
 
       {r.requiere_aprobacion && (
-        <p className="flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300"><ShieldCheck className="size-4 shrink-0" aria-hidden /> En la vida real el mensaje esperaría la aprobación de una persona de Prevención.</p>
+        <p className="flex items-center gap-2 text-sm text-amber-800 dark:text-amber-300"><ShieldCheck className="size-4 shrink-0" aria-hidden /> Al ejecutarlo, el aviso espera en la bandeja hasta que una persona de Prevención lo apruebe.</p>
       )}
 
       <section aria-labelledby="pr-pasos" className="grid gap-2">
@@ -55,6 +68,8 @@ export function ResultadoPrueba({ r }: { r: R }) {
             {Object.entries(r.hogares.por_canal).map(([k, v]) => (
               <div key={k} className="flex justify-between gap-2"><dt className="text-muted-foreground">Por {r.mensajes.find((m) => m.canal === k)?.nombre ?? k}</dt><dd className="tabular-nums">{n(v ?? 0)}</dd></div>
             ))}
+            <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Sin consentimiento (alerta general o visita)</dt><dd className="tabular-nums">{n(r.hogares.sin_consentimiento)}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Sin teléfono verificado</dt><dd className="tabular-nums">{n(r.hogares.sin_telefono_verificado)}</dd></div>
             <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Con personas vulnerables</dt><dd className="tabular-nums">{n(r.hogares.con_personas_vulnerables)}</dd></div>
             <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Sin canal digital (visita o alerta general)</dt><dd className="tabular-nums">{n(r.hogares.sin_canal_digital)}</dd></div>
             {r.hogares.canal_fuera_del_flujo > 0 && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Prefieren un canal que este flujo no usa</dt><dd className="tabular-nums">{n(r.hogares.canal_fuera_del_flujo)}</dd></div>}
@@ -70,7 +85,7 @@ export function ResultadoPrueba({ r }: { r: R }) {
               <li key={z.id_zona} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 text-sm">
                 <span className="truncate">{z.nombre_zona} <span className="text-muted-foreground">({AMENAZA_TXT[z.tipo_amenaza] ?? z.tipo_amenaza})</span></span>
                 <span className={cn('tabular-nums', z.dispara ? 'font-semibold text-red-700 dark:text-red-400' : 'text-muted-foreground')}>
-                  {dec(z.lluvia_mm_h)} de {dec(z.umbral_mm_h)} mm/h{z.dispara ? ' · dispara' : ''}
+                  {dec(z.lluvia_mm_h)} de {dec(z.umbral_mm_h)} mm/h{z.probabilidad_pct != null ? `, ${z.probabilidad_pct} %` : ''}{z.dispara ? ', dispara' : ''}
                 </span>
                 <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
                   <div className={cn('h-full rounded-full', z.dispara ? 'bg-red-600' : 'bg-acento/60')} style={{ width: `${Math.min(100, z.pct_umbral ?? 0)}%` }} />

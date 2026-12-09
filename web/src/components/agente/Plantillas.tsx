@@ -1,5 +1,5 @@
 // Editor de plantillas por canal: texto con variables, contador contra el límite del canal y vista previa
-// en burbuja (WhatsApp, SMS), guion (llamada) o aviso (en la app), con los datos de ejemplo de la demo.
+// en burbuja (WhatsApp, SMS), guion (llamada) o aviso (en la app), con los valores de una zona del plan (las cifras de lluvia salen del clima real al ejecutar).
 import { useId, useRef } from 'react';
 import { MessageCircle, MessageSquareText, Phone, Smartphone } from 'lucide-react';
 import { cn } from '@/lib/utils';
