@@ -298,19 +298,25 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 <!-- 11 · Réplica -->
 <section class="slide" data-t="4:30–4:45">
   <div class="kicker"><span class="dot"></span>Viabilidad e interoperabilidad</div>
-  <h2>Se replica en cualquier municipio de Colombia con un archivo</h2>
+  <h2>El riesgo por vivienda sale de datos abiertos en cualquier municipio</h2>
   <div class="grid g2" style="align-items:start">
-    <div class="card">
-      <h3>Un municipio = un JSON</h3>
-      <div class="formula" style="font-size:15px">TERRITORIO=&lt;municipio&gt; node scripts/modelo.js</div>
-      <ul class="clean small"><li><code>territorios/&lt;id&gt;.json</code> con DIVIPOLA, archivos de datos, rangos y supuestos de costeo</li><li>El modelo no cambia: solo los datos de entrada</li><li>Fuentes nacionales por DIVIPOLA: DANE (MGN, CNPV 2018), IDEAM, SGC SIMMA, UNGRD</li><li>Capas reales de Barranquilla ya probadas: Inundación2024 y Remoción2024 (ArcGIS público de la Alcaldía)</li></ul>
+    <div class="card" style="gap:6px">
+      <div class="row"><h3>Datos abiertos</h3><span class="spacer"></span><span class="badge">por DIVIPOLA</span></div>
+      <table style="font-size:13.5px">
+        <tr><td style="width:38%"><b>Catastro IGAC</b> R1/R2</td><td>Predio y construcción: área, pisos, uso, tipificación. Sin propietarios. CC BY-SA, mensual</td></tr>
+        <tr><td><b>DANE</b> MGN y CNPV 2018</td><td>Manzana: población por edad, estrato, servicios, tipo de vivienda</td></tr>
+        <tr><td><b>UNGRD</b></td><td>Emergencias con viviendas destruidas y averiadas</td></tr>
+        <tr><td><b>SGC SIMMA</b></td><td>6.826 movimientos en masa (CC BY 4.0)</td></tr>
+        <tr><td><b>IDEAM</b></td><td>Lluvia por estación y alerta diaria de incendio por municipio</td></tr>
+      </table>
+      <p class="xs muted">Cruce: número predial (sus 5 primeros dígitos son el DIVIPOLA) y cruce espacial predio–manzana y predio–amenaza. Segundo territorio real posible: Cartagena publica su catastro en datos.gov.co.</p>
     </div>
     <div class="grid" style="gap:12px">
-      <div class="card"><h3>Estándares abiertos</h3><p class="small">GeoJSON · API REST documentada · CAP 1.2 (OASIS) · CSV de entregables. Integración con catastro, SISBÉN, POT y atención de emergencias en <code>docs/integracion.md</code>.</p></div>
-      <div class="card"><h3>Costo de operación</h3><p class="small">Software libre, un servidor Node y un portátil con 8 GB de RAM. Sin licencias ni nube obligatoria. Cálculo lineal en el número de inmuebles.</p></div>
+      <div class="card"><div class="row"><h3>Por hogar: convenio con la alcaldía</h3></div><p class="small">SISBÉN (paredes, pisos, grupo por hogar), damnificados (RUD), matrícula y propietarios. La entidad los usa para su función de gestión del riesgo (Ley 1581, art. 10 a); un tercero, solo como encargado del tratamiento.</p></div>
+      <div class="card"><h3>Un municipio = un JSON</h3><div class="formula" style="font-size:14px;padding:10px 14px">TERRITORIO=&lt;municipio&gt; node scripts/modelo.js</div><p class="small">El modelo no cambia: solo los datos de entrada. GeoJSON · API REST · CAP 1.2. Software libre, sin licencias ni nube obligatoria.</p></div>
     </div>
   </div>
-  <div class="notes">Los adaptadores de fuentes nacionales están documentados pero aún no construidos: decirlo si preguntan.</div>
+  <div class="notes">Mensaje central: el riesgo por vivienda se puede calcular en cualquier municipio solo con datos abiertos; el detalle por hogar requiere convenio con la alcaldía. Los adaptadores aún no están construidos: decirlo si preguntan. Capas reales de Barranquilla ya probadas: Inundación2024 y Remoción2024. No afirmar la norma exacta de la transición del SISBÉN.</div>
 </section>
 
 <!-- 12 · Futuro -->
@@ -323,7 +329,7 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
     <div class="card"><h3>Amenaza oficial por predio</h3><p class="small">Profundidad, velocidad y periodo de retorno (IDEAM 2017), factor de seguridad de ladera, estudios AFD/POT de Barranquilla.</p></div>
   </div>
   <div class="grid g3">
-    <div class="card soft"><h3>Adaptadores DIVIPOLA</h3><p class="small">Lectores de DANE, IDEAM, SGC y UNGRD hacia el contrato de datos.</p></div>
+    <div class="card soft"><h3>Adaptadores DIVIPOLA</h3><p class="small">Lectores de catastro IGAC, DANE, IDEAM, SGC y UNGRD hacia el contrato de datos. Piloto con un catastro ya publicado, como el de Cartagena.</p></div>
     <div class="card soft"><h3>Calibrar pesos</h3><p class="small">Con daños observados por vivienda, cuando existan.</p></div>
     <div class="card soft"><h3>Canales reales</h3><p class="small">SMS o WhatsApp con números de prueba, y visitas de campo desde el celular.</p></div>
   </div>
