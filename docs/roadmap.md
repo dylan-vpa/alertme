@@ -74,3 +74,12 @@ Pendiente, sin construir todavía:
   - **En la app:** login, cookies y CSRF funcionan sin cambios (`http://127.0.0.1:4321` del lado del celular, mismo origen; `COOKIE_SEGURA` apagado). Pero el tráfico del túnel llega como local, así que **con `DEMO=1` quedaría abierto el cambio de rol sin login**. Antes de habilitarlo: un listener aparte para el túnel con `demo:false` (o que `npm run tunel` se niegue si el servidor está en modo demo). Además, la auditoría y el límite de intentos verían a todos como `127.0.0.1`.
   - Plan (≈2 h con prueba real): `scripts/tunel.js` + clave en `.env` enmascarada + `data/tunel/estado.json` para la card «Nodo: este PC · túnel Holesail activo (privado)».
 - **Descarga de modelos con aprobación**: hoy `node scripts/modelos-qvac.js --descargar <id>`; después, un botón en Configuración con el tamaño a la vista.
+
+## Construcciones nuevas desde imágenes satelitales o de drones
+
+Hoy las construcciones nuevas salen del dato `anio_construccion_aprox` (41 de 2026 en zonas de amenaza, 30 sin visita técnica). La regla **R2 las manda a «vigilar»**: visita técnica y control de ocupación antes de cualquier inversión. El paso siguiente es detectarlas sin esperar a que alguien las registre. Se compararían dos fechas de imágenes sobre los polígonos de amenaza:
+- **Sentinel-2:** 10 m, libre, cada 5 días, sirve para ver cambios de cobertura.
+- **Planet:** mayor resolución, de pago.
+- **Vuelos de dron de la alcaldía:** centímetros, para confirmar.
+
+Un techo nuevo dentro de una zona de amenaza alta crearía un inmueble candidato con la alerta «construcción nueva sin visita», que entra directo a «vigilar» (R2) y a la cola de visitas técnicas. Así el control urbano llega antes de que la ocupación se consolide, que es cuando todavía es barato evitar el riesgo. Nada de esto está implementado: requiere elegir la fuente de imágenes, un modelo local de detección de cambios (que corra en el equipo, como el resto de la IA) y validar los falsos positivos con visitas reales.

@@ -323,6 +323,12 @@ export function planPorZona(items, geo, ev, obra, C) {
       criticos: crit.length,
       criticos_post: xs.filter((i) => i.nivel_post === 'critico').length,
       personas_vulnerables_criticas: vulnCrit,
+      // Mismos grupos en los inmuebles que siguen en crítico después del plan (campo adicional).
+      personas_vulnerables_criticas_post: {
+        menores_5: xs.filter((i) => i.nivel_post === 'critico').reduce((a, i) => a + i.x.menores_5, 0),
+        adultos_mayores: xs.filter((i) => i.nivel_post === 'critico').reduce((a, i) => a + i.x.adultos_mayores, 0),
+        discapacidad: xs.filter((i) => i.nivel_post === 'critico').reduce((a, i) => a + i.x.personas_discapacidad, 0),
+      },
       regla: '',
       costo_total_cop: medidas.reduce((a, m) => a + m.costo_cop, 0),
       umbral_lluvia_mm_h: p.umbral_lluvia_mm_h ?? null,
@@ -402,6 +408,12 @@ export function indicadores(items, calidad) {
       menores_5: sum(crit, (i) => i.x.menores_5),
       adultos_mayores: sum(crit, (i) => i.x.adultos_mayores),
       discapacidad: sum(crit, (i) => i.x.personas_discapacidad),
+    },
+    // Efecto del plan sobre la población más vulnerable: los mismos grupos en los que siguen en crítico.
+    criticos_vulnerables_post: {
+      menores_5: sum(critPost, (i) => i.x.menores_5),
+      adultos_mayores: sum(critPost, (i) => i.x.adultos_mayores),
+      discapacidad: sum(critPost, (i) => i.x.personas_discapacidad),
     },
     meta: {
       criticos_antes: antes,
