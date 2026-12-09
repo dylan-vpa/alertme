@@ -499,7 +499,7 @@ function TarjetaPropagacion({ p, ctx }: { p: Propagacion; ctx: ContextoTarjeta }
         ) : null}
         {saltos.length > 0 && (
           <div>
-            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Viviendas que alcanza en cada salto</p>
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Inmuebles que alcanza en cada salto (incluye locales sin hogares)</p>
             <ul className="space-y-1">
               {saltos.map((x, i) => (
                 <motion.li key={x.salto} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + i * 0.35 }}

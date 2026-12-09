@@ -15,6 +15,7 @@ import { alertasLluvia } from './alertas.js';
 import { tareas, transmitir } from '../ia/index.js';
 import { resumenZonas, resumenIndicadores, tareaPropagacion } from '../ia/tareas-chat.js';
 import { explicarCalidad } from '../datos/validacion.js';
+import { propagacionPublica } from '../datos/propagacion.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
 const MAX_PREGUNTA = 500;
@@ -627,8 +628,11 @@ ${tarea.plantilla()}`);
               break;
             }
             const agg = agregadosExpuestas(p.expuestas);
+            // Público (Ley 1581): la vista pública ya calculada, sin ids ni coordenadas de viviendas
+            // (ni en el origen, ni en los saltos, ni en los radios). Es la misma que sirve /api/propagacion.
+            if (rol === 'publico') p = propagacionPublica(p);
             const sinIds = rol !== 'funcionario';
-            const geo = sinIds ? geojsonPublico(p.geojson) : (p.geojson ?? null);
+            const geo = rol === 'publico' ? (p.geojson ?? null) : sinIds ? geojsonPublico(p.geojson) : (p.geojson ?? null);
             const bboxGeo = geo?.features?.length ? redondear(geo.features.reduce((b, f) => bboxDeGeometria(f.geometry, b), VACIO())) : null;
             data('accion', { tipo: 'propagacion', id_zona: z.id_zona, geojson: geo, bbox: bboxGeo || bboxDe([z.id_zona]) });
             data('tarjeta', { tipo: 'propagacion', datos: sinIds ? { ...sinPrivados(p), ...agg, geojson: geo } : { ...p, ...agg } });
