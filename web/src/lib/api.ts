@@ -124,7 +124,7 @@ export const api = {
     reindexar: (rol: Rol) => pedirEstricto<EstadoKb>('/api/kb/reindexar', rol, { method: 'POST' }),
     /** Vista previa de la conversión a Markdown, sin guardar. */
     convertir: (rol: Rol, archivo: { nombre: string; base64: string }) =>
-      pedirEstricto<{ markdown: string; titulo: string; formato: string; hojas?: number; nombre: string; bytes: number; caracteres: number; fragmentos: number }>(
+      pedirEstricto<{ markdown: string; titulo: string; formato: string; hojas?: number; nombre: string; bytes: number; caracteres: number; fragmentos: number; ocr?: { motor: string; ms: number | null; paginas: number } }>(
         '/api/kb/convertir', rol, { method: 'POST', body: JSON.stringify({ archivo }) }),
   },
 

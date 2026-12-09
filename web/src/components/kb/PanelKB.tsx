@@ -20,7 +20,7 @@ const EditorMarkdown = lazy(() => import('./EditorMarkdown'));
 const TIPO: Record<TipoKb, string> = { norma: 'Norma', guia: 'Guía', plan: 'Plan', protocolo: 'Protocolo', metodologia: 'Metodología', otro: 'Otro' };
 const VIGENCIA: Record<VigenciaKb, string> = { vigente: 'Vigente', derogada: 'Derogada', en_revision: 'En revisión' };
 const ACCION = { crear: 'Creó', editar: 'Editó', desactivar: 'Desactivó', activar: 'Activó', eliminar: 'Envió a la papelera' } as const;
-const FORMATO: Record<string, string> = { pdf: 'PDF', docx: 'Word', xlsx: 'Excel', csv: 'CSV', pptx: 'PowerPoint', html: 'HTML', htm: 'HTML', md: 'Markdown', markdown: 'Markdown', txt: 'Texto' };
+const FORMATO: Record<string, string> = { pdf: 'PDF', docx: 'Word', xlsx: 'Excel', csv: 'CSV', pptx: 'PowerPoint', html: 'HTML', htm: 'HTML', md: 'Markdown', markdown: 'Markdown', txt: 'Texto', png: 'Imagen', jpg: 'Imagen', jpeg: 'Imagen', webp: 'Imagen', tif: 'Imagen', tiff: 'Imagen' };
 const fecha = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const hora = (d: Date) => d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 const sinTildes = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -53,7 +53,7 @@ function Visibilidad({ v }: { v: VisibilidadKb }) {
 }
 
 /* ------------------------------------------------------------------ subir con vista previa */
-type Previa = { archivo: { nombre: string; base64: string }; markdown: string; titulo: string; formato: string; hojas?: number; caracteres: number; fragmentos: number };
+type Previa = { archivo: { nombre: string; base64: string }; markdown: string; titulo: string; formato: string; hojas?: number; caracteres: number; fragmentos: number; ocr?: { motor: string; ms: number | null; paginas: number } };
 
 function Subir({ rol, opciones, alGuardar }: { rol: Rol; opciones: ListaKb['opciones']; alGuardar: (d: DocKbTexto) => void }) {
   const [encima, setEncima] = useState(false);
@@ -97,7 +97,7 @@ function Subir({ rol, opciones, alGuardar }: { rol: Rol; opciones: ListaKb['opci
           encima ? 'border-acento bg-acento/5' : 'hover:bg-muted/50')}>
         <Upload className="size-5 text-muted-foreground" aria-hidden />
         <span className="font-medium">Arrastre un archivo o haga clic</span>
-        <span className="text-xs text-muted-foreground">PDF, Word, Excel, CSV, PowerPoint, HTML, MD o TXT · hasta {opciones.max_mb} MB · se convierte aquí, sin internet</span>
+        <span className="text-xs text-muted-foreground">PDF (también escaneado), Word, Excel, CSV, PowerPoint, HTML, imagen, MD o TXT · hasta {opciones.max_mb} MB · se convierte aquí, sin internet</span>
       </button>
       <input ref={input} type="file" accept={opciones.extensiones.join(',')} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) convertir(f); e.target.value = ''; }} />
       {estado && <p role={estado.tono === 'error' ? 'alert' : 'status'} className={cn('mt-2 flex items-center gap-1.5 text-xs', estado.tono === 'error' ? 'text-red-700' : 'text-muted-foreground')}>
@@ -108,7 +108,7 @@ function Subir({ rol, opciones, alGuardar }: { rol: Rol; opciones: ListaKb['opci
           <DialogHeader>
             <DialogTitle>Vista previa de la conversión</DialogTitle>
             <DialogDescription>
-              {previa && <>{previa.archivo.nombre} · {FORMATO[previa.formato] ?? previa.formato}{previa.hojas !== undefined ? ` · ${previa.hojas} ${previa.hojas === 1 ? 'hoja' : 'hojas'}` : ''} · {n(previa.caracteres)} caracteres · {n(previa.fragmentos)} fragmentos para el chat. Así quedará el texto; después lo puede editar.</>}
+              {previa && <>{previa.archivo.nombre} · {FORMATO[previa.formato] ?? previa.formato}{previa.hojas !== undefined ? ` · ${previa.hojas} ${previa.hojas === 1 ? 'hoja' : 'hojas'}` : ''}{previa.ocr ? ` · leído con OCR local (${previa.ocr.motor}, ${previa.ocr.paginas} ${previa.ocr.paginas === 1 ? 'página' : 'páginas'}): revise el texto` : ''} · {n(previa.caracteres)} caracteres · {n(previa.fragmentos)} fragmentos para el chat. Así quedará el texto; después lo puede editar.</>}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2 sm:grid-cols-[1fr_10rem_12rem]">
