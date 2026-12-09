@@ -59,7 +59,7 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
         } : undefined}
       />
 
-      <aside className="absolute top-4 left-4 bottom-4 z-10 flex w-[316px] flex-col overflow-hidden rounded-2xl border border-white/8 bg-noche-900/88 shadow-2xl backdrop-blur-md max-md:hidden">
+      <aside className="absolute top-4 left-4 bottom-4 z-10 flex w-[316px] flex-col overflow-hidden rounded-2xl border border-white/8 bg-noche-900/88 shadow-2xl backdrop-blur-md max-md:top-auto max-md:right-2 max-md:bottom-2 max-md:left-2 max-md:h-[46%] max-md:w-auto">
         <div className="border-b border-white/6 px-5 pt-4 pb-4">
           <h1 className="titulo text-xl font-semibold">{publico ? 'Riesgo por zona' : 'Mapa de riesgo'}</h1>
           <p className="mt-1 text-[13px] leading-snug text-tinta-3">

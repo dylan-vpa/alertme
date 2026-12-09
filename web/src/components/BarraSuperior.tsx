@@ -57,7 +57,7 @@ function ChipIA({ rol }: { rol: Rol }) {
 export function BarraSuperior({ rol, setRol, vista, setVista }: { rol: Rol; setRol: (r: Rol) => void; vista: Vista; setVista: (v: Vista) => void }) {
   const vistas = VISTAS.filter((v) => rol === 'funcionario' || !v.soloFuncionario);
   return (
-    <header className="relative z-30 flex h-16 shrink-0 items-center gap-4 border-b border-white/6 bg-noche-900/95 px-4 backdrop-blur lg:px-5">
+    <header className="relative z-30 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/6 bg-noche-900/95 px-4 py-2 backdrop-blur xl:h-16 xl:flex-nowrap xl:py-0 xl:px-5">
       <div className="flex items-center gap-2.5">
         <Logo />
         <div className="leading-tight">
@@ -66,7 +66,7 @@ export function BarraSuperior({ rol, setRol, vista, setVista }: { rol: Rol; setR
         </div>
       </div>
 
-      <nav className="ml-2 flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]" aria-label="Secciones">
+      <nav className="order-last -mx-1 flex w-full min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] xl:order-none xl:mx-0 xl:ml-2 xl:w-auto xl:flex-1" aria-label="Secciones">
         {vistas.map((v) => (
           <button key={v.id} onClick={() => setVista(v.id)} aria-current={vista === v.id ? 'page' : undefined}
             className={cn('relative h-9 shrink-0 rounded-lg px-3 text-sm transition-colors',
@@ -76,7 +76,7 @@ export function BarraSuperior({ rol, setRol, vista, setVista }: { rol: Rol; setR
         ))}
       </nav>
 
-      <ChipIA rol={rol} />
+      <div className="ml-auto xl:ml-0"><ChipIA rol={rol} /></div>
 
       <div role="radiogroup" aria-label="Rol" className="flex shrink-0 rounded-xl border border-white/8 bg-noche-950/60 p-1">
         {([['funcionario', 'Funcionario', Building2], ['publico', 'Consulta pública', Users]] as const).map(([id, txt, Icono]) => (
