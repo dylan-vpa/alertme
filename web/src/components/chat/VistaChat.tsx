@@ -8,7 +8,7 @@ import {
 import type { Datos } from '@/App';
 import type { Agregado, InmuebleRiesgo, Nivel, Rol } from '@/lib/types';
 import { crearTransporte, listaFuentes, normalizarTarjeta, type Accion, type BBox, type ChatMetadata, type MensajeChat } from '@/lib/chat';
-import { NIVEL, nombreNivel } from '@/lib/dominio';
+import { NIVEL } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { Conversation, ConversationContent, ConversationScrollButton } from '../ai-elements/conversation';
 import { Message, MessageContent, MessageResponse } from '../ai-elements/message';
@@ -23,7 +23,6 @@ import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { Mapa } from '../Mapa';
-import { MarcaNivel } from '../ui/nivel';
 import { ChipIA } from '../BarraSuperior';
 import { FichaFamilia } from '../FichaFamilia';
 import { TarjetaChat, type ContextoTarjeta } from './Tarjetas';
@@ -196,7 +195,6 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
           rellenoIzquierdo={40}
           alInmueble={alPunto}
         />
-        <LeyendaMapa rol={rol} lluvia={enAlerta.length > 0} />
       </div>
 
       <PanelChat key={rol} rol={rol} d={d} aplicar={aplicar} alInmueble={rol === 'funcionario' ? alInmueble : undefined} enviarRef={enviarRef} />
@@ -495,18 +493,6 @@ function Esperando({ alDetener, alReintentar }: { alDetener: () => void; alReint
           <Button size="sm" variant="outline" onClick={() => { alDetener(); alReintentar(); }}><RotateCcw /> Reintentar</Button>
         </div>
       )}
-    </div>
-  );
-}
-
-function LeyendaMapa({ rol, lluvia }: { rol: Rol; lluvia: boolean }) {
-  return (
-    <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap gap-x-3 gap-y-1 rounded-lg border bg-background/90 px-2.5 py-1.5 text-[0.6875rem] shadow-xs backdrop-blur max-sm:hidden">
-      {(['critico', 'alto', 'medio', 'bajo'] as Nivel[]).map((k) => (
-        <span key={k} className="flex items-center gap-1 whitespace-nowrap"><MarcaNivel nivel={k} />{nombreNivel(k, rol)}</span>
-      ))}
-      {rol === 'publico' && <span className="text-muted-foreground">(viviendas con riesgo muy alto por zona)</span>}
-      {lluvia && <span className="flex items-center gap-1 whitespace-nowrap text-red-700"><span className="size-2.5 rounded-sm bg-red-600/60" />Zona en alerta</span>}
     </div>
   );
 }

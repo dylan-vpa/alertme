@@ -45,7 +45,7 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
       <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
         <div>
           <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight"><Database className="size-5 text-acento" aria-hidden /> Calidad de datos</h2>
-          <p className="mt-1 text-sm text-muted-foreground"><strong className="text-foreground">Nada se borra en silencio.</strong> {c.nota.replace(/^.*?Nada se borra en silencio:?\s*/i, '')}</p>
+          <p className="mt-1 text-sm text-muted-foreground"><strong className="text-foreground">Nada se borra en silencio.</strong> {((t) => t.charAt(0).toUpperCase() + t.slice(1))(c.nota.replace(/^.*?Nada se borra en silencio:?\s*/i, ''))}</p>
         </div>
 
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -62,8 +62,8 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
                 <caption className="sr-only">Hallazgos por regla de validación</caption>
                 <thead><tr className="text-left text-xs text-muted-foreground">
                   <th scope="col" className="py-1.5 font-normal">Regla</th><th scope="col" className="py-1.5 font-normal">Tabla</th>
-                  <th scope="col" className="py-1.5 text-right font-normal">Registros</th><th scope="col" className="py-1.5 text-right font-normal">Corr.</th>
-                  <th scope="col" className="py-1.5 text-right font-normal">Imp.</th><th scope="col" className="py-1.5 text-right font-normal">Excl.</th><th scope="col" className="py-1.5 text-right font-normal">Marc.</th>
+                  <th scope="col" className="py-1.5 pl-2 text-right font-normal">Registros</th><th scope="col" className="py-1.5 pl-2 text-right font-normal">Corr.</th>
+                  <th scope="col" className="py-1.5 pl-2 text-right font-normal">Imp.</th><th scope="col" className="py-1.5 pl-2 text-right font-normal">Excl.</th><th scope="col" className="py-1.5 pl-2 text-right font-normal">Marc.</th>
                 </tr></thead>
                 <tbody>
                   {c.por_regla.map((r) => (
@@ -85,12 +85,12 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
             <CardContent>
               <ul className="space-y-2">
                 {c.confiabilidad_por_zona.map((z) => (
-                  <li key={z.id_zona} className="grid grid-cols-[3.5rem_minmax(0,1fr)_4.5rem] items-center gap-2 text-sm">
+                  <li key={z.id_zona} className="grid grid-cols-[3.5rem_minmax(0,1fr)_6.5rem] items-center gap-2 text-sm">
                     <span className="font-medium">{z.id_zona}</span>
                     <span className="h-2.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${z.id_zona}: ${z.confiable_pct} % confiable, nivel ${CONF[z.nivel]?.texto ?? z.nivel}`}>
                       <span className="block h-full rounded-full" style={{ width: `${z.confiable_pct}%`, background: CONF[z.nivel]?.color }} />
                     </span>
-                    <span className="text-right text-xs tabular-nums"><span style={{ color: CONF[z.nivel]?.color }} className="font-medium">{CONF[z.nivel]?.texto}</span> {z.confiable_pct}&nbsp;%</span>
+                    <span className="text-right text-xs whitespace-nowrap tabular-nums"><span style={{ color: CONF[z.nivel]?.color }} className="font-medium">{CONF[z.nivel]?.texto}</span> {z.confiable_pct}&nbsp;%</span>
                   </li>
                 ))}
               </ul>

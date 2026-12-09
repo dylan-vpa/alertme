@@ -115,7 +115,7 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
                   </li>
                 ))}
               </ul>
-              <p className="mt-1 px-2 text-[11px] text-tinta-3">Toque un nivel para ocultarlo. El tamaño del punto indica cuántas personas viven allí.</p>
+              <p className="mt-1 px-2 text-[11px] text-tinta-3">Toque un nivel para ocultarlo.</p>
 
               <h2 className="mt-5 mb-2 text-[13px] font-medium text-tinta-2">Más urgentes</h2>
               <ol className="-mx-2 space-y-0.5">
