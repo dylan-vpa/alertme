@@ -123,3 +123,28 @@ test('landing: servicios ciudadanos y reporte anónimo con radicado', async ({ p
   await expect(rep).toContainText('pendiente de revisión por el equipo de prevención');
   expect(await rep.innerText()).not.toContain('3011234567');
 });
+
+test('landing: AlertMe, tema claro/oscuro compartido (localStorage «tema») y footer completo', async ({ page }) => {
+  await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await expect(page).toHaveTitle(/AlertMe/);
+  await expect(page.getByRole('link', { name: 'AlertMe, inicio' }).first()).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Territorio Previene');
+  await expect(page.locator('body')).not.toContainText(/QVAC|IA local|sin internet/i);
+  const html = page.locator('html');
+  await expect(html).not.toHaveClass(/dark/);
+  await page.getByRole('button', { name: 'Cambiar a modo oscuro' }).first().click();
+  await expect(html).toHaveClass(/dark/);
+  expect(await page.evaluate(() => localStorage.getItem('tema'))).toBe('oscuro');
+  await page.reload();
+  await expect(html).toHaveClass(/dark/);
+  // Footer: emergencias, fuentes oficiales y aviso de demo.
+  const pie = page.locator('footer');
+  await expect(pie.getByRole('link', { name: /123/ })).toHaveAttribute('href', 'tel:123');
+  await expect(pie.getByRole('link', { name: /Bomberos 119/ })).toHaveAttribute('href', 'tel:119');
+  for (const f of ['UNGRD', 'IDEAM', 'SGC', 'IGAC']) await expect(pie.getByRole('link', { name: new RegExp(f) }).first()).toHaveAttribute('href', /^https:\/\//);
+  await expect(pie).toContainText('no es un sitio oficial');
+  await pie.getByRole('button', { name: /Modo oscuro/ }).click();
+  await expect(html).not.toHaveClass(/dark/);
+});

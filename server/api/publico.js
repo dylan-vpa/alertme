@@ -61,6 +61,12 @@ export function ultimaLectura(datos) {
   return max;
 }
 
+/** Qué hacer cuando la zona entra en alerta, dicho para la ciudadanía (la acción operativa del plan es solo para el equipo). */
+const ACCION_CIUDADANA = {
+  inundacion: 'Hay alerta por lluvia en esta zona. Aléjese de arroyos y cauces, no los cruce, suba lo de valor y esté atento a las indicaciones. Si hay peligro, llame al 123.',
+  deslizamiento: 'Hay alerta por lluvia en esta zona. Esté atento a grietas, ruidos o árboles que se inclinan; si los ve, salga hacia un lugar seguro. Si hay peligro, llame al 123.',
+};
+
 /** Estado de la lluvia para la portada: solo cifras de zonas (públicas), nunca de viviendas. */
 export function estadoLluvia(datos) {
   const enAlerta = (fh) => [...lluviaPorZona(datos, fh).values()].filter((f) => f.en_alerta).map((f) => f.id_zona).sort();
@@ -88,7 +94,7 @@ function zonaPublica(datos, z, lluvia, viviendas) {
     medida_principal: z.medida_principal,
     lluvia: f ? {
       lluvia_mm_h: f.lluvia_mm_h, umbral_mm_h: f.umbral, pct_umbral: f.pct_umbral, en_alerta: f.en_alerta,
-      estacion: f.nombre_estacion, accion: f.en_alerta ? (z.alerta_temprana?.accion ?? null) : null,
+      estacion: f.nombre_estacion, accion: f.en_alerta ? ACCION_CIUDADANA[z.tipo_amenaza] ?? ACCION_CIUDADANA.inundacion : null,
     } : null,
   };
 }
@@ -117,7 +123,7 @@ const pie = (ctx) => ({
   lluvia_hora_pico: ctx.pico,
   linea_emergencias: '123',
   fuentes: FUENTES,
-  nota: 'Datos sintéticos del reto (no son un mapa oficial). Solo cifras por barrio o zona: nunca datos de una vivienda o un hogar (Ley 1581 de 2012).',
+  nota: 'Datos de ejemplo de la demo (no son un mapa oficial). Solo cifras por barrio o zona: nunca datos de una vivienda o un hogar (Ley 1581 de 2012).',
 });
 
 export function listaBarrios(datos) {

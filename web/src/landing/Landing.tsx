@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { MotionConfig, motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { MotionConfig, motion } from 'motion/react';
 import {
-  ArrowRight, BellRing, CloudRain, Hand, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Cpu, Globe2, HardHat, LogIn, Menu, ShieldCheck, WifiOff, X,
+  ArrowRight, BellRing, CloudRain, Hand, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Globe2, HardHat, LogIn, Menu, Phone, RadioTower, ShieldCheck, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -15,6 +15,9 @@ import { Asistente } from './Asistente';
 import { Preparacion } from './Preparacion';
 import { Reportar } from './Reportar';
 import { AMENAZAS, FAQ, PASOS } from './contenido';
+import { Lluvia, TituloGota } from './animaciones';
+import { Pluviometro } from './Pluviometro';
+import { BotonTema } from './tema';
 
 const A_NIVEL = { muy_alto: 'critico', alto: 'alto', medio: 'medio', bajo: 'bajo' } as const;
 const NOMBRE_NIVEL: Record<NivelPublico, string> = { muy_alto: 'Muy alto', alto: 'Alto', medio: 'Medio', bajo: 'Bajo' };
@@ -44,33 +47,23 @@ const aparece = {
   transition: { duration: 0.5, ease: [0.2, 0.8, 0.2, 1] as const },
 };
 
+/** Marca AlertMe: una gota con ondas de aviso. */
+function Marca({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden>
+      <rect width="32" height="32" rx="9" className="fill-[#0a1628] dark:fill-[#5ee6c0]" />
+      <path d="M16 7.5c3.6 4.6 5.6 7.9 5.6 10.6a5.6 5.6 0 0 1-11.2 0c0-2.7 2-6 5.6-10.6Z" className="fill-[#5ee6c0] dark:fill-[#0a1628]" />
+      <path d="M23.5 9.5a7 7 0 0 1 2 3.6M8.5 9.5a7 7 0 0 0-2 3.6" fill="none" strokeWidth="1.8" strokeLinecap="round" className="stroke-[#5ee6c0]/70 dark:stroke-[#0a1628]/70" />
+    </svg>
+  );
+}
+
 function Logo() {
   return (
-    <a href="/" className="flex items-center gap-2.5 rounded-lg font-semibold tracking-tight" aria-label="Territorio Previene, inicio">
-      <img src="/favicon.svg" alt="" className="size-8" />
-      <span className="text-[1.0625rem] whitespace-nowrap">Territorio Previene</span>
+    <a href="/" className="flex items-center gap-2.5 rounded-lg font-semibold tracking-tight" aria-label="AlertMe, inicio">
+      <Marca className="size-8" />
+      <span className="text-[1.125rem] whitespace-nowrap">Alert<span className="text-acento">Me</span></span>
     </a>
-  );
-}
-
-/** Línea del título que sube desde una máscara (una sola vez, respeta movimiento reducido vía MotionConfig). */
-function Subir({ children, retraso = 0 }: { children: React.ReactNode; retraso?: number }) {
-  return (
-    <span className="inline-block overflow-hidden pb-[0.08em] align-bottom">
-      <motion.span className="inline-block origin-top-left" initial={{ y: '108%', rotate: 2.5 }} animate={{ y: 0, rotate: 0 }}
-        transition={{ duration: 0.9, delay: 0.1 + retraso, ease: [0.2, 0.8, 0.2, 1] }}>{children}</motion.span>
-    </span>
-  );
-}
-
-/** Igual que Subir, pero al entrar en vista (títulos de sección). */
-function SubirVista({ children }: { children: React.ReactNode }) {
-  return (
-    // Se observa el contenedor: el texto recortado por la máscara nunca cuenta como visible.
-    <motion.span className="block overflow-hidden pb-[0.1em]" initial="fuera" whileInView="dentro" viewport={{ once: true, margin: '-40px' }}>
-      <motion.span className="block origin-top-left" variants={{ fuera: { y: '108%', rotate: 2.5 }, dentro: { y: 0, rotate: 0 } }}
-        transition={{ duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }}>{children}</motion.span>
-    </motion.span>
   );
 }
 
@@ -100,51 +93,82 @@ function Contar({ valor }: { valor: number | null }) {
   return <span ref={ref} className="tabular-nums">{valor ?? '—'}</span>;
 }
 
-/** Cinta en movimiento (decorativa; se detiene con movimiento reducido). */
-function Cinta({ frases }: { frases: string[] }) {
-  const fila = Array.from({ length: 4 }, () => frases).flat();
-  return (
-    <div aria-hidden className="relative overflow-hidden bg-acento py-4 text-acento-foreground">
-      <style>{'@keyframes cinta { to { transform: translateX(-50%); } }'}</style>
-      <div className="flex w-max animate-[cinta_40s_linear_infinite] motion-reduce:animate-none">
-        {[0, 1].map((k) => (
-          <div key={k} className="flex shrink-0">
-            {fila.map((f, i) => (
-              <span key={i} className="titulo inline-flex items-center text-xl font-semibold tracking-tight whitespace-nowrap sm:text-2xl">{f}<span className="mx-6 text-base opacity-70">✳</span></span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 const fechaCorta = (s: string) => {
   const d = new Date(s.replace(' ', 'T'));
   return Number.isNaN(+d) ? s : d.toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 };
 
-/**
- * Frase en tres filas enormes que se desplazan de lado con el scroll (sólida, en color y en contorno).
- * Decorativa: el lector de pantalla lee la frase completa una sola vez.
- */
-function Deriva({ filas }: { filas: [string, string, string] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const quieto = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
-  const x0 = useTransform(scrollYProgress, [0, 1], quieto ? ['0%', '0%'] : ['6%', '-16%']);
-  const x1 = useTransform(scrollYProgress, [0, 1], quieto ? ['0%', '0%'] : ['-18%', '4%']);
-  const x2 = useTransform(scrollYProgress, [0, 1], quieto ? ['0%', '0%'] : ['10%', '-14%']);
-  const cls = 'titulo block text-[clamp(2.4rem,7.2vw,6.75rem)] leading-[1.02] font-semibold tracking-[-0.035em] whitespace-nowrap';
+const EXT = { target: '_blank', rel: 'noreferrer' } as const;
+const COLUMNAS: { t: string; items: { n: string; href?: string; ext?: boolean }[] }[] = [
+  { t: 'Servicios', items: [{ n: 'Consultar mi barrio', href: '#top' }, { n: 'Alertas por lluvia', href: '#alertas' }, { n: 'Reportar una situación', href: '#reportar' }, { n: '¿Qué hago ahora?', href: '#que-hago' }] },
+  { t: 'Ciudadanía', items: [{ n: 'Las tres amenazas', href: '#amenazas' }, { n: 'Prepare su hogar', href: '#preparacion' }, { n: 'Cómo funciona', href: '#como-funciona' }, { n: 'Preguntas frecuentes', href: '#preguntas' }] },
+  { t: 'Entidades', items: [{ n: 'Para entidades', href: '#entidades' }, { n: 'Iniciar sesión', href: '/login' }, { n: 'Acceso solo para funcionarios autorizados' }] },
+  { t: 'Fuentes oficiales', items: [
+    { n: 'UNGRD · Plan Familiar de Emergencias', href: 'https://portal.gestiondelriesgo.gov.co/simulacro/Documents/FORMATO-PLAN-FAMILIAR.pdf', ext: true },
+    { n: 'UNGRD · Gestión del riesgo', href: 'https://portal.gestiondelriesgo.gov.co/', ext: true },
+    { n: 'IDEAM · Tiempo y clima', href: 'https://www.ideam.gov.co/', ext: true },
+    { n: 'SGC · Servicio Geológico Colombiano', href: 'https://www.sgc.gov.co/', ext: true },
+    { n: 'IGAC · Cartografía oficial', href: 'https://www.igac.gov.co/', ext: true },
+  ] },
+  { t: 'Legal', items: [
+    { n: 'Ley 1581 de 2012 · Datos personales', href: 'https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981', ext: true },
+    { n: 'Ley 1523 de 2012 · Gestión del riesgo', href: 'https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=47141', ext: true },
+    { n: 'Mapa: © OpenStreetMap (ODbL)', href: 'https://www.openstreetmap.org/copyright', ext: true },
+    { n: 'Estilo del mapa: Protomaps', href: 'https://protomaps.com/', ext: true },
+  ] },
+];
+
+function Footer() {
+  const anio = new Date().getFullYear();
   return (
-    <div ref={ref} className="overflow-x-clip">
-      <p className="sr-only">{filas.join(' ')}</p>
-      <div aria-hidden className="px-4 sm:px-8">
-        <motion.span style={{ x: x0 }} className={cn(cls, 'text-white')}>{filas[0]}</motion.span>
-        <motion.span style={{ x: x1 }} className={cn(cls, 'text-[#5ee6c0]')}>{filas[1]}</motion.span>
-        <motion.span style={{ x: x2 }} className={cn(cls, 'text-transparent [-webkit-text-stroke:1.5px_rgb(255_255_255/0.85)]')}>{filas[2]}</motion.span>
+    <footer className="border-t bg-muted/30">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        {/* Emergencias */}
+        <div className="grid gap-4 border-b py-10 md:grid-cols-[1.2fr_1fr] md:items-center">
+          <div>
+            <p className="text-sm font-medium text-acento">En una emergencia</p>
+            <p className="titulo mt-1 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">No espere el mensaje: si hay peligro, llame.</p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row md:justify-end">
+            <a href="tel:123" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-red-700 px-6 font-semibold text-white transition-colors hover:bg-red-800">
+              <Phone className="size-4" aria-hidden />Línea de emergencias 123
+            </a>
+            <a href="tel:119" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border px-6 font-semibold transition-colors hover:bg-muted">
+              <Phone className="size-4" aria-hidden />Bomberos 119
+            </a>
+          </div>
+        </div>
+
+        <div className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.3fr_repeat(5,minmax(0,1fr))]">
+          <div className="sm:col-span-2 lg:col-span-1">
+            <Logo />
+            <p className="mt-4 max-w-xs text-sm text-pretty text-muted-foreground">Sepa el riesgo de su barrio, reciba la alerta cuando llueva fuerte y sepa qué hacer. Gratis y sin crear cuenta.</p>
+            <p className="mt-4 max-w-xs text-sm text-pretty text-muted-foreground"><ShieldCheck className="mr-1 inline size-4 text-acento" aria-hidden />Solo mostramos cifras por barrio: nunca una casa ni una familia (Ley 1581 de 2012).</p>
+          </div>
+          {COLUMNAS.map((c) => (
+            <nav key={c.t} aria-label={c.t}>
+              <p className="text-sm font-semibold">{c.t}</p>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                {c.items.map((x) => (
+                  <li key={x.n}>
+                    {x.href ? (
+                      <a href={x.href} {...(x.ext ? EXT : {})} className="text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline">
+                        {x.n}{x.ext && <span className="sr-only"> (abre en otra pestaña)</span>}
+                      </a>
+                    ) : <span className="text-muted-foreground">{x.n}</span>}
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-4 border-t py-6 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between">
+          <p className="text-pretty">© {anio} AlertMe · Demo con datos sintéticos. Propuesta para la Alcaldía de Barranquilla; no es un sitio oficial.</p>
+          <BotonTema conTexto className="self-start md:self-auto" />
+        </div>
       </div>
-    </div>
+    </footer>
   );
 }
 
@@ -154,7 +178,7 @@ function Seccion({ id, eyebrow, titulo, texto, children, className }: { id: stri
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <motion.div {...aparece} className="max-w-2xl">
           <p className="text-sm font-medium text-acento">{eyebrow}</p>
-          <h2 id={`${id}-t`} className="titulo mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-[2.75rem] sm:leading-[1.05]"><SubirVista>{titulo}</SubirVista></h2>
+          <h2 id={`${id}-t`} className="titulo mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-[2.75rem] sm:leading-[1.05]"><TituloGota texto={titulo} /></h2>
           {texto && <p className="mt-3 text-lg text-pretty text-muted-foreground">{texto}</p>}
         </motion.div>
         <div className="mt-10">{children}</div>
@@ -188,7 +212,7 @@ export function Landing() {
   }, []);
 
   useEffect(() => {
-    publico.barrios().then(setBarrios).catch(() => setError('No pudimos cargar los barrios. ¿Está encendido el servidor local?'));
+    publico.barrios().then(setBarrios).catch(() => setError('No pudimos cargar los barrios. Intente de nuevo en un momento.'));
     publico.zonas().then(setZonas).catch(() => {});
     publico.estado().then(setEstado).catch(() => {});
     publico.nivelesZona().then((l) => setColores(Object.fromEntries(l.map((z) => [z.id_zona, NIVEL[A_NIVEL[z.nivel]].color])))).catch(() => {});
@@ -240,6 +264,8 @@ export function Landing() {
 
   return (
     <MotionConfig reducedMotion="user">
+      {/* En oscuro el acento se aclara para pasar AA sobre fondo oscuro (solo en la landing). */}
+      <div className="dark:[--acento:#2dd4bf] dark:[--color-acento:#2dd4bf] dark:[--acento-foreground:#042f2e] dark:[--color-acento-foreground:#042f2e]">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-background focus:px-3 focus:py-2 focus:shadow">Saltar al contenido</a>
 
       {/* Aviso de demo: no es un sitio oficial */}
@@ -256,7 +282,8 @@ export function Landing() {
               {NAV.map((x) => <li key={x.href}><a href={x.href} className="rounded-full px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{x.nombre}</a></li>)}
             </ul>
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <BotonTema />
             <Button asChild size="lg" className="hidden h-10 rounded-full px-4 sm:inline-flex">
               <a href="/login"><LogIn data-icon="inline-start" aria-hidden />Iniciar sesión</a>
             </Button>
@@ -286,7 +313,7 @@ export function Landing() {
                   <span className="size-1.5 rounded-full bg-acento" aria-hidden />Servicio ciudadano de gestión del riesgo · Barranquilla
                 </motion.p>
                 <h1 id="hero-t" className="titulo mt-4 text-[2.5rem] leading-[1.02] font-semibold tracking-tight text-balance sm:text-6xl lg:text-[4.25rem]">
-                  <Subir>¿Su barrio está</Subir> <Subir retraso={0.08}>en riesgo?</Subir>
+                  <TituloGota alCargar texto="¿Su barrio está en riesgo?" />
                 </h1>
               </div>
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }} className="max-w-sm lg:pb-2">
@@ -298,7 +325,7 @@ export function Landing() {
               <BuscadorServicio barrios={barrios} localidad={res?.localidad ?? null} cargando={cargando}
                 alBuscar={(b, a) => { setPico(false); setAmenaza(a === 'todas' ? null : a); setConsulta({ tipo: 'barrio', clave: b }); }}
                 alMapa={irMapa} />
-              {error && <p role="alert" className="mt-3 text-sm font-medium text-red-800">{error}</p>}
+              {error && <p role="alert" className="mt-3 text-sm font-medium text-red-800 dark:text-red-300">{error}</p>}
             </motion.div>
 
             {/* Banda: mensaje sobre el mapa (en escritorio la tarjeta flota sobre el mapa) */}
@@ -325,7 +352,8 @@ export function Landing() {
               </div>
 
               <div className="relative order-1 m-3 rounded-[1.5rem] bg-[#0a1628]/95 p-6 text-white sm:m-4 sm:p-8 lg:absolute lg:top-6 lg:bottom-6 lg:left-6 lg:m-0 lg:flex lg:w-[31rem] lg:flex-col lg:justify-between lg:p-10 lg:shadow-2xl lg:backdrop-blur">
-                <div>
+                <Lluvia intensidad={verPico ? 0.85 : 0.18} className="rounded-[1.5rem]" />
+                <div className="relative">
                   <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">
                     <span className={cn('relative flex size-2', enAlerta ? 'text-amber-400' : 'text-[#5ee6c0]')} aria-hidden>
                       <span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60 motion-reduce:animate-none" />
@@ -336,7 +364,7 @@ export function Landing() {
                   <h2 className="titulo mt-5 text-4xl leading-[1.02] font-semibold tracking-tight text-balance sm:text-5xl">Sépalo antes de que llueva.</h2>
                   <p className="mt-4 text-pretty text-white/75 sm:text-lg">Cuando la lluvia pasa el umbral de su zona, le avisamos por WhatsApp, SMS o llamada con qué hacer.</p>
                 </div>
-                <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <div className="relative mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                   <a href="#alertas" onClick={() => setBarrioAlertas(res?.barrio ?? res?.barrios?.[0] ?? null)}
                     className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-white px-6 text-base font-semibold text-[#0a1628] transition-transform hover:bg-white/90 active:scale-[0.98]">
                     <BellRing className="size-5" aria-hidden />Inscribirme a alertas
@@ -352,13 +380,12 @@ export function Landing() {
             </motion.div>
 
             <div className="relative">
-            <p aria-hidden className="titulo pointer-events-none absolute right-0 -bottom-[3.5vw] -z-10 text-[17vw] leading-none font-semibold tracking-[-0.05em] whitespace-nowrap text-transparent select-none [-webkit-text-stroke:1.5px_color-mix(in_oklab,var(--foreground)_13%,transparent)] lg:text-[13rem]">PREVIENE</p>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-6 py-8 sm:py-10 lg:grid-cols-4">
               {([
                 [barrios.length || null, 'barrios con su nivel de riesgo'],
                 [zonasCount, 'zonas de amenaza vigiladas'],
                 [123, 'línea de emergencias, las 24 horas'],
-                [0, 'datos personales que salen del equipo'],
+                [3, 'amenazas: inundación, deslizamiento e incendio'],
               ] as [number | null, string][]).map(([v, t]) => (
                 <div key={t} className="flex flex-col-reverse">
                   <dt className="mt-1 text-sm leading-snug text-muted-foreground">{t}</dt>
@@ -408,15 +435,7 @@ export function Landing() {
           </div>
         </section>
 
-        <Cinta frases={['Consulte su barrio', 'Inscríbase a las alertas', 'Reporte lo que ve', 'En una emergencia, 123']} />
-
-        {/* Frase */}
-        <section aria-label="Nuestro enfoque" className="bg-[#0a1628] py-24 sm:py-36">
-          <Deriva filas={['Saber si su barrio está en riesgo', 'no debería depender de internet,', 'ni de entregar sus datos.']} />
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <p className="mt-10 max-w-2xl text-lg text-pretty text-white/70 sm:mt-14 sm:text-xl">Consultar es abierto y anónimo. Funciona sin conexión en el computador de la oficina, y nunca muestra una casa o una familia.</p>
-          </div>
-        </section>
+        <Pluviometro />
 
         {/* Cómo funciona */}
         <Seccion id="como-funciona" eyebrow="Cómo funciona" titulo="Tres pasos, sin registrarse" texto="Consultar es abierto y no pide datos personales.">
@@ -457,11 +476,11 @@ export function Landing() {
         </Seccion>
 
         {/* Asistente */}
-        <section id="que-hago" aria-labelledby="que-hago-t" className="relative z-10 -mt-8 scroll-mt-16 rounded-t-[2rem] bg-[#0a1628] py-16 sm:py-24">
+        <section id="que-hago" aria-labelledby="que-hago-t" className="relative z-10 -mt-8 scroll-mt-16 rounded-t-[2rem] bg-[#0a1628] py-16 sm:py-24 dark:bg-[#060b16]">
           <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
             <motion.div {...aparece}>
               <p className="text-sm font-medium text-[#5ee6c0]">Asistente</p>
-              <h2 id="que-hago-t" className="titulo mt-2 text-3xl font-semibold tracking-tight text-balance text-white sm:text-[2.75rem]"><SubirVista>¿Qué hago ahora?</SubirVista></h2>
+              <h2 id="que-hago-t" className="titulo mt-2 text-3xl font-semibold tracking-tight text-balance text-white sm:text-[2.75rem]"><TituloGota texto="¿Qué hago ahora?" /></h2>
               <p className="mt-3 text-lg text-pretty text-white/70">Responda tres preguntas y le decimos qué hacer, paso a paso. No pedimos ni guardamos ningún dato.</p>
               <p className="mt-6 text-sm text-white/60">Si hay peligro inmediato no espere: llame al <a href="tel:123" className="font-semibold text-white underline underline-offset-4">123</a>.</p>
             </motion.div>
@@ -482,7 +501,7 @@ export function Landing() {
               {[
                 [BellRing, 'Solo alertas de su barrio', 'Nada de publicidad ni cadenas. Un aviso cuando hay riesgo real.'],
                 [ShieldCheck, 'Con su permiso', 'Solo si usted lo autoriza (Ley 1581 de 2012). Puede darse de baja cuando quiera.'],
-                [Globe2, 'Por el canal que ya usa', 'WhatsApp, SMS o llamada de voz, a través de ZommIA. Para quien no tiene celular, la alerta general de la zona llega por perifoneo, emisora y líderes comunales.'],
+                [Globe2, 'Por el canal que ya usa', 'WhatsApp, SMS o llamada de voz. Para quien no tiene celular, la alerta general de la zona llega por perifoneo, emisora y líderes comunales.'],
               ].map(([I, t, d]) => {
                 const Icono = I as typeof BellRing;
                 return (
@@ -506,10 +525,12 @@ export function Landing() {
         {/* Entidades */}
         <Seccion id="entidades" className="bg-muted/40" eyebrow="Para entidades" titulo="La misma herramienta, del lado de la Alcaldía"
           texto="Las oficinas de gestión del riesgo ven el detalle por vivienda para decidir qué atender primero, con qué medida y por qué.">
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {[
               { i: Building2, t: 'Prevención', d: 'Riesgo explicable de 0 a 100 por vivienda, plan por zona (reubicar, mitigar, vigilar o comunicar) con meta y costo, alerta CAP por lluvia y notificaciones a los hogares que aceptaron.' },
               { i: HardHat, t: 'Campo', d: 'Visitas técnicas pendientes por prioridad, lista de verificación por amenaza y registro de la visita, sin ver datos sensibles de los hogares.' },
+              { i: Globe2, t: 'Sirve en cualquier municipio', d: 'Se adapta a los barrios, zonas y estaciones de lluvia de cada municipio, sin volver a construir la herramienta.' },
+              { i: RadioTower, t: 'Sigue funcionando si se cae la red', d: 'Corre en los equipos de la oficina: en plena emergencia, el equipo puede seguir consultando y avisando.' },
             ].map(({ i: Icono, t, d }, k) => (
               <motion.article key={t} {...aparece} transition={{ ...aparece.transition, delay: k * 0.08 }} className="rounded-2xl border bg-card p-6">
                 <Icono className="size-6 text-acento" aria-hidden />
@@ -526,24 +547,6 @@ export function Landing() {
           </div>
         </Seccion>
 
-        {/* Réplica + IA local */}
-        <section aria-label="Réplica e IA local" className="py-16 sm:py-24">
-          <div className="mx-auto grid max-w-7xl gap-4 px-4 sm:px-6 md:grid-cols-2">
-            <motion.article {...aparece} className="rounded-2xl border bg-card p-7">
-              <Globe2 className="size-6 text-acento" aria-hidden />
-              <p className="mt-4 text-sm font-medium text-acento">Cualquier municipio de Colombia</p>
-              <h2 className="titulo mt-1 text-2xl font-semibold text-balance">Se replica con un archivo de configuración</h2>
-              <p className="mt-2 text-pretty text-muted-foreground">Cada municipio se describe con su código DIVIPOLA, sus archivos y las capas abiertas que aplican. Se cambia el territorio sin tocar el código.</p>
-            </motion.article>
-            <motion.article {...aparece} transition={{ ...aparece.transition, delay: 0.08 }} className="rounded-2xl border bg-card p-7">
-              <div className="flex gap-2 text-acento"><Cpu className="size-6" aria-hidden /><WifiOff className="size-6" aria-hidden /></div>
-              <p className="mt-4 text-sm font-medium text-acento">IA local, sin internet</p>
-              <h2 className="titulo mt-1 text-2xl font-semibold text-balance">Funciona aunque se caiga la red</h2>
-              <p className="mt-2 text-pretty text-muted-foreground">Las explicaciones las escribe una IA que corre en el computador de la oficina (QVAC, de Tether). Ningún dato de las familias sale del equipo, y el mapa tiene su propio fondo de calles sin conexión.</p>
-            </motion.article>
-          </div>
-        </section>
-
         {/* FAQ */}
         <Seccion id="preguntas" eyebrow="Preguntas frecuentes" titulo="Lo que suelen preguntarnos" className="bg-muted/40">
           <div className="max-w-3xl divide-y rounded-2xl border bg-card">
@@ -559,9 +562,9 @@ export function Landing() {
           </div>
         </Seccion>
         {/* Cierre */}
-        <section aria-labelledby="cierre-t" className="relative z-10 -mt-8 rounded-t-[2rem] bg-[#0a1628] py-20 sm:py-28">
+        <section aria-labelledby="cierre-t" className="relative z-10 -mt-8 rounded-t-[2rem] bg-[#0a1628] py-20 sm:py-28 dark:bg-[#060b16]">
           <div className="mx-auto max-w-7xl px-4 text-center sm:px-6">
-            <h2 id="cierre-t" className="titulo mx-auto max-w-4xl text-4xl font-semibold tracking-tight text-balance text-white sm:text-6xl"><SubirVista>Que la próxima lluvia no lo tome por sorpresa.</SubirVista></h2>
+            <h2 id="cierre-t" className="titulo mx-auto max-w-4xl text-4xl font-semibold tracking-tight text-balance text-white sm:text-6xl"><TituloGota texto="Que la próxima lluvia no lo tome por sorpresa." /></h2>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <a href="#top" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#5ee6c0] px-6 font-semibold text-[#0a1628] hover:bg-[#7cf0d0]">Buscar mi barrio</a>
               <a href="/login" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 px-6 text-white hover:bg-white/10"><LogIn className="size-4" aria-hidden />Soy funcionario</a>
@@ -570,33 +573,9 @@ export function Landing() {
         </section>
       </main>
 
-      {/* Footer: fuentes y licencias */}
-      <footer className="border-t">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 text-sm sm:px-6 md:grid-cols-[1.2fr_1fr_1fr]">
-          <div>
-            <Logo />
-            <p className="mt-3 max-w-sm text-pretty text-muted-foreground">Reto «Territorio Previene», Tether Caribe Hack, Barranquilla, diciembre de 2026. En una emergencia llame al 123.</p>
-          </div>
-          <div>
-            <p className="font-medium">Fuentes</p>
-            <ul className="mt-3 space-y-2 text-muted-foreground">
-              <li><a className="underline-offset-4 hover:text-foreground hover:underline" href="https://portal.gestiondelriesgo.gov.co/simulacro/Documents/FORMATO-PLAN-FAMILIAR.pdf" target="_blank" rel="noreferrer">UNGRD: Plan Familiar de Emergencias</a></li>
-              <li>Ley 1523 de 2012 (gestión del riesgo)</li>
-              <li>Ley 1581 de 2012 (protección de datos)</li>
-              <li>Datos sintéticos del reto (mentores), no oficiales</li>
-              <li>Propuesta para la Alcaldía de Barranquilla. No es un sitio oficial ni usa su marca.</li>
-            </ul>
-          </div>
-          <div>
-            <p className="font-medium">Licencias</p>
-            <ul className="mt-3 space-y-2 text-muted-foreground">
-              <li>Mapa: © <a className="underline-offset-4 hover:text-foreground hover:underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> (ODbL), esquema de Protomaps</li>
-              <li>IA local: QVAC (Tether)</li>
-              <li>Mensajería simulada: ZommIA</li>
-            </ul>
-          </div>
-        </div>
-      </footer>
+      {/* Footer completo */}
+      <Footer />
+      </div>
     </MotionConfig>
   );
 }
