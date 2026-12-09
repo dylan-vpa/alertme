@@ -10,7 +10,7 @@ import { ContextoMunicipal } from './ContextoMunicipal';
 export function VistaIndicadores({ rol, d }: { rol: Rol; d: Datos }) {
   const [unidad, setUnidad] = useState<'inmuebles' | 'personas'>('inmuebles');
   const ind = d.indicadores;
-  if (!ind) return <div className="p-4 text-sm text-muted-foreground sm:p-6">Cargando indicadores…</div>;
+  if (!ind) return <div className="p-4 text-sm text-muted-foreground @2xl:p-6">Cargando indicadores…</div>;
   const { meta } = ind;
   const reduccion = meta.criticos_antes ? (meta.criticos_antes - meta.criticos_despues) / meta.criticos_antes : 0;
   const personasBajan = meta.personas_que_bajan;
@@ -18,22 +18,22 @@ export function VistaIndicadores({ rol, d }: { rol: Rol; d: Datos }) {
 
   return (
     <div className="scroll-fino absolute inset-0 overflow-y-auto bg-background">
-      <div className="mx-auto max-w-6xl p-4 sm:p-6">
+      <div className="mx-auto max-w-6xl p-4 @2xl:p-6">
         <h1 className="text-xl font-semibold tracking-tight">Indicadores y meta</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{ind.meta.descripcion ?? 'Cómo queda el territorio si se aplica el plan completo.'}</p>
 
         {/* Meta */}
-        <section className="mt-5 overflow-hidden rounded-xl border bg-card p-5 shadow-xs md:p-7">
+        <section className="mt-5 overflow-hidden rounded-xl border bg-card p-5 shadow-xs @3xl:p-7">
           <h2 className="text-[0.9375rem] font-medium text-menta">Meta de reducción</h2>
           <div className="mt-3 flex flex-wrap items-end gap-x-10 gap-y-5">
             <div className="flex items-end gap-4">
               <div>
-                <div className="titulo num text-7xl leading-[.85] font-semibold text-critico sm:text-[5.5rem]">{meta.criticos_antes}</div>
+                <div className="titulo num text-7xl leading-[.85] font-semibold text-critico @2xl:text-[5.5rem]">{meta.criticos_antes}</div>
                 <div className="mt-2 text-sm text-tinta-2">inmuebles críticos hoy</div>
               </div>
               <svg viewBox="0 0 60 20" className="mb-9 w-14 text-tinta-3" aria-hidden><path d="M2 10h52m-8-7 8 7-8 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
               <div>
-                <div className="titulo num text-7xl leading-[.85] font-semibold text-menta sm:text-[5.5rem]">{meta.criticos_despues}</div>
+                <div className="titulo num text-7xl leading-[.85] font-semibold text-menta @2xl:text-[5.5rem]">{meta.criticos_despues}</div>
                 <div className="mt-2 text-sm text-tinta-2">después del plan</div>
               </div>
             </div>
@@ -55,15 +55,15 @@ export function VistaIndicadores({ rol, d }: { rol: Rol; d: Datos }) {
           </div>
         </section>
 
-        <div className="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <div className="mt-5 grid gap-5 @5xl:grid-cols-[1.4fr_1fr]">
           {/* Antes / después por nivel */}
-          <section className="rounded-xl border bg-card p-5 shadow-xs md:p-6">
+          <section className="rounded-xl border bg-card p-5 shadow-xs @3xl:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-base font-semibold tracking-tight">Por nivel, antes y después</h2>
               <div className="flex rounded-lg bg-muted p-1" role="radiogroup" aria-label="Unidad">
                 {(['inmuebles', 'personas'] as const).map((u) => (
                   <button key={u} role="radio" aria-checked={unidad === u} onClick={() => setUnidad(u)}
-                    className={cn('h-11 rounded-md px-3 text-xs capitalize outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-7', unidad === u ? 'bg-background text-tinta shadow-sm' : 'text-tinta-3 hover:text-tinta-2')}>{u}</button>
+                    className={cn('h-11 rounded-md px-3 text-xs capitalize outline-none focus-visible:ring-3 focus-visible:ring-ring/50 @3xl:h-7', unidad === u ? 'bg-background text-tinta shadow-sm' : 'text-tinta-3 hover:text-tinta-2')}>{u}</button>
                 ))}
               </div>
             </div>
@@ -96,7 +96,7 @@ export function VistaIndicadores({ rol, d }: { rol: Rol; d: Datos }) {
           </section>
 
           <div className="space-y-5">
-            <section className="rounded-xl border bg-card p-5 shadow-xs md:p-6">
+            <section className="rounded-xl border bg-card p-5 shadow-xs @3xl:p-6">
               <h2 className="text-base font-semibold tracking-tight">Personas vulnerables en crítico</h2>
               <p className="mt-0.5 text-xs text-tinta-3">Viven en inmuebles de nivel crítico: hoy → después del plan.</p>
               <ul className="mt-5 grid grid-cols-3 gap-3">
@@ -118,7 +118,7 @@ export function VistaIndicadores({ rol, d }: { rol: Rol; d: Datos }) {
               </ul>
             </section>
 
-            <section className="rounded-xl border bg-card p-5 shadow-xs md:p-6">
+            <section className="rounded-xl border bg-card p-5 shadow-xs @3xl:p-6">
               <h2 className="text-base font-semibold tracking-tight">Limpieza de datos</h2>
               <ul className="mt-3 divide-y">
                 {ind.calidad_datos.map((c) => (

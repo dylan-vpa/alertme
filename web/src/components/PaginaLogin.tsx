@@ -13,28 +13,10 @@ import { AMENAZA } from '@/lib/dominio';
 import { COLOR_AMENAZA, ESTILO_MAPA, colorAmenaza } from '@/lib/mapa-estilo';
 import { Logo } from './BarraSuperior';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+import { useTemaOscuro } from '@/lib/tema';
 
 export const NOMBRE = 'AlertMe';
 const ir = (ruta: string) => window.location.assign(ruta);
-
-/* ---------- tema: el que guardó la landing (localStorage «tema»: 'oscuro' | 'claro'), o el del sistema ---------- */
-function useTemaOscuro() {
-  const leer = () => {
-    const t = localStorage.getItem('tema');
-    return t === 'oscuro' || t === 'dark' ? true : t === 'claro' || t === 'light' ? false : matchMedia('(prefers-color-scheme: dark)').matches;
-  };
-  const [oscuro, setOscuro] = useState(leer);
-  useEffect(() => {
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    const cambio = () => setOscuro(leer());
-    mq.addEventListener('change', cambio);
-    window.addEventListener('storage', cambio);
-    window.addEventListener('tema', cambio); // la landing lo emite al cambiar el toggle
-    return () => { mq.removeEventListener('change', cambio); window.removeEventListener('storage', cambio); window.removeEventListener('tema', cambio); };
-  }, []);
-  useEffect(() => { document.documentElement.classList.toggle('dark', oscuro); }, [oscuro]);
-  return oscuro;
-}
 
 // Entrada suave (tw-animate-css). Con «reducir movimiento» no se anima.
 const aparece = 'animate-in fade-in slide-in-from-bottom-3 fill-mode-both duration-700 ease-out motion-reduce:animate-none';

@@ -1,26 +1,25 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Bot, Database, CloudRain, HardHat, ListOrdered, Map as MapaIcono, ChevronsUpDown, PanelLeft, ShieldCheck, Users, ClipboardList, Settings, UserCog, LogIn, LogOut, KeyRound, type LucideIcon } from 'lucide-react';
+import { Bot, HardHat, ChevronsUpDown, PanelLeft, ShieldCheck, Users, Settings, UserCog, LogIn, LogOut, KeyRound, Search, SquarePen, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { api, useFuente } from '@/lib/api';
 import type { Estado, Rol } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
-  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
+  Sidebar, SidebarContent, SidebarFooter, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, useSidebar,
 } from './ui/sidebar';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { auth, ROL_USUARIO, RUTA_LOGIN, type Sesion } from '@/lib/sesion';
+import type { Historial as TipoHistorial } from '@/lib/conversaciones';
+import { usePaneles, type ParamsPanel } from '@/lib/paneles';
+import { Historial } from './espacio/Historial';
+import { fijarTema } from '@/lib/tema';
 
-export type Vista = 'chat' | 'mapa' | 'prioridad' | 'plan' | 'indicadores' | 'lluvia' | 'calidad' | 'config' | 'usuarios';
+/** Pantallas: el Asistente (chat + mapa + paneles) y, al pie de la barra, Configuración y Usuarios. */
+export type Vista = 'asistente' | 'config' | 'usuarios';
 export const VISTAS: { id: Vista; nombre: string; Icono: LucideIcon; soloFuncionario?: boolean; soloAdmin?: boolean }[] = [
-  { id: 'chat', nombre: 'Asistente', Icono: Bot },
-  { id: 'mapa', nombre: 'Mapa', Icono: MapaIcono },
-  { id: 'plan', nombre: 'Plan por zona', Icono: ClipboardList },
-  { id: 'indicadores', nombre: 'Indicadores', Icono: BarChart3 },
-  { id: 'lluvia', nombre: 'Alerta por lluvia', Icono: CloudRain },
-  { id: 'prioridad', nombre: 'Lista priorizada', Icono: ListOrdered, soloFuncionario: true },
-  { id: 'calidad', nombre: 'Calidad de datos', Icono: Database },
+  { id: 'asistente', nombre: 'Asistente', Icono: Bot },
   { id: 'config', nombre: 'Configuración', Icono: Settings, soloFuncionario: true },
   { id: 'usuarios', nombre: 'Usuarios', Icono: UserCog, soloAdmin: true },
 ];
@@ -132,6 +131,11 @@ function SelectorRol({ rol, setRol, alElegir, sesion }: { rol: Rol; setRol: (r: 
             <p className="px-2 pb-1 text-xs leading-snug text-muted-foreground">Modo demo: cambia de rol sin login. Cada rol ve solo lo que le corresponde.</p>
             <DropdownMenuSeparator />
             </>}
+            <DropdownMenuItem onSelect={() => fijarTema(!document.documentElement.classList.contains('dark'))}>
+              <Sun className="hidden dark:block" /><Moon className="dark:hidden" />
+              <span className="dark:hidden">Modo oscuro</span><span className="hidden dark:inline">Modo claro</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             {usuario ? <>
               <DropdownMenuLabel className="font-normal">
                 <span className="block truncate font-medium">{usuario.nombre}</span>
@@ -150,14 +154,21 @@ function SelectorRol({ rol, setRol, alElegir, sesion }: { rol: Rol; setRol: (r: 
   );
 }
 
-/** Barra lateral estilo ChatGPT: marca y botón de cerrar arriba, selector de rol, vistas y pie discreto. */
-export function BarraLateral({ rol, setRol, vista, setVista, sesion }: { rol: Rol; setRol: (r: Rol) => void; vista: Vista; setVista: (v: Vista) => void; sesion: Sesion | null }) {
-  const { isMobile, setOpenMobile, toggleSidebar } = useSidebar();
-  const vistas = VISTAS.filter((v) => (rol === 'funcionario' || !v.soloFuncionario) && (!!sesion?.admin || !v.soloAdmin));
+const atajo = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+
+/** Barra lateral estilo ChatGPT: marca, nueva conversación y buscar arriba; historial al centro; rol y Configuración al pie. */
+export function BarraLateral({ rol, setRol, vista, setVista, sesion, historial, actual, alNueva, alElegir, alBorrada }: {
+  rol: Rol; setRol: (r: Rol) => void; vista: Vista; setVista: (v: Vista) => void; sesion: Sesion | null;
+  historial: TipoHistorial; actual: string | null; alNueva: () => void; alElegir: (id: string) => void; alBorrada: (id: string) => void;
+}) {
+  const { isMobile, setOpenMobile, toggleSidebar, state, setOpen } = useSidebar();
+  const [buscando, setBuscando] = useState(false);
+  const pie = VISTAS.filter((v) => v.id !== 'asistente' && (rol === 'funcionario' || !v.soloFuncionario) && (!!sesion?.admin || !v.soloAdmin));
   const cerrarMovil = () => { if (isMobile) setOpenMobile(false); };
+  const clase = 'h-9 rounded-lg px-2.5 text-[0.9375rem] data-active:bg-black/[0.06] data-active:font-normal dark:data-active:bg-white/[0.08] [&_svg]:size-[1.125rem] [&_svg]:stroke-[1.75] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:[&>span]:hidden';
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="gap-3 px-3 pt-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
+      <SidebarHeader className="gap-2 px-3 pt-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
         <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
           <span className="group-data-[collapsible=icon]:hidden"><Logo /></span>
           <span className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold tracking-tight group-data-[collapsible=icon]:hidden">AlertMe</span>
@@ -170,53 +181,87 @@ export function BarraLateral({ rol, setRol, vista, setVista, sesion }: { rol: Ro
             <TooltipContent side="right">Barra lateral</TooltipContent>
           </Tooltip>
         </div>
-        <SelectorRol rol={rol} setRol={setRol} alElegir={cerrarMovil} sesion={sesion} />
+        <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:gap-1.5">
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip="Nueva conversación" aria-label="Nueva conversación" onClick={() => { alNueva(); cerrarMovil(); }} className={clase}>
+              <SquarePen /> <span>Nueva conversación</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip="Buscar conversaciones" aria-label="Buscar conversaciones" aria-expanded={buscando}
+              onClick={() => { if (state === 'collapsed' && !isMobile) setOpen(true); setBuscando((b) => !b); }} className={clase}>
+              <Search /> <span>Buscar conversaciones</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent className="px-1 group-data-[collapsible=icon]:px-0">
-        <SidebarGroup className="group-data-[collapsible=icon]:px-0">
-          <SidebarGroupLabel className="text-[0.8125rem] font-normal text-muted-foreground/80 group-data-[collapsible=icon]:hidden">Vistas</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:gap-1.5">
-              {vistas.map((v) => (
-                <SidebarMenuItem key={v.id}>
-                  <SidebarMenuButton isActive={vista === v.id} tooltip={v.nombre} aria-label={v.nombre} aria-current={vista === v.id ? 'page' : undefined}
-                    onClick={() => { setVista(v.id); cerrarMovil(); }}
-                    className="h-9 rounded-lg px-2.5 text-[0.9375rem] data-active:bg-black/[0.06] data-active:font-normal [&_svg]:size-[1.125rem] [&_svg]:stroke-[1.75] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:[&>span]:hidden">
-                    <v.Icono /> <span>{v.nombre}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+      <SidebarContent className="scroll-fino px-1 group-data-[collapsible=icon]:px-0">
+        <Historial historial={historial} actual={vista === 'asistente' ? actual : null} buscando={buscando} setBuscando={setBuscando}
+          alElegir={(id) => { alElegir(id); cerrarMovil(); }} alBorrada={alBorrada} />
       </SidebarContent>
-      <SidebarFooter className="px-3 pb-3 group-data-[collapsible=icon]:hidden">
-        <div className="rounded-xl px-2 py-2 text-xs leading-snug text-muted-foreground">
-          <p className="font-medium text-foreground/80">Barranquilla · DIVIPOLA 08001</p>
-          <p>Datos sintéticos del reto. IA local, sin internet.</p>
-        </div>
+      <SidebarFooter className="gap-2 px-3 pb-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
+        {pie.length > 0 && (
+          <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:gap-1.5">
+            {pie.map((v) => (
+              <SidebarMenuItem key={v.id}>
+                <SidebarMenuButton isActive={vista === v.id} tooltip={v.nombre} aria-label={v.nombre} aria-current={vista === v.id ? 'page' : undefined}
+                  onClick={() => { setVista(vista === v.id ? 'asistente' : v.id); cerrarMovil(); }} className={clase}>
+                  <v.Icono /> <span>{v.nombre}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        )}
+        <SelectorRol rol={rol} setRol={setRol} alElegir={cerrarMovil} sesion={sesion} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );
 }
 
-/** Encabezado: botón de la barra lateral (solo icono), título de la vista y rol activo. */
-export function BarraSuperior({ rol, vista }: { rol: Rol; vista: Vista }) {
+/** Encabezado: barra lateral (en celular), título de la conversación, accesos a las vistas, búsqueda (Ctrl/Cmd+K) y rol activo. */
+export function BarraSuperior({ rol, titulo, abiertos, alPanel, alPaleta, alNueva }: {
+  rol: Rol; titulo: string; abiertos: string[];
+  alPanel: (id: string, params?: ParamsPanel) => void; alPaleta: () => void; alNueva: () => void;
+}) {
   const { toggleSidebar, open, openMobile, isMobile } = useSidebar();
   const r = ROLES.find((x) => x.id === rol)!;
   const abierta = isMobile ? openMobile : open;
+  const paneles = usePaneles(rol);
   return (
-    <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 bg-background px-3 sm:px-4">
+    <header className="relative z-30 flex h-14 shrink-0 items-center gap-1.5 bg-background px-3 sm:px-4">
       <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label={abierta ? 'Cerrar barra lateral' : 'Abrir barra lateral'} aria-expanded={abierta}
         className={cn(!isMobile && 'hidden')}>
         <PanelLeft />
       </Button>
-      <span className="md:hidden"><Logo /></span>
-      <h1 className="min-w-0 truncate text-[0.9375rem] font-semibold tracking-tight">
-        <span className="max-sm:hidden">AlertMe · </span>{VISTAS.find((v) => v.id === vista)?.nombre}
+      <h1 className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold tracking-tight">
+        <span className="sr-only">AlertMe · </span>{titulo}
       </h1>
-      <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium">
+      <nav aria-label="Vistas" className="hidden items-center gap-0.5 lg:flex">
+        {paneles.map((p) => {
+          const on = abiertos.includes(p.id);
+          return (
+            <Tooltip key={p.id}>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={`Abrir ${p.titulo}`} aria-pressed={on} onClick={() => alPanel(p.id)}
+                  className={cn('size-9 text-muted-foreground [&_svg]:size-[1.125rem]', on && 'bg-muted text-foreground')}>
+                  <p.icono />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{p.titulo}</TooltipContent>
+            </Tooltip>
+          );
+        })}
+      </nav>
+      <Button variant="outline" size="sm" onClick={alPaleta} aria-label={`Buscar o abrir una vista (${atajo})`} aria-keyshortcuts="Control+K Meta+K"
+        className="h-9 gap-2 rounded-lg px-2.5 text-muted-foreground max-sm:w-9 max-sm:px-0">
+        <Search /> <span className="max-sm:hidden">Buscar</span>
+        <kbd className="pointer-events-none rounded border bg-muted px-1.5 font-sans text-[0.6875rem] max-md:hidden">{atajo}</kbd>
+      </Button>
+      {isMobile && (
+        <Button variant="ghost" size="icon" onClick={alNueva} aria-label="Nueva conversación"><SquarePen /></Button>
+      )}
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium max-sm:hidden">
         <span className="sr-only">Rol activo:</span><r.Icono className="size-3.5" aria-hidden /> {r.nombre}
       </span>
     </header>
