@@ -55,7 +55,7 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
 - **Los inmuebles críticos pasan de 110 a 5 (−95 %)** y **1.791 personas bajan al menos un nivel**.
 - Mostramos cuántos menores de 5 años, adultos mayores y personas con discapacidad viven hoy en riesgo crítico.
 - Bonus de alerta por lluvia: el 20 de septiembre a la 1 p. m. caen 47 mm/h en la Estación Norte, y **ZI-06 llega al 188 % de su umbral**.
-- «Simular notificación»: se envían mensajes solo a los hogares que aceptaron recibirlos (52 en ZI-06, la zona en alerta) y se omiten los 7 que no, como exige la Ley 1581.
+- «Simular notificación»: se envían mensajes solo a los hogares que aceptaron recibirlos (46 en ZI-06, la zona en alerta) y se omiten los 7 que no, como exige la Ley 1581. Los 6 hogares sin canal digital reciben visita o la alerta general.
 
 **4:15 – 4:45 · Privacidad y viabilidad**
 - Tres roles: **prevención** (todo, hogares sin teléfono), **campo** (datos físicos y checklist de visita, sin hogares) y **ciudadanía**.
