@@ -41,6 +41,39 @@ Cada corrección queda en dos sitios: en el inmueble (`alertas_calidad`) y en el
 
 ---
 
+## 1b. Validación en cada carga (`server/datos/validacion.js`)
+
+La validación corre sola cada vez que se cargan los datos, en todas las tablas. Cada hallazgo queda en un registro con la regla, la tabla, el id del registro, el campo, el valor original, el valor corregido, la acción (corregido, imputado, excluido o marcado) y el motivo. Nada se borra en silencio. El modelo, el plan y los indicadores corren solo sobre los datos validados. Se consulta en `GET /api/calidad`.
+
+Las reglas van en `territorios/<id>.json` → `validacion` (caja del municipio, rangos y catálogos), así aplican igual en cualquier municipio.
+
+| Regla | Qué revisa | Hallazgos en el sample | Acción |
+|---|---|---|---|
+| Duplicados | Mismo id en inmuebles, hogares, eventos o lecturas de lluvia | 5 inmuebles | Excluidos (se conserva la primera fila) |
+| Coordenadas invertidas | Latitud y longitud intercambiadas | 3 | Corregidas |
+| Barrios mal escritos | Mayúsculas, tildes y espacios | 6 | Corregidos al nombre más frecuente |
+| Vacíos en material y estado | Campos clave sin dato | 15 + 22 | Imputados (conservador) y marcados para visita |
+| **Visita anterior a la construcción** | La fecha de la visita es de un año anterior al de la construcción | **27** | La visita no evaluó la casa actual: se trata como sin visita vigente |
+| **Nivel de amenaza distinto al polígono** | El campo no coincide con el polígono de su zona | **5** | 3 decían «media» y están en el polígono alto: se usa alta (criterio de prevención). 2 decían «alta» y caen en el medio: se conserva alta y se marcan |
+| Fuera de su zona | El punto no cae en ningún polígono de su zona | 2 | Marcados |
+| **Dentro de otra zona** | El punto cae en el polígono de otra zona | **6** | Marcados (posible amenaza múltiple) |
+| **Fechas futuras** | Fechas inválidas o posteriores a hoy | **1 evento** (EVT-0133, 2026-12-13) | Excluido |
+| Grupos superpuestos | Más personas vulnerables que residentes | 1 inmueble y 8 hogares | Marcados: una persona puede ser adulto mayor y tener discapacidad |
+| Construcciones de 2026 | Ocupación reciente en zona de amenaza | 41 (39 sin visita vigente) | Marcadas |
+| Ids huérfanos, valores imposibles, categorías fuera de catálogo, coordenadas fuera del municipio | — | 0 en el sample | Excluidos o corregidos si aparecen |
+
+En total hay 142 hallazgos: 39 corregidos, 37 imputados, 6 excluidos y 60 marcados, en 53 inmuebles. Con esos hallazgos, cada zona recibe un **porcentaje de confiabilidad** (inmuebles sin hallazgos que afecten el dato); el más bajo es ZI-06, con 86,7 %.
+
+**Cómo cambian las cifras con la validación:**
+
+| | Antes | Después |
+|---|---|---|
+| Críticos (meta) | 110 → 5 | 110 → 5 (sin cambio) |
+| Altos y críticos después del plan | 37 | 36 |
+| Personas que bajan al menos un nivel | 1.793 | 1.791 |
+| Vigilar / mitigar / comunicar | 159 / 221 / 439 | 161 / 222 / 436 |
+| Costo del plan | $34.626 M | $34.705 M (más visitas técnicas: 9 construcciones de 2026 quedaron sin visita vigente) |
+
 ## 2. Modelo de riesgo
 
 ### 2.1 Fórmula
@@ -127,11 +160,11 @@ Las reglas se aplican en orden y gana la primera que se cumple. **La medida depe
 | **R1L** | **reubicar** | *Deslizamiento:* crítico con ocupación informal o sin muro en pendiente ≥ 30 %, en cualquier franja | En una ladera ocupada informalmente, un muro por vivienda no estabiliza el terreno | **9** |
 | **R2** | **vigilar** | Construcción nueva de 2026 que no cumple R1 ni R1L | No se invierte en obra sobre una ocupación reciente en zona de amenaza: primero visita técnica y control urbano (Ley 1523, arts. 40 y 41: la gestión del riesgo entra en el ordenamiento territorial y en el control de la ocupación) | **31** |
 | **R3F** | **vigilar** | *Incendio forestal:* riesgo crítico o alto | La vivienda no se interviene: franja cortafuego en el borde de la vegetación, vigilancia en temporada seca y plan de evacuación | **15** |
-| **R3** | **mitigar** | *Inundación o deslizamiento:* riesgo crítico o alto | La obra baja la amenaza y el mejoramiento baja la vulnerabilidad física | **221** |
+| **R3** | **mitigar** | *Inundación o deslizamiento:* riesgo crítico o alto | La obra baja la amenaza y el mejoramiento baja la vulnerabilidad física | **222** |
 | **R4** | **vigilar** | Riesgo medio en amenaza alta | Seguimiento con visita técnica y monitoreo en lluvias | **113** |
-| **R5** | **comunicar** | Riesgo medio o bajo | Información, plan familiar de emergencia y alerta temprana | **439** |
+| **R5** | **comunicar** | Riesgo medio o bajo | Información, plan familiar de emergencia y alerta temprana | **436** |
 
-Total: 91 reubicar (555 personas, 141 hogares), 221 mitigar, 159 vigilar y 439 comunicar. De los 110 críticos: 91 se reubican (20 de ellos por la prueba de mitigabilidad), 11 se mitigan, 5 se vigilan por ser construcciones de 2026 y 3 se vigilan con franja cortafuego.
+Total: 91 reubicar (555 personas, 141 hogares), 222 mitigar, 161 vigilar y 436 comunicar. De los 110 críticos: 91 se reubican (20 de ellos por la prueba de mitigabilidad), 11 se mitigan, 5 se vigilan por ser construcciones de 2026 y 3 se vigilan con franja cortafuego.
 
 Qué incluye cada intervención, según el tipo de amenaza:
 
@@ -163,12 +196,12 @@ Se recalcula el puntaje con la misma fórmula, cambiando solo lo que la medida m
 | Nivel | Antes: inmuebles / personas | Después: inmuebles / personas |
 |---|---|---|
 | Crítico | 110 / 705 | **5 / 36** |
-| Alto | 237 / 1.245 | 32 / 178 |
-| Medio | 381 / 1.909 | 576 / 3.015 |
-| Bajo | 182 / 701 | 297 / 1.331 |
+| Alto | 237 / 1.245 | 31 / 177 |
+| Medio | 381 / 1.909 | 576 / 3.001 |
+| Bajo | 182 / 701 | 298 / 1.346 |
 
-- **Meta: los inmuebles críticos pasan de 110 a 5 (−95 %)**, y los altos y críticos juntos de 347 a 37.
-- **1.793 personas** (326 inmuebles) bajan al menos un nivel de riesgo.
+- **Meta: los inmuebles críticos pasan de 110 a 5 (−95 %)**, y los altos y críticos juntos de 347 a 36.
+- **1.791 personas** (327 inmuebles) bajan al menos un nivel de riesgo.
 - En los críticos de hoy viven **149 menores de 5 años, 77 adultos mayores y 13 personas con discapacidad**.
 - Los 5 críticos que quedan no se esconden:
   - 4 son construcciones de 2026 en inundación que solo se vigilan hasta que la visita técnica defina si se reubican (INM-00329, 00440, 00063 y 00451).
@@ -215,15 +248,15 @@ La obra colectiva se carga a la medida que la ejecuta: la limpieza del cauce a *
 
 | Medida | Inmuebles | Personas | Costo |
 |---|---|---|---|
-| Reubicar | 91 | 555 | $19.045 M |
-| Mitigar (con limpieza de cauces) | 221 | 1.202 | $15.482 M |
-| Vigilar (con franjas cortafuego) | 159 | 756 | $99 M |
-| Comunicar | 439 | 2.047 | $0 |
-| **Total del plan** | 910 | 4.560 | **$34.626 M** |
+| Reubicar | 91 | 555 | $19.048 M |
+| Mitigar (con limpieza de cauces) | 222 | 1.205 | $15.558 M |
+| Vigilar (con franjas cortafuego) | 161 | 761 | $99 M |
+| Comunicar | 436 | 2.039 | $0 |
+| **Total del plan** | 910 | 4.560 | **$34.705 M** |
 
 **Mitigar vs. reubicar** (`ZonaPlan.costeo`):
 
-- Para los 347 inmuebles en riesgo alto o crítico, reubicar a todos costaría **$67.770 M**. El plan cuesta $34.626 M y deja 5 críticos.
+- Para los 347 inmuebles en riesgo alto o crítico, reubicar a todos costaría **$67.770 M**. El plan cuesta $34.705 M y deja 5 críticos.
 - **Inundación:** mitigar cuesta mucho menos por persona beneficiada que reubicar (≈ $4 M frente a ≈ $32 M en ZI-01). La reubicación se reserva para la ronda hídrica y las viviendas precarias.
 - **Deslizamiento:** para un crítico, muro + drenaje + mejoramiento ($74 M por vivienda) es más barato que reubicar ($135 M por hogar). Aun así se reubica, porque en ladera informal o empinada sin muro la obra individual no estabiliza el terreno. Los altos sí se mitigan.
 - **Incendio:** la franja cortafuego cuesta unos $20 M por zona (unos $87.000 por persona protegida en Villa Linda). Es la intervención más eficiente del plan.
@@ -245,7 +278,7 @@ No pudimos abrir el PMGRD 2024, el estudio AFD ni el POT de Barranquilla (barran
 
 **Tres ajustes aplicados**
 
-1. **Prueba de mitigabilidad (regla R1M).** Un crítico al que mitigar deja en alto o crítico pasa a *alto no mitigable* y se reubica: 20 inmuebles (150 personas). Las reubicaciones pasan de 71 a 91, los altos después del plan de 52 a 32 y el costo de $30.604 M a $34.626 M.
+1. **Prueba de mitigabilidad (regla R1M).** Un crítico al que mitigar deja en alto o crítico pasa a *alto no mitigable* y se reubica: 20 inmuebles (150 personas). Las reubicaciones pasan de 71 a 91, los altos después del plan de 52 a 32 y el costo de $30.604 M a $34.626 M (con la validación de datos de la sección 1b, $34.705 M).
 2. **Capa oficial junto al puntaje** (`categoria_oficial`, `fragilidad_sgc` en cada inmueble; `indicadores.capa_oficial`). Matriz MinAmbiente × fragilidad SGC: **90 alto no mitigable (545 personas), 328 alto mitigable, 305 medio y 187 bajo**. 109 de los 110 críticos quedan en riesgo alto oficial. La matriz oficial deja 418 inmuebles en alto y no dice por cuál empezar: **el puntaje 0–100 ordena dentro de cada categoría**.
 3. **Alerta temprana por zona** (`ZonaPlan.alerta_temprana`, Decreto 1807 art. 20): si la lluvia llega al `umbral_lluvia_mm_h` de la zona, se activa vigilar y comunicar. No cambia el puntaje ni la meta.
 
@@ -258,7 +291,7 @@ No pudimos abrir el PMGRD 2024, el estudio AFD ni el POT de Barranquilla (barran
 
 ## 6c. Propagación en cascada (`server/datos/propagacion.js`)
 
-Responde dos preguntas por zona: **dónde empieza** el riesgo y **hasta dónde puede llegar**. Es una capa de lectura: **no cambia el puntaje, la medida ni la meta** (110 → 5 críticos, 91 reubicar, $34.626 M siguen iguales). Sale en `Datos.propagacion` y en `GET /api/propagacion` (ver `docs/api.md`).
+Responde dos preguntas por zona: **dónde empieza** el riesgo y **hasta dónde puede llegar**. Es una capa de lectura: **no cambia el puntaje, la medida ni la meta** (110 → 5 críticos, 91 reubicar, $34.705 M siguen iguales). Sale en `Datos.propagacion` y en `GET /api/propagacion` (ver `docs/api.md`).
 
 | Amenaza | Origen | Cómo se propaga | Corta la cadena |
 |---|---|---|---|

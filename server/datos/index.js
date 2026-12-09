@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { limpiarInmuebles } from './limpieza.js';
+import { validarInmueblesCrudos, validarUbicacion, validarTablas, resumenCalidad } from './validacion.js';
 import { VERSION, PESOS, RANGOS, DESCRIPCION, agregarHogares, indiceEventos, calcularRiesgo } from './modelo.js';
 import { categoriaOficial, FUENTES_OFICIALES } from './oficial.js';
 import { calcularPropagacion } from './propagacion.js';
@@ -51,12 +52,19 @@ export async function cargarTodo() {
   // Rangos de nivel y supuestos de costeo del territorio (mismos valores por defecto que el código).
   if (terr.modelo?.rangos) Object.assign(RANGOS, terr.modelo.rangos);
   if (terr.modelo?.supuestos_costeo) Object.assign(SUPUESTOS, terr.modelo.supuestos_costeo);
-  const [inm, hogares, eventos, estaciones, lluvia, costos] = await Promise.all(
+  const [inm, hogaresCrudos, eventosCrudos, estaciones, lluviaCruda, costos] = await Promise.all(
     [A.inmuebles, A.hogares, A.eventos, A.estaciones, A.lluvia, A.costos].map(leerCsv));
   const zonas = JSON.parse(await fs.readFile(path.join(dir, A.zonas), 'utf8'));
 
-  // 1. Limpieza
-  const { inmuebles: limpios, calidad } = limpiarInmuebles(inm, zonas);
+  // 1. Validación y limpieza en cada carga (reglas en territorios/<id>.json → "validacion").
+  //    Cada hallazgo queda en `registro`; el modelo corre solo sobre los datos validados.
+  const registro = [];
+  const hoy = new Date().toISOString().slice(0, 10);
+  const filasCrudas = { inmuebles: inm.length, hogares: hogaresCrudos.length, eventos: eventosCrudos.length, lluvia: lluviaCruda.length };
+  validarInmueblesCrudos(inm, terr.validacion, registro, hoy);
+  const { inmuebles: limpios, calidad } = limpiarInmuebles(inm, zonas, registro);
+  validarUbicacion(limpios, zonas, terr.validacion, registro);
+  const { hogares, eventos, lluvia } = validarTablas({ inmuebles: limpios, hogares: hogaresCrudos, eventos: eventosCrudos, estaciones, lluvia: lluviaCruda, zonas }, registro, hoy);
   const conHogares = new Set(hogares.map((h) => h.id_inmueble));
   const sinHogaresConPersonas = limpios.filter((x) => x.num_personas > 0 && !conHogares.has(x.id_inmueble)).length;
   if (sinHogaresConPersonas) calidad.push({ regla: 'Inmuebles con personas pero sin filas en hogares.csv (vulnerabilidad social parcial)', filas: sinHogaresConPersonas });
@@ -127,6 +135,7 @@ export async function cargarTodo() {
   cache = {
     territorio: { id: terr.id, municipio: terr.municipio, departamento: terr.departamento, divipola: terr.divipola, capas_abiertas: terr.capas_abiertas ?? [] },
     inmuebles, hogares, zonas, plan, indicadores: ind, eventos, estaciones, lluvia, costos,
+    calidad: { ...resumenCalidad(registro, limpios, filasCrudas), registro },
     modelo: {
       version: VERSION,
       pesos: PESOS,

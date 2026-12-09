@@ -28,6 +28,18 @@ export function crearRutas(datos) {
   r.get('/api/plan', () => datos.plan);
   r.get('/api/modelo', () => datos.modelo);
 
+  // Calidad de datos (validación en cada carga). Funcionario: resumen + registro completo
+  // (?regla=&tabla=&id= para filtrar). Público: solo el resumen, sin ids de registros.
+  r.get('/api/calidad', ({ url, rol }) => {
+    const { registro, por_regla, ...resumen } = datos.calidad;
+    if (rol !== 'funcionario') {
+      return { ...resumen, por_regla: por_regla.map(({ ejemplo, ...x }) => x) };
+    }
+    const f = (k) => url.searchParams.get(k);
+    const filas = registro.filter((x) => (!f('regla') || x.regla === f('regla')) && (!f('tabla') || x.tabla === f('tabla')) && (!f('id') || x.id_registro === f('id')));
+    return { ...resumen, por_regla, registro: filas };
+  });
+
   r.get('/api/agregados', ({ url }) => {
     const por = url.searchParams.get('por') || 'zona';
     if (!['zona', 'barrio'].includes(por)) throw new ErrorHttp(400, 'El parámetro "por" debe ser "zona" o "barrio".');
