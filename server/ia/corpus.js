@@ -68,7 +68,7 @@ export async function construirCorpus(datos) {
   for (const b of agregar(datos, 'barrio')) {
     add(`barrio:${b.clave}`,
       `Barrio ${b.clave} (${b.localidad}): ${fmt(b.inmuebles)} inmuebles y ${fmt(b.personas)} personas en zona de amenaza. Por nivel de riesgo: ${porNivel(b.por_nivel)}. ` +
-      `Puntaje promedio ${b.puntaje_promedio}/100. Personas en inmuebles críticos: ${fmt(b.personas_por_nivel.critico)}.`,
+      `Puntaje promedio ${b.puntaje_promedio}/100. Personas en inmuebles críticos: ${b.personas_por_nivel.critico === null ? 'dato reservado (menos de 5 viviendas)' : fmt(b.personas_por_nivel.critico)}.`,
       `Agregado por barrio ${b.clave}`, 'barrio');
   }
 

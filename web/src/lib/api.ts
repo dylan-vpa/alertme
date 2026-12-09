@@ -21,8 +21,11 @@ export function useFuente() {
 
 /* ---------- mocks (se cargan bajo demanda, en su propio chunk) ---------- */
 const mocks = {
-  // Solo para el rol funcionario (se carga en su propio chunk y nunca desde el rol público).
-  inmuebles: () => import('../mocks/inmuebles.json').then((m) => m.default as unknown as InmuebleRiesgo[]),
+  // Solo en desarrollo (npm run dev): el build de producción no incluye inmuebles individuales, porque cualquiera
+  // podría descargar el archivo sin sesión. En producción, sin API, el respaldo de inmuebles queda vacío.
+  inmuebles: (): Promise<InmuebleRiesgo[]> => import.meta.env.DEV
+    ? import('../mocks/inmuebles.json').then((m) => m.default as unknown as InmuebleRiesgo[])
+    : Promise.resolve([]),
   plan: () => import('../mocks/plan.json').then((m) => m.default as unknown as ZonaPlan[]),
   indicadores: () => import('../mocks/indicadores.json').then((m) => m.default as unknown as Indicadores),
   agregadosZona: () => import('../mocks/agregados-zona.json').then((m) => m.default as unknown as Agregado[]),

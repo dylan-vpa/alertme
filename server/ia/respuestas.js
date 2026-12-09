@@ -6,6 +6,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import * as qvac from './qvac.js';
 import { Cancelado, mensajeAmable } from './errores.js';
+import { proveedor, aptaFabric } from './fabric.js';
+
+// Con QVAC Fabric, una tarea con datos de un inmueble u hogar no sale del equipo: se responde con la plantilla.
+const permitidaRemota = (tarea) => proveedor() !== 'fabric' || aptaFabric(tarea);
 
 const ARCHIVO = path.join(qvac.DERIVADOS, 'respuestas_ia.json');
 let cache = null;
@@ -31,7 +35,7 @@ export async function ejecutar(tarea) {
   await cargarCache();
   const k = claveDe(tarea);
   if (cache[k]) return { texto: cache[k].texto, origen: 'cache' };
-  if (!qvac.llmListo()) return { texto: tarea.plantilla(), origen: 'plantilla' };
+  if (!qvac.llmListo() || !permitidaRemota(tarea)) return { texto: tarea.plantilla(), origen: 'plantilla' };
   const t0 = Date.now();
   const texto = await qvac.generar({ sistema: tarea.sistema, usuario: tarea.usuario, predict: tarea.predict });
   cache[k] = { texto, ms: Date.now() - t0, fecha: new Date().toISOString() };
@@ -54,7 +58,7 @@ export async function transmitir(tarea, onTexto, { regenerar = false, signal } =
       const txt = cache[k].texto;
       for (let i = 0; i < txt.length; i += 48) emitir(txt.slice(i, i + 48));
       msIa = cache[k].ms;
-    } else if (!qvac.llmListo()) {
+    } else if (!qvac.llmListo() || !permitidaRemota(tarea)) {
       origen = 'plantilla';
       emitir(tarea.plantilla());
     } else {

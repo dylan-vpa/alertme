@@ -45,3 +45,30 @@ test('sin nube: el código no llama a hosts de IA en la nube ni a modelos vía A
     if (/from ['"]ai['"]/.test(txt)) assert.ok(!LLAMADAS_MODELO.test(txt), `${rel} llama a un modelo con el AI SDK`);
   }
 });
+
+test('QVAC Fabric: solo el servidor del evento, por HTTPS; nunca una API de nube ni datos de hogares', async () => {
+  const { destinoFabric, aptaFabric, generarFabric } = await import('../server/ia/fabric.js');
+  for (const u of ['https://api.openai.com/v1', 'https://api.anthropic.com', 'https://generativelanguage.googleapis.com',
+    'http://64.226.114.64:8080', 'https://64.226.114.64.ejemplo.com', 'https://u:p@64.226.114.64', 'https://localhost:8080', 'no-es-url'])
+    assert.equal(destinoFabric(u).ok, false, `debería rechazar ${u}`);
+  assert.equal(destinoFabric('https://64.226.114.64').ok, true);
+
+  assert.equal(aptaFabric({ tipo: 'ficha-familia', sistema: '', usuario: '' }), false);
+  assert.equal(aptaFabric({ tipo: 'explicar', sistema: '', usuario: '' }), false);
+  assert.equal(aptaFabric({ tipo: 'preguntar', sistema: '', usuario: 'Datos de INM-00352: 4 personas' }), false);
+  assert.equal(aptaFabric({ tipo: 'chat-zonas', sistema: 'zonas', usuario: 'resumen' }), true);
+
+  // Con un destino no permitido no se hace ninguna petición.
+  const antes = { p: process.env.QVAC_PROVEEDOR, u: process.env.QVAC_FABRIC_URL };
+  const fetchOriginal = globalThis.fetch;
+  let llamadas = 0;
+  globalThis.fetch = async () => { llamadas++; throw new Error('no debería llamarse'); };
+  try {
+    process.env.QVAC_PROVEEDOR = 'fabric'; process.env.QVAC_FABRIC_URL = 'https://api.openai.com/v1';
+    await assert.rejects(generarFabric({ history: [] }), { name: 'FabricError' });
+    assert.equal(llamadas, 0);
+  } finally {
+    globalThis.fetch = fetchOriginal;
+    for (const [k, v] of [['QVAC_PROVEEDOR', antes.p], ['QVAC_FABRIC_URL', antes.u]]) v === undefined ? delete process.env[k] : (process.env[k] = v);
+  }
+});

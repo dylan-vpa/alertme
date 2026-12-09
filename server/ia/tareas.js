@@ -3,7 +3,7 @@
 // `plantilla` es un texto determinista con los mismos datos, para cuando el LLM aún está cargando.
 import { amenazaTexto, nivelTexto, fmt, cop } from './corpus.js';
 import * as qvac from './qvac.js';
-import { normalizarTexto } from '../api/privacidad.js';
+import { normalizarTexto, redactarPublico } from '../api/privacidad.js';
 import { puedeVerDoc } from '../api/permisos.js';
 import { activo as rerankActivo, config as rerankConfig, reordenar } from './rerank.js';
 
@@ -173,11 +173,11 @@ export async function preguntar(datos, pregunta, rol) {
   const extra = qvac.docsDe((d) => filtro(d) && fijos.includes(d.id.split('#')[0]) && !contexto.some((c) => c.id === d.id));
   contexto = [...extra, ...contexto].slice(0, 5);
 
-  const ctx = contexto.map((d, i) => `[${i + 1}] (${d.fuente}) ${d.texto}`).join('\n\n');
+  const ctx = contexto.map((d, i) => `[${i + 1}] (${d.fuente}) ${rol === 'publico' ? redactarPublico(d.texto) : d.texto}`).join('\n\n');
   return {
     tipo: 'preguntar', id: `${rol}:${normalizarTexto(pregunta)}`,
     busqueda,
-    fuentes: contexto.map((d, i) => ({ n: i + 1, fuente: d.fuente, id: d.id, tipo: d.tipo, extracto: d.texto.slice(0, 200), ...(d.kb_id ? { kb_id: d.kb_id, url: d.url, entidad: d.entidad } : {}), ...(d.score !== undefined ? { score: d.score } : {}), ...(d.score_rerank !== undefined ? { score_rerank: d.score_rerank } : {}) })),
+    fuentes: contexto.map((d, i) => ({ n: i + 1, fuente: d.fuente, id: d.id, tipo: d.tipo, extracto: rol === 'publico' ? redactarPublico(d.texto).slice(0, 200) : d.texto.slice(0, 200), ...(d.kb_id ? { kb_id: d.kb_id, url: d.url, entidad: d.entidad } : {}), ...(d.score !== undefined ? { score: d.score } : {}), ...(d.score_rerank !== undefined ? { score_rerank: d.score_rerank } : {}) })),
     sistema: `Eres "Territorio Previene", asistente de gestión del riesgo de desastres. Respondes en español, claro y breve (máximo 6 líneas).
 Usa SOLO la información del CONTEXTO. Cada frase que use un dato termina con el número de su documento entre corchetes, por ejemplo: "En la zona hay 66 personas en riesgo crítico [1]." Si el dato no está en el CONTEXTO, responde: "Ese dato no está en la información disponible".
 Si la pregunta es sobre normas, guías o protocolos, responde con lo que dice el documento del CONTEXTO y cítalo con su número; no agregues artículos que no estén en el CONTEXTO.
