@@ -7,6 +7,7 @@ import type { Datos } from '@/App';
 import type { Agregado, Nivel, Rol } from '@/lib/types';
 import { AMENAZA, NIVEL, NIVELES, n, pt } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
+import { DivisorPanel, useAnchoPanel } from './ui/divisor-panel';
 import { Mapa } from './Mapa';
 import { MarcaNivel, EtiquetaNivel } from './ui/nivel';
 import { BarraNiveles } from './ui/barra-niveles';
@@ -24,6 +25,7 @@ const proporcionAlta = (a: Agregado) => a.por_nivel.critico / (a.inmuebles || 1)
 const nivelZona = (a: Agregado) => CORTES.find((c) => proporcionAlta(a) >= c.min)!.nivel;
 
 export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel: string | null; alInmueble?: (id: string) => void }) {
+  const anchoPanel = useAnchoPanel('mapa', { min: 280, max: 640 });
   const [ocultos, setOcultos] = useState<Set<Nivel>>(new Set());
   const [tipo, setTipo] = useState('');
   const [zonaActiva, setZonaActiva] = useState<string | null>(null);
@@ -145,7 +147,7 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
   );
 
   return (
-    <div className="absolute inset-0 flex flex-col bg-background md:grid md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
+    <div ref={anchoPanel.contenedor} style={anchoPanel.estilo} className={cn('absolute inset-0 flex flex-col bg-background md:grid', anchoPanel.columnas ?? 'md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]')}>
       {/* Panel: columna sobre el mismo lienzo (tablet y escritorio). En móvil se abre como hoja inferior. */}
       <aside className="hidden min-h-0 min-w-0 flex-col overflow-hidden md:flex" aria-label={publico ? 'Zonas' : 'Niveles y urgentes'}>
         {panel}
@@ -153,6 +155,7 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
 
       {/* Mapa en caja redondeada con margen, como en el Asistente */}
       <div className="relative min-h-0 flex-1 px-3 pb-3 md:p-3 md:pt-0 md:pl-1">
+        <DivisorPanel panel={anchoPanel} etiqueta="Ancho del panel" />
         <div className="relative size-full overflow-hidden rounded-xl border shadow-xs">
           <Mapa
             zonas={d.zonas}
