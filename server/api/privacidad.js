@@ -86,8 +86,20 @@ export function agregar(datos, por = 'zona') {
       g.vulnerables_criticos.discapacidad += x.personas_discapacidad || 0;
     }
   }
-  return [...grupos.values()].map(({ _suma, ...g }) => ({ ...g, puntaje_promedio: +(_suma / g.inmuebles).toFixed(1) }))
-    .sort((a, b) => b.por_nivel.critico - a.por_nivel.critico || b.puntaje_promedio - a.puntaje_promedio);
+  return [...grupos.values()].map(({ _suma, ...g }) => suprimirCeldas({ ...g, puntaje_promedio: +(_suma / g.inmuebles).toFixed(1) }))
+    .sort((a, b) => b.por_nivel.critico - a.por_nivel.critico || (b.puntaje_promedio ?? 0) - (a.puntaje_promedio ?? 0));
+}
+
+/** Celdas con menos de CELDA_MIN viviendas: se ocultan los datos de las personas (null), para no atribuirlos a un hogar. */
+export const CELDA_MIN = 5;
+export function suprimirCeldas(g) {
+  const chica = (n) => n > 0 && n < CELDA_MIN;
+  const suprimidas = NIVELES.filter((n) => chica(g.por_nivel[n]));
+  const out = { ...g, personas_por_nivel: { ...g.personas_por_nivel }, celdas_suprimidas: suprimidas };
+  for (const n of suprimidas) out.personas_por_nivel[n] = null;
+  if (chica(g.por_nivel.critico)) out.vulnerables_criticos = null;
+  if (chica(g.inmuebles)) { out.personas = null; out.puntaje_promedio = null; }
+  return out;
 }
 
 /** Eventos históricos agregados por zona y tipo (sin coordenadas puntuales). */
@@ -107,4 +119,21 @@ export function eventosPorZona(eventos) {
     g.lluvia_max_24h = Math.max(g.lluvia_max_24h, Number(e.lluvia_mm_24h) || 0);
   }
   return [...m.values()].map((g) => ({ ...g, anios: [...g.anios].sort() }));
+}
+
+/**
+ * Texto que se muestra a Ciudadanía (citas del chat público): quita ids de inmueble/hogar, direcciones con
+ * número de casa, teléfonos y documentos. Las intersecciones («calle 84 con carrera 51») no son una vivienda y quedan.
+ */
+const VIA = '(?:calle|cll?|carrera|cra|kr|cr|avenida|av|diagonal|dg|transversal|tv)';
+const PATRONES_PRIVADOS = [
+  [/\bINM-\d+\b/gi, '[inmueble]'],
+  [/\bHOG-\d+\b/gi, '[hogar]'],
+  [new RegExp(String.raw`\b${VIA}\.?\s*\d+\s*[a-z]?(?:\s*bis)?\s*(?:#|n[oº°]\.?|número)\s*\d+\s*[a-z]?\s*-\s*\d+\b`, 'gi'), '[dirección]'],
+  [/\b3\d{2}\*{2,}\d{3,4}\b/g, '[teléfono]'],
+  [/(?:\+?57\s*)?\b3\d{2}[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '[teléfono]'],
+  [/\b(?:c\.?\s?c\.?|cédula|documento)\s*(?:n[oº°]\.?\s*)?[\d.]{6,13}\b/gi, '[documento]'],
+];
+export function redactarPublico(texto) {
+  return PATRONES_PRIVADOS.reduce((t, [re, por]) => t.replace(re, por), String(texto ?? ''));
 }

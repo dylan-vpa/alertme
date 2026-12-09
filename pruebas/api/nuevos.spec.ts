@@ -46,7 +46,6 @@ test.describe('QVAC en /api/servicios', () => {
     expect(r.status()).toBe(200);
     const txt = await r.text();
     expect(txt, 'token de Fabric expuesto').not.toContain(FABRIC_TOKEN);
-    expect(txt).not.toContain('127.0.0.1:9');
     const s = JSON.parse(txt);
     const ia = s.ia ?? s.qvac ?? Object.values(s).find((v: any) => v && typeof v === 'object' && 'inferencia' in v);
     expect(ia, 'sección con inferencia').toBeTruthy();

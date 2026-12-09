@@ -1,8 +1,8 @@
-// Login en la interfaz (/app/login): clave temporal → cambio → app con el rol de la sesión; «Usuarios» solo para admin.
+// Login en la interfaz (/app/login). La primera prueba es del integrador (camino de error, sin credenciales). Las
+// demás usan el admin de prueba de la suite: clave temporal → cambio → app con el rol de la sesión; «Usuarios» solo admin.
 import { test, expect, type Page } from '@playwright/test';
 import { ADMIN, CON_LOGIN, sesionAdmin, crearUsuario } from '../utiles';
 
-test.skip(!CON_LOGIN, 'requiere el servidor de la suite (admin de prueba)');
 
 async function ingresar(page: Page, usuario: string, clave: string) {
   await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
@@ -10,8 +10,36 @@ async function ingresar(page: Page, usuario: string, clave: string) {
   await expect(page).toHaveURL(/\/app\/login$/);
   await page.getByLabel('Usuario').fill(usuario);
   await page.getByLabel('Contraseña', { exact: true }).fill(clave);
-  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await page.getByRole('button', { name: /Ingresar/ }).click();
 }
+
+test('login: /login lleva a /app/login; error claro, campos marcados y clave visible a pedido', async ({ page }) => {
+  const errores: string[] = [];
+  page.on('pageerror', (x) => errores.push(x.message));
+  await page.goto('/login');
+  await expect(page).toHaveURL(/\/app\/login$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Hola de nuevo');
+
+  const usuario = page.getByLabel('Usuario');
+  const clave = page.getByLabel('Contraseña', { exact: true });
+  await usuario.fill('no.existe');
+  await clave.fill('clave-equivocada-123');
+  await expect(clave).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Mostrar contraseña' }).click();
+  await expect(clave).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Ocultar contraseña' }).click();
+  await expect(clave).toHaveAttribute('type', 'password');
+
+  await page.getByRole('button', { name: /Ingresar/ }).click();
+  await expect(page.getByRole('alert')).toHaveText('Usuario o contraseña incorrectos.');
+  await expect(usuario).toHaveAttribute('aria-invalid', 'true');
+  await expect(page).toHaveURL(/\/app\/login$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  expect(errores).toEqual([]);
+});
+
+test.describe('con el admin de prueba', () => {
+  test.skip(!CON_LOGIN, 'requiere el servidor de la suite (admin de prueba)');
 
 test('credenciales malas muestran el error y no entran', async ({ page }) => {
   await ingresar(page, 'no-existe-ui', 'clave-que-no-sirve-1');
@@ -27,11 +55,11 @@ test('Prevención: clave temporal → cambio → entra a la app sin «Usuarios»
   page.on('pageerror', (x) => errores.push(x.message));
 
   await ingresar(page, u.usuario, u.temporal);
-  await expect(page.getByText('Cambie su contraseña')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Elija su contraseña');
   await page.getByLabel('Clave temporal').fill(u.temporal);
-  await page.getByLabel(/Contraseña nueva/).fill('clave-ui-e2e-0004');
-  await page.getByLabel('Repita la contraseña nueva').fill('clave-ui-e2e-0004');
-  await page.getByRole('button', { name: 'Guardar y entrar' }).click();
+  await page.getByLabel('Contraseña nueva', { exact: true }).fill('clave-ui-e2e-0004');
+  await page.getByLabel('Repita la contraseña nueva', { exact: true }).fill('clave-ui-e2e-0004');
+  await page.getByRole('button', { name: /Guardar y entrar/ }).click();
 
   await expect(page.getByRole('heading', { name: '¿Qué quiere revisar hoy?' })).toBeVisible();
   await expect(page).toHaveURL(/\/app\/?$/);
@@ -56,4 +84,5 @@ test('admin: ve «Usuarios» con la lista y la auditoría, sin claves', async ({
   expect(ancho, 'sin scroll horizontal').toBeLessThanOrEqual(1);
   expect(await page.locator('body').innerText()).not.toMatch(/clave-admin|clave-temporal|scrypt/);
   await page.screenshot({ path: info.outputPath(`usuarios-${page.viewportSize()!.width}.png`) });
+});
 });

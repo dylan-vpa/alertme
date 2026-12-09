@@ -60,8 +60,30 @@ function cargar(id) {
 
 async function ocrImagen(modelId, imagen) {
   const { blocks } = ocr({ modelId, image: imagen, options: { paragraph: true } });
-  const bloques = await blocks;
-  return bloques.map((b) => String(b.text || '').trim()).filter(Boolean).join('\n');
+  return unirEnLineas(await blocks);
+}
+
+/**
+ * docTR devuelve una palabra por bloque. Las agrupa en líneas por su posición vertical (bbox) y las ordena de
+ * izquierda a derecha. bbox puede venir como [x1, y1, x2, y2] o [x, y, ancho, alto]: ambos dan arriba y alto.
+ */
+export function unirEnLineas(bloques) {
+  const items = bloques.map((b) => ({ t: String(b.text || '').trim(), c: b.bbox })).filter((x) => x.t);
+  if (!items.length) return '';
+  if (!items.every((x) => Array.isArray(x.c) && x.c.length === 4)) return items.map((x) => x.t).join('\n');
+  const cajas = items.map(({ t, c: [a, b, , d] }) => {
+    const alto = d > b ? d - b : d;
+    return { t, x: a, y: b + alto / 2, alto: Math.max(1, alto) };
+  }).sort((p, q) => p.y - q.y);
+  const altos = cajas.map((x) => x.alto).sort((p, q) => p - q);
+  const tol = altos[Math.floor(altos.length / 2)] * 0.5;
+  const lineas = [];
+  for (const k of cajas) {
+    const l = lineas[lineas.length - 1];
+    if (l && Math.abs(k.y - l.y) <= tol) { l.p.push(k); l.y = (l.y * (l.p.length - 1) + k.y) / l.p.length; }
+    else lineas.push({ y: k.y, p: [k] });
+  }
+  return lineas.map((l) => l.p.sort((p, q) => p.x - q.x).map((x) => x.t).join(' ')).join('\n');
 }
 
 /** Imágenes de cada página de un PDF escaneado (PNG en memoria), la más grande primero. */

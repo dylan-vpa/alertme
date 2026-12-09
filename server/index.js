@@ -13,6 +13,9 @@ import { iniciarIA } from './ia/index.js';
 
 try { process.loadEnvFile(); } catch {} // .env opcional
 const PORT = Number(process.env.PORT || 4321);
+// Solo este equipo por defecto. HOST=0.0.0.0 abre la red local (con login; el modo demo se niega fuera de loopback).
+const HOST = process.env.HOST || '127.0.0.1';
+const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web/dist');
 
@@ -22,7 +25,11 @@ console.log(`Datos: ${datos.inmuebles.length} inmuebles, ${datos.plan.length} zo
 const manejar = crearRutas(datos);
 // Rol desde la sesión (cookie). X-Rol solo cuenta con DEMO=1.
 const auth = crearAuth({ origenes: (process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173').split(',').map((s) => s.trim()) });
-if (auth.demo) console.log('[auth] modo demo: el rol puede venir de la cabecera X-Rol sin login');
+if (auth.demo && !LOOPBACK.has(HOST)) {
+  console.error(`[auth] DEMO=1 no se permite con HOST=${HOST}: cualquiera en la red entraría con cualquier rol sin login. Quite DEMO o use HOST=127.0.0.1.`);
+  process.exit(1);
+}
+if (auth.demo) console.log('[auth] modo demo: el rol puede venir de la cabecera X-Rol sin login (solo en este equipo)');
 
 // Si existe la interfaz compilada (web/dist), se sirve en la misma URL.
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json','.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
@@ -61,10 +68,13 @@ async function basemap(res, pathname) {
 }
 
 const server = http.createServer(async (req, res) => {
-  cors(req, res);
-  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  let url;
+  try { url = new URL(req.url, 'http://localhost'); } catch { // Host o ruta inválidos: 400, sin tumbar el proceso
+    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end('{"error":"Petición inválida"}');
+  }
   try {
+    cors(req, res);
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     const ctx = auth.contexto(req);
     res.setHeader('X-Rol-Efectivo', ctx.rol);
     if (url.pathname.startsWith('/api/')) return (await auth.manejar(req, res, url, ctx)) || await manejar(req, res, url, ctx.rol);
@@ -78,8 +88,8 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  console.log(`Territorio Previene API en http://localhost:${PORT}  (docs/api.md)`);
+server.listen(PORT, HOST, () => {
+  console.log(`Territorio Previene API en http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (docs/api.md)${LOOPBACK.has(HOST) ? ' · solo este equipo' : ` · abierto en la red (${HOST})`}`);
   // La IA carga en segundo plano: el servidor responde desde ya y /api/estado muestra el progreso.
   iniciarIA(datos).catch((e) => console.error('[ia] no se pudo iniciar', e));
 });

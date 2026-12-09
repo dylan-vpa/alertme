@@ -20,7 +20,7 @@ const PORT = Number(process.env.TP_PORT);
 // Base de usuarios propia de cada corrida (los workers heredan la variable del proceso principal). El servidor crea
 // el admin inicial de prueba desde ADMIN_USUARIO/ADMIN_CLAVE (valores ficticios, ver utiles.ts → ADMIN).
 process.env.TP_AUTH_DB ||= path.join(os.tmpdir(), `tp-e2e-auth-${PORT}-${Date.now()}.db`);
-export const BASE = process.env.TP_URL || `http://localhost:${PORT}`;
+export const BASE = process.env.TP_URL || `http://127.0.0.1:${PORT}`; // el servidor escucha solo en 127.0.0.1
 const QVAC = process.env.TP_QVAC_URL || 'http://localhost:4321';
 const navegador = { channel: process.env.TP_CANAL || 'chrome', locale: 'es-CO' };
 
@@ -48,7 +48,7 @@ export default defineConfig({
     cwd: '..',
     env: { PORT: String(PORT), IA: 'off', DEMO: '1', AUTH_DB: process.env.TP_AUTH_DB, ADMIN_USUARIO: 'qa-admin', ADMIN_NOMBRE: 'Admin de pruebas', ADMIN_CLAVE: 'clave-temporal-e2e-0001',
       REPORTES_ARCHIVO: path.join(os.tmpdir(), `tp-e2e-reportes-${PORT}-${Date.now()}.json`), // reportes ciudadanos fuera de data/
-      QVAC_FABRIC_URL: 'http://127.0.0.1:9', QVAC_FABRIC_TOKEN: FABRIC_TOKEN, // proveedor sigue local: solo para ver que el token no se expone
+      QVAC_FABRIC_URL: 'https://64.226.114.64', QVAC_FABRIC_TOKEN: FABRIC_TOKEN, // proveedor sigue local: solo para ver que el token no se expone
       NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'simulado', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // nunca envío real
     url: `${BASE}/api/estado`,
     reuseExistingServer: false, // nunca compartir servidor con otra corrida

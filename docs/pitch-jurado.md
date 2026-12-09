@@ -77,9 +77,9 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 - La demo se hace con el wifi apagado.
 - No usamos el servidor de inferencia compartido del evento: el modelo cabe en un PC de oficina. Hay una opción configurable para QVAC Fabric del evento, apagada por defecto.
 - La app elige el LLM según la RAM del equipo (`getSystemResources` y `assessModelFit`) y lo muestra: «Inferencia: 100 % QVAC local».
-- **Topología:** un solo equipo, sin puertos abiertos hacia internet; otro equipo de la red usa la IA abriendo la app que sirve este PC. **P2P con Holesail no está implementado:** el SDK 0.26 no trae inferencia delegada (su RPC de GGML presta cómputo, pero el cliente necesita los pesos). Detalle en `docs/roadmap.md`.
-- **Implementados, se activan al descargar el modelo (unos 746 MB):** voz a texto (Whisper), texto a voz (Supertonic, el mismo audio que usarían las llamadas vía ZommIA), rerank (BGE) y OCR (docTR). Decir «implementado, se activa al descargar el modelo» si no están descargados.
-- **Calidad de la búsqueda:** con solo GTE, la respuesta correcta sale primera en 11 de 13 preguntas de prueba (85 %).
+- **Topología:** un solo equipo, sin puertos abiertos hacia internet; otro equipo de la red usa la IA abriendo la app que sirve este PC. **Túnel Holesail: evaluado, no habilitado.** En este PC lo bloquea Smart App Control, el celular necesitaría la app Holesail Go y el túnel dejaría abierto el modo demo. **Inferencia P2P:** el SDK 0.26 no trae inferencia delegada (su RPC de GGML presta cómputo, pero el cliente necesita los pesos). Detalle en `docs/roadmap.md` y `docs/arquitectura.md`.
+- **También con QVAC, medido en CPU sin GPU:** dictado por voz con Whisper tiny (9,8 s de audio transcritos en 1,7 s), «Escuchar» con Supertonic 2 (0,57 s; se avisa que es voz sintética; es el audio que usarían las llamadas vía ZommIA), OCR de escaneados con docTR (1,9 s por imagen) y rerank con BGE.
+- **Calidad de la búsqueda:** en 13 preguntas de prueba, la respuesta correcta sale primera en 12 con GTE y en 13 con rerank (`node scripts/medir-rerank.js`).
 
 ## Otras que pueden salir
 
