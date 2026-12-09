@@ -41,7 +41,7 @@ export function FichaAlerta({ barrio = 'Las Garzas' }: { barrio?: string }) {
 
   return (
     <div ref={caja} className="relative">
-      <figure aria-label={l ? `Ejemplo con datos del reto: en ${barrio} llovieron ${l.lluvia_mm_h} mm/h y el umbral de la zona es ${l.umbral_mm_h} mm/h; la alerta se activa y la familia recibe un aviso.` : 'Ejemplo de alerta por lluvia'}
+      <figure aria-label={l ? `Ejemplo con datos de la demo: en ${barrio} llovieron ${l.lluvia_mm_h} mm/h y el umbral de la zona es ${l.umbral_mm_h} mm/h; la alerta se activa y la familia recibe un aviso.` : 'Ejemplo de alerta por lluvia'}
         className="relative overflow-hidden rounded-2xl border bg-card p-5 shadow-lg shadow-black/5 sm:p-6">
         <div aria-hidden>
           <div className="flex items-start justify-between gap-4 border-b border-dashed pb-4">
@@ -94,7 +94,7 @@ export function FichaAlerta({ barrio = 'Las Garzas' }: { barrio?: string }) {
       </motion.div>
 
       <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-        <span>Datos sintéticos del reto: la hora de más lluvia del mes.</span>
+        <span>Datos de ejemplo: la hora de más lluvia del mes.</span>
         {!quieto && (
           <button type="button" onClick={() => setVuelta((v) => v + 1)} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 hover:text-foreground">
             <RotateCcw className="size-3.5" aria-hidden />Repetir

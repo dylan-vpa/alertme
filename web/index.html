@@ -12,7 +12,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="AlertMe" />
     <title>AlertMe · ¿Su barrio está en riesgo?</title>
-    <meta name="description" content="Consulte el nivel de riesgo de su barrio por inundación, deslizamiento o incendio, la alerta por lluvia y qué hacer. Solo cifras por barrio, sin datos personales." />
+    <meta name="description" content="AlertMe: consulte el riesgo de su barrio por inundación, deslizamiento o incendio, reciba la alerta cuando llueva fuerte y sepa qué hacer. Gratis y sin crear cuenta." />
+    <!-- Tema antes de pintar (misma clave que /app: localStorage «tema» = 'oscuro' | 'claro'; sin elección, el del sistema) -->
+    <script>try{var t=localStorage.getItem('tema'),d=t==='oscuro'||t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light'}catch(e){}</script>
   </head>
   <body>
     <div id="root"></div>

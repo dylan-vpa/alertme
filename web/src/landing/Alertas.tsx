@@ -50,7 +50,7 @@ export function Alertas({ barrios, barrioInicial }: { barrios: BarrioLista[]; ba
 
   return (
     <form onSubmit={enviar} noValidate className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6" aria-describedby={`${id}-sim`}>
-      <p id={`${id}-sim`} className="mb-5 inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900 ring-1 ring-amber-200">
+      <p id={`${id}-sim`} className="mb-5 inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-800">
         Demo: no se guarda el número ni se envía ningún mensaje
       </p>
       <div className="grid gap-4">
@@ -86,7 +86,7 @@ export function Alertas({ barrios, barrioInicial }: { barrios: BarrioLista[]; ba
             Autorizo a la Oficina de Gestión del Riesgo a usar mi número <b>solo</b> para enviarme alertas de riesgo de mi barrio, por el canal que elegí y a través de su proveedor de mensajería (ZommIA), según la Ley 1581 de 2012. Puedo darme de baja cuando quiera.
           </span>
         </label>
-        {error && <p role="alert" className="text-sm font-medium text-red-800">{error}</p>}
+        {error && <p role="alert" className="text-sm font-medium text-red-800 dark:text-red-300">{error}</p>}
         <Button type="submit" size="lg" disabled={enviando} className="h-12 rounded-xl bg-acento text-base text-acento-foreground hover:bg-acento/90">
           {enviando ? 'Inscribiendo…' : 'Quiero recibir alertas'}
         </Button>

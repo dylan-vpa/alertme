@@ -27,11 +27,12 @@ export const PASOS = [
 ];
 
 export const FAQ: { p: string; r: string }[] = [
-  { p: '¿Estos datos son reales?', r: 'Todavía no. La demo usa los datos sintéticos que entregaron los mentores del reto Territorio Previene: barrios, zonas y viviendas inventados con fines académicos. No es un mapa oficial de amenaza. Con los datos de la Alcaldía, la misma herramienta funciona igual.' },
-  { p: '¿Pueden ver mi casa o mi familia?', r: 'No. Esta página solo muestra cifras por barrio o zona. Los datos de cada vivienda y de cada hogar los ve únicamente el equipo de gestión del riesgo, con el teléfono enmascarado, como pide la Ley 1581 de 2012.' },
-  { p: '¿Por qué no puedo buscar por mi dirección exacta?', r: 'Para ubicar una dirección hace falta un geocodificador o el catastro del municipio. La herramienta funciona sin internet, así que por ahora busca por barrio: si escribe la dirección con el nombre del barrio, lo reconocemos. Cuando el municipio cargue el catastro, la dirección se convierte en barrio de forma automática.' },
-  { p: '¿Qué significa el nivel del barrio?', r: 'Muy alto: la mitad o más de las viviendas tienen riesgo alto o muy alto. Alto: una de cada cuatro o más. Medio: una de cada diez o más. Bajo: menos. El riesgo de cada vivienda combina la amenaza, qué tan frágil es la casa y quiénes viven en ella (Ley 1523 de 2012).' },
-  { p: '¿Qué pasa con mi reporte?', r: 'Queda registrado con un radicado y sin datos personales: no pedimos su nombre ni su teléfono, y si escribe números o correos en la descripción los ocultamos. El equipo de gestión del riesgo lo revisa y puede programar una visita técnica. Si hay peligro inmediato, llame al 123.' },
-  { p: '¿Me van a llegar mensajes de verdad?', r: 'En esta demo no. La inscripción es una simulación: no guardamos su número ni enviamos nada. En operación real los avisos salen por WhatsApp, SMS o llamada a través de ZommIA, solo a quien lo autorizó, y puede darse de baja cuando quiera.' },
-  { p: '¿Dónde corre la inteligencia artificial?', r: 'En el mismo computador de la oficina, con QVAC de Tether. No necesita internet y ningún dato sale del equipo.' },
+  { p: '¿Cuánto cuesta?', r: 'Nada. Consultar el riesgo de su barrio, inscribirse a las alertas y reportar una situación es gratis y no pide crear una cuenta.' },
+  { p: '¿Estos datos son reales?', r: 'Todavía no. Esta demo usa datos de ejemplo: barrios, zonas y viviendas inventados. No es un mapa oficial de amenaza. Con los datos del municipio, AlertMe funciona igual.' },
+  { p: '¿Pueden ver mi casa o mi familia?', r: 'No. Esta página solo muestra cifras por barrio o zona. Los datos de cada vivienda los ve únicamente el equipo de gestión del riesgo, como pide la Ley 1581 de 2012.' },
+  { p: '¿Puedo buscar por mi dirección?', r: 'Sí. Escríbala como la conoce, por ejemplo «Calle 60 # 28-12». La ubicamos por la calle y la cuadra y, si por ahí pasan varios barrios, le pedimos que elija el suyo. No guardamos su dirección.' },
+  { p: '¿Qué significa el nivel del barrio?', r: 'Muy alto: la mitad o más de las viviendas tienen riesgo alto o muy alto. Alto: una de cada cuatro o más. Medio: una de cada diez o más. Bajo: menos. El riesgo de cada vivienda combina la amenaza, qué tan frágil es la casa y quiénes viven en ella.' },
+  { p: '¿Me van a llegar mensajes de verdad?', r: 'En esta demo no: la inscripción es una simulación y no guardamos su número. Cuando funcione de verdad, el aviso llega por WhatsApp, SMS o llamada solo a quien lo autorizó, y puede darse de baja cuando quiera.' },
+  { p: '¿Y si no tengo celular?', r: 'La alerta general de la zona también llega por perifoneo, emisoras y líderes comunales. Si hay peligro, llame al 123.' },
+  { p: '¿Qué pasa con mi reporte?', r: 'Queda registrado con un número de radicado y sin datos personales: no pedimos su nombre ni su teléfono. El equipo de gestión del riesgo lo revisa y puede programar una visita. Si hay peligro inmediato, llame al 123.' },
 ];

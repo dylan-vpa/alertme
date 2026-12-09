@@ -246,7 +246,7 @@ export function BuscadorServicio({ barrios, localidad, cargando, alBuscar, alMap
         </AnimatePresence>
       </div>
       {modo === 'direccion' && !ubic && !aviso && (
-        <p className="mt-3 px-1 text-xs text-muted-foreground">Ubicamos la vía con los datos del territorio, sin enviar su dirección a terceros. No la guardamos.</p>
+        <p className="mt-3 px-1 text-xs text-muted-foreground">Ubicamos su calle y su cuadra. No guardamos su dirección.</p>
       )}
       <a href="tel:123" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-medium lg:hidden">
         <Phone className="size-4 text-red-700" aria-hidden />¿Emergencia? Llame al 123

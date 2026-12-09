@@ -9,6 +9,10 @@ import { cn } from '@/lib/utils';
 import type { Amenaza, NivelPublico, ResumenPublico } from '@/lib/publico';
 import { AMENAZAS } from './contenido';
 
+// Variantes oscuras (AA sobre fondo oscuro) de los colores de nivel, solo para la landing.
+const FONDO_OSC: Record<Nivel, string> = { critico: 'dark:bg-red-950/40', alto: 'dark:bg-orange-950/40', medio: 'dark:bg-yellow-950/30', bajo: 'dark:bg-blue-950/40' };
+const TEXTO_OSC: Record<Nivel, string> = { critico: 'dark:text-red-300', alto: 'dark:text-orange-300', medio: 'dark:text-yellow-200', bajo: 'dark:text-blue-300' };
+
 const A_NIVEL: Record<NivelPublico, Nivel> = { muy_alto: 'critico', alto: 'alto', medio: 'medio', bajo: 'bajo' };
 const ORDEN: NivelPublico[] = ['muy_alto', 'alto', 'medio', 'bajo'];
 const NOMBRE: Record<NivelPublico, string> = { muy_alto: 'Muy alto', alto: 'Alto', medio: 'Medio', bajo: 'Bajo' };
@@ -45,7 +49,7 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
     <motion.article initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
       aria-labelledby="resultado-titulo" className="overflow-hidden rounded-2xl border bg-card shadow-sm">
       {/* Cabecera: nivel en lenguaje simple */}
-      <div className={cn('border-b p-5 sm:p-7', nivel && NIVEL[nivel].fondo.replace(/border-\S+/, ''))}>
+      <div className={cn('border-b p-5 sm:p-7', nivel && NIVEL[nivel].fondo.replace(/border-\S+/, ''), nivel && FONDO_OSC[nivel])}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm text-muted-foreground">{r.tipo === 'barrio' ? 'Barrio' : 'Zona de amenaza'} · {r.localidad}</p>
@@ -53,7 +57,7 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
             {r.tipo === 'zona' && r.barrios && <p className="mt-1 text-sm text-muted-foreground">Barrios: {r.barrios.join(', ')}</p>}
           </div>
           {nivel && r.nivel && (
-            <div className={cn('flex items-center gap-3 rounded-xl border bg-background px-4 py-3', NIVEL[nivel].texto)}>
+            <div className={cn('flex items-center gap-3 rounded-xl border bg-background px-4 py-3', NIVEL[nivel].texto, TEXTO_OSC[nivel])}>
               <MarcaNivel nivel={nivel} className="size-5" />
               <div>
                 <p className="text-xs font-medium tracking-wide uppercase opacity-80">Nivel de riesgo</p>
@@ -116,7 +120,7 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
               {conLluvia.map((z) => {
                 const l = z.lluvia!;
                 return (
-                  <li key={z.id_zona} className={cn('rounded-xl border p-3', l.en_alerta ? 'border-red-300 bg-red-50' : 'bg-background')}>
+                  <li key={z.id_zona} className={cn('rounded-xl border p-3', l.en_alerta ? 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/40' : 'bg-background')}>
                     <div className="flex items-start justify-between gap-3">
                       <p className="text-sm font-medium">{z.nombre_zona}</p>
                       <span className={cn('inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
@@ -127,7 +131,7 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
                     <p className="mt-1 text-sm text-muted-foreground">
                       {l.lluvia_mm_h == null ? 'Sin lectura' : `${l.lluvia_mm_h} mm/h`} de {l.umbral_mm_h} mm/h que activan la alerta · {l.estacion}
                     </p>
-                    {l.en_alerta && l.accion && <p className="mt-1.5 text-sm font-medium text-red-900">{l.accion}</p>}
+                    {l.en_alerta && l.accion && <p className="mt-1.5 text-sm font-medium text-red-900 dark:text-red-300">{l.accion}</p>}
                   </li>
                 );
               })}

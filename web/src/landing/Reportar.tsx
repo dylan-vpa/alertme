@@ -83,7 +83,7 @@ export function Reportar({ barrios, barrioInicial }: { barrios: BarrioLista[]; b
                 <span className="tabular-nums">{texto.length}/{MAX}</span>
               </p>
             </div>
-            {error && <p role="alert" className="text-sm font-medium text-red-800">{error}</p>}
+            {error && <p role="alert" className="text-sm font-medium text-red-800 dark:text-red-300">{error}</p>}
             <Button type="submit" size="lg" disabled={enviando} className="h-12 rounded-xl bg-acento text-base text-acento-foreground hover:bg-acento/90">
               {enviando ? 'Enviando…' : 'Enviar reporte'}
             </Button>
@@ -102,7 +102,7 @@ export function Reportar({ barrios, barrioInicial }: { barrios: BarrioLista[]; b
           <Button type="submit" variant="outline" size="lg" className="h-11 rounded-xl"><Search data-icon="inline-start" aria-hidden />Consultar</Button>
         </div>
         <div aria-live="polite" className="mt-3 text-sm">
-          {typeof estado === 'string' && <p className="text-red-800">{estado}</p>}
+          {typeof estado === 'string' && <p className="text-red-800 dark:text-red-300">{estado}</p>}
           {estado && typeof estado !== 'string' && (
             <div className="rounded-xl border bg-background p-3">
               <p className="font-mono text-xs text-muted-foreground">{estado.radicado}</p>
