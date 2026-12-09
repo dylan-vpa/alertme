@@ -19,7 +19,24 @@
     }
   },
   "modelo": {
-    "rangos": { "critico": [75, 100], "alto": [65, 75], "medio": [50, 65], "bajo": [0, 50] },
+    "rangos": {
+      "critico": [
+        75,
+        100
+      ],
+      "alto": [
+        65,
+        75
+      ],
+      "medio": [
+        50,
+        65
+      ],
+      "bajo": [
+        0,
+        50
+      ]
+    },
     "supuestos_costeo": {
       "metros_muro_por_vivienda": 12,
       "metros_drenaje_por_vivienda": 12,
@@ -71,5 +88,17 @@
       "licencia": "CC BY-SA 4.0",
       "verificado": "2026-12-09 (5.000 registros recientes)"
     }
-  ]
+  ],
+  "validacion": {
+    "caja_municipio": [
+      -74.95,
+      10.85,
+      -74.7,
+      11.12
+    ],
+    "anio_min": 1900,
+    "personas_max_inmueble": 60,
+    "pendiente_max_pct": 100,
+    "nota": "Reglas de validación del territorio. caja_municipio es un rectángulo amplio alrededor de Barranquilla [minLon, minLat, maxLon, maxLat] (supuesto nuestro; en producción se usa el polígono del MGN del DANE). Las categorías válidas por defecto están en server/datos/validacion.js y se pueden sobreescribir aquí en 'categorias'."
+  }
 }

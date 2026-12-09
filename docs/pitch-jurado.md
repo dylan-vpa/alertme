@@ -10,7 +10,7 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 - Vulnerabilidad 45 %, amenaza 35 %, exposición 20 %. La vulnerabilidad pesa más porque el impacto en niños, adultos mayores y personas con discapacidad es lo que más importa (y es el criterio con más peso del reto).
 - La exposición tiene piso de 0,6 para que el número de personas no domine el puntaje.
 - Los cortes (75 / 65 / 50) dejan el 12 % de los inmuebles en crítico.
-- Al lado va la categoría oficial (matriz MinAmbiente × fragilidad SGC): 418 en riesgo alto, 90 no mitigables. 109 de los 110 críticos quedan en alto oficial. El puntaje solo ordena dentro de la categoría.
+- Al lado va la categoría oficial (matriz MinAmbiente × fragilidad SGC): 419 en riesgo alto, 90 no mitigables. 109 de los 110 críticos quedan en alto oficial. El puntaje solo ordena dentro de la categoría.
 - Los pesos son configurables y tienen versión (`/api/modelo`). No los calibramos con daños, porque los eventos vienen por zona y no por vivienda.
 
 ## 2. ¿Por qué datos ficticios?
@@ -35,7 +35,7 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 
 ## 4. ¿Cuánto cuesta?
 
-**El plan: $34.626 millones con los costos de referencia del reto. La tecnología: $0 en licencias y $0 por consulta.**
+**El plan: $34.705 millones con los costos de referencia del reto. La tecnología: $0 en licencias y $0 por consulta.**
 
 - Plan: reubicar $19.045 M, mitigar con limpieza de cauces $15.482 M, vigilar con franjas cortafuego $99 M, comunicar $0.
 - Comparación: reubicar todo lo alto y crítico costaría $67.770 M; canalizar todos los cauces, $252.741 M. El plan cuesta la mitad de reubicar todo y deja 5 críticos de 110.
