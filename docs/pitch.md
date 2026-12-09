@@ -14,11 +14,11 @@
 | Criterio del reto QVAC | Peso | Lámina |
 |---|---|---|
 | Problema e impacto | 25 % | Problema, modelo, dónde y por qué, plan y meta |
-| Implementación de QVAC | 25 % | IA local con QVAC: Qwen3 1.7B y GTE-Large en CPU, LLM según la RAM, «Detener», errores con reintento; voz a texto (Whisper), texto a voz (Supertonic), rerank (BGE) y OCR (docTR) implementados, se activan al descargar unos 746 MB; búsqueda semántica top-1 en 11 de 13 preguntas (85 %) |
+| Implementación de QVAC | 25 % | IA local con QVAC: Qwen3 1.7B y GTE-Large en CPU, LLM según la RAM, «Detener», errores con reintento; dictado por voz (Whisper tiny, 9,8 s de audio en 1,7 s), «Escuchar» (Supertonic 2, 0,57 s), OCR de escaneados (docTR, 1,9 s por imagen) y rerank (BGE): búsqueda top-1 de 12/13 a 13/13. Cifras en `docs/arquitectura.md` |
 | Diseño y experiencia | 15 % | Tres roles, landing `/`, app `/app`, comandos «/», PWA |
 | Creatividad y originalidad | 15 % | Alerta y propagación; qué existe y qué hacemos distinto; mapa offline, IA local y PWA |
 | Presentación | 15 % | «Todo corre en este portátil» y la demo con el wifi apagado |
-| Arquitectura técnica | 5 % | Ruta de datos e inferencia, `docs/arquitectura.md`, README; P2P con Holesail como próximo paso: el SDK 0.26 no trae inferencia delegada (`docs/roadmap.md`) |
+| Arquitectura técnica | 5 % | Ruta de datos e inferencia, `docs/arquitectura.md`, README; túnel Holesail evaluado y no habilitado (Smart App Control, modo demo expuesto); inferencia P2P en el roadmap porque el SDK 0.26 no la trae |
 
 ## Guion
 

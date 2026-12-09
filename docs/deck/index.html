@@ -139,8 +139,8 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
     <div class="card"><h3>Ruta de los datos</h3><p class="small">CSV y GeoJSON del territorio → validación (142 hallazgos trazados) → modelo de riesgo → plan por zona → API → mapa, tablas y chat.</p></div>
     <div class="card"><h3>Ruta de la inferencia</h3><p class="small">Pregunta → enrutador determinista (sin LLM) → datos del modelo → prompt → <b>QVAC local</b> → texto en streaming con sus fuentes. Ningún prompt ni dato sale del equipo.</p></div>
   </div>
-  <div class="card soft"><p class="small"><b>Topología:</b> un solo equipo, sin puertos abiertos hacia internet. Otro equipo de la red usa la IA abriendo la app que sirve este PC. <b>P2P / Holesail:</b> próximo paso; el SDK 0.26 aún no trae inferencia delegada. QVAC Fabric del evento: opción configurable, apagada. Diagrama completo en <code>docs/arquitectura.md</code>.</p></div>
-  <div class="notes">Decir explícitamente: «lo que ven corre en este portátil, con el wifi apagado; 0 llamadas a IA en la nube». Holesail no está implementado: el SDK 0.26 de QVAC no trae inferencia delegada (el RPC de GGML presta cómputo, no sirve modelos). Detalle en docs/roadmap.md.</div>
+  <div class="card soft"><p class="small"><b>Topología:</b> un solo equipo, sin puertos abiertos hacia internet. Otro equipo de la red usa la IA abriendo la app que sirve este PC. <b>Túnel Holesail:</b> evaluado, no habilitado (lo bloquea Smart App Control y dejaría abierto el modo demo). <b>Inferencia P2P:</b> el SDK 0.26 aún no la trae. QVAC Fabric del evento: opción configurable, apagada. Diagrama completo en <code>docs/arquitectura.md</code>.</p></div>
+  <div class="notes">Decir explícitamente: «lo que ven corre en este portátil, con el wifi apagado; 0 llamadas a IA en la nube». Holesail: evaluado, no habilitado (Smart App Control lo bloquea en este PC y el túnel dejaría abierto el modo demo). Inferencia P2P: el SDK 0.26 no trae inferencia delegada (el RPC de GGML presta cómputo, no sirve modelos). Detalle en docs/roadmap.md.</div>
 </section>
 
 <!-- 3 · Datos limpios -->
@@ -300,7 +300,7 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
         <div class="row"><span class="mono">GTE_LARGE_FP16</span><span class="spacer"></span><span class="badge">embeddings · RAG</span></div>
         <ul class="clean small"><li>Explica puntajes, justifica el plan y redacta la ficha para la familia</li><li>Elige el LLM según la RAM del equipo (<code>getSystemResources</code>, <code>assessModelFit</code>)</li><li>«Detener» cancela la generación; errores tipados con reintento</li><li>Unos 12 s a la primera respuesta en CPU; desde la caché, menos de 5 ms</li></ul>
       </div>
-      <div class="card soft"><p class="small"><b>Implementado, se activa al descargar el modelo (≈ 746 MB):</b> voz a texto (Whisper), texto a voz (Supertonic), rerank (BGE) y OCR (docTR) para la base de conocimiento. Todo con QVAC.</p></div>
+      <div class="card soft"><p class="small"><b>También con QVAC, medido en CPU:</b> dictado por voz con Whisper tiny (9,8 s de audio en 1,7 s) · «Escuchar» con Supertonic 2 (0,57 s, avisa que es voz sintética) · OCR de escaneados con docTR (1,9 s por imagen) · rerank con BGE.</p></div>
     </div>
     <div class="grid" style="gap:12px">
       <div class="grid g3" style="gap:10px">
@@ -308,11 +308,11 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
         <div class="card"><div class="stat sm">$0</div><p class="xs muted">por consulta</p></div>
         <div class="card"><div class="stat sm">0</div><p class="xs muted">datos de hogares fuera del equipo</p></div>
       </div>
-      <div class="card"><h3>Cómo lo comprobamos</h3><p class="small"><code>test/sin-nube.test.js</code> falla si aparece un proveedor de IA en la nube en las dependencias o en el código (OpenAI, Anthropic, OpenRouter y otros), o si se llama un modelo fuera de QVAC. La app lo muestra: «Inferencia: 100 % QVAC local».</p><p class="small">Búsqueda semántica con solo GTE: la respuesta correcta sale primera en <b>11 de 13</b> preguntas de prueba (85 %).</p></div>
+      <div class="card"><h3>Cómo lo comprobamos</h3><p class="small"><code>test/sin-nube.test.js</code> falla si aparece un proveedor de IA en la nube en las dependencias o en el código (OpenAI, Anthropic, OpenRouter y otros), o si se llama un modelo fuera de QVAC. La app lo muestra: «Inferencia: 100 % QVAC local».</p><p class="small">Búsqueda en la base de conocimiento: respuesta correcta primera en <b>12 de 13</b> preguntas con GTE y <b>13 de 13</b> con rerank.</p></div>
       <div class="card soft"><p class="small"><b>La IA no decide.</b> Puntaje, medida y meta son reglas auditables. La IA redacta sobre esos datos y pide validar con un técnico. Si QVAC no está listo, sale una plantilla con los mismos datos.</p></div>
     </div>
   </div>
-  <div class="notes">Por qué local: datos sensibles de hogares (Ley 1581), funciona durante la emergencia cuando cae la conexión y no hay factura por consulta. Modelos ≈ 1,5 GB, se descargan una vez. Voz, rerank y OCR: el código está; se activan al descargar unos 746 MB de modelos. Si ya se descargaron, mostrarlos y cambiar esta frase.</div>
+  <div class="notes">Por qué local: datos sensibles de hogares (Ley 1581), funciona durante la emergencia cuando cae la conexión y no hay factura por consulta. Modelos ≈ 1,5 GB, se descargan una vez. Voz, rerank y OCR funcionan con modelos reales (cifras en docs/arquitectura.md). Holesail: evaluado, no habilitado.</div>
 </section>
 
 <!-- 10 · Qué existe -->
@@ -404,11 +404,11 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
   <table>
     <tr><th style="width:28%">Criterio</th><th style="width:10%">Peso</th><th>Dónde lo ven</th></tr>
     <tr><td><b>Problema e impacto</b></td><td>25 %</td><td>Críticos de 110 a 5, 1.791 personas bajan de nivel, 149 menores de 5 años en riesgo crítico hoy</td></tr>
-    <tr><td><b>Implementación de QVAC</b></td><td>25 %</td><td>Qwen3 y GTE-Large en el dispositivo, LLM según la RAM; voz, rerank y OCR listos para activar; 0 llamadas a IA en la nube, con prueba automática</td></tr>
+    <tr><td><b>Implementación de QVAC</b></td><td>25 %</td><td>Qwen3 y GTE-Large en el dispositivo, LLM según la RAM; voz a texto, texto a voz, OCR y rerank; 0 llamadas a IA en la nube, con prueba automática</td></tr>
     <tr><td><b>Diseño y experiencia</b></td><td>15 %</td><td>Landing ciudadana, app con 3 roles, chat con comandos «/», PWA y móvil a 375 px</td></tr>
     <tr><td><b>Creatividad y originalidad</b></td><td>15 %</td><td>Riesgo por hogar + plan normativo + alerta + propagación + IA local, todo sin internet</td></tr>
     <tr><td><b>Presentación</b></td><td>15 %</td><td>Demo en vivo en este portátil con el wifi apagado</td></tr>
-    <tr><td><b>Arquitectura técnica</b></td><td>5 %</td><td>README con instalación, <code>docs/arquitectura.md</code>, pruebas automáticas; P2P con Holesail como próximo paso (el SDK aún no trae inferencia delegada)</td></tr>
+    <tr><td><b>Arquitectura técnica</b></td><td>5 %</td><td>README con instalación, <code>docs/arquitectura.md</code>, pruebas automáticas; túnel Holesail evaluado y en el roadmap</td></tr>
   </table>
 </section>
 
