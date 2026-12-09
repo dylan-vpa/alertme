@@ -156,7 +156,13 @@ export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: s
             {ia.estado === 'pensando' || ia.estado === 'escribiendo' ? (
               <Boton variante="secundario" className="flex-1" onClick={ia.detener}><Square className="size-3.5" /> Detener</Boton>
             ) : (
-              <Boton variante="primario" className="flex-1" onClick={() => { ia.iniciar({ id_inmueble: x.id_inmueble }); setTimeout(() => zonaIA.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>
+              <Boton variante="primario" className="flex-1" onClick={() => {
+                ia.iniciar({ id_inmueble: x.id_inmueble });
+                setTimeout(() => {
+                  const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+                  zonaIA.current?.scrollIntoView({ behavior, block: 'start' });
+                }, 50);
+              }}>
                 <Sparkles className="size-4" /> {ia.estado === 'listo' ? 'Explicar de nuevo' : 'Explicar con IA local'}
               </Boton>
             )}

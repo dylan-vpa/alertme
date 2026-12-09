@@ -239,7 +239,7 @@ function Documento({ rol, doc, opciones, alCambiar, alEliminar }: {
         </header>
         <div className="px-1 pt-4 pb-8 sm:px-4">
           <input value={meta.titulo} onChange={(e) => cambiarMeta('titulo', e.target.value)} placeholder="Sin título" aria-label="Título"
-            className="mb-2 w-full bg-transparent px-[54px] text-2xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/60" />
+            className="mb-2 w-full bg-transparent px-[54px] text-2xl font-semibold tracking-tight placeholder:text-muted-foreground/60" />
           {d?.incluido && <p className="mx-[54px] mb-2 rounded-lg bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground">Este texto se lee de <code className="font-mono">{d.incluir}</code>. Si lo edita aquí, pasa a vivir en la base.</p>}
           <Suspense fallback={<CargandoEditor />}>
             <EditorMarkdown markdown={doc?.texto ?? ''} etiqueta="Texto del documento"

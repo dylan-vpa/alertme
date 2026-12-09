@@ -179,7 +179,7 @@ export function BarraLateral({ rol, setRol, vista, setVista, sesion }: { rol: Ro
             <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:gap-1.5">
               {vistas.map((v) => (
                 <SidebarMenuItem key={v.id}>
-                  <SidebarMenuButton isActive={vista === v.id} tooltip={v.nombre} aria-current={vista === v.id ? 'page' : undefined}
+                  <SidebarMenuButton isActive={vista === v.id} tooltip={v.nombre} aria-label={v.nombre} aria-current={vista === v.id ? 'page' : undefined}
                     onClick={() => { setVista(v.id); cerrarMovil(); }}
                     className="h-9 rounded-lg px-2.5 text-[0.9375rem] data-active:bg-black/[0.06] data-active:font-normal [&_svg]:size-[1.125rem] [&_svg]:stroke-[1.75] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:[&>span]:hidden">
                     <v.Icono /> <span>{v.nombre}</span>
