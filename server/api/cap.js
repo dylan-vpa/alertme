@@ -39,7 +39,7 @@ const EVENTO = {
 /**
  * @returns {{ xml: string, zonas: number } | null}  null si `zona` no existe.
  */
-export function alertaCap(datos, { fechaHora, zona } = {}) {
+export function alertaCap(datos, { clima, fechaHora, zona } = {}) {
   const plan = new Map(datos.plan.map((z) => [z.id_zona, z]));
   const idZona = zona ? [...plan.keys()].find((k) => k.toUpperCase() === String(zona).trim().toUpperCase()) : null;
   if (zona && !idZona) return null;
@@ -49,7 +49,7 @@ export function alertaCap(datos, { fechaHora, zona } = {}) {
     if (p.elemento === 'zona' && p.nivel_amenaza === 'alta') alta.set(p.id_zona, f.geometry.coordinates[0]);
   }
 
-  const filas = alertasLluvia(datos, fechaHora);
+  const filas = alertasLluvia(datos, clima, fechaHora);
   const fh = filas[0]?.fecha_hora ?? null;
   // Una zona puede estar cubierta por varias estaciones: se toma la de mayor % del umbral.
   const porZona = new Map();
@@ -70,9 +70,9 @@ export function alertaCap(datos, { fechaHora, zona } = {}) {
     <severity>${r.pct_umbral >= 150 ? 'Severe' : 'Moderate'}</severity>
     <certainty>Likely</certainty>
     <effective>${fechaLocal(r.fecha_hora)}</effective>
-    <senderName>AlertMe (simulación con datos sintéticos)</senderName>
+    <senderName>AlertMe</senderName>
     <headline>${esc(`${r.nombre_zona}: lluvia de ${fmt(r.lluvia_mm_h)} mm/h, ${r.pct_umbral} % del umbral`)}</headline>
-    <description>${esc(`${/^estaci/i.test(r.nombre_estacion ?? "") ? "La" : "La estación"} ${r.nombre_estacion} (${r.estacion}) registró ${fmt(r.lluvia_mm_h)} mm/h el ${r.fecha_hora}, frente a un umbral de ${fmt(r.umbral)} mm/h para la zona ${r.id_zona} (${r.pct_umbral} % del umbral). Alerta temprana por umbral de lluvia: Decreto 1807 de 2014, art. 20.`)}</description>
+    <description>${esc(`Open-Meteo: ${r.tipo_lectura === 'pronostico' ? 'pronóstico' : 'estimación reciente'} de ${fmt(r.lluvia_mm_h)} mm/h el ${r.fecha_hora}, frente a un umbral de ${fmt(r.umbral)} mm/h para la zona ${r.id_zona}.${clima.desactualizado ? ' Datos desactualizados.' : ''} Consulta: ${clima.consultado_en}.`)}</description>
     <instruction>${esc(accion)}</instruction>
     <area>
       <areaDesc>${esc(`${r.nombre_zona} (${r.id_zona}), amenaza alta${z?.localidad ? `, ${z.localidad}` : ''}`)}</areaDesc>${anillo ? `

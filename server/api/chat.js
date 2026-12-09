@@ -16,6 +16,9 @@ import { tareas, transmitir } from '../ia/index.js';
 import { resumenZonas, resumenIndicadores, tareaPropagacion } from '../ia/tareas-chat.js';
 import { explicarCalidad } from '../datos/validacion.js';
 import { propagacionPublica } from '../datos/propagacion.js';
+import { fotoAutorizada } from './fotos.js';
+import { esperarFoto } from '../fotos/almacen.js';
+import { HALLAZGOS_FOTO } from '../ia/vision.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
 const MAX_PREGUNTA = 500;
@@ -328,11 +331,12 @@ export function crearChat(datos) {
   return async function chat(ctx) {
     const t0 = Date.now();
     const body = await leerBody(ctx.req, MAX_BODY);
+    const foto = body.fotoId === undefined ? null : await fotoAutorizada(ctx, body.fotoId);
     const texto = ultimoTextoUsuario(body.messages).slice(0, MAX_PREGUNTA);
-    if (!texto) throw new ErrorHttp(400, 'Falta el mensaje del usuario: se espera { messages: UIMessage[] } con un mensaje role "user" y partes de texto.');
+    if (!texto && !foto) throw new ErrorHttp(400, 'Falta el mensaje del usuario: se espera { messages: UIMessage[] } con un mensaje role "user" y partes de texto.');
     const rol = ctx.rol;
     const publico = rol === 'publico';
-    const int = detectarIntencion(texto, idx, rol);
+    const int = foto ? { intencion: 'foto' } : detectarIntencion(texto, idx, rol);
     const meta = { intencion: int.intencion, rol };
     let origen = null, msPrimerData = null, msPrimerTexto = null;
     // «Detener» en la web (stop() de useChat) cierra la conexión: se cancela la generación en QVAC.
@@ -386,6 +390,28 @@ ${tarea.plantilla()}`);
         writer.write({ type: 'start', messageMetadata: { ...meta } });
 
         switch (int.intencion) {
+          case 'foto': {
+            const actual = foto.revision ? foto : await esperarFoto(foto, ctl.signal);
+            if (!actual || ctl.signal.aborted) return;
+            const a = actual.revision?.resultado ?? actual.analisis;
+            if ('estado' in a) {
+              textoFijo('La foto quedó pendiente de revisión humana. El análisis automático local no está disponible.');
+              origen = 'reglas';
+              break;
+            }
+            const hallazgos = a.hallazgos.map((h) => {
+              const confianza = actual.revision ? '' : ` (${Math.round(h.confianza * 100)} %)`;
+              return `• ${HALLAZGOS_FOTO[h.tipo]}${confianza}`;
+            });
+            textoFijo([
+              actual.revision ? 'Revisión humana de la foto.' : 'Análisis automático local; requiere verificación humana.',
+              a.descripcion, hallazgos.join('\n'), a.recomendacion, a.requiere_visita ? 'Se recomienda una visita.' : '',
+            ].filter(Boolean).join('\n\n'));
+            origen = actual.revision ? 'reglas' : 'qvac';
+            if (!actual.revision) meta.proveedor = 'local';
+            break;
+          }
+
           case 'filtrar': {
             const zonas = datos.plan.filter((z) => int.amenaza === 'todas' || z.tipo_amenaza === int.amenaza);
             const ids = zonas.map((z) => z.id_zona);

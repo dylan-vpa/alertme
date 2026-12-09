@@ -17,7 +17,7 @@ import { conReintento, NoDisponible, traducirError } from './errores.js';
 
 const paginasConfiguradas = Number(process.env.OCR_MAX_PAGINAS || 20);
 const MAX_PAGINAS = Number.isSafeInteger(paginasConfiguradas) && paginasConfiguradas > 0 ? paginasConfiguradas : 20;
-const MAX_PIXELES = 40_000_000;
+export const MAX_PIXELES = 40_000_000;
 const MAX_BYTES = 15 * 1024 * 1024;
 
 let cola = Promise.resolve();

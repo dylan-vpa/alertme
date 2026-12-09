@@ -9,6 +9,7 @@ web/dist/
 !data/derivados/registro_calidad.csv
 data/visitas/
 data/reportes/
+data/fotos/
 data/basemap/
 data/auth/
 
@@ -17,3 +18,7 @@ data/kb/_registro.jsonl
 data/kb/_papelera/
 data/kb/_originales/
 data/kb/*.tmp
+
+# Respuestas de clima y bitácora local de mensajería.
+data/clima/
+data/notificaciones/

@@ -20,6 +20,9 @@ import { consejosAmenaza, nivelBarrio } from './campo-ciudadania.js';
 import { infoProveedor } from '../notificaciones/index.js';
 import { cargarVias, ubicarDireccion } from './direcciones.js';
 import { validarReporte, guardarReporte, leerReportes, TIPOS_REPORTE } from './reportes.js';
+import { exigir } from './permisos.js';
+import { decodificarFoto, leerCargaFoto, ubicacionAceptada } from '../fotos/entrada.js';
+import { borrarFoto, guardarFoto, iniciarAnalisis } from '../fotos/almacen.js';
 
 /** Con menos viviendas que esto, el desglose por nivel podría señalar a un hogar: solo se da el nivel. */
 export const MINIMO_DESGLOSE = 5;
@@ -214,8 +217,25 @@ export function registrarPublico(r, datos) {
   });
   r.get('/api/publico/reportes/tipos', () => Object.entries(TIPOS_REPORTE).map(([id, nombre]) => ({ id, nombre })));
   r.post('/api/publico/reportes', async (ctx) => {
-    const g = await guardarReporte(validarReporte(await leerBody(ctx.req, 4 * 1024), datos));
+    exigir(ctx, 'reportar');
+    const body = await leerCargaFoto(ctx.req);
+    const reporte = validarReporte(body, datos);
+    const foto = body.foto == null ? null : await guardarFoto(decodificarFoto(body.foto), {
+      tipo: 'reporte', ubicacion: ubicacionAceptada(body),
+    });
+    if (foto) reporte.fotoId = foto.id;
+    let g;
+    try {
+      g = await guardarReporte(reporte);
+    } catch (e) {
+      if (foto) await borrarFoto(foto.id);
+      throw e;
+    }
     ctx.res.statusCode = 201;
+    if (foto) {
+      iniciarAnalisis(foto);
+      return { radicado: g.radicado };
+    }
     return { radicado: g.radicado, fecha: g.fecha, barrio: g.barrio, tipo: g.tipo, tipo_texto: g.tipo_texto, estado: g.estado, estado_texto: g.estado_texto };
   });
   r.get('/api/publico/reportes/:radicado', async ({ params }) => {

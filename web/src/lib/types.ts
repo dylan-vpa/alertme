@@ -100,11 +100,12 @@ export interface InmuebleCampo {
 }
 export interface VisitaPendiente extends InmuebleCampo {
   motivos: string[];
-  visita_registrada: { id_visita: string; fecha: string; estado: string } | null;
+  visita_registrada: { id_visita: string; fecha: string; estado: string; fotoId?: string } | null;
 }
 export interface NuevaVisita {
   id_inmueble: string; estado_estructural: 'Bueno' | 'Regular' | 'Malo'; material: string;
   tiene_muro: boolean; observaciones: string; requiere_reubicacion: boolean;
+  fotoId?: string;
 }
 export interface Visita extends NuevaVisita { id_visita: string; fecha: string; registrada_por: Rol; id_zona: string; barrio: string; estado: string; estado_texto: string }
 

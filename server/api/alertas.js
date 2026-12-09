@@ -1,4 +1,6 @@
-// Alerta temprana por lluvia y notificaciones simuladas (no se envía nada).
+// Alerta temprana por lluvia y preparación de avisos.
+import { horaColombia } from '../clima/open-meteo.js';
+import { ErrorHttp } from './http.js';
 import { aceptaNotificaciones } from './privacidad.js';
 import { infoProveedor, porCanal } from '../notificaciones/index.js';
 import { mapearCanal } from '../notificaciones/canales.js';
@@ -13,7 +15,7 @@ const zonaProps = (datos) => {
   return m;
 };
 
-/** Hora con más lluvia registrada en el mes (en cualquier estación): valor por defecto para la demo. */
+/** Hora de mayor lluvia del histórico del reto. */
 export function horaPico(datos) {
   let mejor = null;
   for (const r of datos.lluvia) {
@@ -27,22 +29,36 @@ export function horaPico(datos) {
  * Compara la lluvia de cada estación en `fecha_hora` con el umbral de las zonas que cubre.
  * Devuelve una fila por zona cubierta.
  */
-export function alertasLluvia(datos, fechaHora) {
-  const pico = horaPico(datos);
-  const fh = normalizarFecha(fechaHora) || pico?.fecha_hora;
-  const lluviaEn = new Map(datos.lluvia.filter((r) => r.fecha_hora === fh).map((r) => [r.id_estacion, Number(r.lluvia_mm)]));
+export function alertasLluvia(datos, clima, fechaHora) {
+  const corte = horaColombia(Date.parse(clima.consultado_en));
+  const hora = normalizarFecha(fechaHora)?.replace(' ', 'T');
+  if (fechaHora && !clima.respuesta.some((r) => r.hourly.time.includes(hora)))
+    throw new ErrorHttp(404, 'No hay datos de Open-Meteo para esa hora.');
+  const hasta = horaColombia(Date.parse(clima.consultado_en) + 24 * 3600000);
   const zonas = zonaProps(datos);
   const umbralPlan = new Map(datos.plan.map((z) => [z.id_zona, z.umbral_lluvia_mm_h]));
   const filas = [];
-  for (const est of datos.estaciones) {
-    const mm = lluviaEn.has(est.id_estacion) ? lluviaEn.get(est.id_estacion) : null;
+  for (const [i, est] of datos.estaciones.entries()) {
+    const { time, precipitation } = clima.respuesta[i].hourly;
+    const muestras = time.flatMap((h, j) => Number.isFinite(precipitation[j]) && precipitation[j] >= 0
+      ? [{ h, mm: precipitation[j] }] : []);
+    const reciente = muestras.filter((m) => m.h <= corte).at(-1);
+    const pronostico = muestras.filter((m) => m.h > corte && m.h <= hasta)
+      .reduce((max, m) => !max || m.mm > max.mm ? m : max, null);
+    const elegida = hora ? muestras.find((m) => m.h === hora)
+      : pronostico && (!reciente || pronostico.mm > reciente.mm) ? pronostico : reciente;
+    const mm = elegida?.mm ?? null;
+    const fh = elegida?.h.replace('T', ' ') ?? null;
     for (const id of lista(est.zonas_cubiertas)) {
       const p = zonas.get(id) || {};
       const u = umbralPlan.get(id) ?? p.umbral_lluvia_mm_h ?? null;
       const umbral = u === null || u === '' || u === undefined ? null : Number(u);
       filas.push({
         id_zona: id, nombre_zona: p.nombre_zona ?? null, tipo_amenaza: p.tipo_amenaza ?? null,
-        estacion: est.id_estacion, nombre_estacion: est.nombre, fecha_hora: fh,
+        estacion: est.id_estacion, nombre_estacion: 'Open-Meteo', fecha_hora: fh,
+        tipo_lectura: !elegida ? null : elegida.h > corte ? 'pronostico' : 'reciente',
+        lluvia_reciente_mm_h: reciente?.mm ?? null, lluvia_pronosticada_mm_h: pronostico?.mm ?? null,
+        desactualizado: clima.desactualizado, consultado_en: clima.consultado_en,
         lluvia_mm_h: mm, umbral,
         en_alerta: umbral !== null && mm !== null && mm >= umbral,
         pct_umbral: umbral && mm !== null ? Math.round((100 * mm) / umbral) : null,
@@ -62,15 +78,14 @@ function normalizarFecha(s) {
 const CANAL_SIN_DATO = 'Sin canal registrado';
 
 /**
- * Simula el envío de mensajes a los hogares de una zona.
+ * Prepara el aviso de una zona para revisión humana.
  * - Mensajes individuales: solo a hogares con acepta_notificaciones = True.
  * - Alerta general por zona (perifoneo, emisora, redes): sin restricción, no usa datos personales.
  */
-export function simularNotificaciones(datos, idZona, { niveles } = {}) {
+export function prepararNotificaciones(datos, idZona, { niveles } = {}) {
   const zona = datos.plan.find((z) => z.id_zona === idZona);
   if (!zona) return null;
-  const inm = new Map(datos.inmuebles.filter((x) => x.id_zona === idZona && (!niveles?.length || niveles.includes(x.nivel))).map((x) => [x.id_inmueble, x]));
-  const hogares = datos.hogares.filter((h) => inm.has(h.id_inmueble));
+  const { inm, hogares } = hogaresDeZona(datos, idZona, niveles);
   const con = hogares.filter(aceptaNotificaciones);
   const canales = {};
   // Solo los hogares que sí reciben mensaje (misma base que `enviados`); los sin canal digital van en `sin_canal_por_valor`.
@@ -88,10 +103,11 @@ export function simularNotificaciones(datos, idZona, { niveles } = {}) {
   const filasCanal = porCanal(con, mensaje);
   const sinCanal = filasCanal.find((f) => f.canal === 'sin_canal')?.hogares ?? 0;
   return {
-    simulado: true,
+    estado: 'pendiente_aprobacion',
     id_zona: idZona, nombre_zona: zona.nombre_zona,
     hogares_en_zona: hogares.length,
-    enviados: con.length - sinCanal,
+    enviados: 0,
+    candidatos: con.length - sinCanal,
     no_notificables_sin_canal: sinCanal,
     omitidos_sin_consentimiento: hogares.length - con.length,
     omitidos_por_nivel: omitidosPorNivel,
@@ -100,7 +116,6 @@ export function simularNotificaciones(datos, idZona, { niveles } = {}) {
     // Por canal (whatsapp, telegram, sms, llamada, app; "sin canal" si el valor no es un canal digital).
     por_canal: filasCanal.filter((f) => f.canal !== 'sin_canal'),
     proveedor,
-    ...(proveedor.id === 'zommia' ? { via: 'ZommIA' } : {}),
     mensaje_individual: mensaje,
     alerta_general: {
       alcance: 'toda la zona (perifoneo, emisora comunitaria, redes de la Alcaldía, líderes comunales)',
@@ -108,6 +123,11 @@ export function simularNotificaciones(datos, idZona, { niveles } = {}) {
       barrios: zona.barrios,
       mensaje: `Alerta para ${zona.barrios.join(', ')}: ${zona.tipo_amenaza === 'incendio_forestal' ? 'riesgo de incendio de cobertura vegetal; no queme basuras ni vegetación' : 'lluvias fuertes; aléjese de cauces y laderas y siga las indicaciones de los organismos de socorro'}. Línea 123.`,
     },
-    nota: 'Simulación: no se envió ningún mensaje. Los mensajes individuales solo van a hogares que aceptaron notificaciones (Ley 1581 de 2012). Los que no tienen canal digital se cuentan aparte: se les avisa por visita o por la alerta general de la zona.',
+    nota: 'Revise el mensaje y los destinatarios antes de aprobar.',
   };
+}
+
+export function hogaresDeZona(datos, idZona, niveles) {
+  const inm = new Map(datos.inmuebles.filter((x) => x.id_zona === idZona && (!niveles?.length || niveles.includes(x.nivel))).map((x) => [x.id_inmueble, x]));
+  return { inm, hogares: datos.hogares.filter((h) => inm.has(h.id_inmueble)) };
 }

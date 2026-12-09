@@ -46,7 +46,7 @@ El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion
 | `GET /api/hogares?inmueble=&zona=` | funcionario | Hogares con el teléfono enmascarado. campo y publico: 403 |
 | `GET /api/visitas/pendientes?zona=` | funcionario, campo | Inmuebles sin visita técnica o construidos en 2026, de mayor a menor puntaje: `InmuebleCampo & { motivos, visita_registrada }` |
 | `GET /api/visitas` | funcionario, campo | Visitas registradas (`data/visitas/visitas.json`) |
-| `POST /api/visitas` `{ id_inmueble, estado_estructural, material, tiene_muro, observaciones, requiere_reubicacion }` | funcionario, campo | 201 con la visita (`id_visita`, `fecha`, `estado: 'pendiente_revision'`). 400 con todos los errores. **No recalcula el modelo**: queda pendiente de revisión por el equipo de prevención |
+| `POST /api/visitas` `{ id_inmueble, estado_estructural, material, tiene_muro, observaciones, requiere_reubicacion, fotoId? }` | funcionario, campo | 201 con la visita (`id_visita`, `fecha`, `estado: 'pendiente_revision'`). La foto, si se incluye, debe ser de Campo y del mismo inmueble. Queda pendiente de revisión por el equipo de Prevención |
 | `GET /api/inmuebles/:id` | funcionario, campo | funcionario: `InmuebleRiesgo & { hogares: HogarSinTelefono[] }`. campo: `InmuebleCampo` |
 | `GET /api/alertas/lluvia?fecha_hora=2026-09-20 13:00` | todos | `{ id_zona, nombre_zona, tipo_amenaza, estacion, nombre_estacion, fecha_hora, lluvia_mm_h, umbral, en_alerta, pct_umbral }[]`. Sin `fecha_hora` usa la hora más lluviosa de septiembre de 2026 (demo). Las zonas de incendio no tienen umbral (`umbral: null`, `en_alerta: false`) |
 | `GET /api/propagacion?zona=` | todos | Propagación en cascada por zona (ver abajo). Sin `zona`, todas; con `zona=ZI-01`, una sola (404 si no existe). El rol público recibe solo agregados |
@@ -78,9 +78,9 @@ Las rutas `/api/publico/*` se pueden usar sin sesión ni `X-Rol`. Código en [`s
 | `POST /api/publico/direccion` | `{ texto }` → `{ estado, direccion, candidatos, mensaje }`. Busca un barrio nombrado o una vía en el catálogo local. `estado` puede ser `barrio`, `elegir`, `no_entendida` o `sin_coincidencia` |
 | `POST /api/publico/alertas` | `{ barrio, canal, consentimiento, telefono }` → `{ simulado: true, barrio, canal, proveedor, contacto, mensaje }`. Valida barrio, consentimiento explícito, canal `whatsapp`, `sms` o `llamada` y celular colombiano. 400 si falla. Enmascara `contacto` y descarta el número tras la simulación, sin enviar mensajes |
 | `GET /api/publico/reportes/tipos` | `[{ id, nombre }]` de tipos válidos para reportar |
-| `POST /api/publico/reportes` | `{ barrio, tipo, descripcion? }` → **201** `{ radicado, fecha, barrio, tipo, tipo_texto, estado, estado_texto }`. 400 si el barrio o el tipo son inválidos o la descripción supera 400 caracteres |
-| `GET /api/publico/reportes/:radicado` | `{ radicado, fecha, barrio, tipo_texto, estado, estado_texto }`. Consulta sin distinguir mayúsculas. Omite `descripcion`, `localidad` y el código `tipo`. 404 si no existe |
-| `GET /api/reportes` | Prevención y Campo reciben los registros completos, con `descripcion`, `localidad` y `tipo`. Ciudadanía recibe 403 |
+| `POST /api/publico/reportes` | `{ barrio, tipo, descripcion?, foto?, compartir_ubicacion?, ubicacion? }`. Con foto, **201** `{ radicado }`. Sin foto, **201** `{ radicado, fecha, barrio, tipo, tipo_texto, estado, estado_texto }`. La descripción admite hasta 400 caracteres |
+| `GET /api/publico/reportes/:radicado` | `{ radicado, fecha, barrio, tipo_texto, estado, estado_texto }`. Consulta sin distinguir mayúsculas. Omite texto libre, ubicación exacta y datos de la foto. 404 si el radicado no existe |
+| `GET /api/reportes` | Prevención y Campo reciben los registros completos y `fotoId` cuando hay foto. Ciudadanía recibe 403 |
 
 Los resúmenes de barrio y zona incluyen nivel (`muy_alto`, `alto`, `medio`, `bajo` o `null` para una zona sin agregados), cifras, zonas, alertas de lluvia y consejos. `fecha_hora` es opcional y, si falta, se toma la última lectura registrada. Con menos de 5 viviendas se conserva el nivel y se devuelven las cifras del desglose como `null` con `desglose_suprimido: true`.
 
@@ -89,6 +89,8 @@ Cada reporte anónimo se guarda como `recibido` en el JSON local configurado con
 ## Chat (`POST /api/chat`)
 
 Recibe un JSON `{ messages: UIMessage[] }` de `useChat`. Usa el último mensaje con `role: 'user'`, concatena sus partes `type: 'text'` (o acepta `content` si no hay arreglo `parts`) y toma hasta 500 caracteres. El lector limita el cuerpo a `4 * 1024 * 1024` unidades de longitud del texto acumulado. Responde 400 si el JSON es inválido o falta texto de usuario. Al superar el límite, el lector marca 413 y puede cerrar la conexión antes de entregar la respuesta. El rol efectivo determina las intenciones y los datos disponibles.
+
+Campo y Prevención pueden enviar `fotoId` en la raíz del mismo JSON. Basta el identificador si solo quieren comentar la foto. El chat resume el análisis local de la imagen o la revisión humana guardada. Si el análisis sigue en segundo plano, **Detener** cancela la espera del chat. El análisis de la foto continúa para que pueda revisarse después. Ciudadanía recibe 403 al enviar un adjunto.
 
 Responde con `Content-Type: text/event-stream` y `x-vercel-ai-ui-message-stream: v1`. Cada trama `data:` lleva una parte JSON. Según la intención, antes del texto llegan estas partes opcionales con la forma `{ type, id, data }`.
 
@@ -334,6 +336,7 @@ Consulta las [mediciones de voz, OCR y reranking](arquitectura.md#ia-local-medid
 
 - `estado_estructural`: `Bueno`, `Regular` o `Malo`. `material`: `Bloque/concreto`, `Mixto`, `Bahareque`, `Madera` o `Materiales recuperados`. `tiene_muro` y `requiere_reubicacion`: booleanos. `observaciones`: texto opcional de hasta 1000 caracteres (sin datos personales).
 - Se guarda en `data/visitas/visitas.json` (ignorado por git; otra ruta con `VISITAS_ARCHIVO`). Las escrituras van en cola y se reemplaza el archivo de forma atómica.
+- Incluya `fotoId` en el registro para asociar una foto previamente guardada del mismo inmueble. Las visitas anteriores conservan su formato.
 
 ```bash
 curl -s -H "X-Rol: campo" "$B/api/visitas/pendientes?zona=ZD-01"
@@ -341,6 +344,45 @@ curl -s -X POST -H "X-Rol: campo" -H "Content-Type: application/json" \
   -d '{"id_inmueble":"INM-00532","estado_estructural":"Malo","material":"Madera","tiene_muro":false,"observaciones":"Grieta en muro posterior","requiere_reubicacion":true}' $B/api/visitas
 curl -s -H "X-Rol: campo" $B/api/hogares          # 403
 ```
+
+## Fotos de visitas y reportes
+
+| Método y ruta | Resultado |
+|---|---|
+| `POST /api/fotos` | **201** con los metadatos de la foto. Recibe JSON `{ foto, id_inmueble?, compartir_ubicacion?, ubicacion? }`. El análisis se ejecuta en segundo plano |
+| `GET /api/fotos?id_inmueble=INM-00532` | Hasta 20 fotos de Campo del inmueble, ordenadas de más reciente a más antigua. Devuelve `[{ id, fecha }]` |
+| `GET /api/fotos/:id` | Metadatos, `analisis` y `revision`. Incluye el tipo `campo` o `reporte`, dimensiones, tamaño y ubicación si se compartió |
+| `GET /api/fotos/:id/imagen` | Imagen saneada con su tipo MIME |
+| `PATCH /api/fotos/:id/revision` | `{ confirmar: true }` para confirmar un resultado automático, o `{ resultado }` para guardar una corrección o revisión manual. Conserva el resultado automático y registra la persona y la fecha de revisión |
+
+Las cinco rutas son internas para Campo y Prevención, incluido Admin. Las peticiones con sesión a `POST` y `PATCH` requieren `X-CSRF`. La imagen y sus metadatos se sirven con `Cache-Control: no-store`. Una foto inexistente devuelve 404. El adjunto al reporte público usa el mismo formato de foto y las mismas reglas de origen y CSRF del servidor.
+
+Envíe `foto` como base64 puro en un cuerpo JSON. El servidor valida la firma y la estructura de JPEG, PNG o WebP estático. Guarda la imagen con nombre aleatorio en `data/fotos/` y elimina EXIF, GPS y otros bloques de metadatos de la imagen. La foto admite hasta 10 MiB y 40 megapíxeles. Los excesos devuelven 413, los formatos no admitidos 415 y una estructura inválida 400. La ubicación se conserva por separado solo al enviar `compartir_ubicacion: true` con `ubicacion: { lat, lon }` numérica y válida.
+
+`analisis` empieza como `{ estado: 'en_proceso' }`. Si faltan los archivos del modelo o se desactiva la visión, pasa a `{ estado: 'sin_modelo' }`. Si se agota el tiempo, se interrumpe un trabajo o el resultado es inválido, queda `{ estado: 'pendiente_revision' }`. En ambos casos la foto sigue disponible para revisión manual. Un resultado automático válido tiene esta forma.
+
+```ts
+{
+  hallazgos: [{
+    tipo: 'grieta' | 'arroyo_obstruido' | 'basura_en_cauce' | 'erosion' |
+          'agua_acumulada' | 'humo_o_quema' | 'otro',
+    confianza: number // estimación del modelo entre 0 y 1
+  }],
+  descripcion: string,
+  recomendacion: string,
+  requiere_visita: boolean
+}
+```
+
+Visión usa VisionPsy Nano Flash 460M Q4_K_M con proyector Q8_0 en CPU. Sus **411,9 MB** (303,1 MB de pesos y 108,8 MB de proyector) lo colocan entre los pares de visión más pequeños del registro instalado. El ejemplo multimodal del SDK usa SmolVLM2 500M Q8_0, que suma 545,6 MB con su proyector Q8_0. El registro de esta instalación se exporta desde `@qvac/sdk/dist/src/models/registry/index.js`. [Ficha y licencia Apache 2.0 del modelo](https://huggingface.co/qvac/VisionPsy-Nano-460M-Flash).
+
+Los pesos se preparan de forma explícita mediante `node scripts/modelos-qvac.js --descargar visionpsy_nano`. El servidor comprueba ambos archivos en `QVAC_MODELOS_DIR` (por defecto `~/.qvac/models`) y abre rutas locales. Queda por verificar la inferencia real con el modelo descargado, incluida la decodificación de WebP cuando un cliente lo envía directamente por API. El adjuntador web envía JPEG.
+
+- `IA_VISION_MODELO=visionpsy_nano` selecciona el modelo registrado por defecto. Use `off` para desactivar visión. `IA=off` desactiva toda la IA.
+- `IA_VISION_TIMEOUT_MS=120000` limita la operación local, incluida la espera de turno y la carga del modelo.
+- `FOTOS_DIR` cambia la carpeta de almacenamiento privado.
+
+Para probarlo desde la app, inicie con `IA_VISION_MODELO=off`, entre como Campo, abra **Mapa** y seleccione un inmueble. Guarde una foto en **Evidencia de visita** y compruebe el estado «Pendiente de revisión humana». Use **Confirmar o corregir** para registrar lo observado. El navegador conserva la orientación al comprimir la foto a JPEG con un máximo de 2048 px por lado. Para comprobar la inferencia real, repita con el modelo descargado, una foto no sensible y `IA_VISION_MODELO=visionpsy_nano`.
 
 ## GET /api/servicios (solo funcionario)
 

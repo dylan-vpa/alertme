@@ -12,6 +12,7 @@ import { estadoServicios } from './servicios.js';
 import { elegirProveedor } from '../ia/fabric.js';
 import { rutasVoz } from './voz.js';
 import { registrarPublico } from './publico.js';
+import { fotoAutorizada, rutasFotos } from './fotos.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -115,7 +116,14 @@ export function crearRutas(datos) {
   });
   r.post('/api/visitas', async (ctx) => {
     conInmuebles(ctx);
-    const v = validarVisita(await leerBody(ctx.req), datos);
+    const body = await leerBody(ctx.req);
+    const v = validarVisita(body, datos);
+    if (body.fotoId !== undefined) {
+      const foto = await fotoAutorizada(ctx, body.fotoId);
+      if (foto.tipo !== 'campo' || foto.id_inmueble !== v.id_inmueble)
+        throw new ErrorHttp(400, 'Adjunte una foto de este inmueble.');
+      v.fotoId = foto.id;
+    }
     const guardada = await guardarVisita(v, ctx.rol);
     ctx.res.statusCode = 201;
     return guardada;
@@ -194,6 +202,7 @@ export function crearRutas(datos) {
 
   // ---- Voz con IA local (todos los roles; ver api/voz.js) ----
   rutasVoz(r);
+  rutasFotos(r, datos);
 
   return async function manejar(req, res, url, rol) {
     const m = r.buscar(req.method, url.pathname);

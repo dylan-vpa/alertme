@@ -72,3 +72,18 @@ test('QVAC Fabric: solo el servidor del evento, por HTTPS; nunca una API de nube
     for (const [k, v] of [['QVAC_PROVEEDOR', antes.p], ['QVAC_FABRIC_URL', antes.u]]) v === undefined ? delete process.env[k] : (process.env[k] = v);
   }
 });
+
+test('visión: sin los archivos locales no descarga modelos ni usa Fabric aunque estén habilitados', async (t) => {
+  const { analizarFoto } = await import('../server/ia/vision.js');
+  const variables = { IA: 'on', IA_VISION_MODELO: 'visionpsy_nano', IA_PERMITIR_DESCARGA: '1', QVAC_PROVEEDOR: 'fabric',
+    QVAC_MODELOS_DIR: fs.mkdtempSync(path.join(process.env.TEMP || process.env.TMP || '/tmp', 'vision-sin-nube-')) };
+  const originales = Object.fromEntries(Object.keys(variables).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, variables);
+  t.after(() => {
+    fs.rmdirSync(variables.QVAC_MODELOS_DIR);
+    for (const [k, v] of Object.entries(originales)) v === undefined ? delete process.env[k] : process.env[k] = v;
+  });
+  const peticion = t.mock.method(globalThis, 'fetch', () => { throw new Error('La visión no debe usar HTTP'); });
+  assert.deepEqual(await analizarFoto(Buffer.from('foto simulada'), { tipo: 'reporte' }), { estado: 'sin_modelo' });
+  assert.equal(peticion.mock.callCount(), 0);
+});

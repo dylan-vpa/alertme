@@ -9,6 +9,7 @@ import { AMENAZA, NIVEL, NIVELES, n, pt } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { DivisorPanel, useAnchoPanel } from './ui/divisor-panel';
 import { Mapa } from './Mapa';
+import { FotosVisita } from './fotos/FotosVisita';
 import { MarcaNivel, EtiquetaNivel } from './ui/nivel';
 import { BarraNiveles } from './ui/barra-niveles';
 
@@ -30,7 +31,9 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
   const [tipo, setTipo] = useState('');
   const [zonaActiva, setZonaActiva] = useState<string | null>(null);
   const [panelMovil, setPanelMovil] = useState(false);
+  const [inmuebleFoto, setInmuebleFoto] = useState<string | null>(null);
   const publico = rol === 'publico';
+  const seleccionarInmueble = rol === 'campo' ? setInmuebleFoto : alInmueble;
 
   const visibles = useMemo(() => d.inmuebles.filter((x) => !ocultos.has(x.nivel) && (!tipo || x.tipo_amenaza === tipo)), [d.inmuebles, ocultos, tipo]);
   const conteo = useMemo(() => {
@@ -123,7 +126,7 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
               <ol className="-mx-2 space-y-0.5">
                 {urgentes.map((x) => (
                   <li key={x.id_inmueble}>
-                    <button onClick={() => { setPanelMovil(false); alInmueble?.(x.id_inmueble); }}
+                    <button onClick={() => { setPanelMovil(false); seleccionarInmueble?.(x.id_inmueble); }}
                       className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50', sel === x.id_inmueble && 'bg-muted')}>
                       <span className="w-6 text-right text-xs text-tinta-3 num">{x.posicion}</span>
                       <span className="min-w-0 flex-1">
@@ -163,8 +166,8 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
             inmuebles={publico ? undefined : visibles}
             coloresZona={coloresZona}
             zonaActiva={zonaActiva}
-            seleccionado={sel}
-            alInmueble={alInmueble}
+            seleccionado={rol === 'campo' ? inmuebleFoto : sel}
+            alInmueble={seleccionarInmueble}
             alZona={(id) => setZonaActiva((z) => (z === id ? null : id))}
             descripcionZona={publico ? (id) => {
               const a = aggZona.get(id); if (!a) return null;
@@ -191,6 +194,13 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
           )}
         </div>
       </div>
+      <Sheet open={rol === 'campo' && !!inmuebleFoto} onOpenChange={(abierto) => { if (!abierto) setInmuebleFoto(null); }}>
+        <SheetContent className="w-full overflow-y-auto p-5 sm:max-w-md">
+          <SheetTitle>Evidencia de visita</SheetTitle>
+          <SheetDescription>Inmueble {inmuebleFoto}</SheetDescription>
+          {inmuebleFoto && <FotosVisita key={inmuebleFoto} rol="campo" idInmueble={inmuebleFoto} historial />}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
