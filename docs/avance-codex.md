@@ -5,6 +5,7 @@ Registro de las 10 tareas de `alertme-pendientes-para-codex.md`: estado, commit,
 | # | Tarea | Estado | Commit en `main` | Cómo se probó | Pendiente |
 |---|---|---|---|---|---|
 | 1 | Ajustes del agente: motor, bandeja y aprobación humana | Terminada | ver merge «ajustes del agente» | `npm test` (159 pruebas), build web, servidor real con `DEMO=1` en `127.0.0.1:4401`: 403 para Campo y Ciudadanía, `/api/agente/conexiones` dice qué falta, vista previa sin envío, ejecución de «Priorización de visitas» publicada en la app | El clima llega con la tarea 2 y la mensajería con la tarea 3 |
+| 2 | Clima real en main (CAP, estado público, /lluvia, umbral del agente) | Terminada | `33b115c` | `npm test` (167), build web, servidor real en `127.0.0.1:4402` contra Open-Meteo: `/api/publico/estado` con `fuente: open-meteo` en 1,0 s, CAP con `<status>Actual</status>`, chat `/lluvia` con fuente y hora, `/api/agente/conexiones` con clima listo (14 zonas) | — |
 
 ## Requiere a Dylan
 

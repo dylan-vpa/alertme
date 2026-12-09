@@ -150,7 +150,7 @@ R-62 y R-64 cuentan como Cumple porque el reto acepta lo simulado; sus mejoras r
 | **Trabajo en curso (no entra hasta el merge)** |||||
 | R-77 | Chat como centro con paneles e historial (soporte de R-03 y R-04 en la demo) | En desarrollo | Rama `claude/chat-centro-564a5b` | Hoy el chat de `main` ya responde las 6 preguntas (E2E `demo.spec.ts:126`) |
 | R-78 | Ajustes del agente con flujos editables (facilidad de uso, R-57) | Cumple | `server/agente/` (flujos, motor, conectores); `GET/PUT /api/agente/*` solo Prevención; bandeja con aprobación humana obligatoria (`POST /api/agente/ejecuciones/:id/aprobar` exige sesión); Unit `test/agente.test.js` (403 Campo y Ciudadanía, vista previa no envía, validación); probado con el servidor real (DEMO, puerto 4401) | Integrado en `main` (tarea 1, `docs/avance-codex.md`) |
-| R-79 | Clima con Open-Meteo (pronóstico para R-64) | En desarrollo | Worktree `tp-codex/clima` (`server/clima/`, `test/clima.test.js`, sin commit) | — |
+| R-79 | Clima con Open-Meteo (pronóstico para R-64) | Cumple | `server/clima/openmeteo.js` (14 zonas en un lote, caché 15 min, última descarga guardada); `GET /api/clima/zonas`, `/api/alertas/lluvia`, `/api/alertas/lluvia/cap` (status Actual), `/api/publico/estado`, chat `/lluvia`; umbral vigente del agente (`umbralesVigentes`); Unit `test/clima.test.js`; probado contra Open-Meteo real (puerto 4402, respuesta en 1,0 s) | Sin red: último dato con «desactualizado»; sin datos: `CLIMA_SIN_DATOS` |
 | R-80 | Fotos con visión local (apoyo a R-66 y R-67) | En desarrollo | Worktree `tp-codex/fotos` (`server/fotos/`, `server/ia/vision.js`, sin commit) | — |
 
 ## Notas de método
