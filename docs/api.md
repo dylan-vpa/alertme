@@ -276,6 +276,7 @@ Tiempos medidos en este equipo (CPU, Ryzen con Radeon 780M):
 - **Detener:** `stop()` de `useChat` cierra la conexión; `/api/chat` y `/api/ia/*` lo detectan (`res.on('close')`) y llaman a `cancel({ requestId })` de QVAC. Lo generado a medias no entra en la caché.
 - **Errores tipados:** `server/ia/errores.js` traduce `ContextOverflowError` (reintento con la mitad del contexto), `WorkerCrashedError` / `ModelHandleInvalidatedError` / `WorkerShutdownError` (recarga del modelo y un reintento), `RequestRejectedByPolicyError` (espera y reintento) y otros a un mensaje en español. Solo se reintenta si todavía no se mostró texto.
 - **Card QVAC** (`GET /api/servicios` → `ia`): `modelos[]` con `estado` (`no_descargado | no_cargado | cargando | listo | error | apagado`) y `experimental`, `recursos` (RAM total y libre por `getSystemResources`; con `IA=off`, `node:os`), `llm_elegido`, `rerank`, `cancelaciones`, `reintentos`. Sin rutas de disco ni secretos.
+- **Proveedor del LLM:** `QVAC_PROVEEDOR=local` (por defecto) o `fabric`: el texto lo genera el servidor QVAC Fabric de los organizadores (`server/ia/fabric.js`, `fetch` a `QVAC_FABRIC_URL` + `/v1/chat/completions` en SSE, token en `Authorization`). Protocolo supuesto (llama-server de qvac-fabric), **sin probar contra el servidor real**. La card muestra «Inferencia: 100 % QVAC local» o «QVAC Fabric del evento» y, del token, solo si está configurado.
 - **Medir el reranker:** `node scripts/medir-rerank.js` (top-1 con y sin rerank sobre la base de conocimiento).
 
 ## Visitas técnicas (rol campo)

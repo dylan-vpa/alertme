@@ -142,6 +142,11 @@ function PanelServicios({ rol }: { rol: Rol }) {
                   <Fila k="Latencia media (todas)" v={s.ia.latencia.respuestas ? `${ms(s.ia.latencia.ms_media)} en ${n(s.ia.latencia.respuestas)} respuestas` : 'Sin respuestas desde el arranque'} />
                   <Fila k="Latencia media del modelo" v={ms(s.ia.latencia.ms_media_ia) ?? 'Sin respuestas del modelo aún'} />
                   <Fila k="Carga del modelo" v={ms(s.ia.ms_carga.llm) ?? '—'} />
+                  {s.ia.inferencia && (
+                    <Fila k="Inferencia" v={<span className="block text-right">{s.ia.inferencia.texto}{s.ia.inferencia.proveedor === 'fabric' && (
+                      <span className="block text-xs font-normal text-muted-foreground">URL configurada: {s.ia.inferencia.url_configurada ? 'sí' : 'no'} · token configurado: {s.ia.inferencia.token_configurado ? 'sí' : 'no'}</span>)}</span>} />
+                  )}
+                  {s.ia.nodo && <Fila k="Nodo QVAC" v={`${s.ia.nodo.equipo === 'este equipo' ? 'Este equipo' : s.ia.nodo.equipo} · P2P ${s.ia.nodo.p2p}${s.ia.nodo.pares != null ? ` · ${n(s.ia.nodo.pares)} pares conectados` : ''}`} />}
                   {s.ia.recursos && (
                     <Fila k="RAM del equipo" v={`${s.ia.recursos.ram_total_gb != null ? `${String(s.ia.recursos.ram_total_gb).replace('.', ',')} GB` : '—'}${s.ia.recursos.ram_libre_gb != null ? ` · ${String(s.ia.recursos.ram_libre_gb).replace('.', ',')} GB libres` : ''}`} />
                   )}

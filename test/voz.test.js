@@ -235,3 +235,38 @@ test('api: la card QVAC trae modelos, RAM y modelo elegido, sin rutas ni secreto
   // El rol público no ve la card.
   assert.equal((await fetch(`${url}/api/servicios`, { headers: { 'X-Rol': 'publico' } })).status, 403);
 });
+
+// ------------------------------------------------------------------ QVAC Fabric (proveedor opcional)
+test('fabric: apagado por defecto; con fabric genera por SSE y nunca expone el token', async () => {
+  const { proveedor, estadoFabric, generarFabric } = await import('../server/ia/fabric.js');
+  assert.equal(proveedor(), 'local');
+  let auth = null;
+  // Servidor falso solo en loopback, dentro de la prueba.
+  const falso = http.createServer((req, res) => {
+    auth = req.headers.authorization;
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.write('data: {"choices":[{"delta":{"content":"Hola "}}]}\n\n');
+    res.end('data: {"choices":[{"delta":{"content":"mundo"}}]}\n\ndata: [DONE]\n\n');
+  });
+  await new Promise((ok) => falso.listen(0, '127.0.0.1', ok));
+  const TOKEN = 'tok-SECRETO-123';
+  Object.assign(process.env, { QVAC_PROVEEDOR: 'fabric', QVAC_FABRIC_URL: `http://127.0.0.1:${falso.address().port}`, QVAC_FABRIC_TOKEN: TOKEN });
+  try {
+    assert.deepEqual(estadoFabric(), { proveedor: 'fabric', url_configurada: true, token_configurado: true, listo: true });
+    const trozos = [];
+    const t = await generarFabric({ history: [{ role: 'user', content: 'hola' }], onDelta: (d) => trozos.push(d) });
+    assert.equal(t, 'Hola mundo');
+    assert.deepEqual(trozos, ['Hola ', 'mundo']);
+    assert.equal(auth, `Bearer ${TOKEN}`);
+    const txt = await (await fetch(`${url}/api/servicios`, { headers: { 'X-Rol': 'funcionario' } })).text();
+    assert.ok(!txt.includes(TOKEN), 'el token no debe salir en /api/servicios');
+    const { ia } = JSON.parse(txt);
+    assert.equal(ia.inferencia.texto, 'QVAC Fabric del evento');
+    assert.equal(ia.inferencia.token_configurado, true);
+  } finally {
+    for (const k of ['QVAC_PROVEEDOR', 'QVAC_FABRIC_URL', 'QVAC_FABRIC_TOKEN']) delete process.env[k];
+    falso.close();
+  }
+  const { ia } = await (await fetch(`${url}/api/servicios`, { headers: { 'X-Rol': 'funcionario' } })).json();
+  assert.equal(ia.inferencia.texto, '100 % QVAC local');
+});

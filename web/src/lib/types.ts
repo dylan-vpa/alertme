@@ -156,6 +156,8 @@ export interface Servicios {
     recursos?: { fuente: 'qvac' | 'os'; ram_total_gb: number | null; ram_libre_gb: number | null; cpu: string | null; nucleos: number | null; actualizado: string | null; error: string | null };
     rerank?: { modo: string; k: number; umbral: number | null; activo: boolean };
     cancelaciones?: number; reintentos?: number;
+    inferencia?: { proveedor: 'local' | 'fabric'; texto: string; url_configurada: boolean; token_configurado: boolean };
+    nodo?: { equipo: string; p2p: string; pares: number | null };
     variables: VariableEntorno[];
   };
   territorio: {

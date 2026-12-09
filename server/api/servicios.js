@@ -11,6 +11,7 @@ import { CAP_SENDER } from './cap.js';
 import { CATALOGO, estadoModelo, elegido } from '../ia/catalogo.js';
 import { recursos, eleccion } from '../ia/recursos.js';
 import { estadoRerank } from '../ia/rerank.js';
+import { estadoFabric } from '../ia/fabric.js';
 
 const env = (nombres) => nombres.map((n) => ({ nombre: n, configurada: Boolean(process.env[n] && String(process.env[n]).trim()) }));
 
@@ -77,11 +78,19 @@ export function estadoServicios(datos) {
       latencia: lat,
       // Modelos (los de siempre y los nuevos, que cargan solo al usarse). Sin rutas de disco ni secretos.
       modelos: modelosIA(ia),
-      llm_elegido: { id: ia.llm_id, nombre: CATALOGO[ia.llm_id]?.nombre ?? ia.llm_id, motivo: eleccion.motivo, ajuste_4b: eleccion.ajuste_4b },
+      llm_elegido: ia.llm_id === 'fabric'
+        ? { id: 'fabric', nombre: 'QVAC Fabric del evento', motivo: 'QVAC_PROVEEDOR=fabric', ajuste_4b: null }
+        : { id: ia.llm_id, nombre: CATALOGO[ia.llm_id]?.nombre ?? ia.llm_id, motivo: eleccion.motivo, ajuste_4b: eleccion.ajuste_4b },
       recursos: { fuente: recursos.fuente, ram_total_gb: recursos.ram_total_gb, ram_libre_gb: +(os.freemem() / 1024 ** 3).toFixed(1), cpu: recursos.cpu, nucleos: recursos.nucleos, actualizado: recursos.actualizado, error: recursos.error },
       rerank: (({ modo, k, umbral, activo }) => ({ modo, k, umbral, activo }))(estadoRerank()),
       cancelaciones: ia.cancelaciones ?? 0, reintentos: ia.reintentos ?? 0,
-      variables: env(['IA', 'IA_PRECALENTAR', 'CHAT_LIMITE_IA_MS', 'IA_LLM', 'IA_STT_MODELO', 'IA_TTS_MODELO', 'IA_OCR_MODELO', 'IA_RERANK', 'IA_RERANK_K', 'IA_RERANK_UMBRAL', 'IA_PERMITIR_DESCARGA']),
+      // Dónde corre la inferencia. Del servidor Fabric solo se dice si la URL y el token están configurados.
+      inferencia: (({ proveedor, url_configurada, token_configurado }) => ({
+        proveedor, texto: proveedor === 'fabric' ? 'QVAC Fabric del evento' : '100 % QVAC local', url_configurada, token_configurado,
+      }))(estadoFabric()),
+      // P2P (startRpcServer / discoverRpcServers) no está activo: ver docs/roadmap.md.
+      nodo: { equipo: 'este equipo', p2p: 'apagado', pares: null },
+      variables: env(['IA', 'IA_PRECALENTAR', 'CHAT_LIMITE_IA_MS', 'IA_LLM', 'IA_STT_MODELO', 'IA_TTS_MODELO', 'IA_OCR_MODELO', 'IA_RERANK', 'IA_RERANK_K', 'IA_RERANK_UMBRAL', 'IA_PERMITIR_DESCARGA', 'QVAC_PROVEEDOR', 'QVAC_FABRIC_URL', 'QVAC_FABRIC_TOKEN', 'QVAC_FABRIC_MODELO']),
     },
     territorio: {
       id: t.id, municipio: t.municipio, departamento: t.departamento, divipola: t.divipola,

@@ -8,6 +8,7 @@ import { loadModel, completion, embed, embedBatch, cancel, GTE_LARGE_FP16 } from
 import { CATALOGO } from './catalogo.js';
 import { elegirLLM, eleccion } from './recursos.js';
 import { Cancelado, conReintento, esCancelacion } from './errores.js';
+import { proveedor, estadoFabric, generarFabric } from './fabric.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const DERIVADOS = path.join(ROOT, 'data/derivados');
@@ -72,6 +73,15 @@ export async function iniciar(corpus) {
 /** Elige y carga el LLM (también sirve para recargarlo tras una caída del worker). */
 async function cargarLlm() {
   const t0 = Date.now();
+  if (proveedor() === 'fabric') {
+    // QVAC Fabric del evento: el LLM corre en el servidor de los organizadores; aquí no se carga ninguno.
+    const f = estadoFabric();
+    estado.llm_id = 'fabric';
+    MODELOS.llm = 'QVAC Fabric del evento (servidor de los organizadores)';
+    estado.llm = f.listo ? 'listo' : 'error';
+    if (!f.listo) estado.error = 'QVAC_PROVEEDOR=fabric sin QVAC_FABRIC_URL';
+    return null;
+  }
   estado.llm = 'cargando';
   const id = await elegirLLM({ ctxSize: CTX });
   estado.llm_id = id;
@@ -189,6 +199,23 @@ export function generar({ sistema, usuario, onToken = () => {}, predict = 320, s
       { role: 'system', content: sistema },
       { role: 'user', content: `${contenido} /no_think` },
     ];
+    if (proveedor() === 'fabric') {
+      // Servidor QVAC Fabric del evento: abortar el fetch corta la generación allá.
+      let crudoF = '';
+      try {
+        await generarFabric({ history, predict, signal, onDelta: (t) => {
+          crudoF += t;
+          const v = limpiar(crudoF);
+          if (v.length > emitido) { onToken(v.slice(emitido)); emitido = v.length; }
+        } });
+      } catch (e) {
+        if (signal?.aborted) { estado.cancelaciones++; throw new Cancelado(limpiar(crudoF, true)); }
+        throw e;
+      }
+      const v = limpiar(crudoF, true).trimEnd();
+      if (v.length > emitido) { onToken(v.slice(emitido)); emitido = v.length; }
+      return v;
+    }
     const r = completion({ modelId: llmId, history, stream: true, generationParams: { temperature: 0.2, predict } });
     const alAbortar = () => { estado.cancelaciones++; cancel({ requestId: r.requestId }).catch(() => {}); };
     signal?.addEventListener('abort', alAbortar, { once: true });

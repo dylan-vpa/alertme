@@ -32,6 +32,7 @@ const TIPOS = {
   TextToSpeechStreamFailedError: { codigo: 'audio', reintentar: null, mensaje: 'No se pudo generar el audio.' },
   TranscriptionFailedError: { codigo: 'audio', reintentar: null, mensaje: 'No se pudo transcribir el audio. Hable más cerca del micrófono e intente de nuevo.' },
   InferenceCancelledError: { codigo: 'cancelado', reintentar: null, mensaje: 'Respuesta detenida.' },
+  FabricError: { codigo: 'fabric', reintentar: 'esperar', mensaje: 'El servidor QVAC Fabric del evento no respondió bien.' },
   StreamEndedError: { codigo: 'worker', reintentar: 'recargar', mensaje: 'Se cortó la comunicación con el motor de IA local.' },
 };
 
