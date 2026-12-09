@@ -19,6 +19,8 @@ import {
 import { NoDisponible } from './errores.js';
 
 // Reranker multilingüe (no está en el registro de QVAC): GGUF de Hugging Face fijado a un commit.
+// La URL de Hugging Face es solo DESCARGA DE PESOS (un archivo .gguf, una vez, con IA_PERMITIR_DESCARGA): la inferencia
+// corre en este equipo con @qvac/sdk. No es la API de inferencia de Hugging Face, que test/sin-nube prohíbe.
 // Tamaño medido con HEAD (X-Linked-Size) el 2026-12-09; no se descargó.
 export const RERANK_BGE_M3 = {
   src: 'https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF/resolve/3093af03b1a635e67b084b1d8c03c5f5e020fd05/bge-reranker-v2-m3-Q4_K_M.gguf',

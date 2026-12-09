@@ -96,23 +96,26 @@ export function VistaIndicadores({ rol, d }: { rol: Rol; d: Datos }) {
           </section>
 
           <div className="space-y-5">
-            <section className="rounded-xl border bg-card p-5 shadow-xs @3xl:p-6">
+            {/* @container: en tarjetas angostas (< 24rem, p. ej. ~1000 px con la barra lateral) los grupos se apilan en filas. */}
+            <section className="@container rounded-xl border bg-card p-5 shadow-xs @3xl:p-6">
               <h2 className="text-base font-semibold tracking-tight">Personas vulnerables en crítico</h2>
               <p className="mt-0.5 text-xs text-tinta-3">Viven en inmuebles de nivel crítico: hoy → después del plan.</p>
-              <ul className="mt-5 grid grid-cols-3 gap-3">
+              <ul className="mt-4 grid grid-cols-1 gap-3 @sm:mt-5 @sm:grid-cols-3">
                 {([
                   [Baby, ind.criticos_vulnerables.menores_5, ind.criticos_vulnerables_post?.menores_5, 'menores de 5 años'],
                   [PersonStanding, ind.criticos_vulnerables.adultos_mayores, ind.criticos_vulnerables_post?.adultos_mayores, 'adultos mayores'],
                   [Accessibility, ind.criticos_vulnerables.discapacidad, ind.criticos_vulnerables_post?.discapacidad, 'con discapacidad'],
                 ] as const).map(([Icono, v, post, t]) => (
-                  <li key={t}>
-                    <Icono className="size-5 text-critico" />
-                    <div className="mt-2 flex items-baseline gap-1.5">
-                      <span className={cn('titulo num font-semibold', post === undefined ? 'text-4xl' : 'text-2xl text-tinta-3 line-through decoration-1')}>{n(v)}</span>
-                      {post !== undefined && <><span className="text-tinta-3" aria-hidden>→</span><span className="titulo num text-4xl font-semibold">{n(post)}</span><span className="sr-only">después del plan</span></>}
+                  <li key={t} className="flex items-center gap-3 @sm:block">
+                    <Icono className="size-5 shrink-0 text-critico" />
+                    <div className="flex shrink-0 items-baseline gap-1.5 @sm:mt-2">
+                      <span className={cn('titulo num font-semibold', post === undefined ? 'text-3xl @sm:text-4xl' : 'text-xl text-tinta-3 line-through decoration-1 @sm:text-2xl')}>{n(v)}</span>
+                      {post !== undefined && <><span className="text-tinta-3" aria-hidden>→</span><span className="titulo num text-3xl font-semibold @sm:text-4xl">{n(post)}</span><span className="sr-only">después del plan</span></>}
                     </div>
-                    <div className="text-xs leading-snug text-tinta-2">{t}</div>
-                    {post !== undefined && v > 0 && <div className={cn('num mt-0.5 text-xs', post < v ? 'text-menta' : 'text-tinta-3')}>−{Math.round(((v - post) / v) * 100)} %</div>}
+                    <div className="min-w-0">
+                      <div className="text-xs leading-snug text-tinta-2">{t}</div>
+                      {post !== undefined && v > 0 && <div className={cn('num mt-0.5 text-xs', post < v ? 'text-menta' : 'text-tinta-3')}>−{Math.round(((v - post) / v) * 100)} %</div>}
+                    </div>
                   </li>
                 ))}
               </ul>
