@@ -1,0 +1,27 @@
+{
+  "_nota": "Credenciales SOLO de prueba (node --test). Se siembran en una base temporal; no sirven en ninguna instalación real.",
+  "admin": {
+    "usuario": "admin.prueba",
+    "nombre": "Admin de prueba",
+    "rol": "admin",
+    "clave": "prueba-abjVaOsz5n-k"
+  },
+  "prevencion": {
+    "usuario": "prevencion.prueba",
+    "nombre": "Prevención de prueba",
+    "rol": "prevencion",
+    "clave": "prueba-VZbFnLzRAP7w"
+  },
+  "campo": {
+    "usuario": "campo.prueba",
+    "nombre": "Campo de prueba",
+    "rol": "campo",
+    "clave": "prueba-kaWQMVSywgJE"
+  },
+  "bloqueo": {
+    "usuario": "bloqueo.prueba",
+    "nombre": "Límite de intentos",
+    "rol": "campo",
+    "clave": "prueba-IFXOZHfPAeyo"
+  }
+}

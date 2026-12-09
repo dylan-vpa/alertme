@@ -47,6 +47,9 @@ node scripts/verificar-contrato.js
 | `IA_PRECALENTAR` | `0` | `n`: al arrancar, genera y guarda las respuestas de los `n` inmuebles y zonas más urgentes |
 | `TERRITORIO` | `barranquilla` | Municipio que se carga desde `territorios/<id>.json` (ver `territorios/README.md`) |
 | `CORS_ORIGINS` | `http://localhost:5173,…` | Orígenes permitidos para la interfaz en desarrollo |
+| `DEMO` | apagado | `1`: sin sesión, el rol puede venir de la cabecera `X-Rol` (demo del jurado, pruebas E2E) |
+| `AUTH_DB` | `data/auth/auth.db` | Base local de usuarios, sesiones y auditoría (fuera de git) |
+| `SESION_HORAS` | `8` | Duración de la sesión |
 
 Ejemplos:
 
@@ -72,11 +75,19 @@ Los datos son © OpenStreetMap contributors (ODbL), en el esquema de Protomaps. 
 
 ## Roles y privacidad (Ley 1581 de 2012)
 
-En la demo no hay login: el rol va en la cabecera `X-Rol`. Si falta, el rol es `publico`.
+El equipo entra con usuario y contraseña en **`/app/login`**; la ciudadanía usa **`/app`** sin login. Todo es local (SQLite + scrypt, sin internet). Hay 3 roles de usuario: `admin` (todo lo de prevención + la vista **Usuarios**: crear, cambiar rol, desactivar, resetear clave y auditoría), `prevencion` y `campo`.
 
-Hay 3 roles, que son los 3 actores del reto. Se eligen en la barra lateral de la interfaz.
+**Primer admin** (una vez, en su terminal; la contraseña no se muestra ni se guarda en ningún archivo):
 
-| Rol (`X-Rol`) | En la interfaz | Quién es | Qué ve | Qué no ve |
+```bash
+node scripts/crear-admin.js
+```
+
+**Modo demo para el jurado:** `DEMO=1 node server/index.js` permite cambiar de rol en la barra lateral sin login (cabecera `X-Rol`). Está apagado por defecto. Detalle de sesiones, CSRF y límite de intentos en `docs/api.md`.
+
+Los 3 roles de datos son los 3 actores del reto:
+
+| Rol de datos | En la interfaz | Quién es | Qué ve | Qué no ve |
 |---|---|---|---|---|
 | `funcionario` | Prevención | Equipo que planea zonas, medidas y orden | Todo: inmuebles completos (puntaje, contribuciones, medida), hogares con el teléfono **enmascarado** (`GET /api/hogares`), plan, propagación con viviendas, registro completo de calidad. Simula notificaciones, descarga la alerta CAP y genera la ficha para la familia | — |
 | `campo` | Campo | Funcionario que programa y registra visitas | Datos físicos del inmueble (material, estado, pendiente, muro, distancias al cauce y a la vegetación, año, visita, nivel, puntaje, medida y motivo) y **solo conteos** de personas (`num_personas`, `num_vulnerables`). Visitas pendientes y registro de visitas. Registro de calidad sin la tabla de hogares | Hogares, SISBÉN, tenencia, teléfonos, desglose por hogar, explicación del puntaje (IA) |

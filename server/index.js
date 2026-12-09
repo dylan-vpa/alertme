@@ -1,5 +1,6 @@
 // Servidor local de Territorio Previene. Uso: npm start  →  http://localhost:4321
-// Variables: PORT (4321), IA=off (sin QVAC), IA_PRECALENTAR=n, CORS_ORIGINS.
+// Variables: PORT (4321), IA=off (sin QVAC), IA_PRECALENTAR=n, CORS_ORIGINS, DEMO=1 (X-Rol sin login), AUTH_DB, SESION_HORAS.
+// Lee .env si existe (ver .env.example).
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -7,9 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { cargarTodo } from './datos/index.js';
 import { crearRutas } from './api/rutas.js';
 import { cors, json } from './api/http.js';
-import { rolDe } from './api/privacidad.js';
+import { crearAuth } from './auth/index.js';
 import { iniciarIA } from './ia/index.js';
 
+try { process.loadEnvFile(); } catch {} // .env opcional
 const PORT = Number(process.env.PORT || 4321);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web/dist');
@@ -18,6 +20,9 @@ const t0 = Date.now();
 const datos = await cargarTodo();
 console.log(`Datos: ${datos.inmuebles.length} inmuebles, ${datos.plan.length} zonas, ${datos.hogares.length} hogares (${Date.now() - t0} ms)`);
 const manejar = crearRutas(datos);
+// Rol desde la sesión (cookie). X-Rol solo cuenta con DEMO=1.
+const auth = crearAuth({ origenes: (process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173').split(',').map((s) => s.trim()) });
+if (auth.demo) console.log('[auth] modo demo: el rol puede venir de la cabecera X-Rol sin login');
 
 // Si existe la interfaz compilada (web/dist), se sirve en la misma URL.
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json','.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
@@ -57,10 +62,10 @@ const server = http.createServer(async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  const rol = rolDe(req);
-  res.setHeader('X-Rol-Efectivo', rol);
   try {
-    if (url.pathname.startsWith('/api/')) return await manejar(req, res, url, rol);
+    const ctx = auth.contexto(req);
+    res.setHeader('X-Rol-Efectivo', ctx.rol);
+    if (url.pathname.startsWith('/api/')) return (await auth.manejar(req, res, url, ctx)) || await manejar(req, res, url, ctx.rol);
     if (url.pathname.startsWith('/basemap/')) return await basemap(res, url.pathname);
     return await estatico(res, url.pathname);
   } catch (e) {

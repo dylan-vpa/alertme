@@ -20,7 +20,16 @@ Si existe `web/dist`, el mismo servidor sirve la interfaz compilada.
 
 ## Roles y privacidad (Ley 1581 de 2012)
 
-En la demo no hay login: el rol se envía en la cabecera **`X-Rol: funcionario | campo | publico`**. Si falta o tiene otro valor, el rol es **`publico`**. La respuesta trae la cabecera `X-Rol-Efectivo`.
+El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion`). Sin sesión el rol es **`publico`** (ciudadanía, sin login). La respuesta trae la cabecera `X-Rol-Efectivo`. Ver «Login, sesiones y usuarios» más abajo.
+
+| Usuario (`rol`) | Rol de datos | Además |
+|---|---|---|
+| `admin` | `funcionario` | Vista Usuarios: `/api/usuarios`, `/api/auditoria` |
+| `prevencion` | `funcionario` | — |
+| `campo` | `campo` | — |
+| sin sesión | `publico` | — |
+
+**Modo demo (`DEMO=1`, apagado por defecto):** sin sesión, el rol sale de la cabecera **`X-Rol: funcionario | campo | publico`** como antes (para el jurado y las pruebas E2E). Nunca da `admin`. Fuera del modo demo, `X-Rol` se ignora: no sube privilegios. Los ejemplos con `X-Rol` de este documento asumen `DEMO=1`.
 
 - **publico**: solo agregados por zona o barrio (indicadores, plan, agregados, alertas, zonas). Las rutas por inmueble u hogar responden **403**. En `/api/ia/preguntar`, el contexto de la IA solo contiene documentos agregados y la Ley 1523.
 - **campo** (funcionario de campo): ve los inmuebles con sus **datos físicos** (material, estado, pendiente, muro, distancia al cauce y a la vegetación, año, visita, nivel, puntaje, medida y motivo) y **solo conteos** de personas (`num_personas`, `num_vulnerables`). No ve hogares, SISBÉN, tenencia ni teléfonos: `/api/hogares` y las rutas de IA por inmueble responden 403. Programa y registra visitas técnicas.
@@ -270,3 +279,35 @@ Estado de servicios e integraciones para la vista **Configuración**. Nunca devu
 - `notificaciones`: proveedor (ZommIA o simulado), modo y canales.
 - `cap`: versión CAP 1.2, `status=Exercise` y endpoint de exportación.
 - `pwa`: manifest y service worker.
+
+## Login, sesiones y usuarios (`server/auth/`)
+
+Todo local: usuarios, sesiones y auditoría en SQLite (`node:sqlite`, archivo `AUTH_DB`, por defecto `data/auth/auth.db`, fuera de git). Contraseñas con scrypt y sal por usuario. Sin proveedor externo.
+
+- **Cookie** `tp_sesion`: `HttpOnly; SameSite=Lax; Path=/; Max-Age` = `SESION_HORAS` (8 h por defecto). En la base solo queda el sha256 del token. `COOKIE_SEGURA=1` agrega `Secure` (detrás de HTTPS).
+- **CSRF:** con sesión, toda petición `POST`/`PATCH` lleva la cabecera **`X-CSRF`** con el valor de la cookie `tp_csrf` (legible por JS); si falta o no coincide → **403**. Si llega `Origin` de otro sitio → **403**.
+- **Sesión vencida, cerrada, de un usuario desactivado o al que le cambiaron el rol** → **401** `{ error, sesion_vencida: true }` en cualquier ruta `/api` y se borran las cookies. Sin cookie se sigue como público.
+- **Límite de intentos:** 5 fallos por usuario e IP (o 30 por IP) en 15 min → **429** con `Retry-After`.
+- **Clave temporal:** el usuario creado o reseteado por el admin entra con `debe_cambiar: true` y rol de datos `publico` hasta cambiarla.
+- **Primer admin:** `node scripts/crear-admin.js` (la contraseña se escribe en la terminal, sin eco). Opcional: `ADMIN_USUARIO`/`ADMIN_CLAVE` en `.env` (solo si no hay ningún admin; debe cambiarla al entrar).
+
+| Método y ruta | Quién | Cuerpo → respuesta |
+|---|---|---|
+| `GET /api/auth/yo` | todos | `{ autenticado, usuario, rol, demo, admin, debe_cambiar }` |
+| `POST /api/auth/login` | todos | `{ usuario, clave }` → lo mismo que `yo` + `csrf`, `expira_en`. 401 si falla, 429 si está bloqueado |
+| `POST /api/auth/logout` | todos | `{ ok: true }`; invalida la sesión en el servidor |
+| `POST /api/auth/clave` | con sesión | `{ actual, nueva }` (mínimo 10 caracteres) → `yo` |
+| `GET /api/usuarios` | admin | `Usuario[]` (nunca el hash) |
+| `POST /api/usuarios` | admin | `{ usuario, nombre, rol }` → 201 `{ usuario, clave_temporal }` (la clave se muestra una sola vez). 409 si existe |
+| `PATCH /api/usuarios/:id` | admin | `{ nombre?, rol?, activo? }` → `Usuario`. No puede quitarse su propio admin ni dejar el sistema sin admin activo |
+| `POST /api/usuarios/:id/reset` | admin | → `{ usuario, clave_temporal }`; cierra sus sesiones |
+| `GET /api/auditoria?n=200` | admin | `[{ fecha, actor, accion, objetivo, detalle, ip }]`: login, login_fallido, login_bloqueado, logout, clave_cambiada, usuario_creado/editado/desactivado/activado, clave_reseteada, admin_inicial |
+
+`Usuario = { id, usuario, nombre, rol: 'admin'|'prevencion'|'campo', activo, debe_cambiar, creado_en, actualizado_en, ultimo_ingreso }`. Sin sesión, `/api/usuarios` y `/api/auditoria` → 401; con sesión que no es admin → 403.
+
+```bash
+B=http://localhost:4321
+curl -c c.txt -H 'Content-Type: application/json' -d '{"usuario":"ana.perez","clave":"…"}' $B/api/auth/login
+curl -b c.txt $B/api/inmuebles                                  # rol desde la sesión
+curl -b c.txt -X POST -H "X-CSRF: $(awk '/tp_csrf/{print $7}' c.txt)" $B/api/auth/logout
+```
