@@ -1,0 +1,75 @@
+{
+  "id": "barranquilla",
+  "municipio": "Barranquilla",
+  "departamento": "Atlántico",
+  "divipola": "08001",
+  "divipola_departamento": "08",
+  "nota": "Los datos del sample son 100 % sintéticos (data/sample/README.md). Las capas abiertas oficiales se usan para validar el diseño y como reemplazo en producción; no entran al puntaje.",
+  "datos": {
+    "directorio": "data/sample",
+    "fuente": "Sample sintético del reto Territorio Previene (mentores del hackatón)",
+    "archivos": {
+      "inmuebles": "inmuebles.csv",
+      "hogares": "hogares.csv",
+      "eventos": "eventos_historicos.csv",
+      "estaciones": "estaciones_lluvia.csv",
+      "lluvia": "lluvia_horaria_sep2026.csv",
+      "costos": "costos_referencia.csv",
+      "zonas": "zonas_amenaza.geojson"
+    }
+  },
+  "modelo": {
+    "rangos": { "critico": [75, 100], "alto": [65, 75], "medio": [50, 65], "bajo": [0, 50] },
+    "supuestos_costeo": {
+      "metros_muro_por_vivienda": 12,
+      "metros_drenaje_por_vivienda": 12,
+      "ancho_franja_cortafuego_m": 30,
+      "anios_limpieza_cauce": 4
+    },
+    "nota": "Rangos de nivel y supuestos de costeo son supuestos nuestros (docs/modelo.md, secciones 2.3 y 6). index.js los aplica al cargar; con estos valores los resultados son los mismos que sin el archivo."
+  },
+  "capas_abiertas": [
+    {
+      "id": "inundacion_2024",
+      "nombre": "Inundación2024",
+      "entidad": "Alcaldía Distrital de Barranquilla (ArcGIS Online público)",
+      "tipo": "ArcGIS FeatureServer",
+      "url": "https://services3.arcgis.com/oGYAc07w6wsvgUYr/ArcGIS/rest/services/Inundaci%C3%B3n2024/FeatureServer/0",
+      "uso": "Reemplazo de los polígonos de inundación de zonas_amenaza.geojson",
+      "licencia": "No declarada; se cita la fuente",
+      "verificado": "2026-12-09 (7.921 elementos)"
+    },
+    {
+      "id": "remocion_2024",
+      "nombre": "Remoción2024",
+      "entidad": "Alcaldía Distrital de Barranquilla (ArcGIS Online público)",
+      "tipo": "ArcGIS FeatureServer",
+      "url": "https://services3.arcgis.com/oGYAc07w6wsvgUYr/ArcGIS/rest/services/Remoci%C3%B3n2024/FeatureServer/0",
+      "uso": "Reemplazo de los polígonos de deslizamiento de zonas_amenaza.geojson",
+      "licencia": "No declarada; se cita la fuente",
+      "verificado": "2026-12-09 (30.246 elementos)"
+    },
+    {
+      "id": "ungrd_emergencias_2025",
+      "nombre": "Emergencias UNGRD 2025",
+      "entidad": "UNGRD vía datos.gov.co (Socrata)",
+      "tipo": "Socrata SODA (JSON)",
+      "dataset": "2343-nuqp",
+      "url": "https://www.datos.gov.co/resource/2343-nuqp.json?departamento=ATLANTICO",
+      "uso": "Validación de la frecuencia de eventos por tipo (docs/modelo.md, sección 7)",
+      "licencia": "CC BY 4.0",
+      "verificado": "2026-12-09 (81 registros del Atlántico)"
+    },
+    {
+      "id": "ideam_precipitacion",
+      "nombre": "Precipitación observada IDEAM",
+      "entidad": "IDEAM vía datos.gov.co (Socrata)",
+      "tipo": "Socrata SODA (JSON)",
+      "dataset": "s54a-sgyg",
+      "url": "https://www.datos.gov.co/resource/s54a-sgyg.json?codigoestacion=0029045190",
+      "uso": "Lluvia observada para la alerta temprana (estación Aeropuerto Ernesto Cortissoz)",
+      "licencia": "CC BY-SA 4.0",
+      "verificado": "2026-12-09 (5.000 registros recientes)"
+    }
+  ]
+}

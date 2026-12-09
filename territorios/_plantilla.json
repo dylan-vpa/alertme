@@ -1,0 +1,41 @@
+{
+  "id": "nombre-en-minusculas-sin-tildes",
+  "municipio": "Nombre del municipio",
+  "departamento": "Nombre del departamento",
+  "divipola": "CCMMM (5 dígitos: 2 del departamento + 3 del municipio)",
+  "divipola_departamento": "CC",
+  "nota": "Origen de los datos y advertencias.",
+  "datos": {
+    "directorio": "data/<municipio>",
+    "fuente": "Catastro y SISBÉN del municipio (convenio, Ley 1581) + capas de amenaza del POT",
+    "archivos": {
+      "inmuebles": "inmuebles.csv",
+      "hogares": "hogares.csv",
+      "eventos": "eventos_historicos.csv",
+      "estaciones": "estaciones_lluvia.csv",
+      "lluvia": "lluvia_horaria.csv",
+      "costos": "costos_referencia.csv",
+      "zonas": "zonas_amenaza.geojson"
+    }
+  },
+  "modelo": {
+    "rangos": { "critico": [75, 100], "alto": [65, 75], "medio": [50, 65], "bajo": [0, 50] },
+    "supuestos_costeo": {
+      "metros_muro_por_vivienda": 12,
+      "metros_drenaje_por_vivienda": 12,
+      "ancho_franja_cortafuego_m": 30,
+      "anios_limpieza_cauce": 4
+    }
+  },
+  "capas_abiertas": [
+    {
+      "id": "amenaza_inundacion",
+      "nombre": "Capa de amenaza por inundación del POT",
+      "entidad": "Alcaldía del municipio",
+      "tipo": "ArcGIS REST, WFS o GeoJSON",
+      "url": "por verificar",
+      "licencia": "por verificar",
+      "verificado": "no"
+    }
+  ]
+}

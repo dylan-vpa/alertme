@@ -11,7 +11,19 @@ import { calcularPropagacion } from './propagacion.js';
 import { decidirMedida, aplicarMedidas, geometriaZonas, planPorZona, indicadores, SUPUESTOS, EFECTOS } from './plan.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SAMPLE = path.join(ROOT, 'data/sample');
+
+// Territorio como configuración: territorios/<TERRITORIO>.json (por defecto barranquilla).
+// Define el municipio (DIVIPOLA), el directorio y los archivos de datos, los rangos de nivel y
+// los supuestos de costeo. Ver territorios/README.md.
+export async function cargarTerritorio(id = process.env.TERRITORIO || 'barranquilla') {
+  if (!/^[a-z0-9_-]+$/i.test(id) || id.startsWith('_')) throw new Error(`TERRITORIO inválido: "${id}"`);
+  const f = path.join(ROOT, 'territorios', `${id}.json`);
+  let t;
+  try { t = JSON.parse(await fs.readFile(f, 'utf8')); } catch (e) { throw new Error(`No se pudo leer el territorio ${f}: ${e.message}`); }
+  const falta = ['inmuebles', 'hogares', 'eventos', 'estaciones', 'lluvia', 'costos', 'zonas'].filter((k) => !t.datos?.archivos?.[k]);
+  if (!t.datos?.directorio || falta.length) throw new Error(`Territorio ${id}: falta datos.directorio o datos.archivos.${falta.join(', ')}`);
+  return t;
+}
 
 export function parseCsv(txt) {
   const filas = [];
@@ -29,14 +41,19 @@ export function parseCsv(txt) {
   const [cab, ...resto] = filas.filter((f) => f.length > 1 || f[0]);
   return resto.map((f) => Object.fromEntries(cab.map((k, i) => [k.trim(), f[i] ?? ''])));
 }
-const leerCsv = async (f) => parseCsv(await fs.readFile(path.join(SAMPLE, f), 'utf8'));
-
 let cache;
 export async function cargarTodo() {
   if (cache) return cache;
+  const terr = await cargarTerritorio();
+  const dir = path.resolve(ROOT, terr.datos.directorio);
+  const A = terr.datos.archivos;
+  const leerCsv = async (f) => parseCsv(await fs.readFile(path.join(dir, f), 'utf8'));
+  // Rangos de nivel y supuestos de costeo del territorio (mismos valores por defecto que el código).
+  if (terr.modelo?.rangos) Object.assign(RANGOS, terr.modelo.rangos);
+  if (terr.modelo?.supuestos_costeo) Object.assign(SUPUESTOS, terr.modelo.supuestos_costeo);
   const [inm, hogares, eventos, estaciones, lluvia, costos] = await Promise.all(
-    ['inmuebles.csv', 'hogares.csv', 'eventos_historicos.csv', 'estaciones_lluvia.csv', 'lluvia_horaria_sep2026.csv', 'costos_referencia.csv'].map(leerCsv));
-  const zonas = JSON.parse(await fs.readFile(path.join(SAMPLE, 'zonas_amenaza.geojson'), 'utf8'));
+    [A.inmuebles, A.hogares, A.eventos, A.estaciones, A.lluvia, A.costos].map(leerCsv));
+  const zonas = JSON.parse(await fs.readFile(path.join(dir, A.zonas), 'utf8'));
 
   // 1. Limpieza
   const { inmuebles: limpios, calidad } = limpiarInmuebles(inm, zonas);
@@ -108,6 +125,7 @@ export async function cargarTodo() {
   for (const z of plan) z.categorias_oficiales = porCat(items.filter((i) => i.x.id_zona === z.id_zona));
 
   cache = {
+    territorio: { id: terr.id, municipio: terr.municipio, departamento: terr.departamento, divipola: terr.divipola, capas_abiertas: terr.capas_abiertas ?? [] },
     inmuebles, hogares, zonas, plan, indicadores: ind, eventos, estaciones, lluvia, costos,
     modelo: {
       version: VERSION,
