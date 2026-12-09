@@ -8,6 +8,8 @@
 //   PDF escaneado e imágenes → OCR local de QVAC (server/ia/ocr.js → extraerTextoOCR), texto por página.
 // XLS (Excel 97-2003, formato binario) no se lee: se pide guardarlo como XLSX o CSV.
 import path from 'node:path';
+import { createRequire } from 'node:module';
+import { createInflateRaw } from 'node:zlib';
 
 // El OCR de QVAC lee JPEG, PNG y BMP. WEBP, TIFF y otros se rechazan antes, pidiendo convertirlos.
 export const IMAGENES = ['.png', '.jpg', '.jpeg', '.bmp'];
@@ -128,10 +130,72 @@ function valorCelda(c) {
   return c.text ?? String(v);
 }
 
+const MAX_EXCEL_BYTES = 60 * 1024 * 1024;
+const MAX_HOJAS = 50;
+const ERROR_EXCEL = 'No se pudo leer el Excel. Si es un .xls antiguo, guárdelo como .xlsx o .csv.';
+const ERROR_HOJAS = 'El Excel tiene más de 50 hojas. Divídalo en varios archivos y súbalo de nuevo.';
+
+async function revisarExcel(buffer) {
+  // JSZip no expone públicamente los tamaños de todas las entradas del directorio central.
+  const { default: ZipEntries } = await import('jszip/lib/zipEntries.js');
+  const { default: utf8 } = await import('jszip/lib/utf8.js');
+  const { default: utils } = await import('jszip/lib/utils.js');
+  const zip = new ZipEntries({ decodeFileName: utf8.utf8decode });
+  try { zip.load(buffer); } catch { throw new Error(ERROR_EXCEL); }
+  let bytes = 0, hojas = 0;
+  for (const entrada of zip.files) {
+    const tamano = entrada.uncompressedSize;
+    if (tamano < 0 || (bytes += tamano) > MAX_EXCEL_BYTES) {
+      throw new Error('El Excel pasa de 60 MB descomprimido. Divídalo en archivos más pequeños y súbalo de nuevo.');
+    }
+    const nombre = utils.resolve(entrada.fileNameStr);
+    if (!entrada.dir && /xl\/(?:work|chart|dialog|macro)sheets\/sheet\d+[.]xml/.test(nombre) && ++hojas > MAX_HOJAS) {
+      throw new Error(ERROR_HOJAS);
+    }
+  }
+
+  // Verifica las longitudes declaradas por separado, descartando la salida por bloques.
+  // ExcelJS confiaría en ellas hasta después de inflar la entrada completa.
+  for (const { decompressed, uncompressedSize, fileNameStr, dir } of zip.files) {
+    const { compression, compressedContent } = decompressed;
+    const esLibro = !dir && /^\/?xl\/workbook[.]xml$/.test(utils.resolve(fileNameStr));
+    const guardado = compression.magic === '\0\0';
+    let parser, decodificador, declaradas = 0;
+    if (esLibro) {
+      const { SaxesParser } = createRequire(import.meta.resolve('exceljs'))('saxes');
+      parser = new SaxesParser({ xmlns: true });
+      parser.on('opentag', (tag) => { if (tag.local === 'sheet') declaradas++; });
+      decodificador = new TextDecoder();
+    }
+    let leidos = 0;
+    try {
+      if (guardado) {
+        leidos = compressedContent.length;
+        for (let i = 0; parser && i < leidos && declaradas <= MAX_HOJAS; i += 65536) {
+          parser.write(decodificador.decode(compressedContent.subarray(i, i + 65536), { stream: true }));
+        }
+      } else {
+        const flujo = createInflateRaw();
+        flujo.end(compressedContent);
+        for await (const bloque of flujo) {
+          leidos += bloque.length;
+          if (leidos > uncompressedSize) break;
+          if (parser) parser.write(decodificador.decode(bloque, { stream: true }));
+          if (declaradas > MAX_HOJAS) break;
+        }
+      }
+      if (parser && leidos === uncompressedSize && declaradas <= MAX_HOJAS) parser.write(decodificador.decode()).close();
+    } catch { throw new Error(ERROR_EXCEL); }
+    if (declaradas > MAX_HOJAS) throw new Error(ERROR_HOJAS);
+    if (leidos !== uncompressedSize) throw new Error('El Excel declara un tamaño descomprimido incorrecto. Guárdelo y súbalo de nuevo.');
+  }
+}
+
 async function excelAMarkdown(buffer) {
+  await revisarExcel(buffer);
   const { default: ExcelJS } = await import('exceljs');
   const libro = new ExcelJS.Workbook();
-  try { await libro.xlsx.load(buffer); } catch { throw new Error('No se pudo leer el Excel. Si es un .xls antiguo, guárdelo como .xlsx o .csv.'); }
+  try { await libro.xlsx.load(buffer); } catch { throw new Error(ERROR_EXCEL); }
   const partes = [];
   libro.eachSheet((hoja) => {
     if (hoja.state && hoja.state !== 'visible') return;

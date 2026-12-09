@@ -1,6 +1,6 @@
 # Chat que maneja el mapa: `POST /api/chat`
 
-Contrato entre el servidor (`server/api/chat.js`) y la interfaz. El cliente usa `useChat` de `@ai-sdk/react`:
+Contrato entre el servidor (`server/api/chat.js`) y la interfaz. Este ejemplo usa `useChat` de `@ai-sdk/react` en modo demo.
 
 ```ts
 import { useChat } from '@ai-sdk/react';
@@ -15,9 +15,9 @@ const { messages, sendMessage, status } = useChat<ChatMensaje>({
 ```
 
 - **Petición**: el cuerpo estándar de `useChat`, `{ id, messages: UIMessage[], trigger, messageId }`. El servidor solo lee el **último mensaje `role: 'user'`** (sus partes `type: 'text'`, hasta 500 caracteres). Acepta cuerpos de hasta 4 MB, porque `useChat` reenvía todo el historial con las tarjetas.
-- **Rol**: cabecera `X-Rol: funcionario | campo | publico`. Si falta o no es válida, el rol es `publico`. La respuesta trae `X-Rol-Efectivo`.
+- **Rol.** Con sesión se usa `tp_sesion` y el POST requiere `X-CSRF`. En demo sin sesión se admite `X-Rol: funcionario | campo | publico`. Sin sesión ni rol válido de demo, el rol es `publico`. La respuesta trae `X-Rol-Efectivo`. [Login y sesiones](api.md#login-sesiones-y-usuarios-serverauth).
 - **Respuesta**: protocolo de stream de mensajes UI del AI SDK v7 (SSE, cabecera `x-vercel-ai-ui-message-stream: v1`), generado con `createUIMessageStream` + `pipeUIMessageStreamToResponse`.
-- **Errores antes del stream**: JSON `{ error }` con 400 (sin mensaje de usuario o JSON inválido) o 413 (cuerpo mayor de 4 MB).
+- **Errores antes del stream.** Un mensaje de usuario ausente o un JSON inválido devuelve 400 con `{ error }`. Si se supera el límite del cuerpo, el lector marca 413 y puede cerrar la conexión antes de enviar el error.
 
 ## Orden de las partes
 
@@ -28,7 +28,7 @@ start → data-accion → data-tarjeta → data-fuentes → text-start → text-
 - Las partes `data-*` salen **antes** del texto, en los primeros milisegundos. El mapa debe reaccionar en `onData`.
 - No todas las intenciones emiten las tres partes `data-*` (ver la tabla).
 - Cada parte `data-*` lleva `id` fijo (`'accion'`, `'tarjeta'`, `'fuentes'`), así que hay como máximo una de cada tipo por mensaje.
-- El texto es de QVAC (Qwen3 1.7B, local) y llega token a token. Si la respuesta ya está en caché, llega completa en milisegundos. Si QVAC aún carga o falla, se usa el texto de plantilla con los mismos datos.
+- El texto generado se transmite por fragmentos. QVAC usa el LLM local por defecto. Con Fabric, solo delega las tareas de texto elegibles. También puede resolver la respuesta con reglas, caché o una plantilla armada con los mismos datos. [Flujo local y Fabric](arquitectura.md#diagrama-ruta-de-datos-e-inferencia).
 - El texto puede traer **negritas en Markdown** (`**así**`) y citas `[n]` que apuntan a `data-fuentes`.
 
 ## Intenciones (enrutador determinista, sin LLM)

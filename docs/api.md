@@ -1,20 +1,15 @@
 # API de AlertMe
 
-API REST local (Node.js, sin framework) en `http://localhost:4321`. La IA es 100 % local con **QVAC** (Tether): ningún dato sale del equipo.
+API de AlertMe en `http://127.0.0.1:4321`, con QVAC local por defecto. El modo opcional Fabric delega solo la generación de texto de las tareas elegibles. [Flujo de inferencia](arquitectura.md#diagrama-ruta-de-datos-e-inferencia).
 
 ```bash
 npm install          # instala @qvac/sdk 0.26
-npm start            # node server/index.js
+npm start            # precarga .env y arranca el servidor
 ```
 
 El servidor responde de inmediato; los modelos de QVAC cargan en segundo plano y `GET /api/estado` muestra el progreso. Mientras el LLM carga, las rutas de IA responden con un texto armado con los mismos datos del modelo (`"origen":"plantilla"`).
 
-| Variable | Por defecto | Uso |
-|---|---|---|
-| `PORT` | `4321` | Puerto |
-| `IA` | (encendida) | `IA=off` arranca sin QVAC (para pruebas rápidas) |
-| `IA_PRECALENTAR` | `0` | `n`: genera al arrancar las respuestas de los `n` inmuebles y zonas más urgentes |
-| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Orígenes permitidos |
+La referencia de variables y valores por defecto está en [`.env.example`](../.env.example).
 
 Si existe `web/dist`, el mismo servidor sirve la interfaz compilada.
 
@@ -40,7 +35,7 @@ El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion
 
 | Método y ruta | Rol | Respuesta |
 |---|---|---|
-| `GET /api/estado` | todos | `{ ia: {llm, embeddings, error, indice: {documentos, indexados, pct}, ms_carga}, modelos, datos: {inmuebles, zonas, hogares, modelo} }` |
+| `GET /api/estado` | todos | `{ ia: {llm, embeddings, error, indice: {documentos, indexados, pct}, ms_carga, llm_id, cancelaciones, reintentos}, modelos, datos: {inmuebles, zonas, hogares, modelo} }` |
 | `GET /api/zonas` | todos | GeoJSON de zonas (polígonos alta/media) y cauces |
 | `GET /api/indicadores` | todos | `Indicadores` |
 | `GET /api/plan` | todos | `ZonaPlan[]` ordenado por `orden` |
@@ -61,9 +56,55 @@ El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion
 | `POST /api/ia/plan-zona` `{ id_zona }` | funcionario | NDJSON: justificación del orden, la medida, la meta y el costo de la zona |
 | `POST /api/ia/ficha-familia` `{ id_inmueble }` | funcionario | NDJSON: ficha en lenguaje sencillo (nivel, por qué, qué hacer antes y durante), sin datos personales |
 | `POST /api/ia/preguntar` `{ pregunta }` | todos | NDJSON: respuesta con búsqueda semántica (RAG) y citas `[n]` |
+| `POST /api/chat` | todos | Stream SSE de mensajes UI del AI SDK (ver abajo) |
+| `POST /api/ia/proveedor` `{ proveedor }` | funcionario | Cambia el proveedor de inferencia (ver abajo) |
+| `GET /api/reportes` | funcionario, campo | Listado interno completo de reportes ciudadanos (ver abajo) |
 | `GET /api/voz/estado` | todos | `{ transcribir: {disponible, motivo, modelo, experimental, estado}, hablar: {…}, nota_llamadas, privacidad }`. La web lo usa para mostrar o deshabilitar el micrófono y «Escuchar» |
 | `POST /api/voz/transcribir` (cuerpo: WAV, `Content-Type: audio/wav`, máx. 4 MB / 60 s) | todos | `{ texto, segundos, ms, modelo }`. 503 `{ disponible: false, motivo }` si el modelo no está descargado o `IA=off`. 415 si no es WAV PCM |
 | `POST /api/voz/hablar` `{ texto, uso?: 'chat'\|'alerta'\|'notificacion' }` | todos | `audio/wav` (PCM 16 bits mono). Cabeceras `X-Voz-Modelo`, `X-Voz-Ms`; con `uso` alerta o notificación, además `X-Voz-Uso: llamada-simulada` y `X-Voz-Nota` (URL-encoded). 503 `{ disponible: false, motivo }` sin modelo; 400 sin texto |
+
+## Consulta ciudadana y reportes
+
+Las rutas `/api/publico/*` se pueden usar sin sesión ni `X-Rol`. Código en [`server/api/publico.js`](../server/api/publico.js).
+
+| Método y ruta | Petición y respuesta |
+|---|---|
+| `GET /api/publico/barrios` | `[{ nombre, localidad }]`, ordenados por nombre para el autocompletado |
+| `GET /api/publico/barrio?nombre=&fecha_hora=` | Resumen por barrio. `nombre` es obligatorio (400 si falta, 404 si no se encuentra) |
+| `GET /api/publico/zona?id=&fecha_hora=` | Resumen por zona. 404 si `id` falta o no se encuentra |
+| `GET /api/publico/zonas-nivel` | `[{ id_zona, nivel }]` para colorear el mapa |
+| `GET /api/publico/estado` | `{ fecha_hora, zonas_en_alerta, hora_pico, zonas_en_alerta_pico }`. Las listas contienen IDs de zona. `fecha_hora` es la última lectura del conjunto de datos |
+| `GET /api/publico/consejos` | `{ consejos, fuentes, linea_emergencias }`. Cada consejo agrupa `antes`, `durante` y `despues` por tipo de amenaza |
+| `POST /api/publico/direccion` | `{ texto }` → `{ estado, direccion, candidatos, mensaje }`. Busca un barrio nombrado o una vía en el catálogo local. `estado` puede ser `barrio`, `elegir`, `no_entendida` o `sin_coincidencia` |
+| `POST /api/publico/alertas` | `{ barrio, canal, consentimiento, telefono }` → `{ simulado: true, barrio, canal, proveedor, contacto, mensaje }`. Valida barrio, consentimiento explícito, canal `whatsapp`, `sms` o `llamada` y celular colombiano. 400 si falla. Enmascara `contacto` y descarta el número tras la simulación, sin enviar mensajes |
+| `GET /api/publico/reportes/tipos` | `[{ id, nombre }]` de tipos válidos para reportar |
+| `POST /api/publico/reportes` | `{ barrio, tipo, descripcion? }` → **201** `{ radicado, fecha, barrio, tipo, tipo_texto, estado, estado_texto }`. 400 si el barrio o el tipo son inválidos o la descripción supera 400 caracteres |
+| `GET /api/publico/reportes/:radicado` | `{ radicado, fecha, barrio, tipo_texto, estado, estado_texto }`. Consulta sin distinguir mayúsculas. Omite `descripcion`, `localidad` y el código `tipo`. 404 si no existe |
+| `GET /api/reportes` | Prevención y Campo reciben los registros completos, con `descripcion`, `localidad` y `tipo`. Ciudadanía recibe 403 |
+
+Los resúmenes de barrio y zona incluyen nivel (`muy_alto`, `alto`, `medio`, `bajo` o `null` para una zona sin agregados), cifras, zonas, alertas de lluvia y consejos. `fecha_hora` es opcional y, si falta, se toma la última lectura registrada. Con menos de 5 viviendas se conserva el nivel y se devuelven las cifras del desglose como `null` con `desglose_suprimido: true`.
+
+Cada reporte anónimo se guarda como `recibido` en el JSON local configurado con `REPORTES_ARCHIVO`. Antes de persistir la descripción se enmascaran patrones de correo y números largos. [Validación y persistencia](../server/api/reportes.js).
+
+## Chat (`POST /api/chat`)
+
+Recibe un JSON `{ messages: UIMessage[] }` de `useChat`. Usa el último mensaje con `role: 'user'`, concatena sus partes `type: 'text'` (o acepta `content` si no hay arreglo `parts`) y toma hasta 500 caracteres. El lector limita el cuerpo a `4 * 1024 * 1024` unidades de longitud del texto acumulado. Responde 400 si el JSON es inválido o falta texto de usuario. Al superar el límite, el lector marca 413 y puede cerrar la conexión antes de entregar la respuesta. El rol efectivo determina las intenciones y los datos disponibles.
+
+Responde con `Content-Type: text/event-stream` y `x-vercel-ai-ui-message-stream: v1`. Cada trama `data:` lleva una parte JSON. Según la intención, antes del texto llegan estas partes opcionales con la forma `{ type, id, data }`.
+
+| `type` | `id` | Contenido de `data` |
+|---|---|---|
+| `data-accion` | `accion` | Instrucción para la interfaz, como filtrar el mapa, enfocar una zona o descargar una alerta CAP |
+| `data-tarjeta` | `tarjeta` | Datos estructurados con `tipo` y `datos`, como un plan, indicadores o un aviso de privacidad |
+| `data-fuentes` | `fuentes` | Referencias numeradas para las citas `[n]`. En preguntas libres pueden incluir extracto y puntaje de búsqueda |
+
+El flujo normal abre con `start`, entrega el texto entre `text-start`, `text-delta` y `text-end`, y termina con `finish` y `data: [DONE]`. `finish.messageMetadata` incluye intención, rol, origen y tiempos, más modelo o tipo de búsqueda cuando corresponde. [Esquemas de partes y ejemplos](chat.md).
+
+## Selector de inferencia (`POST /api/ia/proveedor`)
+
+Solo Prevención (incluido `admin`, cuyo rol de datos es `funcionario`). El cuerpo `{ proveedor }` acepta `local`, `fabric` o `null` para volver a la configuración de `QVAC_PROVEEDOR`. El cambio afecta a todo el proceso y vive en memoria. Al reiniciar se aplica la configuración de entorno.
+
+Devuelve el mismo objeto que `GET /api/servicios` → `ia.inferencia`: `{ proveedor, texto, url_configurada, token_configurado, fabric_disponible, motivo_fabric, local_disponible }`. Responde 400 para un proveedor inválido, 403 para un rol insuficiente y 409 al solicitar `fabric` sin una URL válida o sin token configurado. Si se arrancó en modo Fabric, el LLM local no se carga al inicio. [Flujo de inferencia](arquitectura.md#diagrama-ruta-de-datos-e-inferencia).
 
 ## Alerta en CAP 1.2 (`GET /api/alertas/lluvia/cap`)
 
@@ -111,7 +152,7 @@ curl -s -H 'X-Rol: funcionario' 'localhost:4321/api/calidad?zona=ZI-06&accion=im
 
 ## Base de conocimiento del chat (`/api/kb`, solo Prevención)
 
-Normas, guías, planes y protocolos con los que responde el chat. Cada documento es un Markdown con metadatos en `data/kb/` (carpeta configurable con `kb` en el territorio). Todas las rutas exigen `X-Rol: funcionario` (403 para `campo` y `publico`); el permiso vive en `server/api/permisos.js`. `X-Usuario` (opcional) es el nombre que queda en el registro; sin login se anota el rol.
+Normas, guías, planes y protocolos con los que responde el chat. Cada documento es un Markdown con metadatos. La carpeta se elige con `KB_DIR`, luego con `kb` en el territorio y finalmente con `data/kb/`. Las rutas requieren el rol de datos `funcionario` (403 para `campo` y `publico`). El registro toma el usuario de la sesión. Solo en demo sin sesión se usan `X-Rol` y el `X-Usuario` opcional (si falta, se anota el rol). [Permisos y auditoría](../server/api/permisos.js).
 
 | Método y ruta | Qué hace |
 |---|---|
@@ -126,9 +167,17 @@ Normas, guías, planes y protocolos con los que responde el chat. Cada documento
 
 Tras cada cambio se reindexa solo: los fragmentos de la base se reemplazan en el corpus y GTE-Large calcula embeddings **solo para el texto nuevo o cambiado** (caché por hash en `data/derivados/embeddings_cache.json`). Los errores de validación son 400 y un formato no admitido, 415.
 
+Para editar con una sesión activa de Prevención o admin, reemplaza las credenciales de ejemplo y `ID_DOCUMENTO` por un ID de `GET /api/kb`. El login guarda `tp_sesion` y `tp_csrf` en el archivo de cookies, y el `PUT` devuelve el valor de `tp_csrf` en `X-CSRF`.
+
 ```bash
-curl -s -H 'X-Rol: funcionario' localhost:4321/api/kb?tipo=norma
-curl -s -X PUT -H 'X-Rol: funcionario' -H 'X-Usuario: Ana' -H 'Content-Type: application/json'   -d '{"visibilidad":"publica"}' localhost:4321/api/kb/protocolo-evacuacion
+B=http://127.0.0.1:4321
+cookies=$(mktemp)
+curl -fsS -c "$cookies" -H 'Content-Type: application/json' \
+  -d '{"usuario":"USUARIO","clave":"CLAVE"}' "$B/api/auth/login"
+curl -fsS -b "$cookies" -X PUT \
+  -H "X-CSRF: $(awk '$6 == "tp_csrf" {print $7}' "$cookies")" \
+  -H 'Content-Type: application/json' -d '{"activo":false}' "$B/api/kb/ID_DOCUMENTO"
+rm "$cookies"
 ```
 
 ## Propagación en cascada (`GET /api/propagacion`)
@@ -193,7 +242,7 @@ Una línea JSON por evento (`Content-Type: application/x-ndjson`):
 {"tipo":"fin","ms":12358,"origen":"qvac","ms_ia":12358,"modelo":"Qwen3 1.7B Instruct Q4 (QVAC, CPU)"}
 ```
 
-`origen` en el evento `fin`: `qvac` (generado ahora), `cache` (respuesta guardada, instantánea) o `plantilla` (la IA aún carga). En `/api/ia/preguntar` las fuentes traen también `id`, `extracto` y `score`, y el primer evento trae `rol` y `busqueda` (`embeddings` o `palabras` mientras se construye el índice).
+`origen` en el evento `fin`: `qvac` (generado con QVAC local o Fabric), `cache` (respuesta guardada) o `plantilla` (por ejemplo, mientras carga la IA). La caché se comparte entre proveedores y modelos. En una respuesta de caché, `modelo` refleja el estado actual y puede diferir del modelo que generó el texto. Para comprobar una generación local nueva en estas rutas, fija el proveedor `local` y envía `regenerar: true`. En `/api/ia/preguntar` las fuentes traen también `id`, `extracto` y `score`, y el primer evento trae `rol` y `busqueda` (`embeddings` o `palabras` mientras se construye el índice).
 
 En el navegador:
 
@@ -261,22 +310,24 @@ Tiempos medidos en este equipo (CPU, Ryzen con Radeon 780M):
 
 ## Voz, reranking, OCR y robustez (QVAC, CPU)
 
-**Ningún modelo nuevo se descarga solo.** `loadModel()` de QVAC descarga lo que falte, así que `server/ia/catalogo.js` comprueba antes que el archivo esté en `~/.qvac/models` (mismo nombre que arma el SDK: `sha256(registryPath)[0:16]_archivo`). Si no está, la función responde 503 `{ disponible: false, motivo }` y la web deshabilita el botón con un tooltip. Para permitir la descarga: `IA_PERMITIR_DESCARGA=1` o `node scripts/modelos-qvac.js --descargar <id>`. Cada modelo nuevo se carga la primera vez que se usa (no alarga el arranque; `IA_PRECALENTAR` no cambia). `node scripts/modelos-qvac.js` lista tamaños y qué hay en disco.
+Los modelos base suman **1,73 GB** según los descriptores del SDK. `loadModel()` puede descargarlos al arrancar. Para voz, OCR y reranking, `server/ia/catalogo.js` comprueba la disponibilidad en disco antes de cargar el modelo opcional. Para prepararlo, usa `node scripts/modelos-qvac.js --descargar <id>` o habilita `IA_PERMITIR_DESCARGA=1`. Consulta la [preparación y las pruebas](../README.md#comprobación-desde-cero).
 
 | Función | Archivo | Modelo por defecto | Alternativa (env) | Estado |
 |---|---|---|---|---|
-| Voz a texto | `server/ia/voz.js` → `transcribir(wav)` | Whisper tiny español Q8_0 (43,5 MB) | `IA_STT_MODELO=small` (264,5 MB) | Sin probar con modelo real |
-| Texto a voz | `server/ia/voz.js` → `hablar(texto)` | Supertonic 2 Q8_0, `language: 'es'`, voz `F1` (251,8 MB) | `IA_TTS_MODELO=chatterbox` (T3 + S3Gen Q4_0, 1.133,4 MB) | Experimental, sin probar |
-| Reranking | `server/ia/rerank.js` → `reordenar(q, candidatos)` | BGE reranker v2 m3 Q4_K_M (438,4 MB, HF) | `IA_RERANK=auto\|on\|off`, `IA_RERANK_K=12`, `IA_RERANK_UMBRAL=` | Experimental |
-| OCR | `server/ia/ocr.js` → `extraerTextoOCR(buffer, { tipo, nombre })` | docTR (12,6 MB) | `IA_OCR_MODELO=easyocr` (98,5 MB) | Experimental, sin probar |
-| LLM | `server/ia/recursos.js` → `elegirLLM()` | Qwen3 1.7B | `IA_LLM=auto\|1.7b\|4b`; auto usa 4B solo si está en disco y `assessModelFit` dice que cabe | 4B sin descargar (2.497,3 MB) |
+| Voz a texto | `server/ia/voz.js` → `transcribir(wav)` | Whisper tiny español Q8_0 (43,5 MB) | `IA_STT_MODELO=small` (264,5 MB) | Tiny medido. Small sin probar |
+| Texto a voz | `server/ia/voz.js` → `hablar(texto)` | Supertonic 2 Q8_0, `language: 'es'`, voz `F1` (251,8 MB) | `IA_TTS_MODELO=chatterbox` (T3 + S3Gen Q4_0, 1.133,4 MB) | Supertonic medido. Chatterbox sin probar |
+| Reranking | `server/ia/rerank.js` → `reordenar(q, candidatos)` | BGE reranker v2 m3 Q4_K_M (438,4 MB, HF) | `IA_RERANK=auto\|on\|off`, `IA_RERANK_K=12`, `IA_RERANK_UMBRAL=` | Medido |
+| OCR | `server/ia/ocr.js` → `extraerTextoOCR(buffer, { tipo, nombre })` | docTR (12,6 MB) | `IA_OCR_MODELO=easyocr` (98,5 MB) | docTR y EasyOCR medidos. EasyOCR sigue como alternativa experimental |
+| LLM | `server/ia/recursos.js` → `elegirLLM()` | Qwen3 1.7B | `IA_LLM=auto\|1.7b\|4b`; auto usa 4B solo si está en disco y `assessModelFit` dice que cabe | 1.7B medido. 4B sin probar (2.497,3 MB) |
+
+Consulta las [mediciones de voz, OCR y reranking](arquitectura.md#ia-local-medida-en-este-equipo-cpu-ryzen-7-137-gb-de-ram) y la [suite con QVAC real (`npm run test:qvac`)](../pruebas/README.md).
 
 - **Audio:** el navegador graba con `MediaRecorder`, decodifica y remuestrea a WAV PCM 16 kHz mono (`web/src/lib/voz.ts`). El servidor lo lee en memoria (`server/ia/audio.js`), lo pasa a Whisper como PCM `s16le` y lo descarta. No se guarda el audio ni se registra el texto.
 - **Llamadas (simulado):** «Escuchar» en la alerta de lluvia y en la notificación simulada usa `uso: 'alerta' | 'notificacion'`; la respuesta indica que es el audio que ZommIA usaría en las llamadas. No se llama ni se envía nada.
 - **Detener:** `stop()` de `useChat` cierra la conexión; `/api/chat` y `/api/ia/*` lo detectan (`res.on('close')`) y llaman a `cancel({ requestId })` de QVAC. Lo generado a medias no entra en la caché.
 - **Errores tipados:** `server/ia/errores.js` traduce `ContextOverflowError` (reintento con la mitad del contexto), `WorkerCrashedError` / `ModelHandleInvalidatedError` / `WorkerShutdownError` (recarga del modelo y un reintento), `RequestRejectedByPolicyError` (espera y reintento) y otros a un mensaje en español. Solo se reintenta si todavía no se mostró texto.
 - **Card QVAC** (`GET /api/servicios` → `ia`): `modelos[]` con `estado` (`no_descargado | no_cargado | cargando | listo | error | apagado`) y `experimental`, `recursos` (RAM total y libre por `getSystemResources`; con `IA=off`, `node:os`), `llm_elegido`, `rerank`, `cancelaciones`, `reintentos`. Sin rutas de disco ni secretos.
-- **Proveedor del LLM:** `QVAC_PROVEEDOR=local` (por defecto) o `fabric`: el texto lo genera el servidor QVAC Fabric de los organizadores (`server/ia/fabric.js`, `fetch` a `QVAC_FABRIC_URL` + `/v1/chat/completions` en SSE, token en `Authorization`). Protocolo supuesto (llama-server de qvac-fabric), **sin probar contra el servidor real**. La card muestra «Inferencia: 100 % QVAC local» o «QVAC Fabric del evento» y, del token, solo si está configurado.
+- **Proveedor del LLM:** `QVAC_PROVEEDOR=local` (por defecto) o `fabric`. Para tareas elegibles, Fabric usa HTTPS con SSE hacia `/v1/chat/completions`, con el token en `Authorization`. El protocolo de llama-server es un supuesto nuestro y está **sin probar contra el servidor real**.
 - **Medir el reranker:** `node scripts/medir-rerank.js` (top-1 con y sin rerank sobre la base de conocimiento).
 
 ## Visitas técnicas (rol campo)
@@ -308,7 +359,7 @@ Estado de servicios e integraciones para la vista **Configuración**. Nunca devu
 Todo local: usuarios, sesiones y auditoría en SQLite (`node:sqlite`, archivo `AUTH_DB`, por defecto `data/auth/auth.db`, fuera de git). Contraseñas con scrypt y sal por usuario. Sin proveedor externo.
 
 - **Cookie** `tp_sesion`: `HttpOnly; SameSite=Lax; Path=/; Max-Age` = `SESION_HORAS` (8 h por defecto). En la base solo queda el sha256 del token. `COOKIE_SEGURA=1` agrega `Secure` (detrás de HTTPS).
-- **CSRF:** con sesión, toda petición `POST`/`PATCH` lleva la cabecera **`X-CSRF`** con el valor de la cookie `tp_csrf` (legible por JS); si falta o no coincide → **403**. Si llega `Origin` de otro sitio → **403**.
+- **CSRF.** Con sesión, `POST`, `PATCH`, `PUT` y `DELETE` requieren **`X-CSRF`** con el valor de `tp_csrf` (accesible a JavaScript), salvo `POST /api/auth/login`. Un token ausente o incorrecto responde **403**. Si la petición incluye `Origin`, debe coincidir con el host de la petición o figurar en `CORS_ORIGINS`.
 - **Sesión vencida, cerrada, de un usuario desactivado o al que le cambiaron el rol** → **401** `{ error, sesion_vencida: true }` en cualquier ruta `/api` y se borran las cookies. Sin cookie se sigue como público.
 - **Límite de intentos:** 5 fallos por usuario e IP (o 30 por IP) en 15 min → **429** con `Retry-After`.
 - **Clave temporal:** el usuario creado o reseteado por el admin entra con `debe_cambiar: true` y rol de datos `publico` hasta cambiarla.

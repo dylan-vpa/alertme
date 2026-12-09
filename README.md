@@ -8,7 +8,7 @@ Herramienta para que una Oficina de Gestión del Riesgo sepa **qué viviendas at
 2. Calcula un riesgo explicable de 0 a 100 por inmueble: Riesgo = Amenaza × Vulnerabilidad × Exposición (Ley 1523 de 2012).
 3. Arma un plan por zona (reubicar, mitigar, vigilar o comunicar) con meta de reducción y costeo.
 4. Muestra dónde empieza el riesgo y hasta dónde puede propagarse.
-5. Explica todo con IA **100 % local** (QVAC, de Tether): ningún dato sale del equipo.
+5. Explica los resultados con IA QVAC (de Tether). La inferencia es **100 % local** por defecto. QVAC Fabric es un modo opcional para tareas de texto filtradas.
 
 Con el sample del reto, el plan baja los inmuebles en riesgo crítico de **110 a 5**: reubica 91 inmuebles y cuesta **$34.705 millones**.
 
@@ -17,8 +17,8 @@ Con el sample del reto, el plan baja los inmuebles en riesgo crítico de **110 a
 ## Requisitos
 
 - **Node.js 26**.
-- Unos 8 GB de RAM. No hace falta GPU: la IA corre en CPU.
-- Conexión a internet la primera vez: QVAC descarga unos **1,5 GB de modelos** (Qwen3 1.7B y GTE-Large) en `~/.qvac/models`. Después funciona sin conexión.
+- Mínimo estimado de **8 GB de RAM** para el perfil `IA_LLM=1.7b` (supuesto nuestro, sin probar en un equipo con esa RAM). La IA local corre en CPU.
+- Conexión inicial para obtener las dependencias y los modelos base. Los descriptores del SDK suman **1,73 GB** en disco: Qwen3 1.7B Q4 (1.056,8 MB) y GTE-Large (669,6 MB). QVAC los guarda en `~/.qvac/models` y puede usarlos sin internet una vez descargados.
 
 ## Instalación y arranque
 
@@ -29,7 +29,7 @@ npm run build               # compila la interfaz en web/dist
 cd ..
 
 node scripts/modelo.js      # limpia, calcula y exporta los entregables a data/derivados/
-node server/index.js        # API e interfaz en http://localhost:4321
+npm start                   # API e interfaz en http://127.0.0.1:4321
 ```
 
 Abra **http://localhost:4321** (consulta ciudadana) y **http://localhost:4321/app/** (app de Gestión del Riesgo; ingreso en `/app/login`, o `DEMO=1` para elegir el rol sin login). El servidor responde de inmediato; los modelos de IA cargan en segundo plano y `GET /api/estado` muestra el progreso. Mientras cargan, las explicaciones salen de una plantilla armada con los mismos datos del modelo.
@@ -40,30 +40,58 @@ Para comprobar que los datos cumplen el contrato:
 node scripts/verificar-contrato.js
 ```
 
-Arquitectura, ruta de datos e inferencia y topología de red: [`docs/arquitectura.md`](docs/arquitectura.md). **Toda la inferencia es local (QVAC)**; `npm test` incluye una prueba que falla si aparece un proveedor de IA en la nube.
+La arquitectura describe el flujo local y el filtro de texto para Fabric. `npm test` incluye comprobaciones de dependencias, destinos y tareas permitidas. Consulta la [arquitectura](docs/arquitectura.md) y las [pruebas con QVAC real (`npm run test:qvac`)](pruebas/README.md).
 
-**Comprobación desde cero** (equipo limpio, Node 26):
+### Comprobación desde cero
+
+Desde la raíz de una copia del repositorio, con Node.js 26. El `package.json` raíz carece de un campo `engines`.
 
 ```bash
-git clone <repo> && cd territorio-previene
-npm install && (cd web && npm install && npm run build)
+node --version
+npm ci
+npm --prefix web ci
+npm --prefix web run build
 node scripts/modelo.js && node scripts/verificar-contrato.js
 npm test
-DEMO=1 node server/index.js      # PowerShell: $env:DEMO='1'; node server/index.js
+DEMO=1 QVAC_PROVEEDOR=local IA_LLM=1.7b npm start
 ```
+
+**Windows PowerShell 5.1**
+
+```powershell
+node --version
+npm.cmd ci
+npm.cmd --prefix web ci
+npm.cmd --prefix web run build
+node scripts/modelo.js
+node scripts/verificar-contrato.js
+npm.cmd test
+$env:DEMO='1'
+$env:QVAC_PROVEEDOR='local'
+$env:IA_LLM='1.7b'
+npm.cmd start
+```
+
+Con el servidor en marcha, abre otra consola y consulta `curl -sS http://127.0.0.1:4321/api/estado` (Bash) o `curl.exe -sS http://127.0.0.1:4321/api/estado` (PowerShell). La respuesta esperada es HTTP 200 con un JSON de esta forma, según `server/api/rutas.js` y `server/ia/index.js`.
+
+```ts
+{
+  ia: { llm, embeddings, error, indice: { documentos, indexados, pct },
+        ms_carga: { llm, embeddings, indice }, llm_id, cancelaciones, reintentos },
+  modelos: { llm, embeddings, motor },
+  datos: { inmuebles, zonas, hogares, modelo }
+}
+```
+
+`datos` contiene tres conteos y la versión del modelo de riesgo. Cuando termina la carga local correctamente, `ia.llm` e `ia.embeddings` valen `listo`. Con `IA=off`, ambos pasan a `apagado`.
+
+Para preparar los modelos base de forma explícita antes de trabajar sin internet, ejecuta `node scripts/modelos-qvac.js --descargar qwen3_1_7b gte_large` y luego `node scripts/modelos-qvac.js` para comprobar qué modelos figuran «en disco».
+
+Para la suite real, instala las dependencias de `pruebas/` y usa el Chrome del equipo. Deja corriendo el servidor de la comprobación con la interfaz compilada, la IA encendida y ambos modelos listos. Ejecuta en otra consola `npm run test:qvac` (en PowerShell, `npm.cmd run test:qvac`). Si `localhost` resuelve a una dirección distinta de la de escucha, configura `TP_QVAC_URL` en esa consola con `http://127.0.0.1:4321`. [Configuración de la suite](pruebas/README.md).
 
 ### Variables de entorno
 
-| Variable | Por defecto | Uso |
-|---|---|---|
-| `PORT` | `4321` | Puerto del servidor |
-| `IA` | encendida | `IA=off` arranca sin QVAC, para pruebas rápidas o equipos sin los modelos |
-| `IA_PRECALENTAR` | `0` | `n`: al arrancar, genera y guarda las respuestas de los `n` inmuebles y zonas más urgentes |
-| `TERRITORIO` | `barranquilla` | Municipio que se carga desde `territorios/<id>.json` (ver `territorios/README.md`) |
-| `CORS_ORIGINS` | `http://localhost:5173,…` | Orígenes permitidos para la interfaz en desarrollo |
-| `DEMO` | apagado | `1`: sin sesión, el rol puede venir de la cabecera `X-Rol` (demo del jurado, pruebas E2E) |
-| `AUTH_DB` | `data/auth/auth.db` | Base local de usuarios, sesiones y auditoría (fuera de git) |
-| `SESION_HORAS` | `8` | Duración de la sesión |
+Consulta los valores por defecto en [`.env.example`](.env.example). `npm start` carga `.env` antes de los módulos. Para aplicar el mismo archivo a un script que lee estas variables, invócalo como `node --env-file-if-exists=.env scripts/<archivo>`.
 
 Ejemplos:
 

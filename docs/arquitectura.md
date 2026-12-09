@@ -1,6 +1,6 @@
 # Arquitectura
 
-AlertMe corre completo en **un equipo local** (PC de la Oficina de Gestión del Riesgo, solo CPU). Un único proceso Node sirve la landing ciudadana, la app interna, la API, el fondo del mapa y la IA. **Ninguna inferencia sale del equipo**: toda pasa por QVAC (`@qvac/sdk`) con modelos descargados en `~/.qvac/models`. La prueba `test/sin-nube.test.js` falla si aparece un proveedor de IA en la nube en las dependencias o en el código.
+Por defecto, AlertMe corre en el PC de la Oficina de Gestión del Riesgo. Node sirve la landing ciudadana, la app interna, la API y el fondo del mapa. Para la inferencia local, `@qvac/sdk` se comunica por IPC con un worker en un proceso aparte que usa la CPU y los modelos guardados en `~/.qvac/models`. QVAC Fabric es un proveedor opcional de generación de texto. [Carga de modelos y manejo del worker](../server/ia/qvac.js).
 
 ## Diagrama: ruta de datos e inferencia
 
@@ -12,15 +12,22 @@ flowchart LR
     SW["Service worker (PWA)<br/>shell offline, nunca cachea /api"]
   end
 
-  subgraph Equipo["PC de la Alcaldía · un proceso Node (server/index.js, :4321)"]
+  subgraph Equipo["PC de la Alcaldía"]
+    subgraph Node["Proceso Node · server/index.js"]
+    HTTP["HTTP · HOST=127.0.0.1 por defecto · PORT=4321<br/>Loopback: DEMO permitido · LAN: login interno"]
     AUTH["Auth local<br/>scrypt · cookie httpOnly · roles"]
     API["API /api<br/>rol: funcionario · campo · publico"]
     PRIV["Filtros de privacidad<br/>publico: solo agregados, sin INM-/HOG-/coordenadas"]
     MOD["Modelo de riesgo<br/>R = A × V × E (Ley 1523)"]
     KB["Base de conocimiento<br/>data/kb · conversores PDF/DOCX/XLSX/PPTX/HTML · OCR"]
-    QVAC["QVAC SDK (CPU)<br/>Qwen3 1.7B Q4 · GTE-Large (embeddings)"]
+    RUTA{"Proveedor de texto"}
+    FILTRO{"aptaFabric: tarea y texto"}
+    PLANTILLA["Plantilla local"]
+    SDK["Cliente @qvac/sdk"]
     NOTIF["Notificaciones simuladas<br/>proveedor ZommIA / simulado"]
     BM["/basemap<br/>teselas Protomaps (OSM) locales"]
+    end
+    WORKER["Worker QVAC · proceso aparte, CPU<br/>LLM local · embeddings · voz · OCR · reranking"]
   end
 
   subgraph Disco["Disco local"]
@@ -30,31 +37,46 @@ flowchart LR
     D4["data/basemap<br/>(fuera de git)"]
   end
 
-  L -->|HTTP local| API
-  A -->|HTTP local · streaming del chat| API
+  FABRIC["QVAC Fabric del evento"]
+  OSM["Teselas en línea de OpenStreetMap"]
+
+  L -->|HTTP| HTTP
+  A -->|HTTP · SSE para el chat| HTTP
   A --- SW
+  HTTP --> API
+  HTTP -->|teselas| BM
+  Navegador -.->|si falta el fondo local| OSM
   API --> AUTH
   API --> PRIV --> MOD
   API --> KB
-  API -->|preguntas, resúmenes, RAG| QVAC
-  KB -->|embeddings| QVAC
+  API -->|generación de texto| RUTA
+  RUTA -->|local| SDK
+  RUTA -->|fabric| FILTRO
+  FILTRO -->|tarea y texto admitidos · HTTPS SSE| FABRIC
+  FILTRO -->|con datos de vivienda u hogar| SDK
+  RUTA -->|sin modelo local| PLANTILLA
+  API -->|voz| SDK
+  KB -->|embeddings, OCR y reranking| SDK
+  SDK <-->|IPC| WORKER
   API --> NOTIF
-  A -->|teselas| BM
-  L -->|teselas| BM
   MOD --- D1
   KB --- D2
   AUTH --- D2
-  QVAC --- D3
+  WORKER --- D3
   BM --- D4
 ```
 
-Sin internet siguen funcionando: el mapa (fondo local, zonas, cauces e inmuebles), el chat con IA, el plan, las alertas por lluvia y la consulta ciudadana. Internet solo se usa **una vez** para descargar los modelos de QVAC, las dependencias y, opcionalmente, el recorte del mapa.
+En modo local, el chat, el plan, las alertas y la consulta ciudadana funcionan sin internet con el servidor accesible y los modelos preparados. El navegador pide el fondo de calles a `/basemap/{z}/{x}/{y}.mvt` si encuentra el índice local `data/basemap/fuente.json`. Si falta el fondo local, el navegador puede solicitar teselas a OpenStreetMap. Sin ninguna de esas fuentes, quedan visibles las capas de AlertMe sobre un fondo liso. El service worker conserva la interfaz y excluye `/api/*`.
+
+Con Fabric, salen por HTTPS el mensaje de sistema y el texto de usuario de la tarea admitida. Pueden incluir la pregunta y el contexto recuperado por RAG. El modo está previsto para preguntas y resúmenes sin datos de viviendas ni hogares. `aptaFabric` limita el envío a `plan-zona`, `chat-zonas`, `chat-indicadores`, `chat-propagacion` y `preguntar`, y revisa ambos textos para bloquear patrones de identificadores `INM-` seguidos de un dígito, `id_hogar`, teléfono, dirección y cédula. Las fichas, las explicaciones de inmuebles y lo que el filtro bloquee se responden con el modelo local de este equipo (o con la plantilla si no está cargado). Cada respuesta guarda el proveedor y el modelo efectivos, y ambos entran en la clave de caché. El texto libre puede contener datos identificables que el filtro por patrones no detecta. [Filtro y petición HTTPS](../server/ia/fabric.js).
+
+La prueba [`sin-nube`](../test/sin-nube.test.js) comprueba reglas de dependencias, destinos y tareas. Las mediciones de IA de esta página corresponden al modo local. Fabric del evento, medido el 9-dic-2026 con una pregunta sin datos de hogares: HTTPS con certificado válido, primer token a 1,44 s y respuesta completa en 1,8 s; el servidor reporta el modelo `qwen4-mtp`. Un intento anterior devolvió HTTP 503.
 
 ## Piezas
 
 | Pieza | Dónde | Qué hace |
 |---|---|---|
-| Servidor | `server/index.js` | HTTP en `:4321`. `/api/*` → API; `/basemap/*` → teselas locales; `/app/*` → app interna; el resto → landing. `/login` redirige a `/app/login`. |
+| Servidor | `server/index.js` | HTTP en `127.0.0.1:4321` por defecto. `/api/*` → API; `/basemap/*` → teselas locales; `/app/*` → app interna; el resto → landing. `/login` redirige a `/app/login`. |
 | Auth | `server/auth/` | Usuarios locales (scrypt), sesión en cookie httpOnly, CSRF, roles admin · prevención · campo. Ciudadanía no necesita login. `DEMO=1` permite elegir rol con `X-Rol` para el jurado. |
 | Permisos y privacidad | `server/api/permisos.js`, `privacidad.js`, `publico.js` | El rol `publico` solo recibe agregados por barrio o zona: nunca ids de inmueble u hogar, coordenadas, teléfonos ni puntajes. |
 | Modelo de riesgo | `scripts/modelo.js`, `server/datos/` | Limpieza trazable, riesgo 0–100 por inmueble, plan por zona con costeo y propagación. |
@@ -86,11 +108,12 @@ Medido el 9-dic-2026 con los modelos reales de QVAC, sin GPU:
 
 EasyOCR conserva todas las tildes, pero es entre 17 y 39 veces más lento en este CPU y en la foto desordena las palabras de algunas líneas. Por eso docTR sigue por defecto, con el aviso «puede perder tildes», y EasyOCR queda como opción experimental de precisión.
 
-`node scripts/medir-rerank.js` repite la medición de búsqueda. El reranking queda en `IA_RERANK=auto`: se usa si el modelo está en disco.
+`node scripts/medir-rerank.js` repite la medición de búsqueda. El reranking queda en `IA_RERANK=auto`: se usa si el modelo está en disco. Whisper small, Chatterbox y Qwen3 4B figuran como sin probar. La suite con QVAC real comprueba el estado y la generación local mediante la API y el chat. [Prerrequisitos de `npm run test:qvac`](../pruebas/README.md).
 
 ## Red
 
-- Todo el tráfico es **HTTP dentro del equipo o de la red local** (`http://<ip-del-pc>:4321`). No hay servicios en la nube en la ruta de datos ni de inferencia.
+- **Cookie de sesión y HTTP.** La demo corre por HTTP en loopback, así que la cookie `tp_sesion` va sin `Secure` (`HttpOnly; SameSite=Lax`). Sobre loopback no viaja por la red. Si el servidor se abre a la LAN o a internet, debe ir detrás de HTTPS (proxy inverso con certificado) y con `COOKIE_SEGURA=1`; sin eso, la cookie viajaría en claro. `COOKIE_SEGURA=1` sobre HTTP simple rompe el login, porque el navegador no devuelve una cookie `Secure` por HTTP.
+- `HOST=127.0.0.1` restringe el servidor al equipo. `127.0.0.1`, `::1` y `localhost` son los valores de loopback admitidos con `DEMO` o `AUTH_DEMO`. Para acceder desde la LAN, configura `HOST=0.0.0.0`, desactiva ambos modos demo y entra con sesión en `http://<ip-del-pc>:4321/app/`. Los clientes remotos necesitan HTTPS para el micrófono y el service worker.
 - Para acceder desde otra red sin abrir puertos, la opción prevista es un túnel P2P (**Holesail**, de Holepunch) hacia `:4321`. **Evaluado, no habilitado:** en este PC lo bloquea Smart App Control, el celular necesita la app Holesail Go y el túnel dejaría abierto el modo demo. Detalle y plan en `docs/roadmap.md`.
 - Inferencia delegada P2P de QVAC (el PC sirve los modelos y otro equipo infiere contra él): **en evaluación**, ver `docs/roadmap.md`.
 
