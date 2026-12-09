@@ -3,13 +3,14 @@ import { useChat } from '@ai-sdk/react';
 import { motion } from 'motion/react';
 import {
   ArrowUp, ClipboardCheck, CloudRain, Database, ExternalLink, FileText, HardHat, Map as MapaIcono, MapPin, RotateCcw, Search,
-  SquarePen, Sparkles, Square, Target, TrendingDown, Waves, type LucideIcon,
+  Sparkles, Square, Target, TrendingDown, Waves, type LucideIcon,
 } from 'lucide-react';
 import type { Datos } from '@/App';
 import type { Agregado, InmuebleRiesgo, Nivel, Rol } from '@/lib/types';
 import { crearTransporte, listaFuentes, normalizarTarjeta, type Accion, type BBox, type ChatMetadata, type MensajeChat } from '@/lib/chat';
 import { NIVEL } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
+import { puedeVer, useAccionesEntrada, usePaneles, type ParamsPanel } from '@/lib/paneles';
 import { Conversation, ConversationContent, ConversationScrollButton } from '../ai-elements/conversation';
 import { DivisorPanel, useAnchoPanel } from '../ui/divisor-panel';
 import { Message, MessageContent, MessageResponse } from '../ai-elements/message';
@@ -54,22 +55,26 @@ const SUGERENCIAS: Record<Rol, Sugerencia[]> = {
 };
 
 // Mismos comandos que COMANDOS en server/api/chat.js. `plantilla`: lo que se inserta al elegirlo; sin plantilla se ejecuta.
-type Comando = { cmd: string; descripcion: string; plantilla?: string; roles: Rol[] };
+// `panel`: además abre ese panel sobre el mapa. `local`: solo abre el panel, no va al asistente.
+type Comando = { cmd: string; descripcion: string; plantilla?: string; roles: Rol[]; panel?: string; local?: boolean };
 const TODOS: Rol[] = ['funcionario', 'campo', 'publico'];
 const COMANDOS: Comando[] = [
   { cmd: 'zona', descripcion: 'Plan, medidas y costo de una zona', plantilla: 'ZI-01', roles: TODOS },
   { cmd: 'inmueble', descripcion: 'Explicación del puntaje de un inmueble', plantilla: 'INM-', roles: ['funcionario', 'campo'] },
-  { cmd: 'plan', descripcion: 'Plan por zona: todas en orden o una sola', plantilla: '', roles: TODOS },
-  { cmd: 'indicadores', descripcion: 'Críticos hoy, después del plan y meta', roles: TODOS },
-  { cmd: 'lluvia', descripcion: 'Zonas en alerta con la lluvia indicada (mm)', plantilla: '47', roles: TODOS },
+  { cmd: 'plan', descripcion: 'Plan por zona: todas en orden o una sola', plantilla: '', roles: TODOS, panel: 'plan' },
+  { cmd: 'indicadores', descripcion: 'Críticos hoy, después del plan y meta', roles: TODOS, panel: 'indicadores' },
+  { cmd: 'lluvia', descripcion: 'Zonas en alerta con la lluvia indicada (mm)', plantilla: '47', roles: TODOS, panel: 'lluvia' },
   { cmd: 'propagacion', descripcion: 'Hasta dónde llega la amenaza en una zona', plantilla: 'ZI-01', roles: TODOS },
   { cmd: 'ficha', descripcion: 'Ficha imprimible para la familia', plantilla: 'INM-', roles: ['funcionario'] },
   { cmd: 'alerta-cap', descripcion: 'Descarga la alerta por lluvia en CAP 1.2 (XML)', roles: TODOS },
   { cmd: 'visitas', descripcion: 'Inmuebles pendientes de visita técnica', plantilla: 'ZD-01', roles: ['funcionario', 'campo'] },
   { cmd: 'reviso', descripcion: 'Lista de verificación de la visita', plantilla: 'INM-', roles: ['funcionario', 'campo'] },
-  { cmd: 'calidad', descripcion: 'Qué errores tenía la data y qué se corrigió', roles: TODOS },
+  { cmd: 'calidad', descripcion: 'Qué errores tenía la data y qué se corrigió', roles: TODOS, panel: 'calidad' },
   { cmd: 'barrio', descripcion: 'Nivel de riesgo de un barrio y qué hacer', plantilla: '', roles: TODOS },
+  { cmd: 'mapa', descripcion: 'Abre el panel del mapa con filtros y leyenda', roles: TODOS, panel: 'mapa', local: true },
+  { cmd: 'lista', descripcion: 'Abre la lista priorizada de inmuebles', roles: ['funcionario'], panel: 'prioridad', local: true },
 ];
+const RE_ZONA = /\b(Z[A-Z]-\d{2})\b/i;
 const descCampo: Record<string, string> = { inmueble: 'Qué revisar en un inmueble' };
 
 const PLACEHOLDER: Record<Rol, string> = {
@@ -77,22 +82,6 @@ const PLACEHOLDER: Record<Rol, string> = {
   campo: 'Pregunte qué visitar o qué revisar. Escriba / para ver comandos',
   publico: 'Escriba su barrio o su pregunta',
 };
-
-/* ---------- historial por rol (localStorage) ---------- */
-const CLAVE = (rol: Rol) => `chat:${rol}`;
-const MAX_GUARDADOS = 40;
-function leerHistorial(rol: Rol): MensajeChat[] {
-  try {
-    const j = JSON.parse(localStorage.getItem(CLAVE(rol)) ?? '[]');
-    return Array.isArray(j) ? j : [];
-  } catch { return []; }
-}
-function guardarHistorial(rol: Rol, ms: MensajeChat[]) {
-  try {
-    if (!ms.length) localStorage.removeItem(CLAVE(rol));
-    else localStorage.setItem(CLAVE(rol), JSON.stringify(ms.slice(-MAX_GUARDADOS)));
-  } catch { /* cuota llena: el chat sigue funcionando sin guardar */ }
-}
 
 // Vista pública: color de la zona según la proporción de sus inmuebles en nivel crítico.
 const nivelZona = (a: Agregado): Nivel => {
@@ -121,7 +110,18 @@ function descargar(url: string, nombre?: string) {
   document.body.appendChild(a); a.click(); a.remove();
 }
 
-export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueble?: (id: string) => void }) {
+/** Lo que el espacio del Asistente puede pedirle al chat y al mapa desde fuera (paneles, paleta). */
+export interface ControlChat { aplicar: (a: Accion) => void; enviar: (texto: string) => void }
+
+export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbrirPanel, sobreMapa, refMapa, rellenoDerecho = 0, control }: {
+  rol: Rol; d: Datos; alInmueble?: (id: string) => void;
+  /** Conversación: clave estable (cambia al elegir otra o empezar una nueva), mensajes iniciales y cómo guardarlos. */
+  clave: string; inicial: MensajeChat[]; alGuardar: (ms: MensajeChat[]) => void;
+  alAbrirPanel: (id: string, params?: ParamsPanel, op?: { enfocar?: boolean }) => void;
+  /** Paneles flotantes: van dentro del recuadro del mapa. */
+  sobreMapa?: React.ReactNode; refMapa?: React.Ref<HTMLDivElement>; rellenoDerecho?: number;
+  control?: React.MutableRefObject<ControlChat | null>;
+}) {
   /* ---------- estado del mapa controlado por el chat ---------- */
   const [encuadre, setEncuadre] = useState<{ bbox?: BBox; centro?: [number, number]; zoom?: number; n: number } | null>(null);
   const [amenaza, setAmenaza] = useState<string | null>(null);
@@ -171,8 +171,9 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
     }
   }, []);
 
-  // Al cambiar de rol el mapa vuelve a la vista general (el chat se monta de nuevo con el historial de ese rol).
-  useEffect(() => { aplicar({ tipo: 'general' }); }, [rol, aplicar]);
+  // Al cambiar de rol o de conversación el mapa vuelve a la vista general.
+  useEffect(() => { aplicar({ tipo: 'general' }); }, [rol, clave, aplicar]);
+  if (control) control.current = { aplicar, enviar: (t) => enviarRef.current(t) };
 
   /* ---------- datos del mapa ---------- */
   const publico = rol === 'publico';
@@ -197,23 +198,29 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
         pulsoCriticos={rol === 'funcionario'}
         propagacion={prop}
         rellenoIzquierdo={40}
+        rellenoDerecho={rellenoDerecho}
         alInmueble={alPunto}
       />
   );
   return (
-    <PanelChat key={rol} rol={rol} d={d} aplicar={aplicar} alInmueble={rol === 'funcionario' ? alInmueble : undefined} enviarRef={enviarRef} mapa={mapa} />
+    <PanelChat key={`${rol}:${clave}`} rol={rol} d={d} aplicar={aplicar} alInmueble={rol === 'funcionario' ? alInmueble : undefined} enviarRef={enviarRef} mapa={mapa}
+      inicial={inicial} alGuardar={alGuardar} alAbrirPanel={alAbrirPanel} sobreMapa={sobreMapa} refMapa={refMapa} />
   );
 }
 
-/* ---------- panel del chat (se monta de nuevo por rol, con su propio historial) ---------- */
-function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
+/* ---------- panel del chat (se monta de nuevo por rol y por conversación) ---------- */
+function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, inicial, alGuardar, alAbrirPanel, sobreMapa, refMapa }: {
   rol: Rol; d: Datos; aplicar: (a: Accion) => void; alInmueble?: (id: string) => void; enviarRef: React.MutableRefObject<(t: string) => void>; mapa: React.ReactNode;
+  inicial: MensajeChat[]; alGuardar: (ms: MensajeChat[]) => void;
+  alAbrirPanel: (id: string, params?: ParamsPanel, op?: { enfocar?: boolean }) => void;
+  sobreMapa?: React.ReactNode; refMapa?: React.Ref<HTMLDivElement>;
 }) {
   const [ficha, setFicha] = useState<InmuebleRiesgo | null>(null);
   const transporte = useMemo(() => crearTransporte(() => rol), [rol]);
-  const inicial = useMemo(() => leerHistorial(rol), [rol]);
-  const { messages, sendMessage, status, stop, error, regenerate, setMessages, clearError } = useChat<MensajeChat>({
-    id: `chat-${rol}`,
+  // Un id por montaje: cada conversación arranca su propio estado del chat.
+  const idChat = useMemo(() => `chat-${rol}-${Math.random().toString(36).slice(2)}`, [rol]);
+  const { messages, sendMessage, status, stop, error, regenerate, clearError } = useChat<MensajeChat>({
+    id: idChat,
     messages: inicial,
     transport: transporte,
     onData: (p) => {
@@ -231,24 +238,29 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
   const campo = useRef<HTMLTextAreaElement>(null);
   const ocupado = status === 'submitted' || status === 'streaming';
 
-  // Guarda el historial del rol cuando no hay una respuesta en curso.
-  useEffect(() => { if (!ocupado) guardarHistorial(rol, messages); }, [messages, ocupado, rol]);
+  // Guarda la conversación cuando no hay una respuesta en curso.
+  const guardar = useRef(alGuardar); guardar.current = alGuardar;
+  useEffect(() => { if (!ocupado) guardar.current(messages); }, [messages, ocupado]);
 
   const enviar = useCallback((texto: string) => {
     const t = texto.trim();
     if (!t) return;
+    // Comandos de panel: «/plan ZI-06» abre el plan en esa zona (y el mapa vuela a ella); «/mapa» solo abre el panel.
+    const m = /^\/([\w-]+)\s*(.*)$/.exec(t);
+    const c = m && COMANDOS.find((x) => x.cmd === m[1].toLowerCase() && x.roles.includes(rol) && x.panel);
+    if (c?.panel && puedeVer(rol, c.panel)) {
+      const zona = RE_ZONA.exec(m![2])?.[1]?.toUpperCase();
+      alAbrirPanel(c.panel, zona ? { zona } : {}, { enfocar: false }); // con zona, el mapa vuela a ella
+      if (c.local) { setEntrada(''); return; }
+    }
     if (ocupado) stop();
     if (error) clearError();
     sendMessage({ text: t });
     setEntrada('');
     requestAnimationFrame(() => campo.current?.focus());
-  }, [ocupado, error, stop, clearError, sendMessage]);
+  }, [ocupado, error, stop, clearError, sendMessage, rol, alAbrirPanel]);
   enviarRef.current = enviar;
 
-  const nueva = () => {
-    stop(); setMessages([]); guardarHistorial(rol, []); clearError(); aplicar({ tipo: 'general' });
-    requestAnimationFrame(() => campo.current?.focus());
-  };
   const reintentar = () => { if (error) clearError(); regenerate(); };
 
   /* ---------- menú de comandos «/» ---------- */
@@ -279,7 +291,11 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); enviar(entrada); }
   };
 
-  const ctx: ContextoTarjeta = { rol, alAccion: aplicar, alInmueble, alPreguntar: enviar, alFicha: rol === 'funcionario' ? setFicha : undefined };
+  const ctx: ContextoTarjeta = {
+    rol, alAccion: aplicar, alInmueble, alPreguntar: enviar, alFicha: rol === 'funcionario' ? setFicha : undefined,
+    alAbrirPanel: (id, params) => { if (puedeVer(rol, id)) alAbrirPanel(id, params); },
+  };
+  const acciones = useAccionesEntrada(rol);
   const ultimo = messages[messages.length - 1];
   const esperandoTexto = ocupado && (ultimo?.role === 'user' || !ultimo?.parts.some((p) => p.type === 'text' && p.text));
   const sugerencias = SUGERENCIAS[rol];
@@ -291,18 +307,12 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
       {/* Mapa: arriba en móvil y a la derecha en tablet y escritorio; queda fijo mientras el chat se desplaza. */}
       <div className="sticky top-0 z-20 h-[34dvh] bg-background md:order-last md:h-[calc(100dvh-3.5rem)] md:self-start md:p-3 md:pt-0 md:pl-1">
         <DivisorPanel panel={anchoPanel} etiqueta="Ancho del chat" />
-        <div className="relative size-full overflow-hidden md:rounded-xl md:border md:shadow-xs">{mapa}</div>
+        <div ref={refMapa} className="relative size-full overflow-hidden md:rounded-xl md:border md:shadow-xs">{mapa}{sobreMapa}</div>
       </div>
     <section className="flex min-h-[calc(100dvh-3.5rem-34dvh)] min-w-0 flex-col bg-background md:min-h-[calc(100dvh-3.5rem)]" aria-label="Asistente">
-      {messages.length > 0 && (
-        <div className="sticky top-[34dvh] z-10 flex items-center justify-between gap-2 bg-background px-3 py-1.5 md:top-0">
-          <p className="truncate text-xs text-muted-foreground">Conversación guardada en este equipo para este rol</p>
-          <Button variant="ghost" size="sm" onClick={nueva}><SquarePen /> Nueva conversación</Button>
-        </div>
-      )}
         <div className="flex flex-1 flex-col gap-6 px-4 py-5 sm:px-5" aria-live="polite" aria-relevant="additions text" aria-busy={ocupado}>
           {messages.length === 0 ? (
-            <Bienvenida rol={rol} d={d} alElegir={enviar} />
+            <Bienvenida rol={rol} d={d} alElegir={enviar} alPanel={(id) => alAbrirPanel(id)} />
           ) : (
             messages.map((m, i) => {
               const esUltimo = i === messages.length - 1;
@@ -405,6 +415,10 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
               rows={1}
               className="max-h-36 min-h-10 resize-none border-0 bg-transparent px-2 py-2 text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
             />
+            {/* Acciones registradas por otros módulos (por ejemplo, adjuntar una foto): registrarAccionEntrada en lib/paneles. */}
+            {acciones.map(({ id, componente: A }) => (
+              <A key={id} rol={rol} deshabilitado={ocupado} alTexto={(t) => { setEntrada((e) => (e.trim() ? `${e.trimEnd()} ${t}` : t)); requestAnimationFrame(() => campo.current?.focus()); }} />
+            ))}
             <BotonMicrofono rol={rol} deshabilitado={ocupado} alTexto={(t) => { setEntrada((e) => (e.trim() ? `${e.trimEnd()} ${t}` : t)); requestAnimationFrame(() => campo.current?.focus()); }} />
             {ocupado && !entrada.trim() ? (
               <Button type="button" size="icon" variant="secondary" onClick={() => stop()} aria-label="Detener la respuesta"><Square className="size-3.5 fill-current" /></Button>
@@ -423,9 +437,24 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
   );
 }
 
-function Bienvenida({ rol, d, alElegir }: { rol: Rol; d: Datos; alElegir: (t: string) => void }) {
+function Bienvenida({ rol, d, alElegir, alPanel }: { rol: Rol; d: Datos; alElegir: (t: string) => void; alPanel: (id: string) => void }) {
   const lista = SUGERENCIAS[rol];
-  if (rol === 'publico') return <BienvenidaPublica d={d} lista={lista} alElegir={alElegir} />;
+  const paneles = usePaneles(rol);
+  const atajos = (
+    <div>
+      <p className="mb-2 text-xs text-muted-foreground">O abra una vista sobre el mapa <kbd className="ml-1 rounded border bg-muted px-1 font-sans text-[0.6875rem]">Ctrl K</kbd></p>
+      <ul className="flex flex-wrap gap-1.5" aria-label="Abrir vistas">
+        {paneles.map((p) => (
+          <li key={p.id}>
+            <Button variant="outline" size="sm" className="h-9 rounded-full px-3 font-normal md:h-8" onClick={() => alPanel(p.id)}>
+              <p.icono aria-hidden /> {p.titulo}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  if (rol === 'publico') return <BienvenidaPublica d={d} lista={lista} alElegir={alElegir} atajos={atajos} />;
   return (
     <div className="flex flex-col gap-5 pt-2">
       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
@@ -450,6 +479,7 @@ function Bienvenida({ rol, d, alElegir }: { rol: Rol; d: Datos; alElegir: (t: st
           </motion.div>
         ))}
       </div>
+      {atajos}
       {rol === 'funcionario' && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Database className="size-3.5" aria-hidden /> Pruebe también «/calidad» o «/alerta-cap».</p>
       )}
@@ -458,7 +488,7 @@ function Bienvenida({ rol, d, alElegir }: { rol: Rol; d: Datos; alElegir: (t: st
 }
 
 // Ciudadanía: una sola línea y un buscador de barrio.
-function BienvenidaPublica({ d, lista, alElegir }: { d: Datos; lista: Sugerencia[]; alElegir: (t: string) => void }) {
+function BienvenidaPublica({ d, lista, alElegir, atajos }: { d: Datos; lista: Sugerencia[]; alElegir: (t: string) => void; atajos: React.ReactNode }) {
   const [q, setQ] = useState('');
   const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const barrios = useMemo(() => [...new Set(d.agregadosBarrio.map((a) => a.clave))].sort((a, b) => a.localeCompare(b, 'es')), [d.agregadosBarrio]);
@@ -488,6 +518,7 @@ function BienvenidaPublica({ d, lista, alElegir }: { d: Datos; lista: Sugerencia
           <Suggestion key={s.texto} suggestion={s.texto} onClick={alElegir} className="h-11 gap-1.5"><s.Icono className="size-4" aria-hidden /> {s.texto}</Suggestion>
         ))}
       </div>
+      {atajos}
       <p className="text-xs text-muted-foreground">Solo usamos cifras por barrio o zona: ningún hogar se puede identificar (Ley 1581 de 2012).</p>
     </div>
   );

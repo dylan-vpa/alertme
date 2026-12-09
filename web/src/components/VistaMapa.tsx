@@ -51,7 +51,7 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
 
   const panel = (
     <>
-        <div className="px-4 pt-5 pb-3 sm:px-5">
+        <div className="px-4 pt-5 pb-3 @2xl:px-5">
           <h1 className="text-xl font-semibold tracking-tight">{publico ? 'Riesgo por zona' : 'Mapa de riesgo'}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {publico ? 'Solo se muestran cifras agregadas. Ningún hogar se puede identificar.' : `${n(d.inmuebles.length)} inmuebles en 14 zonas de amenaza. Toque un punto para ver su detalle.`}
@@ -59,12 +59,12 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
           <div className="mt-3 flex gap-1 rounded-lg bg-muted p-1" role="radiogroup" aria-label="Tipo de amenaza">
             {[['', 'Todas'], ['inundacion', 'Inundación'], ['deslizamiento', 'Ladera'], ['incendio_forestal', 'Incendio']].map(([v, t]) => (
               <button key={v} role="radio" aria-checked={tipo === v} onClick={() => setTipo(v)}
-                className={cn('h-11 flex-1 rounded-md text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-8', tipo === v ? 'bg-background text-tinta shadow-sm' : 'text-tinta-3 hover:text-tinta-2')}>{t}</button>
+                className={cn('h-11 flex-1 rounded-md text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 @3xl:h-8', tipo === v ? 'bg-background text-tinta shadow-sm' : 'text-tinta-3 hover:text-tinta-2')}>{t}</button>
             ))}
           </div>
         </div>
 
-        <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:!block"><div className="px-4 pt-2 pb-4 sm:px-5">
+        <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:!block"><div className="px-4 pt-2 pb-4 @2xl:px-5">
           {publico ? (
             <>
               <div className="mb-5 flex gap-2.5 rounded-xl border bg-card p-3 text-xs leading-relaxed text-tinta-2 shadow-xs">
@@ -109,7 +109,7 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
                 {NIVELES.map((k) => (
                   <li key={k}>
                     <button onClick={() => toggle(k)} aria-pressed={!ocultos.has(k)}
-                      className={cn('flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-opacity outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-9', ocultos.has(k) && 'opacity-40')}>
+                      className={cn('flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-opacity outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 @3xl:min-h-9', ocultos.has(k) && 'opacity-40')}>
                       <MarcaNivel nivel={k} />
                       <span>{NIVEL[k].nombre}</span>
                       <span className="ml-auto num text-tinta-2">{n(conteo[k])}</span>
@@ -139,7 +139,7 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
           )}
         </div></ScrollArea>
 
-        <div className="space-y-1.5 px-4 pt-2 pb-4 text-[11px] text-tinta-3 sm:px-5">
+        <div className="space-y-1.5 px-4 pt-2 pb-4 text-[11px] text-tinta-3 @2xl:px-5">
           {!publico && <div className="flex items-center gap-2"><span className="h-2.5 w-4 rounded-sm border border-[#b4a9ff]/80 bg-amenaza/35" /> Amenaza alta <span className="ml-2 h-2.5 w-4 rounded-sm border border-[#b4a9ff]/40 bg-amenaza/12" /> Amenaza media</div>}
           <div className="flex items-center gap-2"><span className="h-0.5 w-4 rounded bg-cauce" /> Cauces y arroyos</div>
         </div>
@@ -147,14 +147,14 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
   );
 
   return (
-    <div ref={anchoPanel.contenedor} style={anchoPanel.estilo} className={cn('absolute inset-0 flex flex-col bg-background md:grid', anchoPanel.columnas ?? 'md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]')}>
+    <div ref={anchoPanel.contenedor} style={anchoPanel.estilo} className={cn('absolute inset-0 flex flex-col bg-background @3xl:grid', anchoPanel.columnas ?? '@3xl:grid-cols-[320px_minmax(0,1fr)] @5xl:grid-cols-[360px_minmax(0,1fr)] @7xl:grid-cols-[400px_minmax(0,1fr)]')}>
       {/* Panel: columna sobre el mismo lienzo (tablet y escritorio). En móvil se abre como hoja inferior. */}
-      <aside className="hidden min-h-0 min-w-0 flex-col overflow-hidden md:flex" aria-label={publico ? 'Zonas' : 'Niveles y urgentes'}>
+      <aside className="hidden min-h-0 min-w-0 flex-col overflow-hidden @3xl:flex" aria-label={publico ? 'Zonas' : 'Niveles y urgentes'}>
         {panel}
       </aside>
 
       {/* Mapa en caja redondeada con margen, como en el Asistente */}
-      <div className="relative min-h-0 flex-1 px-3 pb-3 md:p-3 md:pt-0 md:pl-1">
+      <div className="relative min-h-0 flex-1 px-3 pb-3 @3xl:p-3 @3xl:pt-0 @3xl:pl-1">
         <DivisorPanel panel={anchoPanel} etiqueta="Ancho del panel" />
         <div className="relative size-full overflow-hidden rounded-xl border shadow-xs">
           <Mapa
@@ -175,7 +175,7 @@ export function VistaMapa({ rol, d, sel, alInmueble }: { rol: Rol; d: Datos; sel
           {/* Móvil: el panel se abre como hoja inferior */}
           <Sheet open={panelMovil} onOpenChange={setPanelMovil}>
             <SheetTrigger asChild>
-              <Button size="lg" className="absolute bottom-4 left-1/2 z-10 h-11 -translate-x-1/2 rounded-full px-5 shadow-lg md:hidden">
+              <Button size="lg" className="absolute bottom-4 left-1/2 z-10 h-11 -translate-x-1/2 rounded-full px-5 shadow-lg @3xl:hidden">
                 <PanelBottomOpen /> {publico ? 'Ver zonas' : 'Niveles y urgentes'}
               </Button>
             </SheetTrigger>
@@ -200,7 +200,7 @@ function BarriosPublico({ agregados }: { agregados: Agregado[] }) {
   const xs = [...agregados].sort((a, b) => b.por_nivel.critico + b.por_nivel.alto - (a.por_nivel.critico + a.por_nivel.alto));
   return (
     <div className="mt-5">
-      <button onClick={() => setVer((v) => !v)} className="min-h-11 rounded-md text-[13px] font-medium text-acento outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-8">{ver ? 'Ocultar barrios' : `Ver los ${agregados.length} barrios`}</button>
+      <button onClick={() => setVer((v) => !v)} className="min-h-11 rounded-md text-[13px] font-medium text-acento outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 @3xl:min-h-8">{ver ? 'Ocultar barrios' : `Ver los ${agregados.length} barrios`}</button>
       {ver && (
         <table className="mt-2 w-full text-xs">
           <thead><tr className="text-left text-tinta-3"><th className="py-1 font-normal">Barrio</th><th className="py-1 text-right font-normal">Inmuebles</th><th className="py-1 text-right font-normal">Alto o crítico</th></tr></thead>
@@ -221,7 +221,7 @@ function BarriosPublico({ agregados }: { agregados: Agregado[] }) {
 
 function TarjetaZona({ agg, nombre, alCerrar }: { agg: Agregado; nombre: string; alCerrar: () => void }) {
   return (
-    <div className="absolute top-3 right-3 z-10 w-80 animate-aparece rounded-xl border bg-card p-5 shadow-md max-md:left-3 max-md:w-auto">
+    <div className="absolute top-3 right-3 z-10 w-80 animate-aparece rounded-xl border bg-card p-5 shadow-md @max-3xl:left-3 @max-3xl:w-auto">
       <div className="flex items-start justify-between gap-2">
         <h2 className="text-lg leading-tight font-semibold tracking-tight">{nombre}</h2>
         <Button variant="ghost" size="sm" onClick={alCerrar} className="-mt-1 -mr-2 h-9 text-xs text-muted-foreground">Cerrar</Button>

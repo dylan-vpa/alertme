@@ -39,6 +39,8 @@ interface Props {
   pulsoCriticos?: boolean;
   seguirSeleccion?: boolean;
   rellenoIzquierdo?: number;
+  /** Espacio tapado a la derecha (panel flotante del Asistente): los encuadres lo dejan libre. */
+  rellenoDerecho?: number;
   /** Propagación (chat): origen con pulso, cauce con trazo que avanza y viviendas escalonadas por salto. */
   propagacion?: { geojson: GeoJSON.FeatureCollection; n: number } | null;
   /** Leyenda propia del mapa (abajo a la izquierda). */
@@ -55,7 +57,7 @@ type Hover =
 
 const NIVEL_DE_RANGO: Nivel[] = ['bajo', 'medio', 'alto', 'critico'];
 
-export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona, encuadre, zonasResaltadas, colorAlerta = '#f59e0b', pulsoCriticos, seguirSeleccion = true, rellenoIzquierdo, propagacion, leyenda = true, zoomConRueda = true }: Props) {
+export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona, encuadre, zonasResaltadas, colorAlerta = '#f59e0b', pulsoCriticos, seguirSeleccion = true, rellenoIzquierdo, rellenoDerecho = 0, propagacion, leyenda = true, zoomConRueda = true }: Props) {
   const movReducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<maplibregl.Map | null>(null);
@@ -309,8 +311,10 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
   useEffect(() => {
     const m = mapa.current; if (!m || !listo || !encuadre) return;
     const duration = movReducido() ? 0 : 1400;
-    if (encuadre.centro) m.flyTo({ center: encuadre.centro, zoom: encuadre.zoom ?? 16, duration, essential: true });
-    else if (encuadre.bbox) m.fitBounds([[encuadre.bbox[0], encuadre.bbox[1]], [encuadre.bbox[2], encuadre.bbox[3]]], { padding: 48, duration, maxZoom: 15.5 });
+    // Con un panel abierto a la derecha, el encuadre se centra en la parte visible del mapa.
+    const der = Math.min(rellenoDerecho, Math.max(0, m.getContainer().clientWidth - 220));
+    if (encuadre.centro) m.flyTo({ center: encuadre.centro, zoom: encuadre.zoom ?? 16, duration, essential: true, padding: { top: 0, bottom: 0, left: 0, right: der } });
+    else if (encuadre.bbox) m.fitBounds([[encuadre.bbox[0], encuadre.bbox[1]], [encuadre.bbox[2], encuadre.bbox[3]]], { padding: { top: 48, bottom: 48, left: 48, right: 48 + der }, duration, maxZoom: 15.5 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [encuadre?.n, listo]);
 

@@ -385,3 +385,22 @@ curl -c c.txt -H 'Content-Type: application/json' -d '{"usuario":"ana.perez","cl
 curl -b c.txt $B/api/inmuebles                                  # rol desde la sesión
 curl -b c.txt -X POST -H "X-CSRF: $(awk '/tp_csrf/{print $7}' c.txt)" $B/api/auth/logout
 ```
+
+## Historial de conversaciones del Asistente (`/api/conversaciones`)
+
+Cada conversación del chat guarda sus mensajes y los paneles que abrió (`server/conversaciones/`, SQLite local en `CONV_DB`, por defecto `data/conversaciones/conversaciones.db`, fuera de git).
+
+- **Dueño:** con sesión, el usuario; en modo demo sin sesión, el rol de la cabecera `X-Rol`. Sin sesión y fuera de demo → **401** (la app guarda en el navegador).
+- **Atada al rol de datos con que se creó:** si a un usuario le cambian el rol, no vuelve a ver respuestas que su rol nuevo no puede ver.
+- **CSRF y origen:** las mutaciones pasan por las mismas reglas de `server/auth` (cabecera `X-CSRF` con sesión).
+- Límites: título de 120 caracteres, 200 mensajes y 12 paneles por conversación, 300 conversaciones por dueño, cuerpo de 1 MB. Una conversación ajena o inexistente responde **404**.
+
+| Método y ruta | Cuerpo → respuesta |
+|---|---|
+| `GET /api/conversaciones` | `[{ id, titulo, fijada, creada_en, actualizada_en, n_mensajes }]`, fijadas primero y luego por fecha |
+| `POST /api/conversaciones` | `{ titulo?, mensajes?, paneles? }` → 201 conversación completa |
+| `GET /api/conversaciones/:id` | `{ id, titulo, fijada, creada_en, actualizada_en, mensajes, paneles }` |
+| `PATCH /api/conversaciones/:id` | `{ titulo?, fijada?, mensajes?, paneles? }` → conversación. Solo cambiar `mensajes` actualiza la fecha |
+| `DELETE /api/conversaciones/:id` | `{ ok: true }` |
+
+`paneles = [{ id, params }]`, por ejemplo `[{ "id": "plan", "params": { "zona": "ZI-06" } }]` (solo valores simples).

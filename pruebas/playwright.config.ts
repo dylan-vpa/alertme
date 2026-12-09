@@ -48,6 +48,7 @@ export default defineConfig({
     cwd: '..',
     env: { PORT: String(PORT), IA: 'off', DEMO: '1', AUTH_DB: process.env.TP_AUTH_DB, ADMIN_USUARIO: 'qa-admin', ADMIN_NOMBRE: 'Admin de pruebas', ADMIN_CLAVE: 'clave-temporal-e2e-0001',
       REPORTES_ARCHIVO: path.join(os.tmpdir(), `tp-e2e-reportes-${PORT}-${Date.now()}.json`), // reportes ciudadanos fuera de data/
+      CONV_DB: path.join(os.tmpdir(), `tp-e2e-conversaciones-${PORT}-${Date.now()}.db`), // historial del Asistente fuera de data/
       QVAC_FABRIC_URL: 'https://64.226.114.64', QVAC_FABRIC_TOKEN: FABRIC_TOKEN, // proveedor sigue local: solo para ver que el token no se expone
       NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'simulado', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // nunca envío real
     url: `${BASE}/api/estado`,
