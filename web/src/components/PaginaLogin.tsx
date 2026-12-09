@@ -6,6 +6,8 @@ import { ArrowRight, Eye, EyeOff, Info, KeyRound, Loader2, ShieldCheck, Users, W
 import { auth, useSesion, ROL_USUARIO } from '@/lib/sesion';
 import { cn } from '@/lib/utils';
 import { Logo } from './BarraSuperior';
+import { api } from '@/lib/api';
+import { AMENAZA, NIVELES } from '@/lib/dominio';
 
 const ir = (ruta: string) => window.location.assign(ruta);
 
@@ -69,16 +71,31 @@ function Aviso({ tono = 'info', children }: { tono?: 'info' | 'error'; children:
   );
 }
 
-/* ---------- panel visual (decorativo, solo pantallas grandes; datos de muestra, no del modelo) ---------- */
-const MUESTRA = [
-  { zona: 'Ribera Sur', amenaza: 'Inundación', criticos: 38, n: [38, 22, 14, 6] },
-  { zona: 'Ladera Norte', amenaza: 'Movimiento en masa', criticos: 27, n: [27, 25, 18, 10] },
-  { zona: 'Arroyo Central', amenaza: 'Inundación', criticos: 19, n: [19, 30, 21, 12] },
-  { zona: 'Cerro Oriental', amenaza: 'Incendio forestal', criticos: 8, n: [8, 14, 30, 28] },
-];
+/* ---------- panel visual (decorativo, solo pantallas grandes) ----------
+   Las 4 primeras zonas del plan real del territorio (orden de atención, amenaza, críticos y reparto por nivel),
+   leídas en carga de /api/plan y /api/agregados?por=zona: los mismos datos públicos que ve la app. */
+interface FilaMaqueta { zona: string; amenaza: string; criticos: number; n: number[] }
 const COLOR = ['bg-critico', 'bg-alto', 'bg-medio', 'bg-bajo'];
 
+function usePrimerasZonas() {
+  const [filas, setFilas] = useState<FilaMaqueta[] | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    Promise.all([api.plan('publico'), api.agregados('publico', 'zona')]).then(([plan, agregados]) => {
+      if (!vivo) return;
+      const porZona = new Map(agregados.map((a) => [a.clave, a]));
+      setFilas([...plan].sort((a, b) => a.orden - b.orden).slice(0, 4).map((z) => ({
+        zona: z.nombre_zona, amenaza: AMENAZA[z.tipo_amenaza] ?? z.tipo_amenaza, criticos: z.criticos,
+        n: NIVELES.map((k) => porZona.get(z.id_zona)?.por_nivel[k] ?? 0),
+      })));
+    }).catch(() => vivo && setFilas([]));
+    return () => { vivo = false; };
+  }, []);
+  return filas;
+}
+
 function Maqueta() {
+  const filas = usePrimerasZonas();
   return (
     <div className="relative rounded-2xl border bg-background/95 p-5 shadow-lg backdrop-blur [animation:flota_7s_ease-in-out_infinite] motion-reduce:[animation:none]">
       <div className="flex items-center justify-between gap-3">
@@ -86,13 +103,14 @@ function Maqueta() {
         <span className="rounded-full border px-2 py-0.5 text-[0.6875rem] text-muted-foreground">Orden de atención</span>
       </div>
       <ul className="mt-4 grid gap-3">
-        {MUESTRA.map((z, i) => {
-          const total = z.n.reduce((a, b) => a + b, 0);
+        {filas === null && [0, 1, 2, 3].map((k) => <li key={k} className="h-9 animate-pulse rounded-lg bg-muted" />)}
+        {filas?.map((z, i) => {
+          const total = z.n.reduce((a, b) => a + b, 0) || 1;
           return (
             <li key={z.zona} className="grid grid-cols-[1.25rem_1fr_auto] items-center gap-x-3 gap-y-1.5">
               <span className="row-span-2 text-xs font-medium tabular-nums text-muted-foreground">{i + 1}</span>
-              <span className="truncate text-sm font-medium">{z.zona} <span className="font-normal text-muted-foreground">· {z.amenaza}</span></span>
-              <span className="text-xs tabular-nums text-muted-foreground">{z.criticos} críticos</span>
+              <span className="truncate text-sm font-medium" title={`${z.zona} · ${z.amenaza}`}>{z.zona} <span className="font-normal text-muted-foreground">· {z.amenaza}</span></span>
+              <span className="text-xs tabular-nums text-muted-foreground">{z.criticos} {z.criticos === 1 ? 'crítico' : 'críticos'}</span>
               <span className="col-span-2 flex h-2 overflow-hidden rounded-full bg-muted">
                 {z.n.map((v, k) => <span key={k} className={COLOR[k]} style={{ width: `${(v / total) * 100}%` }} />)}
               </span>
