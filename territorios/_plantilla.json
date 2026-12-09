@@ -64,19 +64,45 @@
   "adaptadores": [
     {
       "id": "catastro_igac",
-      "fuente": "IGAC, registros R1 y R2 (datos abiertos, CC BY-SA)",
+      "fuente": "IGAC, base catastral pública del gestor IGAC (CC BY-SA 4.0)",
       "campos": [
-        "destino",
-        "area_construida",
-        "pisos",
-        "tipificacion",
-        "uso",
-        "puntaje_construccion"
+        "TIPO_CONSTRUCCION",
+        "NUMERO_PISOS",
+        "TERRENO_CODIGO",
+        "codigo_municipio"
       ],
       "alimenta": "exposición y vulnerabilidad física",
       "llave": "número predial nacional",
       "acceso": "abierto",
-      "estado": "plantilla, sin implementar"
+      "estado": "plantilla, sin implementar",
+      "endpoints": {
+        "gestor_por_municipio": "https://services2.arcgis.com/RVvWzU3lgJISqdke/arcgis/rest/services/CAPA_GESTORES_10062026/FeatureServer/0",
+        "base_catastral": "https://services2.arcgis.com/RVvWzU3lgJISqdke/arcgis/rest/services/Base_Catastral_Publica_del_Gestor_IGAC_{MM}_{AAAA}/FeatureServer",
+        "capas": {
+          "construccion": 3,
+          "terreno": 7,
+          "manzana": 5,
+          "nomenclatura": 1,
+          "rural": [
+            12,
+            14
+          ]
+        },
+        "ejemplo": "https://services2.arcgis.com/RVvWzU3lgJISqdke/arcgis/rest/services/Base_Catastral_Publica_del_Gestor_IGAC_10_2026/FeatureServer/3/query?where=codigo_municipio='08078'&outFields=*&outSR=4326&resultRecordCount=2000&resultOffset=0&f=geojson",
+        "limites_municipales": "https://mapas2.igac.gov.co/server/rest/services/limites/limites/MapServer/1",
+        "mdt": "https://mapas2.igac.gov.co/image/rest/services/md/mdt{DIVIPOLA}{nombre}/ImageServer",
+        "mdt_respaldo_srtm30": "https://mapas.igac.gov.co/server/rest/services/relieve/srtm30metros/MapServer",
+        "wfs_antiguo": "https://mapas.igac.gov.co/server/services/Dato_Fundamental_Catastro/MapServer/WFSServer"
+      },
+      "reglas": [
+        "Consultar primero el gestor del municipio (mpio_cdpmp → Gestor); si no es «Igac», marcar «gestor propio, requiere su fuente».",
+        "El nombre del servicio cambia cada mes (…_MM_AAAA).",
+        "Máximo 2000 registros por petición: paginar con resultOffset.",
+        "En mapas.igac.gov.co el cortafuegos bloquea LIKE y %: filtrar por rango.",
+        "Reintentar ante 502/503 intermitentes.",
+        "Barranquilla (08001) tiene gestor propio (Distrito): no está en las bases del IGAC."
+      ],
+      "verificado": "endpoints probados el 9-dic-2026 sin clave"
     },
     {
       "id": "dane_mgn_cnpv",
@@ -144,8 +170,26 @@
     "margen_caja_km": 2,
     "nivel_vs_poligono": "maximo",
     "tablas": {
-      "inmuebles": { "coordenadas_fuera": "excluir", "rangos": { "estrato": [1, 6] } },
-      "hogares": { "catalogos": { "grupo_sisben": ["A", "B", "C", "D", "Sin encuesta"] } }
+      "inmuebles": {
+        "coordenadas_fuera": "excluir",
+        "rangos": {
+          "estrato": [
+            1,
+            6
+          ]
+        }
+      },
+      "hogares": {
+        "catalogos": {
+          "grupo_sisben": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "Sin encuesta"
+          ]
+        }
+      }
     }
   },
   "ejemplo_segundo_territorio": {

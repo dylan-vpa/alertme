@@ -1,12 +1,9 @@
 // Corpus de documentos para la búsqueda semántica (RAG) con embeddings QVAC.
-// Cada documento: { id, texto, fuente, tipo, publico }. `publico: false` nunca entra al contexto del rol público.
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+// Cada documento: { id, texto, fuente, tipo, publico } (los de la base de conocimiento traen además url y kb_id). `publico: false` nunca entra al contexto del rol público.
 import { agregar, eventosPorZona } from '../api/privacidad.js';
 import { horaPico } from '../api/alertas.js';
+import { fragmentosKb } from '../kb/index.js';
 
-const DOCS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'docs');
 const MAX = 700; // tamaño máximo de un documento (límite de entrada de GTE-Large)
 
 export const fmt = (n) => (n === null || n === undefined || Number.isNaN(Number(n)) ? 's.d.' : Math.round(Number(n)).toLocaleString('es-CO'));
@@ -93,16 +90,9 @@ export async function construirCorpus(datos) {
   add('lluvia', `Lluvia horaria de septiembre de 2026. Máximo por estación: ${datos.estaciones.map((e) => `${e.nombre} (${e.id_estacion}, cubre ${e.zonas_cubiertas}) ${maxEst[e.id_estacion]?.v ?? 's.d.'} mm/h el ${maxEst[e.id_estacion]?.h ?? 's.d.'}`).join('; ')}. Hora más lluviosa del mes: ${pico?.fecha_hora} con ${pico?.v} mm/h. La alerta se activa cuando la lluvia supera el umbral de la zona.`, 'Estaciones de lluvia (sep. 2026)', 'lluvia');
   add('costos', `Costos de referencia de intervenciones: ${datos.costos.map((c) => `${c.intervencion} ${cop(c.costo_referencia_cop)} por ${c.unidad}`).join('; ')}.`, 'Costos de referencia', 'costos');
 
-  // 7. Ley 1523 de 2012 por artículo (marco nacional de gestión del riesgo)
-  try {
-    const ley = await fs.readFile(path.join(DOCS, 'ley1523.txt'), 'utf8');
-    for (const a of ley.split(/(?=ARTÍCULO \d+)/)) {
-      const t = a.replace(/\s+/g, ' ').trim();
-      const num = t.match(/^ARTÍCULO (\d+)/)?.[1];
-      if (!num || t.length < 80) continue;
-      add(`ley1523:art${num}`, `Ley 1523 de 2012, ${t}`, `Ley 1523 de 2012, artículo ${num}`, 'norma');
-    }
-  } catch (e) { console.warn('[corpus] sin Ley 1523:', e.message); }
+  // 7. Base de conocimiento editable (data/kb): normas, guías, planes y protocolos ya troceados.
+  //    Incluye la Ley 1523 de 2012 por artículo. Solo entran los documentos activos; los internos van con publico: false.
+  try { docs.push(...await fragmentosKb(datos)); } catch (e) { console.warn('[corpus] sin base de conocimiento:', e.message); }
 
   // 8. Solo funcionarios: inmuebles críticos (sin hogares ni teléfonos)
   for (const x of datos.inmuebles.filter((i) => i.nivel === 'critico').slice(0, 150)) {

@@ -65,7 +65,7 @@ export interface MiBarrio {
   linea_emergencias: string;
 }
 
-export type Fuente = { n: number; fuente: string; id?: string; extracto?: string; score?: number };
+export type Fuente = { n: number; fuente: string; id?: string; extracto?: string; score?: number; tipo?: string; kb_id?: string; url?: string | null; entidad?: string | null };
 export interface ChatMetadata {
   intencion?: string; rol?: Rol;
   origen?: 'qvac' | 'cache' | 'plantilla' | 'reglas' | 'privacidad' | 'sin_datos' | 'respaldo' | null;

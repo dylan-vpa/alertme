@@ -20,8 +20,9 @@ TERRITORIO=barranquilla node server/index.js
 3. Deje los datos en `data/<municipio>/` con las mismas columnas que el sample (`data/sample/diccionario_de_datos.csv`) y escriba los nombres en `datos.archivos`. El modelo no cambia: solo cambian los datos de entrada.
 4. Revise `validacion`: `caja_municipio` (o el polígono del MGN; sin ella se usa la caja de las zonas), `fecha_corte` y, si los datos del municipio lo piden, `tablas.<tabla>` para cambiar catálogos, rangos, campos clave o qué hacer con coordenadas fuera del municipio. Las reglas por defecto están en `server/datos/validacion.js` (`TABLAS_POR_DEFECTO`) y corren en cada carga; el resultado se ve en `GET /api/calidad`.
 5. Revise `modelo.rangos` y `modelo.supuestos_costeo`. Son supuestos nuestros; ajústelos con la Oficina de Gestión del Riesgo del municipio.
-6. Registre en `capas_abiertas` las capas oficiales del municipio. Si no verificó un endpoint, escriba `"url": "por verificar"`.
-7. Compruebe:
+6. Opcional: `"kb": "data/<municipio>/kb"` para que el chat use la base de conocimiento propia del municipio (por defecto `data/kb`). Cada documento es un Markdown con metadatos; ver `data/kb/README.md`.
+7. Registre en `capas_abiertas` las capas oficiales del municipio. Si no verificó un endpoint, escriba `"url": "por verificar"`.
+8. Compruebe:
 
    ```bash
    TERRITORIO=<municipio> node scripts/verificar-contrato.js
@@ -51,7 +52,7 @@ Cada fuente necesita un **adaptador**: un lector que filtra por el código DIVIP
 | Manzana | COD_DANE_A del MGN (22 caracteres), unida al predio por cruce espacial |
 | Hogar | Dirección geocodificada → SISBÉN/RUI y RUD, solo con convenio |
 
-**Con datos abiertos:** catastro IGAC R1 y R2 (destino, área, pisos, tipificación, uso y puntaje: exposición y vulnerabilidad física); DANE MGN + CNPV por manzana (estrato, servicios, tipo de vivienda, edades: vulnerabilidad social agregada); amenaza del POT 1:5.000 o, si falta, SGC SIMMA e IDEAM `vnzc-4d6e`; UNGRD `2343-nuqp` para calibrar eventos.
+**Con datos abiertos:** catastro IGAC (base catastral pública del gestor IGAC, corte mensual: tipo de construcción, pisos y terreno; exposición y vulnerabilidad física. Solo para municipios con gestor IGAC: Barranquilla tiene gestor propio y no está publicada ahí; endpoints en `_plantilla.json`); DANE MGN + CNPV por manzana (estrato, servicios, tipo de vivienda, edades: vulnerabilidad social agregada); amenaza del POT 1:5.000 o, si falta, SGC SIMMA e IDEAM `vnzc-4d6e`; UNGRD `2343-nuqp` para calibrar eventos.
 
 **Opcionales, por convenio:** SISBÉN/RUI, estrato por predio, RUD y matrícula SNR.
 

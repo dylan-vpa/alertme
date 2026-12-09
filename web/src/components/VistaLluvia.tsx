@@ -5,6 +5,7 @@ import type { AlertaLluvia, ResultadoNotificacion, Rol } from '@/lib/types';
 import { api } from '@/lib/api';
 import { n } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
+import { DivisorPanel, useAnchoPanel } from './ui/divisor-panel';
 import { Mapa } from './Mapa';
 import { CanalesNotificacion } from './CanalesNotificacion';
 import { Boton } from './ui/boton';
@@ -22,6 +23,7 @@ function colorLluvia(mm: number) {
 }
 
 export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
+  const anchoPanel = useAnchoPanel('lluvia');
   const [serie, setSerie] = useState<Serie | null>(null);
   const [hora, setHora] = useState<string | null>(null);
   const [alertas, setAlertas] = useState<AlertaLluvia[]>([]);
@@ -71,7 +73,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
   return (
     // Un solo lienzo que se desplaza (como el Asistente): el mapa queda fijo arriba en móvil y a la derecha desde tablet.
     <div className="scroll-fino absolute inset-0 overflow-y-auto bg-background">
-    <div className="grid min-h-full md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[440px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]">
+    <div ref={anchoPanel.contenedor} style={anchoPanel.estilo} className={cn('grid min-h-full', anchoPanel.columnas ?? 'md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[440px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]')}>
       <div className="min-w-0 px-4 py-5 sm:px-5">
         <h1 className="text-xl font-semibold tracking-tight">Alerta por lluvia</h1>
         <p className="mt-1 text-sm text-muted-foreground">Lluvia por hora en las 4 estaciones, septiembre de 2026. Elija una hora para ver qué zonas superan su umbral.</p>
@@ -169,6 +171,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
       </div>
       {/* Mapa: arriba en móvil y a la derecha desde tablet, en caja redondeada con margen como en el Asistente. */}
       <div className="sticky top-0 z-20 order-first h-[34dvh] bg-background px-3 pb-1 md:order-last md:h-[calc(100dvh-3.5rem)] md:self-start md:p-3 md:pt-0 md:pl-1">
+        <DivisorPanel panel={anchoPanel} etiqueta="Ancho del panel de lluvia" />
         <div className="relative size-full overflow-hidden rounded-xl border shadow-xs">
           <Mapa zonas={d.zonas} rellenoIzquierdo={40} zonasAlerta={enAlerta.map((a) => a.id_zona)} />
           {enAlerta.length > 0 && (

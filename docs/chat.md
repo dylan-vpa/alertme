@@ -139,8 +139,14 @@ type Fuentes = {
   id?: string;        // solo en `preguntar` (id del documento del corpus)
   extracto?: string;  // solo en `preguntar` (primeros 200 caracteres)
   score?: number;     // solo en `preguntar` con embeddings (similitud coseno)
+  tipo?: string;      // solo en `preguntar`: tipo del documento del corpus ('kb', 'zona', 'barrio', …)
+  kb_id?: string;     // si viene de la base de conocimiento: id del documento en /api/kb
+  url?: string | null;     // enlace a la fuente original (la interfaz lo abre desde la cita)
+  entidad?: string | null; // entidad que emite el documento
 }[];
 ```
+
+**Base de conocimiento.** Las preguntas libres (`preguntar`) buscan también en `data/kb/` (normas, guías, protocolos; ver `GET /api/kb` en docs/api.md) y citan el documento y su sección, p. ej. «Ley 1523 de 2012, ARTÍCULO 3o». Ciudadanía (`publico`) solo recibe documentos con `visibilidad: publica`; Campo también ve los internos de la base, pero no fichas de inmuebles; Prevención ve todo. La regla está en `puedeVerDoc` (`server/api/permisos.js`).
 
 ### Metadatos del mensaje (`message.metadata`)
 

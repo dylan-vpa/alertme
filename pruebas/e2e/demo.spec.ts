@@ -411,3 +411,85 @@ test.describe('vistas', () => {
     });
   }
 });
+
+// ---------------- Divisor arrastrable entre panel y mapa ----------------
+test.describe('divisor del panel', () => {
+  const casos = [
+    { vista: 'Asistente', clave: 'asistente', min: 320, max: 760 },
+    { vista: 'Alerta por lluvia', clave: 'lluvia', min: 320, max: 760 },
+    { vista: 'Mapa', clave: 'mapa', min: 280, max: 640 },
+  ];
+  for (const c of casos) {
+    test(`${c.vista}: arrastrar, persistir, teclado y restablecer`, async ({ page }) => {
+      await abrir(page, 'funcionario');
+      if (c.vista !== 'Asistente') await irAVista(page, c.vista);
+      const div = page.getByRole('separator', { name: /Ancho/ }).filter({ visible: true }).first();
+      await expect(div).toBeVisible();
+      const x = async () => { const b = (await div.boundingBox())!; return b.x + b.width / 2; };
+      const guardado = () => page.evaluate((k) => localStorage.getItem(k), `tp:ancho-panel:${c.clave}`);
+      const scrollPegado = async () => {
+        await sinScrollHorizontal(page);
+        const bordes = await page.evaluate(() => [...document.querySelectorAll('.scroll-fino')].filter((e) => (e as HTMLElement).offsetParent).map((e) => Math.round(e.getBoundingClientRect().right)));
+        if (bordes.length) expect(Math.max(...bordes), 'el scroll debe quedar pegado al borde derecho').toBeGreaterThanOrEqual(await page.evaluate(() => window.innerWidth) - 1);
+      };
+
+      const x0 = await x();
+      await scrollPegado();
+      // Mismos límites que useAnchoPanel: tope = el mapa conserva min(360 px, 40 %) del grid y el panel no pasa del
+      // máximo de la vista; piso = min(mínimo de la vista, ancho al empezar el gesto, tope).
+      const { izq, total } = await div.evaluate((el) => { const g = el.parentElement!.parentElement!.getBoundingClientRect(); return { izq: g.left, total: g.width }; });
+      const tope = izq + Math.min(c.max, total - Math.min(360, total * 0.4));
+      const limitar = (v: number, desde: number) => Math.max(izq + Math.min(c.min, desde - izq, tope - izq), Math.min(v, tope));
+      const arrastrar = async (dx: number) => {
+        const b = (await div.boundingBox())!;
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(b.x + b.width / 2 + dx / 2, b.y + b.height / 2, { steps: 4 });
+        await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2, { steps: 4 });
+        await page.mouse.up();
+      };
+      // Bajo el mínimo (800 px): un arrastre corto avanza lo arrastrado, no salta al mínimo.
+      if (x0 - izq < c.min) {
+        await arrastrar(10);
+        expect(Math.abs((await x()) - limitar(x0 + 10, x0)), 'arrastre de 10 px bajo el mínimo no debe saltar').toBeLessThanOrEqual(2);
+        await div.dblclick();
+        expect(Math.abs((await x()) - x0)).toBeLessThanOrEqual(2);
+      }
+      // Arrastrar
+      const d = page.viewportSize()!.width >= 1200 ? 120 : 60;
+      await arrastrar(d);
+      const x1 = await x();
+      const piso = izq + Math.min(c.min, x0 - izq, tope - izq);
+      const esperado = limitar(x0 + d, x0);
+      expect(Math.abs(x1 - esperado), `el divisor debe moverse ${d} px (tope ${Math.round(tope - izq)} px)`).toBeLessThanOrEqual(3);
+      test.info().annotations.push({ type: 'divisor', description: `inicio ${Math.round(x0 - izq)} px, mínimo ${Math.round(piso - izq)}, tope ${Math.round(tope - izq)}${esperado !== x0 + d ? ' (limitado)' : ''}` });
+      expect(Number(await guardado())).toBeGreaterThan(0);
+      await expect(div).toHaveAttribute('aria-valuenow', String(await guardado()));
+      await scrollPegado();
+
+      // Persiste al recargar
+      await page.reload();
+      await expect(page.getByRole('heading', { name: BIENVENIDA.funcionario }).or(page.getByRole('heading', { level: 1 })).first()).toBeVisible();
+      if (c.vista !== 'Asistente') await irAVista(page, c.vista);
+      await expect(div).toBeVisible();
+      expect(Math.abs((await x()) - x1), 'el ancho debe persistir al recargar').toBeLessThanOrEqual(2);
+
+      // Teclado: flecha derecha = +16 px, Enter restablece
+      await div.focus();
+      await page.keyboard.press('ArrowLeft');
+      expect(Math.abs((await x()) - limitar(x1 - 16, x1)), 'flecha izquierda = −16 px').toBeLessThanOrEqual(2);
+      await page.keyboard.press('Enter');
+      expect(Math.abs((await x()) - x0), 'Enter restablece').toBeLessThanOrEqual(2);
+      expect(await guardado()).toBeNull();
+
+      // Doble clic restablece
+      await div.focus();
+      await page.keyboard.press('Shift+ArrowRight');
+      expect(Math.abs((await x()) - limitar(x0 + 64, x0)), 'Shift+flecha = +64 px').toBeLessThanOrEqual(2);
+      await div.dblclick();
+      expect(Math.abs((await x()) - x0), 'doble clic restablece').toBeLessThanOrEqual(2);
+      expect(await guardado()).toBeNull();
+      await scrollPegado();
+    });
+  }
+});
