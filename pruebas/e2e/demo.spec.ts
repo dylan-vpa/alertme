@@ -345,6 +345,8 @@ test.describe('mapa sin red', () => {
       page.on('pageerror', (x) => errores.push(`pageerror: ${x.message}`));
       // Todo lo externo falla (como sin internet); localhost sigue respondiendo.
       await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (r) => { bloqueadas.push(new URL(r.request().url()).host); return r.abort('internetdisconnected'); });
+      const basemap: number[] = [];
+      page.on('response', (r) => { if (new URL(r.url()).pathname.startsWith('/basemap/')) basemap.push(r.status()); });
       if (e.offline) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
       await page.goto('/');
       await expect(page.getByRole('heading', { name: BIENVENIDA.funcionario })).toBeVisible();
@@ -352,6 +354,10 @@ test.describe('mapa sin red', () => {
       const pct = await pixelesDeColor(page);
       test.info().annotations.push({ type: 'píxeles de color', description: `${(pct * 100).toFixed(1)} %` }, { type: 'hosts bloqueados', description: [...new Set(bloqueadas)].join(', ') || 'ninguno' });
       expect(pct, 'el mapa debe pintar zonas y grupos aunque no haya fondo').toBeGreaterThan(0.01);
+      // Fondo de calles local (data/basemap): se pide a localhost y no hace falta ninguna petición externa.
+      expect(basemap.filter((x) => x === 200).length, 'el fondo local /basemap/ debe servir teselas').toBeGreaterThan(0);
+      expect(basemap.filter((x) => x >= 400), 'teselas locales con error').toEqual([]);
+      expect([...new Set(bloqueadas)], 'peticiones externas con el fondo local').toEqual([]);
       // Con el chat también: la zona se resalta y el mapa reacciona.
       await preguntar(page, PREGUNTAS.inundacion);
       expect(await pixelesDeColor(page)).toBeGreaterThan(0.01);
