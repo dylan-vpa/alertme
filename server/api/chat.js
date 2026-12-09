@@ -380,6 +380,7 @@ ${tarea.plantilla()}`);
           cerrar();
           origen = r.origen;
           meta.modelo = r.modelo;
+          meta.proveedor = r.proveedor ?? null; // local o fabric: quién generó esta respuesta
         };
 
         writer.write({ type: 'start', messageMetadata: { ...meta } });

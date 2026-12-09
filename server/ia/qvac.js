@@ -191,7 +191,7 @@ function limpiar(crudo, final = false) {
  * WorkerCrashedError / ModelHandleInvalidatedError → se recarga el modelo y se reintenta una vez.
  * Solo se reintenta si todavía no se mostró texto al usuario.
  */
-export function generar({ sistema, usuario, onToken = () => {}, predict = 320, signal }) {
+export function generar({ sistema, usuario, onToken = () => {}, predict = 320, signal, remoto = proveedor() === 'fabric' }) {
   let emitido = 0;
   return colaLlm(() => conReintento(async (intento, info) => {
     if (signal?.aborted) throw new Cancelado('');
@@ -200,7 +200,7 @@ export function generar({ sistema, usuario, onToken = () => {}, predict = 320, s
       { role: 'system', content: sistema },
       { role: 'user', content: `${contenido} /no_think` },
     ];
-    if (proveedor() === 'fabric') {
+    if (remoto) {
       // Servidor QVAC Fabric del evento: abortar el fetch corta la generación allá.
       let crudoF = '';
       try {
