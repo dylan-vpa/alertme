@@ -9,3 +9,4 @@ web/dist/
 !data/derivados/registro_calidad.csv
 data/visitas/
 data/basemap/
+data/auth/

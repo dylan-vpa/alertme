@@ -2,6 +2,7 @@
 // /api/chat y un enrutador de respaldo en el cliente que emite las mismas partes con la API REST existente,
 // para que la demo funcione aunque /api/chat todavía no exista o falle.
 import { DefaultChatTransport, type UIMessage } from 'ai';
+import { avisarSesionVencida, cabecerasCsrf } from './sesion';
 import type { Calidad, Indicadores, InmuebleCampo, InmuebleRiesgo, Medida, Rol, VisitaPendiente, ZonaPlan } from './types';
 
 import { api, ErrorPermiso, streamIA, type RutaIA } from './api';
@@ -86,13 +87,14 @@ export const listaFuentes = (f: unknown): Fuente[] => (Array.isArray(f) ? f : ((
 export function crearTransporte(rol: () => Rol) {
   return new DefaultChatTransport<MensajeChat>({
     api: '/api/chat',
-    headers: () => ({ 'X-Rol': rol() }),
+    headers: () => ({ 'X-Rol': rol(), ...cabecerasCsrf() }),
     fetch: (async (url: RequestInfo | URL, init?: RequestInit) => {
       try {
         const r = await fetch(url, init);
         const tipo = r.headers.get('content-type') ?? '';
         if (r.ok && (r.headers.get('x-vercel-ai-ui-message-stream') || tipo.includes('event-stream'))) return r;
         if (r.status === 403) return r;
+        if (r.status === 401) { avisarSesionVencida(); return r; }
       } catch (e) {
         if (init?.signal?.aborted) throw e;
       }

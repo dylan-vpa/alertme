@@ -7,8 +7,9 @@ export function cors(req, res) {
   if (o && ORIGENES.includes(o)) {
     res.setHeader('Access-Control-Allow-Origin', o);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Rol');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Rol, X-CSRF');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Max-Age', '600');
     res.setHeader('Access-Control-Expose-Headers', 'X-Rol-Efectivo');
   }
@@ -46,6 +47,7 @@ export function crearRouter() {
   return {
     get: (p, fn) => add('GET', p, fn),
     post: (p, fn) => add('POST', p, fn),
+    patch: (p, fn) => add('PATCH', p, fn),
     buscar(metodo, pathname) {
       let existe = false;
       for (const r of rutas) {
