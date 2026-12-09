@@ -62,8 +62,15 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
 **4:45 – 5:00 · Cierre**
 Prevenir es decidir antes. Con *Territorio Previene*, el equipo de gestión del riesgo sabe dónde, con qué y en qué orden, y puede explicarlo inmueble por inmueble.
 
+## Trabajo futuro (alineación oficial)
+- **Fragilidad del SGC dentro del puntaje** (SGC 2016, Tablas 4-10 a 4-12): cambiaría los valores del material y del estado; los críticos pasarían de 110 a 97. Hoy la fragilidad solo alimenta la capa oficial.
+- **Ronda hídrica de 30 m como motivo de reubicación en cualquier nivel** (Decreto 2811 de 1974, art. 83): sumaría 10 reubicaciones (40 personas). El ancho real lo fija la autoridad ambiental.
+- **Datos que faltan para la amenaza oficial:** profundidad, velocidad y periodo de retorno por predio (IDEAM 2017), factor de seguridad de la ladera, y los estudios AFD/POT de Barranquilla.
+
 ## Preguntas probables del jurado
 - **¿Por qué esos pesos?**
+  - Ninguna fuente oficial pondera amenaza, vulnerabilidad y exposición (Decreto 1807 de 2014, SGC 2016, protocolo MinAmbiente 2014, guía PMGRD de la UNGRD 2025): los pesos son **supuesto nuestro** y lo decimos.
+  - Por eso mostramos al lado la **categoría oficial** (matriz MinAmbiente × fragilidad SGC) y usamos el puntaje solo para ordenar dentro de ella.
   - La vulnerabilidad pesa 45 %, la amenaza 35 % y la exposición 20 %. Le damos prioridad a la población vulnerable, que es el criterio de impacto.
   - Los pesos se pueden ajustar y el modelo tiene versión (`/api/modelo`).
   - Los cortes dejan el 12 % de los inmuebles en nivel crítico.
