@@ -28,3 +28,26 @@ Lo que sigue después del hackatón. El trabajo futuro del modelo (fragilidad de
 - El chat ya entiende comandos de ciudadanía (`barrio`, `lluvia`, `indicadores`) y de campo (`visitas`, `reviso`). Son la base de las conversaciones por WhatsApp y Telegram.
 
 **Por definir con ZommIA y la entidad:** la integración técnica de cada canal, los costos, los números o cuentas oficiales de la alcaldía y el registro de entregas para auditoría.
+
+### Apps (checkpoint posterior)
+
+Solo está mapeado: no se construye en el hackatón.
+
+| App | Estado | Cómo |
+|---|---|---|
+| **PWA** | Ya existe | `web/public/manifest.webmanifest` y `web/public/sw.js`. El service worker solo cachea el shell (`/`, `index.html`, manifest y favicon); los datos siguen viniendo de la API local |
+| **PC nativa** | Por hacer | **Electron**: empaqueta el mismo front React y el servidor Node con QVAC dentro. Todo corre en el equipo, sin internet. Instaladores para Windows y Mac |
+| **Móvil nativa** | Por hacer | **Expo / React Native** con MapLibre para React Native. Reúsa los tipos, el contrato de la API y la lógica de intenciones del chat |
+
+**QVAC en móvil** (documentación del SDK v0.26, `docs.qvac.tether.io/sdk/platform-support` y `/sdk/js-ts-sdk`, revisada el 9 de diciembre de 2026):
+
+- QVAC corre en Node.js y en Expo: requiere Expo SDK 58 o superior, `react-native-bare-kit` y `npx expo prebuild` con el plugin `@qvac/sdk/expo-plugin`.
+- **Android: solo dispositivos físicos** («No Android emulators»), Android 10 o superior, arm64, con Vulkan u OpenCL.
+- **iOS:** iOS 17 o superior, arm64 con Metal. La tabla de compatibilidad admite dispositivos y simuladores, pero la guía de instalación compila sobre un dispositivo físico. Para pruebas, usar dispositivo físico.
+- Falta medir si Qwen3 1.7B cabe y responde a tiempo en un celular de gama media; quizá haga falta un modelo más pequeño.
+
+**Código compartido** entre web, PC y móvil:
+
+- El contrato de datos y de la API (`contrato/CONTRATO.md`) y sus tipos.
+- La lógica del modelo de riesgo, el plan y la propagación (`server/datos/`) como paquete común, para que las tres apps calculen igual.
+- Las intenciones del chat y los comandos «/».
