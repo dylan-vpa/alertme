@@ -272,3 +272,44 @@ test('fabric: apagado por defecto; con fabric genera por SSE y nunca expone el t
   const { ia } = await (await fetch(`${url}/api/servicios`, { headers: { 'X-Rol': 'funcionario' } })).json();
   assert.equal(ia.inferencia.texto, '100 % QVAC local');
 });
+
+test('fabric: con QVAC_FABRIC_CA confía solo en ese certificado y solo en esa conexión', async () => {
+  const https = await import('node:https');
+  const { generarFabric, _permitirDestinoPrueba } = await import('../server/ia/fabric.js');
+  const TLS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures/tls');
+  const srv = https.createServer({ key: fs.readFileSync(path.join(TLS, 'fijado.key')), cert: fs.readFileSync(path.join(TLS, 'fijado.pem')) }, (req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.end('data: {"choices":[{"delta":{"reasoning_content":"pienso…"}}]}\n\ndata: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n');
+  });
+  await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+  const destino = `https://127.0.0.1:${srv.address().port}`;
+  Object.assign(process.env, { QVAC_PROVEEDOR: 'fabric', QVAC_FABRIC_URL: destino });
+  _permitirDestinoPrueba(destino);
+  try {
+    process.env.QVAC_FABRIC_CA = path.join(TLS, 'fijado.pem');
+    assert.equal(await generarFabric({ history: [] }), 'ok', 'el reasoning_content no se muestra');
+    process.env.QVAC_FABRIC_CA = path.join(TLS, 'otro.pem');
+    await assert.rejects(generarFabric({ history: [] }), 'otro certificado: se rechaza');
+    delete process.env.QVAC_FABRIC_CA;
+    await assert.rejects(generarFabric({ history: [] }), 'sin fijar: la verificación TLS normal lo rechaza');
+    assert.notEqual(process.env.NODE_TLS_REJECT_UNAUTHORIZED, '0');
+  } finally {
+    for (const k of ['QVAC_PROVEEDOR', 'QVAC_FABRIC_URL', 'QVAC_FABRIC_CA']) delete process.env[k];
+    _permitirDestinoPrueba(null);
+    srv.close();
+  }
+});
+
+test('api: el interruptor de inferencia es solo de Prevención y no elige Fabric sin configurar', async () => {
+  const cambiar = (rol, proveedor) => fetch(`${url}/api/ia/proveedor`, { method: 'POST', headers: { 'X-Rol': rol, 'Content-Type': 'application/json' }, body: JSON.stringify({ proveedor }) });
+  assert.equal((await cambiar('campo', 'fabric')).status, 403);
+  assert.equal((await cambiar('publico', 'fabric')).status, 403);
+  delete process.env.QVAC_FABRIC_URL;
+  assert.equal((await cambiar('funcionario', 'fabric')).status, 409);
+  assert.equal((await cambiar('funcionario', 'nube')).status, 400);
+  const r = await cambiar('funcionario', 'local');
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).proveedor, 'local');
+  const { ia } = await (await fetch(`${url}/api/servicios`, { headers: { 'X-Rol': 'funcionario' } })).json();
+  assert.equal(ia.inferencia.fabric_disponible, false);
+});

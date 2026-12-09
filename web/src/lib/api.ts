@@ -111,6 +111,8 @@ export const api = {
 
   calidad: (rol: Rol) => pedirEstricto<Calidad>('/api/calidad', rol),
   servicios: (rol: Rol) => pedirEstricto<Servicios>('/api/servicios', rol),
+  elegirInferencia: (rol: Rol, proveedor: 'local' | 'fabric') =>
+    pedirEstricto<NonNullable<Servicios['ia']['inferencia']>>('/api/ia/proveedor', rol, { method: 'POST', body: JSON.stringify({ proveedor }) }),
 
   /* Base de conocimiento del chat (solo Prevención). Sin respaldo: si la API no está, se muestra el error. */
   kb: {

@@ -170,7 +170,8 @@ export async function buscar(consulta, k = 4, filtro = () => true) {
 }
 
 export const docsDe = (pred) => docs.filter(pred);
-export const llmListo = () => estado.llm === 'listo';
+// Listo si el modelo local cargó, o si Prevención eligió QVAC Fabric y está configurado.
+export const llmListo = () => estado.llm === 'listo' || (proveedor() === 'fabric' && estadoFabric().listo);
 
 // Quita los bloques <think>…</think> de Qwen3; corta en un <think> sin cerrar o en una etiqueta a medias.
 function limpiar(crudo, final = false) {

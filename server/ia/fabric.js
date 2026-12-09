@@ -11,6 +11,12 @@
 
 // Solo el servidor QVAC Fabric del evento y solo por HTTPS: cualquier otro destino (una API de nube, por error o a
 // propósito) se rechaza, porque enviar inferencia a una API cerrada descalifica y saca datos del equipo.
+import fs from 'node:fs';
+import https from 'node:https';
+import tls from 'node:tls';
+import { X509Certificate } from 'node:crypto';
+import { Readable } from 'node:stream';
+
 export const HOSTS_FABRIC = new Set(['64.226.114.64']);
 const TIEMPO_MAX_MS = () => Number(process.env.QVAC_FABRIC_TIMEOUT_MS) || 90_000;
 
@@ -39,7 +45,47 @@ export function aptaFabric(tarea) {
 ${tarea.usuario}`);
 }
 
-export const proveedor = () => (String(process.env.QVAC_PROVEEDOR || 'local').toLowerCase() === 'fabric' ? 'fabric' : 'local');
+// Por defecto, QVAC_PROVEEDOR (local). Prevención puede cambiarlo en vivo desde Configuración (solo en memoria:
+// al reiniciar vuelve al valor de .env).
+let proveedorElegido = null;
+export const proveedor = () => proveedorElegido ?? (String(process.env.QVAC_PROVEEDOR || 'local').toLowerCase() === 'fabric' ? 'fabric' : 'local');
+export function elegirProveedor(p) {
+  if (p === null) { proveedorElegido = null; return proveedor(); }
+  if (!['local', 'fabric'].includes(p)) throw Object.assign(new Error('Proveedor inválido: use "local" o "fabric".'), { status: 400 });
+  if (p === 'fabric') {
+    const d = destinoFabric();
+    if (!d.ok) throw Object.assign(new Error(`QVAC Fabric no está listo: ${d.motivo}`), { status: 409 });
+  }
+  proveedorElegido = p;
+  return proveedor();
+}
+
+/**
+ * Certificado del servidor del evento. Si es autofirmado, QVAC_FABRIC_CA apunta a su PEM: se confía SOLO en ese
+ * certificado y SOLO en esta conexión (agente propio), sin tocar la verificación TLS del resto del proceso.
+ * Como el servidor se llama por IP, si el certificado no trae esa IP se acepta únicamente si su huella SHA-256
+ * es la del PEM fijado.
+ */
+function agenteFijado() {
+  const ruta = String(process.env.QVAC_FABRIC_CA || '').trim();
+  if (!ruta) return null;
+  const pem = fs.readFileSync(ruta, 'utf8');
+  const huella = new X509Certificate(pem).fingerprint256;
+  return new https.Agent({
+    ca: pem, keepAlive: false,
+    checkServerIdentity: (host, cert) => (cert.fingerprint256 === huella ? undefined : tls.checkServerIdentity(host, cert)),
+  });
+}
+
+/** POST con el agente fijado (https.request), con la misma forma mínima que fetch: { ok, status, body }. */
+function postFijado(url, { headers, body, signal }, agent) {
+  return new Promise((ok, mal) => {
+    const req = https.request(url, { method: 'POST', headers, agent, signal }, (res) =>
+      ok({ ok: res.statusCode >= 200 && res.statusCode < 300 && !res.headers.location, status: res.statusCode, body: Readable.toWeb(res) }));
+    req.on('error', mal);
+    req.end(body);
+  });
+}
 
 export function estadoFabric() {
   const url = String(process.env.QVAC_FABRIC_URL || '').trim();
@@ -66,16 +112,16 @@ export async function generarFabric({ history, predict = 320, signal, onDelta = 
   // Tope de tiempo: una respuesta que no termina no puede bloquear la cola del modelo.
   signal = signal ? AbortSignal.any([signal, AbortSignal.timeout(TIEMPO_MAX_MS())]) : AbortSignal.timeout(TIEMPO_MAX_MS());
   const token = String(process.env.QVAC_FABRIC_TOKEN || '').trim();
-  const r = await fetch(endpoint(), {
-    method: 'POST',
-    signal,
-    redirect: 'error',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({
-      ...(process.env.QVAC_FABRIC_MODELO ? { model: process.env.QVAC_FABRIC_MODELO } : {}),
-      messages: history, stream: true, temperature: 0.2, max_tokens: predict,
-    }),
+  const headers = { 'Content-Type': 'application/json', Accept: 'text/event-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  const body = JSON.stringify({
+    ...(process.env.QVAC_FABRIC_MODELO ? { model: process.env.QVAC_FABRIC_MODELO } : {}),
+    // Formato OpenAI-compatible del reto. El razonamiento (reasoning_content) se descarta; se pide apagarlo.
+    messages: history, stream: true, temperature: 0.2, max_tokens: predict, chat_template_kwargs: { enable_thinking: false },
   });
+  const agente = agenteFijado();
+  const r = agente
+    ? await postFijado(endpoint(), { headers, body, signal }, agente)
+    : await fetch(endpoint(), { method: 'POST', signal, redirect: 'error', headers, body });
   if (!r.ok || !r.body) throw Object.assign(new Error(`QVAC Fabric respondió HTTP ${r.status}`), { name: 'FabricError' });
   const dec = new TextDecoder();
   let resto = '', texto = '';

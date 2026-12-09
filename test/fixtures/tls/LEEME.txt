@@ -1,0 +1,2 @@
+Certificados autofirmados SOLO para pruebas (test/voz.test.js): simulan el certificado del servidor Fabric.
+No protegen nada real.

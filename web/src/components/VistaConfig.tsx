@@ -106,6 +106,51 @@ function ModelosIA({ modelos }: { modelos: ModeloIA[] }) {
   );
 }
 
+type Inferencia = NonNullable<Servicios['ia']['inferencia']>;
+
+/** «Inferencia: este equipo | Fabric del evento». Solo Prevención ve Configuración; el cambio vive en memoria del servidor. */
+function InterruptorInferencia({ rol, inf, alCambiar }: { rol: Rol; inf: Inferencia; alCambiar: () => void }) {
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const opciones = [
+    { id: 'local' as const, etiqueta: 'Este equipo', disponible: inf.local_disponible !== false, motivo: 'El modelo local no está cargado (el servidor arrancó con QVAC_PROVEEDOR=fabric).' },
+    { id: 'fabric' as const, etiqueta: 'Fabric del evento', disponible: !!inf.fabric_disponible, motivo: inf.motivo_fabric ?? 'QVAC Fabric no está configurado.' },
+  ];
+  const elegir = async (p: 'local' | 'fabric') => {
+    if (p === inf.proveedor) return;
+    setEnviando(true); setError(null);
+    try { await api.elegirInferencia(rol, p); alCambiar(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'No se pudo cambiar la inferencia.'); }
+    finally { setEnviando(false); }
+  };
+  return (
+    <div className="py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm text-muted-foreground" id="etq-inferencia">Inferencia</span>
+        <div role="radiogroup" aria-labelledby="etq-inferencia" className="inline-flex rounded-full border bg-muted/40 p-0.5">
+          {opciones.map((o) => (
+            <button key={o.id} type="button" role="radio" aria-checked={inf.proveedor === o.id}
+              disabled={enviando || (!o.disponible && inf.proveedor !== o.id)} title={!o.disponible ? o.motivo : undefined}
+              onClick={() => elegir(o.id)}
+              className={cn('rounded-full px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                inf.proveedor === o.id ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}>
+              {o.etiqueta}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="mt-1 text-right text-xs text-muted-foreground">
+        {inf.proveedor === 'fabric'
+          ? 'El chat usa el servidor QVAC Fabric del evento. Fichas y explicaciones de viviendas siguen en este equipo.'
+          : 'Todo corre en este equipo, sin internet.'}
+        {!inf.fabric_disponible && inf.motivo_fabric ? ` Fabric: ${inf.motivo_fabric}.` : ''}
+        {inf.url_configurada || inf.token_configurado ? ` URL configurada: ${inf.url_configurada ? 'sí' : 'no'} · token configurado: ${inf.token_configurado ? 'sí' : 'no'}.` : ''}
+      </p>
+      {error && <p role="alert" className="mt-1 text-right text-xs text-red-700">{error}</p>}
+    </div>
+  );
+}
+
 function PanelServicios({ rol }: { rol: Rol }) {
   const [s, setS] = useState<Servicios | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -142,10 +187,7 @@ function PanelServicios({ rol }: { rol: Rol }) {
                   <Fila k="Latencia media (todas)" v={s.ia.latencia.respuestas ? `${ms(s.ia.latencia.ms_media)} en ${n(s.ia.latencia.respuestas)} respuestas` : 'Sin respuestas desde el arranque'} />
                   <Fila k="Latencia media del modelo" v={ms(s.ia.latencia.ms_media_ia) ?? 'Sin respuestas del modelo aún'} />
                   <Fila k="Carga del modelo" v={ms(s.ia.ms_carga.llm) ?? '—'} />
-                  {s.ia.inferencia && (
-                    <Fila k="Inferencia" v={<span className="block text-right">{s.ia.inferencia.texto}{s.ia.inferencia.proveedor === 'fabric' && (
-                      <span className="block text-xs font-normal text-muted-foreground">URL configurada: {s.ia.inferencia.url_configurada ? 'sí' : 'no'} · token configurado: {s.ia.inferencia.token_configurado ? 'sí' : 'no'}</span>)}</span>} />
-                  )}
+                  {s.ia.inferencia && <InterruptorInferencia rol={rol} inf={s.ia.inferencia} alCambiar={leer} />}
                   {s.ia.nodo && <Fila k="Nodo QVAC" v={`${s.ia.nodo.equipo === 'este equipo' ? 'Este equipo' : s.ia.nodo.equipo} · P2P ${s.ia.nodo.p2p}${s.ia.nodo.pares != null ? ` · ${n(s.ia.nodo.pares)} pares conectados` : ''}`} />}
                   {s.ia.recursos && (
                     <Fila k="RAM del equipo" v={`${s.ia.recursos.ram_total_gb != null ? `${String(s.ia.recursos.ram_total_gb).replace('.', ',')} GB` : '—'}${s.ia.recursos.ram_libre_gb != null ? ` · ${String(s.ia.recursos.ram_libre_gb).replace('.', ',')} GB libres` : ''}`} />

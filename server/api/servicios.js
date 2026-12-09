@@ -85,8 +85,11 @@ export function estadoServicios(datos) {
       rerank: (({ modo, k, umbral, activo }) => ({ modo, k, umbral, activo }))(estadoRerank()),
       cancelaciones: ia.cancelaciones ?? 0, reintentos: ia.reintentos ?? 0,
       // Dónde corre la inferencia. Del servidor Fabric solo se dice si la URL y el token están configurados.
-      inferencia: (({ proveedor, url_configurada, token_configurado }) => ({
+      inferencia: (({ proveedor, url_configurada, url_valida, motivo, token_configurado }) => ({
         proveedor, texto: proveedor === 'fabric' ? 'QVAC Fabric del evento' : '100 % QVAC local', url_configurada, token_configurado,
+        // ¿Se puede elegir Fabric? Solo con https://64.226.114.64 configurado (el token lo pone Dylan en .env).
+        fabric_disponible: url_valida, motivo_fabric: url_valida ? (token_configurado ? null : 'Falta QVAC_FABRIC_TOKEN en .env') : (motivo ?? 'Falta QVAC_FABRIC_URL en .env'),
+        local_disponible: ia.llm_id !== 'fabric',
       }))(estadoFabric()),
       // P2P (startRpcServer / discoverRpcServers) no está activo: ver docs/roadmap.md.
       nodo: { equipo: 'este equipo', p2p: 'apagado', pares: null },

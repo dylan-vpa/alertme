@@ -9,6 +9,7 @@ import { estadoIA, MODELOS, tareas, responder } from '../ia/index.js';
 import { crearChat } from './chat.js';
 import { rutasKb } from './kb.js';
 import { estadoServicios } from './servicios.js';
+import { elegirProveedor } from '../ia/fabric.js';
 import { rutasVoz } from './voz.js';
 import { registrarPublico } from './publico.js';
 
@@ -35,6 +36,14 @@ export function crearRutas(datos) {
   }));
   // Servicios e integraciones (vista Configuración): solo funcionario y sin secretos.
   r.get('/api/servicios', (ctx) => { soloFuncionario(ctx); return estadoServicios(datos); });
+  // Interruptor de Configuración «Inferencia: este equipo | Fabric del evento». Solo Prevención; vive en memoria.
+  r.post('/api/ia/proveedor', async (ctx) => {
+    soloFuncionario(ctx);
+    const { proveedor } = await leerBody(ctx.req);
+    const p = elegirProveedor(proveedor);
+    console.log(`[ia] inferencia cambiada a ${p === 'fabric' ? 'QVAC Fabric del evento' : 'este equipo'}`);
+    return estadoServicios(datos).ia.inferencia;
+  });
   r.get('/api/zonas', () => datos.zonas);
   r.get('/api/indicadores', () => datos.indicadores);
   r.get('/api/plan', () => datos.plan);
