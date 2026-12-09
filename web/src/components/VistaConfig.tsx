@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BellRing, Bot, CheckCircle2, CircleDashed, Database, ExternalLink, FileWarning, Handshake, KeyRound, Plug, RefreshCw, Server, Smartphone } from 'lucide-react';
 import { api } from '@/lib/api';
-import type { Rol, Servicios, VariableEntorno, Adaptador } from '@/lib/types';
+import type { Rol, Servicios, VariableEntorno, Adaptador, EstadoModeloIA, ModeloIA } from '@/lib/types';
 import { n } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
@@ -71,6 +71,39 @@ function Tarjeta({ Icono, titulo, descripcion, estado, children, className }: {
   );
 }
 
+const ESTADO_MODELO: Record<EstadoModeloIA, { texto: string; tono: 'ok' | 'espera' | 'apagado' | 'error' | 'info' }> = {
+  listo: { texto: 'Listo', tono: 'ok' },
+  cargando: { texto: 'Cargando', tono: 'espera' },
+  no_cargado: { texto: 'No cargado', tono: 'info' },
+  no_descargado: { texto: 'Sin descargar', tono: 'apagado' },
+  error: { texto: 'Error', tono: 'error' },
+  apagado: { texto: 'Apagado', tono: 'apagado' },
+};
+
+/** Modelos QVAC: los nuevos cargan solo la primera vez que se usan y nunca se descargan sin aprobación. */
+function ModelosIA({ modelos }: { modelos: ModeloIA[] }) {
+  return (
+    <div className="mt-3 rounded-lg border p-2.5">
+      <p className="mb-1.5 text-xs font-medium text-muted-foreground">Modelos (se cargan al usarse por primera vez)</p>
+      <ul className="divide-y">
+        {modelos.map((m) => {
+          const e = ESTADO_MODELO[m.estado] ?? ESTADO_MODELO.no_cargado;
+          return (
+            <li key={m.id} className="flex items-start justify-between gap-2 py-1.5 text-xs">
+              <div className="min-w-0">
+                <p className="font-medium">{m.nombre}{m.experimental && <span className="ml-1.5 rounded border px-1 py-px text-[0.625rem] font-normal text-amber-800">experimental</span>}</p>
+                <p className="text-muted-foreground">{m.uso} · {n(m.tamano_mb)} MB · {m.licencia}</p>
+                {m.error && <p className="text-red-700">{m.error}</p>}
+              </div>
+              <Estado tono={e.tono}>{e.texto}</Estado>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export function VistaConfig({ rol }: { rol: Rol }) {
   const [s, setS] = useState<Servicios | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -108,8 +141,15 @@ export function VistaConfig({ rol }: { rol: Rol }) {
                   <Fila k="Latencia media (todas)" v={s.ia.latencia.respuestas ? `${ms(s.ia.latencia.ms_media)} en ${n(s.ia.latencia.respuestas)} respuestas` : 'Sin respuestas desde el arranque'} />
                   <Fila k="Latencia media del modelo" v={ms(s.ia.latencia.ms_media_ia) ?? 'Sin respuestas del modelo aún'} />
                   <Fila k="Carga del modelo" v={ms(s.ia.ms_carga.llm) ?? '—'} />
+                  {s.ia.recursos && (
+                    <Fila k="RAM del equipo" v={`${s.ia.recursos.ram_total_gb != null ? `${String(s.ia.recursos.ram_total_gb).replace('.', ',')} GB` : '—'}${s.ia.recursos.ram_libre_gb != null ? ` · ${String(s.ia.recursos.ram_libre_gb).replace('.', ',')} GB libres` : ''}`} />
+                  )}
+                  {s.ia.llm_elegido && <Fila k="Modelo elegido" v={<span className="block max-w-72 text-right" title={s.ia.llm_elegido.motivo}>{s.ia.llm_elegido.nombre}<span className="block text-xs font-normal text-muted-foreground">{s.ia.llm_elegido.motivo}</span></span>} />}
+                  {s.ia.rerank && <Fila k="Reranking" v={s.ia.rerank.activo ? `Activo · k=${s.ia.rerank.k}${s.ia.rerank.umbral != null ? ` · umbral ${s.ia.rerank.umbral}` : ''}` : s.ia.rerank.modo === 'off' ? 'Apagado' : 'Inactivo (modelo sin descargar)'} />}
+                  {(s.ia.cancelaciones || s.ia.reintentos) ? <Fila k="Detenidas · reintentos" v={`${n(s.ia.cancelaciones ?? 0)} · ${n(s.ia.reintentos ?? 0)}`} /> : null}
                 </dl>
                 {s.ia.error && <p className="mt-2 text-xs text-red-700">{s.ia.error}</p>}
+                {s.ia.modelos && <ModelosIA modelos={s.ia.modelos} />}
                 <Variables vars={s.ia.variables} />
               </Tarjeta>
 

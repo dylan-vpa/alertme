@@ -2,11 +2,15 @@
 // Nunca devuelve valores de variables de entorno: solo su nombre y si están configuradas.
 // Los adaptadores se declaran aquí con su estado real hoy: ninguno de los externos está conectado todavía.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { estadoIA, MODELOS } from '../ia/index.js';
 import { CANALES, proveedorActivo } from '../notificaciones/index.js';
 import { resumenLatencia, inicio } from './metricas.js';
 import { CAP_SENDER } from './cap.js';
+import { CATALOGO, estadoModelo, elegido } from '../ia/catalogo.js';
+import { recursos, eleccion } from '../ia/recursos.js';
+import { estadoRerank } from '../ia/rerank.js';
 
 const env = (nombres) => nombres.map((n) => ({ nombre: n, configurada: Boolean(process.env[n] && String(process.env[n]).trim()) }));
 
@@ -35,6 +39,28 @@ const ADAPTADORES = [
   { id: 'snr', nombre: 'Matrícula inmobiliaria (SNR)', entidad: 'Superintendencia de Notariado y Registro', alimenta: 'Tenencia del predio', estado: 'convenio', licencia: 'Por convenio', url: null },
 ];
 
+const USO = { voz_a_texto: 'Voz a texto (micrófono del chat)', texto_a_voz: 'Texto a voz («Escuchar»)', rerank: 'Reordenar fuentes del chat', ocr: 'OCR de PDF escaneados e imágenes' };
+
+/** Lista de modelos con su estado: no_descargado | no_cargado | cargando | listo | error | apagado (+ experimental). */
+function modelosIA(ia) {
+  const existentes = {
+    qwen3_1_7b: ia.llm_id === 'qwen3_1_7b' ? ia.llm : 'no_cargado',
+    qwen3_4b: ia.llm_id === 'qwen3_4b' ? ia.llm : null,
+    gte_large: ia.embeddings,
+  };
+  const mapa = { pendiente: 'cargando', indexando: 'cargando' };
+  return Object.keys(CATALOGO).map((id) => {
+    const m = estadoModelo(id);
+    let estado = m.estado;
+    if (existentes[id]) estado = mapa[existentes[id]] ?? existentes[id];
+    if (id === 'qwen3_1_7b' && ia.llm_id !== 'qwen3_1_7b' && m.en_disco) estado = 'no_cargado';
+    const f = m.funcion;
+    const uso = f === 'llm' ? (id === ia.llm_id ? 'Modelo de lenguaje (en uso)' : 'Modelo de lenguaje (alternativo)')
+      : f === 'embeddings' ? 'Búsqueda semántica' : `${USO[f]}${elegido(f) === id ? '' : ' (alternativo)'}`;
+    return { id, nombre: m.nombre, uso, estado, experimental: m.experimental, en_disco: m.en_disco, tamano_mb: m.tamano_mb, licencia: m.licencia, error: m.error };
+  });
+}
+
 export function estadoServicios(datos) {
   const ia = estadoIA();
   const lat = resumenLatencia();
@@ -49,7 +75,13 @@ export function estadoServicios(datos) {
       motor: MODELOS.motor, llm: MODELOS.llm, embeddings: MODELOS.embeddings, dispositivo: 'CPU (sin GPU, sin internet)',
       estado_llm: ia.llm, estado_embeddings: ia.embeddings, error: ia.error, indice: ia.indice, ms_carga: ia.ms_carga,
       latencia: lat,
-      variables: env(['IA', 'IA_PRECALENTAR', 'CHAT_LIMITE_IA_MS']),
+      // Modelos (los de siempre y los nuevos, que cargan solo al usarse). Sin rutas de disco ni secretos.
+      modelos: modelosIA(ia),
+      llm_elegido: { id: ia.llm_id, nombre: CATALOGO[ia.llm_id]?.nombre ?? ia.llm_id, motivo: eleccion.motivo, ajuste_4b: eleccion.ajuste_4b },
+      recursos: { fuente: recursos.fuente, ram_total_gb: recursos.ram_total_gb, ram_libre_gb: +(os.freemem() / 1024 ** 3).toFixed(1), cpu: recursos.cpu, nucleos: recursos.nucleos, actualizado: recursos.actualizado, error: recursos.error },
+      rerank: (({ modo, k, umbral, activo }) => ({ modo, k, umbral, activo }))(estadoRerank()),
+      cancelaciones: ia.cancelaciones ?? 0, reintentos: ia.reintentos ?? 0,
+      variables: env(['IA', 'IA_PRECALENTAR', 'CHAT_LIMITE_IA_MS', 'IA_LLM', 'IA_STT_MODELO', 'IA_TTS_MODELO', 'IA_OCR_MODELO', 'IA_RERANK', 'IA_RERANK_K', 'IA_RERANK_UMBRAL', 'IA_PERMITIR_DESCARGA']),
     },
     territorio: {
       id: t.id, municipio: t.municipio, departamento: t.departamento, divipola: t.divipola,

@@ -9,6 +9,7 @@ import { estadoIA, MODELOS, tareas, responder } from '../ia/index.js';
 import { crearChat } from './chat.js';
 import { rutasKb } from './kb.js';
 import { estadoServicios } from './servicios.js';
+import { rutasVoz } from './voz.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -177,6 +178,9 @@ export function crearRutas(datos) {
 
   // ---- Base de conocimiento del chat (solo Prevención; ver api/kb.js y permisos.js) ----
   rutasKb(r, datos);
+
+  // ---- Voz con IA local (todos los roles; ver api/voz.js) ----
+  rutasVoz(r);
 
   return async function manejar(req, res, url, rol) {
     const m = r.buscar(req.method, url.pathname);

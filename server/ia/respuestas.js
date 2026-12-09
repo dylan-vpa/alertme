@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as qvac from './qvac.js';
+import { Cancelado, mensajeAmable } from './errores.js';
 
 const ARCHIVO = path.join(qvac.DERIVADOS, 'respuestas_ia.json');
 let cache = null;
@@ -42,7 +43,7 @@ export async function ejecutar(tarea) {
  * Ejecuta la tarea y entrega el texto por fragmentos con `onTexto(t)` (caché → QVAC → plantilla).
  * Lo usan el NDJSON de /api/ia/* y el chat (/api/chat). Devuelve { origen, ms_ia, texto }.
  */
-export async function transmitir(tarea, onTexto, { regenerar = false } = {}) {
+export async function transmitir(tarea, onTexto, { regenerar = false, signal } = {}) {
   await cargarCache();
   const k = claveDe(tarea);
   let origen, msIa = null, texto = '';
@@ -59,15 +60,20 @@ export async function transmitir(tarea, onTexto, { regenerar = false } = {}) {
     } else {
       origen = 'qvac';
       const t1 = Date.now();
-      const generado = await qvac.generar({ sistema: tarea.sistema, usuario: tarea.usuario, predict: tarea.predict, onToken: emitir });
+      const generado = await qvac.generar({ sistema: tarea.sistema, usuario: tarea.usuario, predict: tarea.predict, onToken: emitir, signal });
       msIa = Date.now() - t1;
       if (generado.trim()) { cache[k] = { texto: generado, ms: msIa, fecha: new Date().toISOString() }; guardarCache(); }
       else { origen = 'plantilla'; emitir(tarea.plantilla()); }
     }
   } catch (e) {
+    if (e instanceof Cancelado) {
+      // «Detener»: no se guarda en caché una respuesta a medias.
+      console.log(`[ia] ${tarea.tipo} cancelada por el usuario`);
+      return { origen: 'cancelado', ms_ia: null, texto, modelo: qvac.MODELOS.llm, cancelado: true };
+    }
     console.error('[ia]', tarea.tipo, e);
     origen = 'plantilla';
-    emitir(`${texto ? '\n\n' : ''}(La IA local no pudo responder: ${e.message}. Resumen con los datos del modelo:)\n${tarea.plantilla()}`);
+    emitir(`${texto ? '\n\n' : ''}(${mensajeAmable(e)} Resumen con los datos del modelo:)\n${tarea.plantilla()}`);
   }
   return { origen, ms_ia: msIa, texto, modelo: origen === 'plantilla' ? null : qvac.MODELOS.llm };
 }
@@ -79,7 +85,10 @@ export async function responder(res, tarea, { regenerar = false, extra = {} } = 
   const linea = (o) => { if (vivo()) res.write(JSON.stringify(o) + '\n'); };
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
   linea({ tipo: 'fuentes', fuentes: tarea.fuentes, ...extra });
-  const { origen, ms_ia: msIa, modelo } = await transmitir(tarea, (t) => linea({ tipo: 'texto', t }), { regenerar });
+  // Si el cliente cierra la conexión (botón «Detener»), se cancela la generación en QVAC.
+  const ctl = new AbortController();
+  res.on('close', () => { if (!res.writableFinished) ctl.abort(); });
+  const { origen, ms_ia: msIa, modelo } = await transmitir(tarea, (t) => linea({ tipo: 'texto', t }), { regenerar, signal: ctl.signal });
   if (vivo()) res.end(JSON.stringify({ tipo: 'fin', ms: Date.now() - t0, origen, ms_ia: msIa, modelo }) + '\n');
   console.log(`[ia] ${tarea.tipo} ${tarea.id} → ${origen} en ${Date.now() - t0} ms`);
 }

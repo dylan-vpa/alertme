@@ -51,3 +51,12 @@ Solo está mapeado: no se construye en el hackatón.
 - El contrato de datos y de la API (`contrato/CONTRATO.md`) y sus tipos.
 - La lógica del modelo de riesgo, el plan y la propagación (`server/datos/`) como paquete común, para que las tres apps calculen igual.
 - Las intenciones del chat y los comandos «/».
+
+## IA local: después del hackatón
+
+Pendiente, sin construir todavía:
+
+- **Visión (foto de la vivienda).** El funcionario de campo toma una foto y un modelo de visión de QVAC sugiere material, estado estructural y si hay muro de contención, para precargar la visita técnica (que sigue revisándola una persona). Falta elegir el modelo, medir su tamaño y su tiempo en CPU y definir qué pasa con la foto (hoy no se guarda nada).
+- **Índice vectorial de QVAC** (`createVectorIndex` / `loadVectorIndex`). Hoy los embeddings viven en un JSON (`data/derivados/embeddings_cache.json`) y la búsqueda recorre todos los vectores. Con el índice de QVAC la búsqueda escala a una base de conocimiento mucho más grande.
+- **Apps nativas** (ver «Apps»): **Electron** para PC, con el servidor Node y QVAC dentro (voz, OCR y reranking funcionan igual que en el servidor), y **Expo** para móvil, donde la voz podría correr en el propio teléfono.
+- **Descarga de modelos con aprobación**: hoy `node scripts/modelos-qvac.js --descargar <id>`; después, un botón en Configuración con el tamaño a la vista.
