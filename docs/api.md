@@ -47,7 +47,7 @@ En la demo no hay login: el rol se envía en la cabecera **`X-Rol: funcionario |
 | `GET /api/alertas/lluvia?fecha_hora=2026-09-20 13:00` | todos | `{ id_zona, nombre_zona, tipo_amenaza, estacion, nombre_estacion, fecha_hora, lluvia_mm_h, umbral, en_alerta, pct_umbral }[]`. Sin `fecha_hora` usa la hora más lluviosa de septiembre de 2026 (demo). Las zonas de incendio no tienen umbral (`umbral: null`, `en_alerta: false`) |
 | `GET /api/propagacion?zona=` | todos | Propagación en cascada por zona (ver abajo). Sin `zona`, todas; con `zona=ZI-01`, una sola (404 si no existe). El rol público recibe solo agregados |
 | `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | todos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Ver abajo |
-| `POST /api/notificaciones/simular` `{ id_zona, niveles? }` | funcionario | `{ simulado, enviados, omitidos_sin_consentimiento, omitidos_por_nivel, canales, mensaje_individual, alerta_general, nota }`. No envía nada |
+| `POST /api/notificaciones/simular` `{ id_zona, niveles? }` | funcionario | `{ simulado, enviados, omitidos_sin_consentimiento, omitidos_por_nivel, canales, por_canal, proveedor, via?, mensaje_individual, alerta_general, nota }`. No envía nada (ver «Notificaciones y canales») |
 | `POST /api/ia/explicar` `{ id_inmueble }` | funcionario | NDJSON: por qué el inmueble tiene ese puntaje (solo con sus contribuciones, componentes y medida) |
 | `POST /api/ia/plan-zona` `{ id_zona }` | funcionario | NDJSON: justificación del orden, la medida, la meta y el costo de la zona |
 | `POST /api/ia/ficha-familia` `{ id_inmueble }` | funcionario | NDJSON: ficha en lenguaje sencillo (nivel, por qué, qué hacer antes y durante), sin datos personales |
@@ -173,6 +173,19 @@ for (;;) {
   for (const l of lineas) if (l) { const e = JSON.parse(l); if (e.tipo === 'texto') pintar(e.t); }
 }
 ```
+
+## Notificaciones y canales (`POST /api/notificaciones/simular`)
+**Todo es simulado: no se envía ningún mensaje.** La integración real con ZommIA va después del hackathon. Campos nuevos (los anteriores no cambian):
+
+- `por_canal`: `[{ canal, nombre, hogares, mensaje_formateado }]`. Siempre los cinco canales (`whatsapp`, `telegram`, `sms`, `llamada`, `app`), aunque tengan 0 hogares, y `sin_canal` si hay hogares cuyo canal no es digital o está vacío (`mensaje_formateado: null`).
+- `proveedor`: `{ id: 'zommia' | 'simulado', nombre, modo: 'simulado' }`.
+- `via: 'ZommIA'`: solo si el proveedor es zommia.
+
+Mapeo de `canal_contacto_preferido`: `WhatsApp` → whatsapp, `SMS` → sms, `Llamada` → llamada; `Visita presencial`, vacío o desconocido → sin_canal. Hoy ningún hogar tiene Telegram ni App.
+
+Formato por canal: WhatsApp hasta 1024 caracteres, Telegram 4096, SMS 306 sin tildes (2 segmentos GSM-7), Llamada como guion de voz (600), App como push (178).
+
+Ejemplo ZI-01: 106 enviados, 25 omitidos; WhatsApp 61, SMS 17, Llamada 18, Telegram 0, App 0, sin canal 10.
 
 ## Ejemplos con curl
 

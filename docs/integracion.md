@@ -46,6 +46,17 @@ Todo corre en un solo equipo con Node.js. Para crecer basta con un servidor inst
   - En producción se conectaría a la API de WhatsApp Business, a un proveedor de SMS o a un sistema de llamadas automatizadas, mediante un adaptador con el mismo contrato.
 - **Ficha para la familia**: la redacta la IA local en lenguaje sencillo y se imprime para entregarla en la visita de campo.
 
+### Notificaciones y canales
+> **Simulado.** Hoy no se envía ningún mensaje. La integración real con ZommIA va después del hackathon.
+
+- Código: `server/notificaciones/`. Canales: WhatsApp, Telegram, SMS, llamada (voz) y app (push). Cada uno tiene su largo máximo y su formato.
+- Proveedor por variables de entorno (ver `.env.example`; nunca claves en el código):
+  - `NOTIF_PROVEEDOR=zommia|simulado` (por defecto `simulado`).
+  - `NOTIF_MODO=real|simulado` (por defecto `simulado`). Aun con `zommia`, si no es `real` el envío se simula.
+  - `ZOMMIA_API_URL`, `ZOMMIA_API_KEY`: para el modo real, que aún no existe (el código lanza «integración real pendiente»).
+- Canal del hogar según `canal_contacto_preferido`: WhatsApp, SMS y Llamada van a su canal. «Visita presencial» o vacío queda como «sin canal» (lo atiende el equipo de campo). Telegram y App aparecen con 0 hogares: los datos no los traen.
+- La interfaz muestra los hogares por canal y la línea «Simulado · vía ZommIA» (o «Simulado»).
+
 ## 5. Protección de datos personales (Ley 1581 de 2012)
 - **Minimización:** solo se guarda lo que el modelo necesita (conteos por hogar, grupo SISBÉN, tenencia). No hay nombres ni documentos, y el teléfono llega enmascarado.
 - **Separación:** los hogares están en una tabla aparte, unida al inmueble por `id_inmueble`. **Nunca se publican.**

@@ -8,6 +8,7 @@ import {
 import type { Accion, LluviaZona, Propagacion, Tarjeta, ZonaResumen } from '@/lib/chat';
 import type { Indicadores, InmuebleRiesgo, PorCategoria, ResultadoNotificacion, Rol, ZonaPlan } from '@/lib/types';
 import { api } from '@/lib/api';
+import { CanalesNotificacion } from '../CanalesNotificacion';
 import { AMENAZA, CATEGORIA, CATEGORIAS, MEDIDA, NIVEL, NIVELES, cop, n, nombreNivel, pt } from '@/lib/dominio';
 import { TarjetaCalidad, TarjetaChecklist, TarjetaFicha, TarjetaMiBarrio, TarjetaVisitas } from './TarjetasRoles';
 import { cn } from '@/lib/utils';
@@ -422,7 +423,7 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
                           <span><span className="text-base font-semibold tabular-nums text-acento">{n(r.enviados)}</span> enviados (simulado)</span>
                           <span className="inline-flex items-center gap-1"><ShieldOff className="size-3.5 text-muted-foreground" /><span className="font-semibold tabular-nums">{n(r.omitidos_sin_consentimiento)}</span> sin consentimiento</span>
                         </div>
-                        {Object.keys(r.canales).length > 0 && <p className="text-muted-foreground">{Object.entries(r.canales).map(([c, v]) => `${c} ${v}`).join(', ')}</p>}
+                        <CanalesNotificacion r={r} className="text-muted-foreground" />
                         {r.mensaje_individual && <blockquote className="border-l-2 border-acento/60 pl-2 text-muted-foreground">{r.mensaje_individual}</blockquote>}
                         <p className="text-muted-foreground">{r.nota ?? 'Simulación: no se envió ningún mensaje. Solo se notifica a hogares que aceptaron (Ley 1581 de 2012).'}</p>
                       </motion.div>

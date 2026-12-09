@@ -20,7 +20,7 @@ console.log(`Datos: ${datos.inmuebles.length} inmuebles, ${datos.plan.length} zo
 const manejar = crearRutas(datos);
 
 // Si existe la interfaz compilada (web/dist), se sirve en la misma URL.
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json','.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 async function estatico(res, pathname) {
   const f = path.resolve(WEB, '.' + path.posix.normalize(pathname));
   if (!f.startsWith(WEB)) return json(res, { error: 'Prohibido' }, 403);

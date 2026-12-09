@@ -98,7 +98,7 @@ Para elegir el rol se envía la cabecera `X-Rol: funcionario | campo | publico`.
 | `GET /api/propagacion?zona=` | ambos* | Propagación en cascada por zona (ver sección «Propagación»). *El rol público solo recibe agregados |
 | `GET /api/alertas/lluvia?fecha_hora=` | ambos | `{ id_zona, estacion, lluvia_mm_h, umbral, en_alerta }[]` |
 | `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | ambos | XML **CAP 1.2** (OASIS), `application/xml`: un `<info>` por zona en alerta; sin zonas en alerta, `<alert>` sin `<info>` con `<note>` (ver `docs/api.md`) |
-| `POST /api/notificaciones/simular` `{id_zona}` | funcionario | `{ enviados, omitidos_sin_consentimiento, canales }`: simulado, no envía nada |
+| `POST /api/notificaciones/simular` `{id_zona}` | funcionario | `{ enviados, omitidos_sin_consentimiento, canales, por_canal, proveedor, via? }`: simulado, no envía nada. `por_canal: [{canal, nombre, hogares, mensaje_formateado}]`; `proveedor: {id: zommia\|simulado, nombre, modo: simulado}`; `via: "ZommIA"` solo con el proveedor zommia |
 | `POST /api/ia/explicar` `{id_inmueble}` | funcionario | NDJSON en streaming (ver abajo) |
 | `POST /api/ia/plan-zona` `{id_zona}` | funcionario | NDJSON |
 | `POST /api/ia/ficha-familia` `{id_inmueble}` | funcionario | NDJSON (texto en lenguaje sencillo para la familia) |

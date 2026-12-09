@@ -1,5 +1,6 @@
 // Alerta temprana por lluvia y notificaciones simuladas (no se envía nada).
 import { aceptaNotificaciones } from './privacidad.js';
+import { infoProveedor, porCanal } from '../notificaciones/index.js';
 
 const lista = (s) => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 const zonaProps = (datos) => {
@@ -74,6 +75,8 @@ export function simularNotificaciones(datos, idZona, { niveles } = {}) {
   for (const h of con) { const c = h.canal_contacto_preferido || CANAL_SIN_DATO; canales[c] = (canales[c] || 0) + 1; }
   const omitidosPorNivel = {};
   for (const h of hogares) if (!aceptaNotificaciones(h)) { const n = inm.get(h.id_inmueble).nivel; omitidosPorNivel[n] = (omitidosPorNivel[n] || 0) + 1; }
+  const mensaje = `Gestión del Riesgo: su vivienda está en la zona "${zona.nombre_zona}". Revise su ficha de preparación y tenga lista la mochila de emergencia. Línea de emergencias: 123.`;
+  const proveedor = infoProveedor();
   return {
     simulado: true,
     id_zona: idZona, nombre_zona: zona.nombre_zona,
@@ -82,7 +85,11 @@ export function simularNotificaciones(datos, idZona, { niveles } = {}) {
     omitidos_sin_consentimiento: hogares.length - con.length,
     omitidos_por_nivel: omitidosPorNivel,
     canales,
-    mensaje_individual: `Gestión del Riesgo: su vivienda está en la zona "${zona.nombre_zona}". Revise su ficha de preparación y tenga lista la mochila de emergencia. Línea de emergencias: 123.`,
+    // Por canal (whatsapp, telegram, sms, llamada, app; "sin canal" si el valor no es un canal digital).
+    por_canal: porCanal(con, mensaje),
+    proveedor,
+    ...(proveedor.id === 'zommia' ? { via: 'ZommIA' } : {}),
+    mensaje_individual: mensaje,
     alerta_general: {
       alcance: 'toda la zona (perifoneo, emisora comunitaria, redes de la Alcaldía, líderes comunales)',
       requiere_consentimiento: false,
