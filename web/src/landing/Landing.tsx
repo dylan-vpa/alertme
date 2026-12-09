@@ -1,14 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import type { Amenaza } from '@/lib/publico';
 import { MotionConfig, motion } from 'motion/react';
 import {
-  ArrowRight, BellRing, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Cpu, Globe2, HardHat, LogIn, MapPinned, Menu, ShieldCheck, WifiOff, X,
+  ArrowRight, BellRing, CloudRain, Hand, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Cpu, Globe2, HardHat, LogIn, Menu, ShieldCheck, WifiOff, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { publico, type BarrioLista, type NivelPublico, type ResumenPublico } from '@/lib/publico';
+import { publico, type Amenaza, type BarrioLista, type EstadoLluvia, type NivelPublico, type ResumenPublico } from '@/lib/publico';
 import { NIVEL } from '@/lib/dominio';
-import { Buscador } from './Buscador';
+import { BuscadorServicio } from './BuscadorServicio';
 import { Resultado } from './Resultado';
 import { Alertas } from './Alertas';
 import { FichaAlerta } from './FichaAlerta';
@@ -54,35 +53,76 @@ function Logo() {
   );
 }
 
-/** Rotador del hero: una amenaza y su señal de alerta cada pocos segundos (se pausa con el puntero o el foco). */
-function Rotador() {
-  const claves = Object.keys(AMENAZAS) as Amenaza[];
-  const [i, setI] = useState(0);
-  const pausa = useRef(false);
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t = setInterval(() => { if (!pausa.current && !document.hidden) setI((x) => (x + 1) % claves.length); }, 4200);
-    return () => clearInterval(t);
-  }, [claves.length]);
-  const a = AMENAZAS[claves[i]];
+/** Línea del título que sube desde una máscara (una sola vez, respeta movimiento reducido vía MotionConfig). */
+function Subir({ children, retraso = 0 }: { children: React.ReactNode; retraso?: number }) {
   return (
-    <div className="mt-8 max-w-lg" onPointerEnter={() => (pausa.current = true)} onPointerLeave={() => (pausa.current = false)}
-      onFocus={() => (pausa.current = true)} onBlur={() => (pausa.current = false)}>
-      <motion.div key={i} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="min-h-[4.75rem]">
-        <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium" style={{ color: a.tono, borderColor: `color-mix(in oklab, ${a.tono} 45%, transparent)` }}>
-          <a.icono className="size-3.5" aria-hidden />{a.nombre}
-        </span>
-        <p className="mt-2 text-pretty text-muted-foreground"><span className="font-medium text-foreground">Señal de alerta:</span> {a.senales.join(' · ').toLowerCase()}.</p>
-      </motion.div>
-      <div className="mt-2 flex gap-1.5">
-        {claves.map((k, n) => (
-          <button key={k} type="button" aria-label={`Ver ${AMENAZAS[k].nombre}`} aria-current={n === i ? 'true' : undefined} onClick={() => setI(n)}
-            className="flex h-6 items-center"><span className={cn('block h-1.5 rounded-full transition-all', n === i ? 'w-8 bg-acento' : 'w-4 bg-foreground/20 hover:bg-foreground/40')} /></button>
+    <span className="inline-block overflow-hidden pb-[0.08em] align-bottom">
+      <motion.span className="inline-block origin-top-left" initial={{ y: '108%', rotate: 2.5 }} animate={{ y: 0, rotate: 0 }}
+        transition={{ duration: 0.9, delay: 0.1 + retraso, ease: [0.2, 0.8, 0.2, 1] }}>{children}</motion.span>
+    </span>
+  );
+}
+
+/** Igual que Subir, pero al entrar en vista (títulos de sección). */
+function SubirVista({ children }: { children: React.ReactNode }) {
+  return (
+    // Se observa el contenedor: el texto recortado por la máscara nunca cuenta como visible.
+    <motion.span className="block overflow-hidden pb-[0.1em]" initial="fuera" whileInView="dentro" viewport={{ once: true, margin: '-40px' }}>
+      <motion.span className="block origin-top-left" variants={{ fuera: { y: '108%', rotate: 2.5 }, dentro: { y: 0, rotate: 0 } }}
+        transition={{ duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }}>{children}</motion.span>
+    </motion.span>
+  );
+}
+
+/** Cifra que cuenta desde cero la primera vez que se ve. */
+function Contar({ valor }: { valor: number | null }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || valor == null) return;
+    el.textContent = String(valor);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof IntersectionObserver === 'undefined' || valor < 2) return;
+    let raf = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e?.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const tick = (now: number) => {
+        const t = Math.min((now - t0) / 1200, 1);
+        el.textContent = String(Math.round(valor * (1 - Math.pow(1 - t, 3))));
+        if (t < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }, { threshold: 0.6 });
+    io.observe(el);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); el.textContent = String(valor); };
+  }, [valor]);
+  return <span ref={ref} className="tabular-nums">{valor ?? '—'}</span>;
+}
+
+/** Cinta en movimiento (decorativa; se detiene con movimiento reducido). */
+function Cinta({ frases }: { frases: string[] }) {
+  const fila = Array.from({ length: 4 }, () => frases).flat();
+  return (
+    <div aria-hidden className="relative overflow-hidden bg-acento py-4 text-acento-foreground">
+      <style>{'@keyframes cinta { to { transform: translateX(-50%); } }'}</style>
+      <div className="flex w-max animate-[cinta_40s_linear_infinite] motion-reduce:animate-none">
+        {[0, 1].map((k) => (
+          <div key={k} className="flex shrink-0">
+            {fila.map((f, i) => (
+              <span key={i} className="titulo inline-flex items-center text-xl font-semibold tracking-tight whitespace-nowrap sm:text-2xl">{f}<span className="mx-6 text-base opacity-70">✳</span></span>
+            ))}
+          </div>
         ))}
       </div>
     </div>
   );
 }
+
+const fechaCorta = (s: string) => {
+  const d = new Date(s.replace(' ', 'T'));
+  return Number.isNaN(+d) ? s : d.toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+};
 
 /** Frase que aparece palabra por palabra al entrar en vista. */
 function Frase({ texto }: { texto: string }) {
@@ -101,10 +141,10 @@ function Frase({ texto }: { texto: string }) {
 function Seccion({ id, eyebrow, titulo, texto, children, className }: { id: string; eyebrow: string; titulo: string; texto?: string; children: React.ReactNode; className?: string }) {
   return (
     <section id={id} aria-labelledby={`${id}-t`} className={cn('scroll-mt-20 py-16 sm:py-24', className)}>
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <motion.div {...aparece} className="max-w-2xl">
           <p className="text-sm font-medium text-acento">{eyebrow}</p>
-          <h2 id={`${id}-t`} className="titulo mt-2 text-3xl font-semibold text-balance sm:text-4xl">{titulo}</h2>
+          <h2 id={`${id}-t`} className="titulo mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-[2.75rem] sm:leading-[1.05]"><SubirVista>{titulo}</SubirVista></h2>
           {texto && <p className="mt-3 text-lg text-pretty text-muted-foreground">{texto}</p>}
         </motion.div>
         <div className="mt-10">{children}</div>
@@ -124,11 +164,23 @@ export function Landing() {
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [barrioAlertas, setBarrioAlertas] = useState<string | null>(null);
+  const [amenaza, setAmenaza] = useState<Amenaza | null>(null);
+  const [estado, setEstado] = useState<EstadoLluvia | null>(null);
+  const [verPico, setVerPico] = useState(false);
+  const [ancho, setAncho] = useState(() => typeof window !== 'undefined' && matchMedia('(min-width: 1024px)').matches);
   const zonaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const m = matchMedia('(min-width: 1024px)');
+    const f = () => setAncho(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
 
   useEffect(() => {
     publico.barrios().then(setBarrios).catch(() => setError('No pudimos cargar los barrios. ¿Está encendido el servidor local?'));
     publico.zonas().then(setZonas).catch(() => {});
+    publico.estado().then(setEstado).catch(() => {});
     publico.nivelesZona().then((l) => setColores(Object.fromEntries(l.map((z) => [z.id_zona, NIVEL[A_NIVEL[z.nivel]].color])))).catch(() => {});
   }, []);
 
@@ -137,7 +189,7 @@ export function Landing() {
     if (!consulta) return;
     let vivo = true;
     setCargando(true); setError(null);
-    const fh = pico ? res?.lluvia_hora_pico ?? null : null;
+    const fh = pico ? res?.lluvia_hora_pico ?? estado?.hora_pico ?? null : null;
     (consulta.tipo === 'barrio' ? publico.barrio(consulta.clave, fh) : publico.zona(consulta.clave, fh))
       .then((r) => { if (!vivo) return; setRes(r); })
       .catch((e) => vivo && setError((e as Error).message))
@@ -163,6 +215,17 @@ export function Landing() {
     document.getElementById('alertas')?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const irMapa = () => {
+    zonaRef.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    zonaRef.current?.focus({ preventScroll: true });
+  };
+
+  const alertaZonas = verPico ? estado?.zonas_en_alerta_pico : estado?.zonas_en_alerta;
+  const enAlerta = !!alertaZonas?.length;
+  const fechaLluvia = verPico ? estado?.hora_pico : estado?.fecha_hora;
+  const estadoTexto = !estado ? 'Consultando la lluvia…'
+    : `${verPico ? 'Simulación: ' : 'Lluvia: '}${fechaLluvia ? fechaCorta(fechaLluvia) : ''} · ${enAlerta ? `${alertaZonas!.length} ${alertaZonas!.length === 1 ? 'zona' : 'zonas'} en alerta` : 'sin zonas en alerta'}`;
+
   const zonasCount = zonas ? new Set(zonas.features.filter((f) => f.properties?.elemento === 'zona').map((f) => f.properties?.id_zona)).size : null;
 
   return (
@@ -176,7 +239,7 @@ export function Landing() {
 
       {/* Barra superior */}
       <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Logo />
           <nav aria-label="Principal" className="hidden lg:block">
             <ul className="flex items-center gap-1 text-sm">
@@ -194,7 +257,7 @@ export function Landing() {
         </div>
         {menu && (
           <nav id="menu-movil" aria-label="Principal (móvil)" className="border-t lg:hidden">
-            <ul className="mx-auto grid max-w-6xl gap-1 px-4 py-3">
+            <ul className="mx-auto grid max-w-7xl gap-1 px-4 py-3">
               {NAV.map((x) => <li key={x.href}><a href={x.href} onClick={() => setMenu(false)} className="flex min-h-11 items-center rounded-lg px-3 text-base hover:bg-muted">{x.nombre}</a></li>)}
               <li><a href="/login" className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-base font-medium hover:bg-muted"><LogIn className="size-4" aria-hidden />Iniciar sesión</a></li>
             </ul>
@@ -203,68 +266,102 @@ export function Landing() {
       </header>
 
       <main id="contenido">
-        {/* Hero + buscador */}
-        <section id="top" aria-labelledby="hero-t" className="relative scroll-mt-20 overflow-hidden">
-          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_10%_-10%,color-mix(in_oklab,var(--acento)_10%,transparent),transparent_70%)]" />
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-10 pb-14 sm:px-6 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-12 lg:pb-20">
-            <div>
-              <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
-                <span className="size-1.5 rounded-full bg-acento" aria-hidden />Servicio ciudadano de gestión del riesgo · Barranquilla
-              </motion.p>
-              <motion.h1 id="hero-t" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-                className="titulo mt-5 text-[2.5rem] leading-[1.05] font-semibold text-balance sm:text-6xl lg:text-[3.5rem]">
-                ¿Su barrio está en riesgo?<br /><span className="text-muted-foreground">Sépalo antes de que llueva.</span>
-              </motion.h1>
-              <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.06 }}
-                className="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
-                Territorio Previene le dice, en palabras simples, qué tan expuesto está su barrio a inundaciones, deslizamientos e incendios, si hay alerta por lluvia y qué hacer.
-              </motion.p>
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.12 }} className="mt-7">
-                <Buscador barrios={barrios} cargando={cargando} alBuscar={(b) => { setPico(false); setConsulta({ tipo: 'barrio', clave: b }); }} />
-                {error && <p role="alert" className="mt-3 text-sm font-medium text-red-800">{error}</p>}
+        {/* Hero: título corto, buscador en tarjeta y banda con el mapa */}
+        <section id="top" aria-labelledby="hero-t" className="relative scroll-mt-20">
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[linear-gradient(180deg,color-mix(in_oklab,var(--acento)_9%,var(--background))_0%,var(--background)_100%)]" />
+          <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 sm:pt-12 lg:pt-14">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+              <div className="max-w-3xl">
+                <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
+                  <span className="size-1.5 rounded-full bg-acento" aria-hidden />Servicio ciudadano de gestión del riesgo · Barranquilla
+                </motion.p>
+                <h1 id="hero-t" className="titulo mt-4 text-[2.5rem] leading-[1.02] font-semibold tracking-tight text-balance sm:text-6xl lg:text-[4.25rem]">
+                  <Subir>¿Su barrio está</Subir> <Subir retraso={0.08}>en riesgo?</Subir>
+                </h1>
+              </div>
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }} className="max-w-sm lg:pb-2">
+                <p className="text-lg text-pretty text-muted-foreground">Consulte el nivel de riesgo de su barrio, si hay alerta por lluvia y qué hacer. En línea, gratis y sin crear cuenta.</p>
               </motion.div>
-              <dl className="mt-8 grid max-w-lg grid-cols-3 gap-4">
-                {[
-                  [barrios.length ? String(barrios.length) : '—', 'barrios con su nivel de riesgo'],
-                  [zonasCount != null ? String(zonasCount) : '—', 'zonas de amenaza vigiladas'],
-                  ['0', 'datos que salen del equipo'],
-                ].map(([v, t]) => (
-                  <div key={t}>
-                    <dt className="sr-only">{t}</dt>
-                    <dd className="titulo text-3xl font-semibold tabular-nums">{v}</dd>
-                    <dd className="mt-1 text-xs leading-snug text-muted-foreground">{t}</dd>
-                  </div>
-                ))}
-              </dl>
-              <Rotador />
             </div>
 
-            <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, delay: 0.1 }}
-              ref={zonaRef} className="relative h-[22rem] overflow-hidden rounded-2xl border bg-muted shadow-sm sm:h-[28rem] lg:h-[32rem]">
-              <Suspense fallback={<div className="h-full animate-pulse bg-muted" />}>
-                {zonas && <Mapa zonas={zonas} coloresZona={colores} rellenoIzquierdo={16} leyenda={false} zoomConRueda={false} seguirSeleccion={false}
-                  zonaActiva={consulta?.tipo === 'zona' ? consulta.clave : null}
-                  alZona={(id) => { setPico(false); setConsulta({ tipo: 'zona', clave: id }); }} />}
-              </Suspense>
-              <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-2 rounded-lg border bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur">
-                <MapPinned className="size-4 text-acento" aria-hidden />Toque una zona para ver su riesgo
-              </div>
-              <ul aria-label="Nivel de riesgo de cada zona" className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-1.5 text-xs">
-                {(Object.keys(A_NIVEL) as NivelPublico[]).map((k) => (
-                  <li key={k} className="flex items-center gap-1.5 rounded-md border bg-background/90 px-2 py-1 backdrop-blur">
-                    <span className="size-2.5 rounded-sm" style={{ background: NIVEL[A_NIVEL[k]].color }} aria-hidden />{NOMBRE_NIVEL[k]}
-                  </li>
-                ))}
-              </ul>
+            <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15, ease: [0.2, 0.8, 0.2, 1] }} className="relative z-20 mt-8">
+              <BuscadorServicio barrios={barrios} localidad={res?.localidad ?? null} cargando={cargando}
+                alBuscar={(b, a) => { setPico(false); setAmenaza(a === 'todas' ? null : a); setConsulta({ tipo: 'barrio', clave: b }); }}
+                alMapa={irMapa} />
+              {error && <p role="alert" className="mt-3 text-sm font-medium text-red-800">{error}</p>}
             </motion.div>
+
+            {/* Banda: mensaje sobre el mapa (en escritorio la tarjeta flota sobre el mapa) */}
+            <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+              ref={zonaRef} id="mapa" tabIndex={-1}
+              className="relative mt-6 flex scroll-mt-24 flex-col overflow-hidden rounded-[2rem] bg-[#0a1628] outline-none focus-visible:ring-4 focus-visible:ring-acento/50 lg:block lg:h-[36rem]">
+              <div className="relative order-2 h-[22rem] sm:h-[26rem] lg:absolute lg:inset-0 lg:h-auto">
+                <Suspense fallback={<div className="h-full animate-pulse bg-muted" />}>
+                  {zonas && <Mapa zonas={zonas} coloresZona={colores} rellenoIzquierdo={ancho ? 560 : 16} leyenda={false} zoomConRueda={false} seguirSeleccion={false}
+                    zonasAlerta={verPico ? estado?.zonas_en_alerta_pico : estado?.zonas_en_alerta}
+                    zonaActiva={consulta?.tipo === 'zona' ? consulta.clave : null}
+                    alZona={(id) => { setPico(verPico); setAmenaza(null); setConsulta({ tipo: 'zona', clave: id }); }} />}
+                </Suspense>
+                <div className="pointer-events-none absolute top-3 right-3 flex items-center gap-2 rounded-full border bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur">
+                  <Hand className="size-4 text-acento" aria-hidden />Toque una zona para ver su riesgo
+                </div>
+                <ul aria-label="Nivel de riesgo de cada zona" className="pointer-events-none absolute top-14 left-3 flex flex-wrap gap-1.5 text-xs lg:top-auto lg:bottom-6 lg:left-[34.5rem]">
+                  {(Object.keys(A_NIVEL) as NivelPublico[]).map((k) => (
+                    <li key={k} className="flex items-center gap-1.5 rounded-full border bg-background/90 px-2.5 py-1 backdrop-blur">
+                      <span className="size-2.5 rounded-full" style={{ background: NIVEL[A_NIVEL[k]].color }} aria-hidden />{NOMBRE_NIVEL[k]}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="relative order-1 m-3 rounded-[1.5rem] bg-[#0a1628]/95 p-6 text-white sm:m-4 sm:p-8 lg:absolute lg:top-6 lg:bottom-6 lg:left-6 lg:m-0 lg:flex lg:w-[31rem] lg:flex-col lg:justify-between lg:p-10 lg:shadow-2xl lg:backdrop-blur">
+                <div>
+                  <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">
+                    <span className={cn('relative flex size-2', enAlerta ? 'text-amber-400' : 'text-[#5ee6c0]')} aria-hidden>
+                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60 motion-reduce:animate-none" />
+                      <span className="relative inline-flex size-2 rounded-full bg-current" />
+                    </span>
+                    {estadoTexto}
+                  </p>
+                  <h2 className="titulo mt-5 text-4xl leading-[1.02] font-semibold tracking-tight text-balance sm:text-5xl">Sépalo antes de que llueva.</h2>
+                  <p className="mt-4 text-pretty text-white/75 sm:text-lg">Cuando la lluvia pasa el umbral de su zona, le avisamos por WhatsApp, SMS o llamada con qué hacer.</p>
+                </div>
+                <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                  <a href="#alertas" onClick={() => setBarrioAlertas(res?.barrio ?? res?.barrios?.[0] ?? null)}
+                    className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-white px-6 text-base font-semibold text-[#0a1628] transition-transform hover:bg-white/90 active:scale-[0.98]">
+                    <BellRing className="size-5" aria-hidden />Inscribirme a alertas
+                  </a>
+                  {estado?.hora_pico && (
+                    <button type="button" aria-pressed={verPico} onClick={() => setVerPico((v) => !v)}
+                      className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-white/30 px-5 text-sm font-medium text-white transition-colors hover:bg-white/10">
+                      <CloudRain className="size-4" aria-hidden />{verPico ? 'Volver a la lectura actual' : 'Ver el día de más lluvia'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-6 border-b py-8 sm:py-10 lg:grid-cols-4">
+              {([
+                [barrios.length || null, 'barrios con su nivel de riesgo'],
+                [zonasCount, 'zonas de amenaza vigiladas'],
+                [123, 'línea de emergencias, las 24 horas'],
+                [0, 'datos personales que salen del equipo'],
+              ] as [number | null, string][]).map(([v, t]) => (
+                <div key={t} className="flex flex-col-reverse">
+                  <dt className="mt-1 text-sm leading-snug text-muted-foreground">{t}</dt>
+                  <dd className="titulo text-4xl font-semibold tracking-tight sm:text-5xl"><Contar valor={v} /></dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
 
         {/* Resultado */}
         <div id="resultado" className="scroll-mt-20" aria-live="polite">
           {res && (
-            <div className="mx-auto max-w-6xl px-4 pb-6 sm:px-6">
-              <Resultado r={res} simulandoPico={pico} alSimularPico={setPico} alInscribirse={irAlertas} />
+            <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
+              <Resultado r={res} simulandoPico={pico} alSimularPico={setPico} alInscribirse={irAlertas} amenazaPreferida={amenaza} />
               <p className="mt-3 text-xs text-muted-foreground">{res.nota}</p>
             </div>
           )}
@@ -272,7 +369,7 @@ export function Landing() {
 
         {/* Servicios */}
         <section id="servicios" aria-labelledby="servicios-t" className="scroll-mt-20 py-14 sm:py-20">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <motion.div {...aparece} className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-acento">Servicios para la ciudadanía</p>
@@ -298,9 +395,11 @@ export function Landing() {
           </div>
         </section>
 
+        <Cinta frases={['Consulte su barrio', 'Inscríbase a las alertas', 'Reporte lo que ve', 'En una emergencia, 123']} />
+
         {/* Frase */}
         <section aria-label="Nuestro enfoque" className="bg-[#0a1628] py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <Frase texto="Saber si su barrio está en riesgo no debería depender de tener internet, ni de entregar sus datos." />
             <p className="mt-6 max-w-2xl text-lg text-pretty text-white/70">Consultar es abierto y anónimo. Funciona sin conexión en el computador de la oficina, y nunca muestra una casa o una familia.</p>
           </div>
@@ -309,10 +408,10 @@ export function Landing() {
         {/* Cómo funciona */}
         <Seccion id="como-funciona" eyebrow="Cómo funciona" titulo="Tres pasos, sin registrarse" texto="Consultar es abierto y no pide datos personales.">
           <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-14">
-            <ol className="grid gap-4">
+            <ol className="grid">
               {PASOS.map((p, i) => (
-                <motion.li key={p.titulo} {...aparece} transition={{ ...aparece.transition, delay: i * 0.08 }} className="flex gap-4 rounded-2xl border bg-card p-5">
-                  <span className="titulo flex size-9 shrink-0 items-center justify-center rounded-full bg-acento/10 font-semibold text-acento">{i + 1}</span>
+                <motion.li key={p.titulo} {...aparece} transition={{ ...aparece.transition, delay: i * 0.08 }} className="grid grid-cols-[3.25rem_1fr] gap-4 border-t py-6 first:border-t-0 first:pt-0">
+                  <span className="titulo text-5xl leading-none font-semibold text-acento tabular-nums" aria-hidden>{i + 1}</span>
                   <div>
                     <h3 className="text-lg font-semibold">{p.titulo}</h3>
                     <p className="mt-1 text-pretty text-muted-foreground">{p.texto}</p>
@@ -345,11 +444,11 @@ export function Landing() {
         </Seccion>
 
         {/* Asistente */}
-        <section id="que-hago" aria-labelledby="que-hago-t" className="scroll-mt-16 bg-[#0a1628] py-16 sm:py-24">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
+        <section id="que-hago" aria-labelledby="que-hago-t" className="relative z-10 -mt-8 scroll-mt-16 rounded-t-[2rem] bg-[#0a1628] py-16 sm:py-24">
+          <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
             <motion.div {...aparece}>
               <p className="text-sm font-medium text-[#5ee6c0]">Asistente</p>
-              <h2 id="que-hago-t" className="titulo mt-2 text-3xl font-semibold text-balance text-white sm:text-4xl">¿Qué hago ahora?</h2>
+              <h2 id="que-hago-t" className="titulo mt-2 text-3xl font-semibold tracking-tight text-balance text-white sm:text-[2.75rem]"><SubirVista>¿Qué hago ahora?</SubirVista></h2>
               <p className="mt-3 text-lg text-pretty text-white/70">Responda tres preguntas y le decimos qué hacer, paso a paso. No pedimos ni guardamos ningún dato.</p>
               <p className="mt-6 text-sm text-white/60">Si hay peligro inmediato no espere: llame al <a href="tel:123" className="font-semibold text-white underline underline-offset-4">123</a>.</p>
             </motion.div>
@@ -365,7 +464,7 @@ export function Landing() {
         {/* Alertas */}
         <Seccion id="alertas" className="bg-muted/40" eyebrow="Alertas por lluvia" titulo="Le avisamos cuando la lluvia pase el umbral de su zona"
           texto="Las estaciones miden la lluvia cada hora. Si supera el límite de su zona, le llega un aviso corto con qué hacer.">
-          <div className="grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:items-start">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start">
             <motion.ul {...aparece} className="space-y-4">
               {[
                 [BellRing, 'Solo alertas de su barrio', 'Nada de publicidad ni cadenas. Un aviso cuando hay riesgo real.'],
@@ -416,7 +515,7 @@ export function Landing() {
 
         {/* Réplica + IA local */}
         <section aria-label="Réplica e IA local" className="py-16 sm:py-24">
-          <div className="mx-auto grid max-w-6xl gap-4 px-4 sm:px-6 md:grid-cols-2">
+          <div className="mx-auto grid max-w-7xl gap-4 px-4 sm:px-6 md:grid-cols-2">
             <motion.article {...aparece} className="rounded-2xl border bg-card p-7">
               <Globe2 className="size-6 text-acento" aria-hidden />
               <p className="mt-4 text-sm font-medium text-acento">Cualquier municipio de Colombia</p>
@@ -447,9 +546,9 @@ export function Landing() {
           </div>
         </Seccion>
         {/* Cierre */}
-        <section aria-labelledby="cierre-t" className="bg-[#0a1628] py-20 sm:py-24">
-          <div className="mx-auto max-w-6xl px-4 text-center sm:px-6">
-            <motion.h2 {...aparece} id="cierre-t" className="titulo mx-auto max-w-3xl text-3xl font-semibold text-balance text-white sm:text-5xl">Que la próxima lluvia no lo tome por sorpresa.</motion.h2>
+        <section aria-labelledby="cierre-t" className="relative z-10 -mt-8 rounded-t-[2rem] bg-[#0a1628] py-20 sm:py-28">
+          <div className="mx-auto max-w-7xl px-4 text-center sm:px-6">
+            <h2 id="cierre-t" className="titulo mx-auto max-w-4xl text-4xl font-semibold tracking-tight text-balance text-white sm:text-6xl"><SubirVista>Que la próxima lluvia no lo tome por sorpresa.</SubirVista></h2>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <a href="#top" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#5ee6c0] px-6 font-semibold text-[#0a1628] hover:bg-[#7cf0d0]">Buscar mi barrio</a>
               <a href="/login" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 px-6 text-white hover:bg-white/10"><LogIn className="size-4" aria-hidden />Soy funcionario</a>
@@ -460,7 +559,7 @@ export function Landing() {
 
       {/* Footer: fuentes y licencias */}
       <footer className="border-t">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 text-sm sm:px-6 md:grid-cols-[1.2fr_1fr_1fr]">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 text-sm sm:px-6 md:grid-cols-[1.2fr_1fr_1fr]">
           <div>
             <Logo />
             <p className="mt-3 max-w-sm text-pretty text-muted-foreground">Reto «Territorio Previene», Tether Caribe Hack, Barranquilla, diciembre de 2026. En una emergencia llame al 123.</p>

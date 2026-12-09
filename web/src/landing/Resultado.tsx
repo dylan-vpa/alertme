@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { BellRing, CloudRain, ExternalLink, Phone, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,7 +6,7 @@ import { MarcaNivel } from '@/components/ui/nivel';
 import { NIVEL, n } from '@/lib/dominio';
 import type { Nivel } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import type { NivelPublico, ResumenPublico } from '@/lib/publico';
+import type { Amenaza, NivelPublico, ResumenPublico } from '@/lib/publico';
 import { AMENAZAS } from './contenido';
 
 const A_NIVEL: Record<NivelPublico, Nivel> = { muy_alto: 'critico', alto: 'alto', medio: 'medio', bajo: 'bajo' };
@@ -26,11 +26,16 @@ const fecha = (s: string | null) => {
   return Number.isNaN(+d) ? s : d.toLocaleString('es-CO', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
 };
 
-export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse }: {
-  r: ResumenPublico; simulandoPico: boolean; alSimularPico: (v: boolean) => void; alInscribirse: () => void;
+export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amenazaPreferida }: {
+  r: ResumenPublico; simulandoPico: boolean; alSimularPico: (v: boolean) => void; alInscribirse: () => void; amenazaPreferida?: Amenaza | null;
 }) {
   const [momento, setMomento] = useState<'antes' | 'durante' | 'despues'>('antes');
   const [amenaza, setAmenaza] = useState(0);
+  // La amenaza elegida en el buscador abre su pestaña de «qué hacer» (si el lugar la tiene).
+  useEffect(() => {
+    const i = amenazaPreferida ? r.consejos.findIndex((x) => x.tipo_amenaza === amenazaPreferida) : -1;
+    setAmenaza(i >= 0 ? i : 0);
+  }, [r, amenazaPreferida]);
   const nivel = r.nivel ? A_NIVEL[r.nivel] : null;
   const titulo = r.tipo === 'barrio' ? r.barrio : r.nombre_zona;
   const c = r.consejos[Math.min(amenaza, r.consejos.length - 1)];

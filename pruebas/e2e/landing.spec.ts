@@ -12,7 +12,8 @@ test('landing: buscar un barrio muestra solo agregados, alerta y qué hacer', as
   await expect(page.getByRole('heading', { level: 1 })).toContainText('¿Su barrio está en riesgo?');
   await expect(page.getByRole('link', { name: 'Iniciar sesión' }).first()).toHaveAttribute('href', '/login');
 
-  const caja = page.getByRole('combobox', { name: 'Nombre de su barrio' });
+  await page.getByRole('tab', { name: 'Mi barrio' }).click();
+  const caja = page.locator('#top').getByRole('combobox', { name: 'Barrio' });
   await caja.fill('garz');
   await expect(page.getByRole('listbox', { name: 'Barrios del territorio' }).getByRole('option', { name: /Las Garzas/ })).toBeVisible();
   await caja.press('Enter');
@@ -25,15 +26,30 @@ test('landing: buscar un barrio muestra solo agregados, alerta y qué hacer', as
   await expect(res.getByRole('tabpanel')).toContainText('No vuelva a la casa');
   await expect(res.getByRole('link', { name: /UNGRD/ }).first()).toHaveAttribute('href', /gestiondelriesgo\.gov\.co/);
 
-  // Dirección: reconoce el barrio dentro del texto; si no hay barrio, lo dice con honestidad.
-  await page.getByRole('tab', { name: 'Por dirección' }).click();
-  const dir = page.getByLabel('Su dirección, con el barrio');
-  await dir.fill('Calle 5 # 3-20');
+  // La localidad se llena sola con el barrio elegido.
+  await expect(page.locator('output').first()).toHaveText('Norte');
+
+  // Dirección: se normaliza y se compara con las vías del territorio; nunca inventa una ubicación.
+  await page.getByRole('tab', { name: 'Mi dirección' }).click();
+  const dir = page.getByLabel('Dirección', { exact: true });
+  await dir.fill('Carrera 5 # 3-20');
   await dir.press('Enter');
-  await expect(page.getByText(/Todavía no ubicamos direcciones/)).toBeVisible();
-  await dir.fill('Calle 5 # 3-20, Alto Bonito');
+  await expect(page.getByText(/No tenemos la Carrera 5 en los datos del territorio/)).toBeVisible();
+  await dir.fill('cl 60 no 28 12');
   await dir.press('Enter');
+  await expect(page.getByText(/Por ese tramo de la Calle 60 pasan varios barrios/)).toBeVisible();
+  await page.getByRole('button', { name: /Alto Bonito/ }).click();
   await expect(res.getByRole('heading', { name: 'Alto Bonito' })).toBeVisible();
+  // La dirección viaja en el cuerpo (POST), no en la URL.
+  expect(pedidas.some((p) => p === '/api/publico/direccion')).toBe(true);
+
+  // Filtro de amenaza: abre «qué hacer» de esa amenaza.
+  await page.getByRole('tab', { name: 'Mi barrio' }).click();
+  await page.getByText('Deslizamiento', { exact: true }).first().click();
+  const caja2 = page.locator('#top').getByRole('combobox', { name: 'Barrio' });
+  await caja2.fill('Loma Verde');
+  await caja2.press('Enter');
+  await expect(res.getByRole('heading', { name: 'Loma Verde' })).toBeVisible();
 
   expect(await page.locator('body').innerText()).not.toMatch(RE_ID);
   expect(pedidas.filter((p) => /\/api\/(inmuebles|hogares|servicios)/.test(p))).toEqual([]);
@@ -64,7 +80,7 @@ test('la app interna sigue en /app/', async ({ page }) => {
   await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
   await page.goto('/app/');
   await expect(page).toHaveTitle(/App/);
-  await expect(page.getByRole('combobox', { name: 'Nombre de su barrio' })).toHaveCount(0); // no es la landing
+  await expect(page.getByRole('combobox', { name: 'Barrio' })).toHaveCount(0); // no es la landing
 });
 
 test('landing: asistente «¿Qué hago ahora?» y calculadora de preparación', async ({ page }) => {
