@@ -51,7 +51,7 @@ Cada fuente necesita un **adaptador**: un lector que filtra por el código DIVIP
 | Manzana | COD_DANE_A del MGN (22 caracteres), unida al predio por cruce espacial |
 | Hogar | Dirección geocodificada → SISBÉN/RUI y RUD, solo con convenio |
 
-**Con datos abiertos:** catastro IGAC R1 y R2 (destino, área, pisos, tipificación, uso y puntaje: exposición y vulnerabilidad física); DANE MGN + CNPV por manzana (estrato, servicios, tipo de vivienda, edades: vulnerabilidad social agregada); amenaza del POT 1:5.000 o, si falta, SGC SIMMA e IDEAM `vnzc-4d6e`; UNGRD `2343-nuqp` para calibrar eventos.
+**Con datos abiertos:** catastro IGAC (base catastral pública del gestor IGAC, corte mensual: tipo de construcción, pisos y terreno; exposición y vulnerabilidad física. Solo para municipios con gestor IGAC: Barranquilla tiene gestor propio y no está publicada ahí; endpoints en `_plantilla.json`); DANE MGN + CNPV por manzana (estrato, servicios, tipo de vivienda, edades: vulnerabilidad social agregada); amenaza del POT 1:5.000 o, si falta, SGC SIMMA e IDEAM `vnzc-4d6e`; UNGRD `2343-nuqp` para calibrar eventos.
 
 **Opcionales, por convenio:** SISBÉN/RUI, estrato por predio, RUD y matrícula SNR.
 
