@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { Amenaza } from '@/lib/publico';
 import { MotionConfig, motion } from 'motion/react';
 import {
   ArrowRight, BellRing, Building2, ClipboardCheck, Cpu, Globe2, HardHat, LogIn, MapPinned, Menu, ShieldCheck, WifiOff, X,
@@ -10,6 +11,9 @@ import { NIVEL } from '@/lib/dominio';
 import { Buscador } from './Buscador';
 import { Resultado } from './Resultado';
 import { Alertas } from './Alertas';
+import { FichaAlerta } from './FichaAlerta';
+import { Asistente } from './Asistente';
+import { Preparacion } from './Preparacion';
 import { AMENAZAS, FAQ, PASOS } from './contenido';
 
 const A_NIVEL = { muy_alto: 'critico', alto: 'alto', medio: 'medio', bajo: 'bajo' } as const;
@@ -19,7 +23,7 @@ const Mapa = lazy(() => import('@/components/Mapa').then((m) => ({ default: m.Ma
 
 const NAV = [
   { href: '#como-funciona', nombre: 'Cómo funciona' },
-  { href: '#amenazas', nombre: 'Amenazas' },
+  { href: '#que-hago', nombre: 'Qué hacer' },
   { href: '#alertas', nombre: 'Alertas' },
   { href: '#entidades', nombre: 'Entidades' },
   { href: '#preguntas', nombre: 'Preguntas' },
@@ -38,6 +42,50 @@ function Logo() {
       <img src="/favicon.svg" alt="" className="size-8" />
       <span className="text-[1.0625rem] whitespace-nowrap">Territorio Previene</span>
     </a>
+  );
+}
+
+/** Rotador del hero: una amenaza y su señal de alerta cada pocos segundos (se pausa con el puntero o el foco). */
+function Rotador() {
+  const claves = Object.keys(AMENAZAS) as Amenaza[];
+  const [i, setI] = useState(0);
+  const pausa = useRef(false);
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => { if (!pausa.current && !document.hidden) setI((x) => (x + 1) % claves.length); }, 4200);
+    return () => clearInterval(t);
+  }, [claves.length]);
+  const a = AMENAZAS[claves[i]];
+  return (
+    <div className="mt-8 max-w-lg" onPointerEnter={() => (pausa.current = true)} onPointerLeave={() => (pausa.current = false)}
+      onFocus={() => (pausa.current = true)} onBlur={() => (pausa.current = false)}>
+      <motion.div key={i} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="min-h-[4.75rem]">
+        <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium" style={{ color: a.tono, borderColor: `color-mix(in oklab, ${a.tono} 45%, transparent)` }}>
+          <a.icono className="size-3.5" aria-hidden />{a.nombre}
+        </span>
+        <p className="mt-2 text-pretty text-muted-foreground"><span className="font-medium text-foreground">Señal de alerta:</span> {a.senales.join(' · ').toLowerCase()}.</p>
+      </motion.div>
+      <div className="mt-2 flex gap-1.5">
+        {claves.map((k, n) => (
+          <button key={k} type="button" aria-label={`Ver ${AMENAZAS[k].nombre}`} aria-current={n === i ? 'true' : undefined} onClick={() => setI(n)}
+            className="flex h-6 items-center"><span className={cn('block h-1.5 rounded-full transition-all', n === i ? 'w-8 bg-acento' : 'w-4 bg-foreground/20 hover:bg-foreground/40')} /></button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Frase que aparece palabra por palabra al entrar en vista. */
+function Frase({ texto }: { texto: string }) {
+  const palabras = texto.split(' ');
+  return (
+    <motion.p initial="no" whileInView="si" viewport={{ once: true, margin: '-100px' }} transition={{ staggerChildren: 0.035 }}
+      className="titulo max-w-4xl text-3xl leading-tight font-semibold text-balance text-white sm:text-5xl" >
+      <span className="sr-only">{texto}</span>
+      {palabras.map((w, i) => (
+        <motion.span key={i} aria-hidden variants={{ no: { opacity: 0.18 }, si: { opacity: 1 } }} transition={{ duration: 0.3 }}>{w}{i < palabras.length - 1 ? ' ' : ''}</motion.span>
+      ))}
+    </motion.p>
   );
 }
 
@@ -142,7 +190,7 @@ export function Landing() {
 
       <main id="contenido">
         {/* Hero + buscador */}
-        <section aria-labelledby="hero-t" className="relative overflow-hidden">
+        <section id="top" aria-labelledby="hero-t" className="relative scroll-mt-20 overflow-hidden">
           <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_10%_-10%,color-mix(in_oklab,var(--acento)_10%,transparent),transparent_70%)]" />
           <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-10 pb-14 sm:px-6 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-12 lg:pb-20">
             <div>
@@ -174,6 +222,7 @@ export function Landing() {
                   </div>
                 ))}
               </dl>
+              <Rotador />
             </div>
 
             <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, delay: 0.1 }}
@@ -207,17 +256,30 @@ export function Landing() {
           )}
         </div>
 
+        {/* Frase */}
+        <section aria-label="Nuestro enfoque" className="mt-10 bg-[#0a1628] py-20 sm:py-28">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <Frase texto="Saber si su barrio está en riesgo no debería depender de tener internet, ni de entregar sus datos." />
+            <p className="mt-6 max-w-2xl text-lg text-pretty text-white/70">Consultar es abierto y anónimo. Funciona sin conexión en el computador de la oficina, y nunca muestra una casa o una familia.</p>
+          </div>
+        </section>
+
         {/* Cómo funciona */}
         <Seccion id="como-funciona" eyebrow="Cómo funciona" titulo="Tres pasos, sin registrarse" texto="Consultar es abierto y no pide datos personales.">
-          <ol className="grid gap-4 md:grid-cols-3">
-            {PASOS.map((p, i) => (
-              <motion.li key={p.titulo} {...aparece} transition={{ ...aparece.transition, delay: i * 0.08 }} className="rounded-2xl border bg-card p-6">
-                <span className="titulo flex size-9 items-center justify-center rounded-full bg-acento/10 font-semibold text-acento">{i + 1}</span>
-                <h3 className="mt-4 text-lg font-semibold">{p.titulo}</h3>
-                <p className="mt-1.5 text-pretty text-muted-foreground">{p.texto}</p>
-              </motion.li>
-            ))}
-          </ol>
+          <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-14">
+            <ol className="grid gap-4">
+              {PASOS.map((p, i) => (
+                <motion.li key={p.titulo} {...aparece} transition={{ ...aparece.transition, delay: i * 0.08 }} className="flex gap-4 rounded-2xl border bg-card p-5">
+                  <span className="titulo flex size-9 shrink-0 items-center justify-center rounded-full bg-acento/10 font-semibold text-acento">{i + 1}</span>
+                  <div>
+                    <h3 className="text-lg font-semibold">{p.titulo}</h3>
+                    <p className="mt-1 text-pretty text-muted-foreground">{p.texto}</p>
+                  </div>
+                </motion.li>
+              ))}
+            </ol>
+            <motion.div {...aparece}><FichaAlerta /></motion.div>
+          </div>
         </Seccion>
 
         {/* Amenazas */}
@@ -240,8 +302,26 @@ export function Landing() {
           <p className="mt-6 text-sm text-muted-foreground">Busque su barrio arriba para ver qué hacer antes, durante y después según la amenaza de su zona.</p>
         </Seccion>
 
+        {/* Asistente */}
+        <section id="que-hago" aria-labelledby="que-hago-t" className="scroll-mt-16 bg-[#0a1628] py-16 sm:py-24">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
+            <motion.div {...aparece}>
+              <p className="text-sm font-medium text-[#5ee6c0]">Asistente</p>
+              <h2 id="que-hago-t" className="titulo mt-2 text-3xl font-semibold text-balance text-white sm:text-4xl">¿Qué hago ahora?</h2>
+              <p className="mt-3 text-lg text-pretty text-white/70">Responda tres preguntas y le decimos qué hacer, paso a paso. No pedimos ni guardamos ningún dato.</p>
+              <p className="mt-6 text-sm text-white/60">Si hay peligro inmediato no espere: llame al <a href="tel:123" className="font-semibold text-white underline underline-offset-4">123</a>.</p>
+            </motion.div>
+            <motion.div {...aparece}><Asistente /></motion.div>
+          </div>
+        </section>
+
+        {/* Preparación */}
+        <Seccion id="preparacion" eyebrow="Prepárese" titulo="¿Qué tan preparado está su hogar?" texto="Marque lo que ya tiene. En un minuto sabe qué le falta.">
+          <Preparacion />
+        </Seccion>
+
         {/* Alertas */}
-        <Seccion id="alertas" eyebrow="Alertas por lluvia" titulo="Le avisamos cuando la lluvia pase el umbral de su zona"
+        <Seccion id="alertas" className="bg-muted/40" eyebrow="Alertas por lluvia" titulo="Le avisamos cuando la lluvia pase el umbral de su zona"
           texto="Las estaciones miden la lluvia cada hora. Si supera el límite de su zona, le llega un aviso corto con qué hacer.">
           <div className="grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:items-start">
             <motion.ul {...aparece} className="space-y-4">
@@ -264,7 +344,7 @@ export function Landing() {
         </Seccion>
 
         {/* Entidades */}
-        <Seccion id="entidades" eyebrow="Para entidades" titulo="La misma herramienta, del lado de la Alcaldía" className="bg-muted/40"
+        <Seccion id="entidades" eyebrow="Para entidades" titulo="La misma herramienta, del lado de la Alcaldía"
           texto="Las oficinas de gestión del riesgo ven el detalle por vivienda para decidir qué atender primero, con qué medida y por qué.">
           <div className="grid gap-4 md:grid-cols-2">
             {[
@@ -318,6 +398,16 @@ export function Landing() {
             ))}
           </div>
         </Seccion>
+        {/* Cierre */}
+        <section aria-labelledby="cierre-t" className="bg-[#0a1628] py-20 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 text-center sm:px-6">
+            <motion.h2 {...aparece} id="cierre-t" className="titulo mx-auto max-w-3xl text-3xl font-semibold text-balance text-white sm:text-5xl">Que la próxima lluvia no lo tome por sorpresa.</motion.h2>
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+              <a href="#top" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#5ee6c0] px-6 font-semibold text-[#0a1628] hover:bg-[#7cf0d0]">Buscar mi barrio</a>
+              <a href="/login" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 px-6 text-white hover:bg-white/10"><LogIn className="size-4" aria-hidden />Soy funcionario</a>
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* Footer: fuentes y licencias */}

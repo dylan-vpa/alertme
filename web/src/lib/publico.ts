@@ -41,6 +41,7 @@ export const publico = {
   barrio: (nombre: string, fecha_hora?: string | null) => pedir<ResumenPublico>(`/api/publico/barrio?${q({ nombre, fecha_hora })}`),
   zona: (id: string, fecha_hora?: string | null) => pedir<ResumenPublico>(`/api/publico/zona?${q({ id, fecha_hora })}`),
   zonas: () => pedir<GeoJSON.FeatureCollection>('/api/zonas'),
+  consejos: () => pedir<{ consejos: Consejos[]; fuentes: ResumenPublico['fuentes'] }>('/api/publico/consejos'),
   nivelesZona: () => pedir<{ id_zona: string; nivel: NivelPublico }[]>('/api/publico/zonas-nivel'),
   inscribir: (body: { barrio: string; canal: string; telefono: string; consentimiento: boolean }) =>
     pedir<Inscripcion>('/api/publico/alertas', { method: 'POST', body: JSON.stringify(body) }),

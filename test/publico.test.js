@@ -109,6 +109,9 @@ test('por HTTP: las rutas públicas responden sin X-Rol y sin datos personales',
   assert.deepEqual(prohibidos(b.json), []);
   assert.equal((await pedir('GET', '/api/publico/barrio?nombre=Narnia')).status, 404);
   assert.equal((await pedir('GET', '/api/publico/barrio')).status, 400);
+  const c = await pedir('GET', '/api/publico/consejos');
+  assert.equal(c.json.consejos.length, 3);
+  assert.deepEqual(prohibidos(c.json), []);
   const z = await pedir('GET', '/api/publico/zona?id=ZD-01');
   assert.equal(z.status, 200);
   assert.deepEqual(prohibidos(z.json), []);

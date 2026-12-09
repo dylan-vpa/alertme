@@ -61,3 +61,22 @@ test('la app interna sigue en /app/', async ({ page }) => {
   await expect(page).toHaveTitle(/App/);
   await expect(page.getByRole('combobox', { name: 'Nombre de su barrio' })).toHaveCount(0); // no es la landing
 });
+
+test('landing: asistente «¿Qué hago ahora?» y calculadora de preparación', async ({ page }) => {
+  await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
+  await page.goto('/#que-hago');
+  const qa = page.locator('#que-hago');
+  await qa.getByRole('button', { name: /^Deslizamiento/ }).click();
+  await qa.getByRole('button', { name: /^Está pasando ahora/ }).click();
+  await qa.getByRole('button', { name: /^No/ }).click();
+  await expect(qa.getByRole('heading', { name: 'Esto es lo que debe hacer' })).toBeVisible();
+  await expect(qa.getByRole('link', { name: /llame al 123/ })).toHaveAttribute('href', 'tel:123');
+  await expect(qa).toContainText('Aléjese de la ladera');
+
+  const prep = page.locator('#preparacion');
+  await expect(prep.locator('output')).toHaveText('0 %');
+  await prep.getByText('Punto de encuentro', { exact: true }).click();
+  await prep.getByText('Ruta de salida', { exact: true }).click();
+  await prep.getByText('Mochila de emergencia', { exact: true }).click();
+  await expect(prep.locator('output')).toHaveText('50 %');
+});

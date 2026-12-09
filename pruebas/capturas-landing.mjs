@@ -37,6 +37,23 @@ for (const w of [1440, 800, 375]) {
   await p.getByRole('button', { name: 'Quiero recibir alertas' }).click();
   await p.getByText('Listo (simulación)').waitFor();
   await p.locator('#alertas').screenshot({ path: `${dir}/landing-1440-inscripcion.png` });
+  // Boletín animado (cómo funciona), asistente y calculadora de preparación.
+  await p.locator('#como-funciona').scrollIntoViewIfNeeded();
+  await p.getByText('aviso de ejemplo').waitFor({ state: 'visible' });
+  await p.waitForTimeout(4200);
+  await p.locator('#como-funciona').screenshot({ path: `${dir}/landing-1440-boletin.png` });
+  const qa = p.locator('#que-hago');
+  await qa.scrollIntoViewIfNeeded();
+  await qa.getByRole('button', { name: /^Inundación/ }).click();
+  await qa.getByRole('button', { name: /^Está pasando ahora/ }).click();
+  await qa.getByRole('button', { name: /^Sí/ }).click();
+  await qa.getByText('Esto es lo que debe hacer').waitFor();
+  await p.waitForTimeout(400);
+  await qa.screenshot({ path: `${dir}/landing-1440-asistente.png` });
+  const prep = p.locator('#preparacion');
+  for (const t of ['Punto de encuentro', 'Mochila de emergencia', 'Números a mano']) await prep.getByText(t, { exact: true }).click();
+  await p.waitForTimeout(600);
+  await prep.screenshot({ path: `${dir}/landing-1440-preparacion.png` });
   await p.close();
 }
 await b.close();

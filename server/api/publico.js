@@ -5,6 +5,7 @@
 // GET  /api/publico/barrio?nombre=&fecha_hora=  → resumen del barrio (nivel, cifras, alerta de lluvia y consejos)
 // GET  /api/publico/zona?id=&fecha_hora=   → lo mismo para una zona (clic en el mapa)
 // GET  /api/publico/zonas-nivel            → [{ id_zona, nivel }] para colorear el mapa
+// GET  /api/publico/consejos               → qué hacer antes, durante y después por amenaza (asistente)
 // POST /api/publico/alertas                → inscripción SIMULADA a alertas (no guarda nada)
 
 import { ErrorHttp, leerBody } from './http.js';
@@ -169,6 +170,7 @@ export function inscribirAlertas(datos, body) {
 export function registrarPublico(r, datos) {
   r.get('/api/publico/barrios', () => listaBarrios(datos));
   r.get('/api/publico/zonas-nivel', () => nivelesZona(datos));
+  r.get('/api/publico/consejos', () => ({ consejos: ['inundacion', 'deslizamiento', 'incendio_forestal'].map(consejos), fuentes: FUENTES, linea_emergencias: '123' }));
   r.get('/api/publico/barrio', ({ url }) => {
     const nombre = url.searchParams.get('nombre');
     const out = resumenBarrio(datos, nombre, url.searchParams.get('fecha_hora'));
