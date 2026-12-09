@@ -62,6 +62,21 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
 **4:45 – 5:00 · Cierre**
 Prevenir es decidir antes. Con *Territorio Previene*, el equipo de gestión del riesgo sabe dónde, con qué y en qué orden, y puede explicarlo inmueble por inmueble.
 
+## Lámina: qué existe y qué hacemos distinto
+Revisión de proyectos open source hecha el 9 de diciembre de 2026 con la API de GitHub y la web.
+
+| Pieza que ya existe | Qué hace | Qué sumamos nosotros |
+|---|---|---|
+| [CLIMADA](https://github.com/CLIMADA-project/climada_python) (ETH Zürich, GPL-3.0) | Riesgo = amenaza × exposición × vulnerabilidad, con medidas que tienen costo y beneficio | El mismo marco, aterrizado a vivienda y hogar, con medidas amarradas al Decreto 1807 y una meta medible |
+| [Delft-FIAT](https://github.com/Deltares/Delft-FIAT) (Deltares, MIT) | Daño de inundación por edificio a partir de la profundidad del agua | Vulnerabilidad social por hogar: menores, adultos mayores, discapacidad, SISBÉN |
+| [Flow-R](https://www.flow-r.org) (UNIL; licencia por verificar) | Alcance de flujos ladera abajo | Propagación de tres amenazas (cauce, ladera, incendio) con la medida que corta la cadena |
+| [CAP 1.2 / CAP Composer](https://github.com/wmo-raf/cap-composer) (OMM, MIT) | Formato estándar de alertas | Alerta por umbral de lluvia por zona, exportable en CAP |
+| [ThinkHazard!](https://github.com/GFDRR/thinkhazard) (GFDRR, GPL-3.0) | Qué hacer según el nivel de amenaza | Ficha para la familia en lenguaje sencillo |
+
+**Nuestra combinación, que no encontramos junta en ningún proyecto abierto:** riesgo por vivienda y hogar, plan normativo colombiano con costo y meta, alerta por umbral, propagación en cascada y un chat con IA local que funciona sin internet sobre el mapa, replicable en cualquier municipio.
+
+En Colombia, lo más cercano es [SIAGRD-Meta](https://github.com/corpofuturo/siagrd-meta) (MIT); de ese proyecto solo leímos la descripción. Los sistemas de alerta temprana de arroyos de Barranquilla están publicados como artículos, sin código.
+
 ## Trabajo futuro (alineación oficial)
 - **Fragilidad del SGC dentro del puntaje** (SGC 2016, Tablas 4-10 a 4-12): cambiaría los valores del material y del estado; los críticos pasarían de 110 a 97. Hoy la fragilidad solo alimenta la capa oficial.
 - **Ronda hídrica de 30 m como motivo de reubicación en cualquier nivel** (Decreto 2811 de 1974, art. 83): sumaría 10 reubicaciones (40 personas). El ancho real lo fija la autoridad ambiental.
