@@ -8,6 +8,7 @@ data/derivados/*
 web/dist/
 !data/derivados/registro_calidad.csv
 data/visitas/
+data/reportes/
 data/basemap/
 
 # Base de conocimiento: registro de cambios, papelera y originales subidos (locales)
