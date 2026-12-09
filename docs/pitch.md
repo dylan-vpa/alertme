@@ -2,6 +2,8 @@
 
 > Las cifras salen del modelo 1.2.0 sobre el sample de los mentores, que son datos sintéticos.
 > Si el modelo cambia, se regeneran con `node scripts/modelo.js`.
+>
+> Material del pitch: láminas en `docs/deck/index.html` (abre sin internet; flechas para avanzar, F pantalla completa, N notas), guion de la demo con plan B en `docs/demo.md`, preguntas del jurado en `docs/pitch-jurado.md` y checklist de entrega en `docs/pitch-entrega.md`.
 
 ## Guion
 
@@ -54,6 +56,7 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
 - «Simular notificación»: se envían mensajes solo a los hogares que aceptaron recibirlos (106 en ZI-01) y se omiten los 25 que no, como exige la Ley 1581.
 
 **4:15 – 4:45 · Privacidad y viabilidad**
+- Tres roles: **prevención** (todo, hogares sin teléfono), **campo** (datos físicos y checklist de visita, sin hogares) y **ciudadanía**.
 - Cambiamos al rol **Consulta pública**: solo se ven agregados por zona, sin inmuebles ni hogares.
 - Costo de la IA para la entidad: **$0 por consulta**. Corre en CPU, con software libre y estándares abiertos (GeoJSON y API REST documentada).
 - La integración con catastro, SISBÉN, POT y atención de emergencias está en el documento de integración.
