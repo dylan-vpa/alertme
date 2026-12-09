@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { n } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { Mapa } from './Mapa';
+import { CanalesNotificacion } from './CanalesNotificacion';
 import { Boton } from './ui/boton';
 
 type Serie = Awaited<ReturnType<typeof api.lluviaSerie>>;
@@ -143,7 +144,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
                         <div className="rounded-lg bg-menta/10 p-2.5">
                           <div className="titulo num text-2xl text-menta">{n(r.enviados)}</div>
                           <div className="text-[0.6875rem] text-tinta-2">enviados (simulado)</div>
-                          <div className="mt-1 text-[0.6875rem] text-tinta-3">{Object.entries(r.canales).map(([c, v]) => `${c} ${v}`).join(', ')}</div>
+                          <CanalesNotificacion r={r} className="mt-1 text-[0.6875rem] text-tinta-3" />
                         </div>
                         <div className="rounded-lg bg-foreground/[.04] p-2.5">
                           <div className="titulo num flex items-center gap-1.5 text-2xl"><ShieldOff className="size-4 text-tinta-3" />{n(r.omitidos_sin_consentimiento)}</div>
