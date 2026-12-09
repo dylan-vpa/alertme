@@ -1,6 +1,7 @@
 // Alerta temprana por lluvia y notificaciones simuladas (no se envía nada).
 import { aceptaNotificaciones } from './privacidad.js';
 import { infoProveedor, porCanal } from '../notificaciones/index.js';
+import { mapearCanal } from '../notificaciones/canales.js';
 
 const lista = (s) => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 const zonaProps = (datos) => {
@@ -72,7 +73,13 @@ export function simularNotificaciones(datos, idZona, { niveles } = {}) {
   const hogares = datos.hogares.filter((h) => inm.has(h.id_inmueble));
   const con = hogares.filter(aceptaNotificaciones);
   const canales = {};
-  for (const h of con) { const c = h.canal_contacto_preferido || CANAL_SIN_DATO; canales[c] = (canales[c] || 0) + 1; }
+  // Solo los hogares que sí reciben mensaje (misma base que `enviados`); los sin canal digital van en `sin_canal_por_valor`.
+  const sinCanalPorValor = {};
+  for (const h of con) {
+    const c = h.canal_contacto_preferido || CANAL_SIN_DATO;
+    const destino = mapearCanal(h.canal_contacto_preferido) ? canales : sinCanalPorValor;
+    destino[c] = (destino[c] || 0) + 1;
+  }
   const omitidosPorNivel = {};
   for (const h of hogares) if (!aceptaNotificaciones(h)) { const n = inm.get(h.id_inmueble).nivel; omitidosPorNivel[n] = (omitidosPorNivel[n] || 0) + 1; }
   const mensaje = `Gestión del Riesgo: su vivienda está en la zona "${zona.nombre_zona}". Revise su ficha de preparación y tenga lista la mochila de emergencia. Línea de emergencias: 123.`;
@@ -89,6 +96,7 @@ export function simularNotificaciones(datos, idZona, { niveles } = {}) {
     omitidos_sin_consentimiento: hogares.length - con.length,
     omitidos_por_nivel: omitidosPorNivel,
     canales,
+    sin_canal_por_valor: sinCanalPorValor,
     // Por canal (whatsapp, telegram, sms, llamada, app; "sin canal" si el valor no es un canal digital).
     por_canal: filasCanal.filter((f) => f.canal !== 'sin_canal'),
     proveedor,
