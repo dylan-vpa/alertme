@@ -8,6 +8,7 @@ data/derivados/*
 web/dist/
 !data/derivados/registro_calidad.csv
 data/visitas/
+data/reportes/
 data/basemap/
 data/auth/
 

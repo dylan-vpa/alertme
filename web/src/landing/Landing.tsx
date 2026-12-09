@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Amenaza } from '@/lib/publico';
 import { MotionConfig, motion } from 'motion/react';
 import {
-  ArrowRight, BellRing, Building2, ClipboardCheck, Cpu, Globe2, HardHat, LogIn, MapPinned, Menu, ShieldCheck, WifiOff, X,
+  ArrowRight, BellRing, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Cpu, Globe2, HardHat, LogIn, MapPinned, Menu, ShieldCheck, WifiOff, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -14,6 +14,7 @@ import { Alertas } from './Alertas';
 import { FichaAlerta } from './FichaAlerta';
 import { Asistente } from './Asistente';
 import { Preparacion } from './Preparacion';
+import { Reportar } from './Reportar';
 import { AMENAZAS, FAQ, PASOS } from './contenido';
 
 const A_NIVEL = { muy_alto: 'critico', alto: 'alto', medio: 'medio', bajo: 'bajo' } as const;
@@ -22,11 +23,19 @@ const NOMBRE_NIVEL: Record<NivelPublico, string> = { muy_alto: 'Muy alto', alto:
 const Mapa = lazy(() => import('@/components/Mapa').then((m) => ({ default: m.Mapa })));
 
 const NAV = [
-  { href: '#como-funciona', nombre: 'Cómo funciona' },
+  { href: '#servicios', nombre: 'Servicios' },
   { href: '#que-hago', nombre: 'Qué hacer' },
   { href: '#alertas', nombre: 'Alertas' },
+  { href: '#reportar', nombre: 'Reportar' },
   { href: '#entidades', nombre: 'Entidades' },
-  { href: '#preguntas', nombre: 'Preguntas' },
+];
+
+/** Servicios ciudadanos (estilo ventanilla digital): qué puede hacer la persona, en línea y sin registro. */
+const SERVICIOS = [
+  { href: '#top', icono: Lupa, t: 'Consultar el riesgo de mi barrio', d: 'Nivel de riesgo, alerta por lluvia y qué hacer.', chips: ['Inmediato', 'Sin registro'] },
+  { href: '#alertas', icono: BellRing, t: 'Inscribirme a alertas por lluvia', d: 'Aviso por WhatsApp, SMS o llamada cuando su zona pase el umbral.', chips: ['Con su permiso', 'Gratis'] },
+  { href: '#reportar', icono: Megaphone, t: 'Reportar una situación de riesgo', d: 'Arroyo tapado, grietas, ladera que se mueve o quemas. Le damos un radicado.', chips: ['Anónimo', 'Con radicado'] },
+  { href: '#que-hago', icono: LifeBuoy, t: '¿Qué hago ahora?', d: 'Pasos para antes, durante y después según la amenaza.', chips: ['3 preguntas', 'Sin datos'] },
 ];
 
 const aparece = {
@@ -195,7 +204,7 @@ export function Landing() {
           <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-10 pb-14 sm:px-6 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-12 lg:pb-20">
             <div>
               <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
-                <span className="size-1.5 rounded-full bg-acento" aria-hidden />Barranquilla · demo con datos sintéticos del reto
+                <span className="size-1.5 rounded-full bg-acento" aria-hidden />Servicio ciudadano de gestión del riesgo · Barranquilla (demo con datos del reto)
               </motion.p>
               <motion.h1 id="hero-t" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
                 className="titulo mt-5 text-[2.5rem] leading-[1.05] font-semibold text-balance sm:text-6xl lg:text-[3.5rem]">
@@ -228,7 +237,7 @@ export function Landing() {
             <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, delay: 0.1 }}
               ref={zonaRef} className="relative h-[22rem] overflow-hidden rounded-2xl border bg-muted shadow-sm sm:h-[28rem] lg:h-[32rem]">
               <Suspense fallback={<div className="h-full animate-pulse bg-muted" />}>
-                {zonas && <Mapa zonas={zonas} coloresZona={colores} leyenda={false} zoomConRueda={false} seguirSeleccion={false}
+                {zonas && <Mapa zonas={zonas} coloresZona={colores} rellenoIzquierdo={16} leyenda={false} zoomConRueda={false} seguirSeleccion={false}
                   zonaActiva={consulta?.tipo === 'zona' ? consulta.clave : null}
                   alZona={(id) => { setPico(false); setConsulta({ tipo: 'zona', clave: id }); }} />}
               </Suspense>
@@ -256,8 +265,36 @@ export function Landing() {
           )}
         </div>
 
+        {/* Servicios */}
+        <section id="servicios" aria-labelledby="servicios-t" className="scroll-mt-20 py-14 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <motion.div {...aparece} className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-acento">Servicios para la ciudadanía</p>
+                <h2 id="servicios-t" className="titulo mt-2 text-3xl font-semibold text-balance sm:text-4xl">¿Qué necesita hacer hoy?</h2>
+              </div>
+              <p className="max-w-sm text-sm text-muted-foreground">En línea, gratis y sin crear una cuenta. Funciona también en el celular.</p>
+            </motion.div>
+            <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {SERVICIOS.map((x, i) => (
+                <motion.li key={x.href} {...aparece} transition={{ ...aparece.transition, delay: i * 0.06 }}>
+                  <a href={x.href} className="group flex h-full flex-col rounded-2xl border bg-card p-5 transition-colors hover:border-acento/50 hover:bg-acento/[0.03]">
+                    <span className="flex size-11 items-center justify-center rounded-xl bg-acento/10 text-acento"><x.icono className="size-5" aria-hidden /></span>
+                    <span className="mt-4 font-semibold text-pretty">{x.t}</span>
+                    <span className="mt-1 flex-1 text-sm text-pretty text-muted-foreground">{x.d}</span>
+                    <span className="mt-4 flex flex-wrap items-center gap-1.5">
+                      {x.chips.map((c) => <span key={c} className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{c}</span>)}
+                      <ArrowRight className="ml-auto size-4 text-acento transition-transform group-hover:translate-x-0.5" aria-hidden />
+                    </span>
+                  </a>
+                </motion.li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
         {/* Frase */}
-        <section aria-label="Nuestro enfoque" className="mt-10 bg-[#0a1628] py-20 sm:py-28">
+        <section aria-label="Nuestro enfoque" className="bg-[#0a1628] py-20 sm:py-28">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <Frase texto="Saber si su barrio está en riesgo no debería depender de tener internet, ni de entregar sus datos." />
             <p className="mt-6 max-w-2xl text-lg text-pretty text-white/70">Consultar es abierto y anónimo. Funciona sin conexión en el computador de la oficina, y nunca muestra una casa o una familia.</p>
@@ -343,8 +380,14 @@ export function Landing() {
           </div>
         </Seccion>
 
+        {/* Reportar */}
+        <Seccion id="reportar" eyebrow="Reportar" titulo="¿Vio algo que puede causar una emergencia?"
+          texto="Cuéntenos y el equipo de gestión del riesgo lo revisa. Es anónimo y le damos un número para consultar cómo va.">
+          <Reportar barrios={barrios} barrioInicial={res?.barrio ?? null} />
+        </Seccion>
+
         {/* Entidades */}
-        <Seccion id="entidades" eyebrow="Para entidades" titulo="La misma herramienta, del lado de la Alcaldía"
+        <Seccion id="entidades" className="bg-muted/40" eyebrow="Para entidades" titulo="La misma herramienta, del lado de la Alcaldía"
           texto="Las oficinas de gestión del riesgo ven el detalle por vivienda para decidir qué atender primero, con qué medida y por qué.">
           <div className="grid gap-4 md:grid-cols-2">
             {[
