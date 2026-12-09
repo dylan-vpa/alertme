@@ -1,6 +1,6 @@
 # Pitch: Territorio Previene (5 minutos con demo en vivo, más 5 de preguntas)
 
-> Las cifras salen del modelo 1.1.0 sobre el sample de los mentores, que son datos sintéticos.
+> Las cifras salen del modelo 1.2.0 sobre el sample de los mentores, que son datos sintéticos.
 > Si el modelo cambia, se regeneran con `node scripts/modelo.js`.
 
 ## Guion
@@ -43,7 +43,9 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
 - Comparación de costos:
   - canalizar todos los cauces costaría $252.741 millones;
   - reubicar todo lo que está en riesgo alto o crítico, $67.770 millones;
-  - **el plan cuesta $30.604 millones**.
+  - **el plan cuesta $34.626 millones**.
+- Alineado con la norma: aplicamos la prueba oficial de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18). Si mitigar no saca al inmueble del riesgo alto, se reubica: 91 reubicaciones.
+- Capa oficial: con la matriz MinAmbiente, 418 inmuebles quedan en riesgo alto y 90 son no mitigables. La norma no dice por cuál empezar; **nuestro puntaje ordena dentro de cada categoría** (sus pesos son supuesto nuestro, y lo decimos).
 
 **3:30 – 4:15 · Demo 4: la meta y los más vulnerables**
 - **Los inmuebles críticos pasan de 110 a 5 (−95 %)** y **1.793 personas bajan al menos un nivel**.

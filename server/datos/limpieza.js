@@ -182,6 +182,7 @@ export function limpiarInmuebles(filas, zonas) {
     tiene_muro_contencion: bool(f.tiene_muro_contencion),
     eventos_previos: Number(f.eventos_previos) || 0,
     anio_construccion_aprox: Number(f.anio_construccion_aprox) || 0,
+    num_pisos: Number(f.num_pisos) || 1,
     fecha_ultima_visita: f.fecha_ultima_visita || null,
     num_hogares: Number(f.num_hogares) || 0,
     num_personas: Number(f.num_personas) || 0,

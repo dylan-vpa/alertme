@@ -8,7 +8,7 @@
 // es 0, p. ej. nadie expuesto tras una reubicación, el riesgo es 0), con más peso para la
 // vulnerabilidad, y el puntaje queda en la escala 0–1 de los componentes.
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 
 export const PESOS = {
   // Peso de cada factor en el puntaje y en la explicación (exponentes de la media geométrica

@@ -1,6 +1,6 @@
 # Modelo de riesgo, plan por zona y tratamiento de datos
 
-**Territorio Previene** · módulo `server/datos/` · versión del modelo 1.1.0
+**Territorio Previene** · módulo `server/datos/` · versión del modelo 1.2.0
 
 Todas las cifras de este documento las produce el código. Para regenerarlas:
 
@@ -122,14 +122,15 @@ Las reglas se aplican en orden y gana la primera que se cumple. **La medida depe
 | Regla | Medida | Condición | Por qué | Inmuebles |
 |---|---|---|---|---|
 | **R1** | **reubicar** | Crítico **y** amenaza alta **y** riesgo no mitigable en el sitio: (a) vivienda informal en mal estado **y** de material precario (madera, bahareque, materiales recuperados), o (b) ladera con pendiente ≥ 30 % sin muro, o (c) ocupación informal a ≤ 30 m del cauce (ronda hídrica, Decreto 2811 de 1974, art. 83) | Mejorar una vivienda precaria o levantar un muro en una ladera muy empinada no baja el riesgo lo suficiente, y la ronda hídrica no se puede ocupar | **62**: 18 por ladera sin muro, 10 por ronda, 13 por vivienda precaria y 21 que cumplen dos condiciones |
+| **R1M** | **reubicar** | Crítico al que mitigar (obra + mejoramiento) lo deja todavía en riesgo alto o crítico | **Prueba oficial de mitigabilidad**: una medida en el sitio solo cuenta como mitigación si baja el riesgo de alto a medio (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18). Si no, es *riesgo alto no mitigable* y se reasienta | **20** (casi todos por inundación) |
 | **R1L** | **reubicar** | *Deslizamiento:* crítico con ocupación informal o sin muro en pendiente ≥ 30 %, en cualquier franja | En una ladera ocupada informalmente, un muro por vivienda no estabiliza el terreno | **9** |
 | **R2** | **vigilar** | Construcción nueva de 2026 que no cumple R1 ni R1L | No se invierte en obra sobre una ocupación reciente en zona de amenaza: primero visita técnica y control urbano (Ley 1523, arts. 40 y 41: la gestión del riesgo entra en el ordenamiento territorial y en el control de la ocupación) | **31** |
 | **R3F** | **vigilar** | *Incendio forestal:* riesgo crítico o alto | La vivienda no se interviene: franja cortafuego en el borde de la vegetación, vigilancia en temporada seca y plan de evacuación | **15** |
-| **R3** | **mitigar** | *Inundación o deslizamiento:* riesgo crítico o alto | La obra baja la amenaza y el mejoramiento baja la vulnerabilidad física | **241** |
+| **R3** | **mitigar** | *Inundación o deslizamiento:* riesgo crítico o alto | La obra baja la amenaza y el mejoramiento baja la vulnerabilidad física | **221** |
 | **R4** | **vigilar** | Riesgo medio en amenaza alta | Seguimiento con visita técnica y monitoreo en lluvias | **113** |
 | **R5** | **comunicar** | Riesgo medio o bajo | Información, plan familiar de emergencia y alerta temprana | **439** |
 
-Total: 71 reubicar (405 personas, 107 hogares), 241 mitigar, 159 vigilar y 439 comunicar. De los 110 críticos: 71 se reubican, 31 se mitigan, 5 se vigilan por ser construcciones de 2026 y 3 se vigilan con franja cortafuego.
+Total: 91 reubicar (555 personas, 141 hogares), 221 mitigar, 159 vigilar y 439 comunicar. De los 110 críticos: 91 se reubican (20 de ellos por la prueba de mitigabilidad), 11 se mitigan, 5 se vigilan por ser construcciones de 2026 y 3 se vigilan con franja cortafuego.
 
 Qué incluye cada intervención, según el tipo de amenaza:
 
@@ -161,11 +162,11 @@ Se recalcula el puntaje con la misma fórmula, cambiando solo lo que la medida m
 | Nivel | Antes: inmuebles / personas | Después: inmuebles / personas |
 |---|---|---|
 | Crítico | 110 / 705 | **5 / 36** |
-| Alto | 237 / 1.245 | 52 / 328 |
+| Alto | 237 / 1.245 | 32 / 178 |
 | Medio | 381 / 1.909 | 576 / 3.015 |
-| Bajo | 182 / 701 | 277 / 1.181 |
+| Bajo | 182 / 701 | 297 / 1.331 |
 
-- **Meta: los inmuebles críticos pasan de 110 a 5 (−95 %)**, y los altos y críticos juntos de 347 a 57.
+- **Meta: los inmuebles críticos pasan de 110 a 5 (−95 %)**, y los altos y críticos juntos de 347 a 37.
 - **1.793 personas** (326 inmuebles) bajan al menos un nivel de riesgo.
 - En los críticos de hoy viven **149 menores de 5 años, 77 adultos mayores y 13 personas con discapacidad**.
 - Los 5 críticos que quedan no se esconden:
@@ -213,19 +214,46 @@ La obra colectiva se carga a la medida que la ejecuta: la limpieza del cauce a *
 
 | Medida | Inmuebles | Personas | Costo |
 |---|---|---|---|
-| Reubicar | 71 | 405 | $14.454 M |
-| Mitigar (con limpieza de cauces) | 241 | 1.352 | $16.051 M |
+| Reubicar | 91 | 555 | $19.045 M |
+| Mitigar (con limpieza de cauces) | 221 | 1.202 | $15.482 M |
 | Vigilar (con franjas cortafuego) | 159 | 756 | $99 M |
 | Comunicar | 439 | 2.047 | $0 |
-| **Total del plan** | 910 | 4.560 | **$30.604 M** |
+| **Total del plan** | 910 | 4.560 | **$34.626 M** |
 
 **Mitigar vs. reubicar** (`ZonaPlan.costeo`):
 
-- Para los 347 inmuebles en riesgo alto o crítico, reubicar a todos costaría **$67.770 M**. El plan cuesta $30.604 M y deja 5 críticos.
+- Para los 347 inmuebles en riesgo alto o crítico, reubicar a todos costaría **$67.770 M**. El plan cuesta $34.626 M y deja 5 críticos.
 - **Inundación:** mitigar cuesta mucho menos por persona beneficiada que reubicar (≈ $4 M frente a ≈ $32 M en ZI-01). La reubicación se reserva para la ronda hídrica y las viviendas precarias.
 - **Deslizamiento:** para un crítico, muro + drenaje + mejoramiento ($74 M por vivienda) es más barato que reubicar ($135 M por hogar). Aun así se reubica, porque en ladera informal o empinada sin muro la obra individual no estabiliza el terreno. Los altos sí se mitigan.
 - **Incendio:** la franja cortafuego cuesta unos $20 M por zona (unos $87.000 por persona protegida en Villa Linda). Es la intervención más eficiente del plan.
 - **Hallazgo:** canalizar los cauces (obra estructural de $18 M por metro) costaría **$252.741 M** en las 7 zonas de inundación. Es **3,7 veces** lo que cuesta reubicar a todos los inmuebles en riesgo alto o crítico. Con estos costos de referencia la canalización no es costo-eficiente, y por eso el plan usa limpieza del cauce más mejoramiento. El valor queda en `costeo.alternativa_canalizacion_cop`.
+
+## 6b. Alineación con la metodología oficial (modelo 1.2.0)
+
+**Lo que dicen las fuentes oficiales.** Ninguna norma colombiana da pesos para combinar amenaza, vulnerabilidad física, vulnerabilidad social y exposición. Las categorías oficiales son **alto no mitigable, alto mitigable, medio y bajo**.
+
+| Fuente | Parte que usamos | Qué tomamos |
+|---|---|---|
+| [Decreto 1807 de 2014](https://normas.cra.gov.co/Gestor/Docs/decreto_1807_2014.htm) (compilado en el Decreto 1077 de 2015, secc. 2.2.2.1.3) | Arts. 8–10, 18, 20 y 23 | Categorías alto/medio/bajo; mitigable o no mitigable; alertas tempranas como medida no estructural; reasentamiento y suelo de protección |
+| [SGC 2016, guía de movimientos en masa](https://libros.sgc.gov.co/index.php/editorial/catalog/download/32/19/242?inline=1) | Tablas 4-10 a 4-12, ec. 4-4, §6.3 | Fragilidad por tipología (F 1,0 · E 0,9 · D 0,7 · C 0,5 · B 0,3) y prueba de mitigabilidad |
+| [Protocolo MinAmbiente 2014, POMCA Mallorquín (CRA 2025)](https://www.crautonoma.gov.co/documentos/pomcas/mallorquin/diagnostico/03%20RIESGOS.pdf) | Tabla 6.2 | Matriz cualitativa amenaza × vulnerabilidad |
+| [IDEAM 2017, mapas de inundación](https://ideam.gov.co/file-download/download/public/2879) | Tabla 5-5 | Umbrales hidráulicos (h > 1 m, v > 1 m/s); no hay esos datos en el sample: trabajo futuro |
+| [UNGRD 2025, guía del PMGRD](https://repositorio.gestiondelriesgo.gov.co/bitstream/handle/20.500.11762/41623/Gu%c3%ada%20Metodol%c3%b3gica%20vf.pdf) | Págs. 59–65 | Poblaciones prioritarias (menores, adultos mayores, discapacidad, pobreza); no las pondera |
+
+No pudimos abrir el PMGRD 2024, el estudio AFD ni el POT de Barranquilla (barranquilla.gov.co bloquea la descarga automática).
+
+**Tres ajustes aplicados**
+
+1. **Prueba de mitigabilidad (regla R1M).** Un crítico al que mitigar deja en alto o crítico pasa a *alto no mitigable* y se reubica: 20 inmuebles (150 personas). Las reubicaciones pasan de 71 a 91, los altos después del plan de 52 a 32 y el costo de $30.604 M a $34.626 M.
+2. **Capa oficial junto al puntaje** (`categoria_oficial`, `fragilidad_sgc` en cada inmueble; `indicadores.capa_oficial`). Matriz MinAmbiente × fragilidad SGC: **90 alto no mitigable (545 personas), 328 alto mitigable, 305 medio y 187 bajo**. 109 de los 110 críticos quedan en riesgo alto oficial. La matriz oficial deja 418 inmuebles en alto y no dice por cuál empezar: **el puntaje 0–100 ordena dentro de cada categoría**.
+3. **Alerta temprana por zona** (`ZonaPlan.alerta_temprana`, Decreto 1807 art. 20): si la lluvia llega al `umbral_lluvia_mm_h` de la zona, se activa vigilar y comunicar. No cambia el puntaje ni la meta.
+
+**Supuestos nuestros** (no están en ninguna fuente oficial):
+- los exponentes 0,35 / 0,45 / 0,20, la mezcla 0,6 VF + 0,4 VS y todos los pesos internos;
+- los cortes 75 / 65 / 50 y la categoría «crítico»;
+- el mapeo de material a tipología SGC (recuperados F; madera y bahareque E; mixto D; bloque informal D; bloque formal B);
+- los valores de conservación Regular 0,25 y Malo 0,75, los cortes de fragilidad 0,9 / 0,7 y no usar la edad;
+- «no mitigable» en la capa oficial = el plan reubica (reglas R1, R1L y R1M).
 
 ## 7. Validación con datos abiertos
 

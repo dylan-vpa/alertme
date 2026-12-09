@@ -125,3 +125,12 @@ Para elegir el rol se envía la cabecera `X-Rol: funcionario | publico`. Si no s
 - `modelo`: `pesos.peso_amenaza`, `peso_vulnerabilidad`, `peso_exposicion`, `supuestos_costeo`, `efectos_medidas` y `reglas_medida`.
 - `hogares`, `eventos`, `estaciones`, `lluvia` y `costos` llegan como strings crudos del CSV; por ejemplo, `acepta_notificaciones` llega como `'True'` o `'False'`.
 - NDJSON: el evento `fin` trae `origen` (`qvac`, `cache` o `plantilla`), `ms_ia` y `modelo`. Las fuentes del RAG traen `id`, `extracto` y `score`. Las rutas de IA aceptan `regenerar: true`.
+
+### Modelo 1.2.0: campos adicionales (alineación oficial)
+
+- `InmuebleRiesgo.regla_medida` admite también `R1M`: crítico que, con obra y mejoramiento, seguiría en riesgo alto o crítico; se reubica (SGC 2016 §6.3; Decreto 1807 art. 18).
+- `InmuebleRiesgo.categoria_oficial`: `'alto_no_mitigable' | 'alto_mitigable' | 'medio' | 'bajo'`.
+- `InmuebleRiesgo.fragilidad_sgc`: número de 0 a 1 (SGC 2016, ec. 4-4, sin edad).
+- `ZonaPlan.alerta_temprana`: `{ umbral_lluvia_mm_h, accion, fuente } | null`.
+- `ZonaPlan.categorias_oficiales` e `Indicadores.capa_oficial.por_categoria`: `{ [categoria]: { inmuebles, personas } }`.
+- `Indicadores.capa_oficial`: incluye además `criticos_por_categoria`, `nota` y `fuentes[]` con `{ id, nombre, url, aplica }`.

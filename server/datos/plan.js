@@ -184,6 +184,21 @@ export function aplicarMedidas(items, ctx, geo, costos) {
     it.costo_cop = costo;
   }
 
+  // Prueba oficial de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18): una medida en
+  // el sitio solo cuenta como mitigación si saca al inmueble del riesgo alto. Un crítico al que
+  // mitigar lo deja en alto o crítico es "no mitigable" y se reubica (regla R1M).
+  for (const it of items) {
+    if (it.medida !== 'mitigar' || it.nivel !== 'critico' || RANGO_NIVEL[it.nivel_post] < 2) continue;
+    const { x } = it;
+    it.motivo = `Riesgo crítico que no se mitiga en el sitio: con obra y mejoramiento seguiría en riesgo ${it.nivel_post === 'critico' ? 'crítico' : 'alto'} (${String(it.puntaje_post).replace('.', ',')} puntos). Según la prueba de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18), es riesgo alto no mitigable: reubicar a la familia.`;
+    it.medida = 'reubicar';
+    it.regla = 'R1M';
+    const post = calcularRiesgo(x, ctx, { reubicado: true });
+    it.puntaje_post = post.puntaje;
+    it.nivel_post = post.nivel;
+    it.costo_cop = C.reubicacion_vivienda * Math.max(1, x.num_hogares) + (x.fecha_ultima_visita ? 0 : C.visita);
+  }
+
   // Costo de la obra colectiva de cada zona (se suma a "mitigar" en el plan).
   const obra = new Map();
   for (const z of zonasConObra) {
@@ -294,6 +309,12 @@ export function planPorZona(items, geo, ev, obra, C) {
       regla: '',
       costo_total_cop: medidas.reduce((a, m) => a + m.costo_cop, 0),
       umbral_lluvia_mm_h: p.umbral_lluvia_mm_h ?? null,
+      // Alerta temprana (Decreto 1807 de 2014, art. 20: medida no estructural). No cambia el puntaje.
+      alerta_temprana: p.umbral_lluvia_mm_h != null && p.umbral_lluvia_mm_h !== '' ? {
+        umbral_lluvia_mm_h: Number(p.umbral_lluvia_mm_h),
+        accion: `Si la lluvia llega a ${p.umbral_lluvia_mm_h} mm/h: activar vigilar (recorrido y visita a los ${xs.filter((i) => RANGO_NIVEL[i.nivel] >= 2).length} inmuebles en riesgo alto o crítico) y comunicar la alerta a las familias que aceptaron notificaciones.`,
+        fuente: 'Decreto 1807 de 2014, art. 20',
+      } : null,
       // Campos adicionales (no rompen el contrato)
       eventos_historicos: nEventos,
       altos: xs.filter((i) => i.nivel === 'alto').length,
@@ -325,7 +346,7 @@ export function planPorZona(items, geo, ev, obra, C) {
     partes.push(`Medida principal: ${nombre[z.medida_principal].toLowerCase()} (${z._motivo}).`);
     if (m.reubicar) partes.push(z.tipo_amenaza === 'deslizamiento'
       ? `Reubicar ${m.reubicar.inmuebles} inmuebles (${m.reubicar.personas} personas): riesgo crítico en ladera con ocupación informal o sin muro en pendiente ≥ 30 %.`
-      : `Reubicar ${m.reubicar.inmuebles} inmuebles (${m.reubicar.personas} personas): riesgo crítico en amenaza alta que no se reduce en el sitio (vivienda informal precaria u ocupación informal dentro de la ronda de 30 m del cauce).`);
+      : `Reubicar ${m.reubicar.inmuebles} inmuebles (${m.reubicar.personas} personas): riesgo crítico que no se reduce en el sitio (vivienda informal precaria, ocupación informal dentro de la ronda de 30 m del cauce, o críticos que con obra y mejoramiento seguirían en riesgo alto: riesgo alto no mitigable según SGC 2016 §6.3 y Decreto 1807 art. 18).`);
     if (m.mitigar) partes.push(`Mitigar ${m.mitigar.inmuebles} inmuebles (${m.mitigar.personas} personas) en riesgo alto o crítico${z._obra ? ` con ${z._obra.descripcion}, que baja la amenaza de toda la zona,` : z.tipo_amenaza === 'deslizamiento' ? ' con muro de contención y drenaje por vivienda' : ''} y mejoramiento de las viviendas en mal estado.`);
     if (m.vigilar && z.tipo_amenaza === 'incendio_forestal') partes.push(`Vigilar ${m.vigilar.inmuebles} inmuebles (${m.vigilar.personas} personas)${z._obra ? ` con ${z._obra.descripcion}` : ''}, vigilancia en temporada seca y visita técnica${z.construcciones_2026 ? `; incluye ${z.construcciones_2026} ${z.construcciones_2026 === 1 ? 'construcción nueva' : 'construcciones nuevas'} de 2026 (control de ocupación)` : ''}.`);
     else if (m.vigilar) partes.push(`Vigilar ${m.vigilar.inmuebles} inmuebles: ${z.construcciones_2026 ? `${z.construcciones_2026} construcciones nuevas de 2026 (visita técnica y control de ocupación)` : ''}${z.construcciones_2026 && m.vigilar.inmuebles > z.construcciones_2026 ? ' y ' : ''}${m.vigilar.inmuebles > z.construcciones_2026 ? 'riesgo medio en amenaza alta (seguimiento)' : ''}.`);
