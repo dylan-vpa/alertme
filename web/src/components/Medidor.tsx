@@ -41,8 +41,8 @@ export function Medidor({ puntaje, nivel, rangos, tam = 168 }: { puntaje: number
         {(() => { const [x, y] = punto(c, c, r, a(v) ); return <circle cx={x} cy={y} r="2.2" fill="#ffffff" />; })()}
       </svg>
       <div className="absolute inset-x-0 top-[34%] text-center">
-        <div className="titulo num text-5xl leading-none font-semibold">{v >= puntaje - 0.05 ? puntaje.toLocaleString('es-CO', { maximumFractionDigits: 1 }) : Math.round(v)}</div>
-        <div className="mt-1 text-xs text-tinta-3">de 100</div>
+        <div className="titulo num leading-none font-semibold" style={{ fontSize: Math.round(tam * 0.27) }}>{v >= puntaje - 0.05 ? puntaje.toLocaleString('es-CO', { maximumFractionDigits: 1 }) : Math.round(v)}</div>
+        <div className="mt-0.5 text-[11px] text-tinta-3">de 100</div>
       </div>
     </div>
   );

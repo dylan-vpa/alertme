@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, Menu, Users } from 'lucide-react';
+import { ArrowLeft, Building2, Menu, Users } from 'lucide-react';
 import { api, useFuente } from '@/lib/api';
 import type { Estado, Rol } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -7,13 +7,13 @@ import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Separator } from './ui/separator';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
-import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
-export type Vista = 'mapa' | 'prioridad' | 'plan' | 'indicadores' | 'lluvia';
+export type Vista = 'chat' | 'mapa' | 'prioridad' | 'plan' | 'indicadores' | 'lluvia';
 export const VISTAS: { id: Vista; nombre: string; soloFuncionario?: boolean }[] = [
-  { id: 'mapa', nombre: 'Mapa' },
+  { id: 'chat', nombre: 'Asistente' },
+  { id: 'mapa', nombre: 'Mapa completo' },
   { id: 'prioridad', nombre: 'Prioridades', soloFuncionario: true },
   { id: 'plan', nombre: 'Plan por zona' },
   { id: 'indicadores', nombre: 'Indicadores' },
@@ -91,7 +91,7 @@ export function BarraSuperior({ rol, setRol, vista, setVista }: { rol: Rol; setR
       <div className="flex h-14 items-center gap-3 px-3 sm:px-4 lg:px-6">
         <Sheet open={menu} onOpenChange={setMenu}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="md:hidden" aria-label="Abrir menú"><Menu /></Button>
+            <Button variant="ghost" className="gap-2 px-2" aria-label="Abrir menú de vistas"><Menu /><span className="max-md:sr-only">Vistas</span></Button>
           </SheetTrigger>
           <SheetContent side="left" className="w-72 gap-0 p-0">
             <SheetHeader className="border-b p-4">
@@ -123,11 +123,9 @@ export function BarraSuperior({ rol, setRol, vista, setVista }: { rol: Rol; setR
           </div>
         </div>
 
-        <Tabs value={vista} onValueChange={(v) => setVista(v as Vista)} className="ml-2 hidden min-w-0 lg:flex">
-          <TabsList aria-label="Secciones">
-            {vistas.map((v) => <TabsTrigger key={v.id} value={v.id} className="px-3">{v.nombre}</TabsTrigger>)}
-          </TabsList>
-        </Tabs>
+        {vista !== 'chat' && (
+          <Button variant="outline" size="sm" className="ml-1 max-sm:hidden" onClick={() => setVista('chat')}><ArrowLeft /> Volver al asistente</Button>
+        )}
 
         <div className="ml-auto flex items-center gap-2">
           <ChipIA rol={rol} className="hidden md:inline-flex" />
@@ -136,14 +134,6 @@ export function BarraSuperior({ rol, setRol, vista, setVista }: { rol: Rol; setR
         </div>
       </div>
 
-      {/* Tablet: las secciones pasan a una segunda fila desplazable */}
-      <div className="hidden overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:block lg:hidden">
-        <Tabs value={vista} onValueChange={(v) => setVista(v as Vista)}>
-          <TabsList aria-label="Secciones">
-            {vistas.map((v) => <TabsTrigger key={v.id} value={v.id} className="px-3">{v.nombre}</TabsTrigger>)}
-          </TabsList>
-        </Tabs>
-      </div>
     </header>
   );
 }

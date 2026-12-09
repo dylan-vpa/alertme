@@ -34,11 +34,19 @@ interface Props {
   alInmueble?: (id: string) => void;
   alZona?: (id: string) => void;
   descripcionZona?: (id: string) => React.ReactNode;
+  /** Encuadre pedido desde fuera (chat): cambia `n` para volver a aplicarlo. */
+  encuadre?: { bbox?: [number, number, number, number]; centro?: [number, number]; zoom?: number; n: number } | null;
+  zonasResaltadas?: string[];
+  colorAlerta?: string;
+  pulsoCriticos?: boolean;
+  seguirSeleccion?: boolean;
+  rellenoIzquierdo?: number;
 }
 
 type Hover = { x: number; y: number; tipo: 'inmueble'; d: InmuebleRiesgo } | { x: number; y: number; tipo: 'zona'; id: string; nombre: string; amenaza: string } | null;
 
-export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona }: Props) {
+export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona, encuadre, zonasResaltadas, colorAlerta = '#f59e0b', pulsoCriticos, seguirSeleccion = true, rellenoIzquierdo }: Props) {
+  const movReducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<maplibregl.Map | null>(null);
   const [listo, setListo] = useState(false);
@@ -69,6 +77,8 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
         paint: { 'line-color': '#3f3f46', 'line-opacity': ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 0.7, 0.35], 'line-width': ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 1.4, 1], 'line-dasharray': [1, 0] } });
       m.addLayer({ id: 'zona-activa', type: 'line', source: 'zonas', filter: ['==', ['get', 'id_zona'], ''],
         paint: { 'line-color': '#0d9488', 'line-width': 2.6 } });
+      m.addLayer({ id: 'zona-resaltada', type: 'line', source: 'zonas', filter: ['==', ['get', 'id_zona'], ''],
+        paint: { 'line-color': '#0d9488', 'line-width': 2.4, 'line-opacity': 0.9 } });
       m.addLayer({ id: 'zona-alerta', type: 'fill', source: 'zonas', filter: ['==', ['get', 'id_zona'], ''],
         paint: { 'fill-color': '#f59e0b', 'fill-opacity': 0.28 } });
       m.addLayer({ id: 'zona-alerta-borde', type: 'line', source: 'zonas', filter: ['==', ['get', 'id_zona'], ''],
@@ -126,7 +136,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
       const pts = g.type === 'Polygon' ? g.coordinates.flat() : g.type === 'LineString' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat(2) : [];
       pts.forEach((p) => b.extend(p as [number, number]));
     });
-    if (!b.isEmpty()) m.fitBounds(b, { padding: { top: 40, bottom: 40, left: (div.current?.clientWidth ?? 0) > 900 ? 360 : 40, right: 40 }, duration: 0 });
+    if (!b.isEmpty()) m.fitBounds(b, { padding: { top: 40, bottom: 40, left: rellenoIzquierdo ?? ((div.current?.clientWidth ?? 0) > 900 ? 360 : 40), right: 40 }, duration: 0 });
   }, [zonas, listo]);
 
   // Relleno de zona: por defecto amenaza; con coloresZona, coroplético (vista pública)
@@ -161,8 +171,8 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     const m = mapa.current; if (!m || !listo) return;
     m.setFilter('inm-sel', ['==', ['get', 'id'], seleccionado ?? '']);
     const x = seleccionado ? porId.get(seleccionado) : null;
-    if (x) m.easeTo({ center: [x.lon, x.lat], zoom: Math.max(m.getZoom(), 14.5), duration: 600, offset: [-200, 0] });
-  }, [seleccionado, listo, porId]);
+    if (x && seguirSeleccion) m.easeTo({ center: [x.lon, x.lat], zoom: Math.max(m.getZoom(), 14.5), duration: 600, offset: [-200, 0] });
+  }, [seleccionado, listo, porId, seguirSeleccion]);
 
   useEffect(() => {
     const m = mapa.current; if (!m || !listo) return;
@@ -174,6 +184,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     const m = mapa.current; if (!m || !listo) return;
     const f: ExpressionSpecification = ['all', ['==', ['get', 'elemento'], 'zona'], ['in', ['get', 'id_zona'], ['literal', zonasAlerta ?? []]]];
     m.setFilter('zona-alerta', f); m.setFilter('zona-alerta-borde', f);
+    m.setPaintProperty('zona-alerta', 'fill-color', colorAlerta); m.setPaintProperty('zona-alerta-borde', 'line-color', colorAlerta);
     if (!zonasAlerta?.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let raf = 0;
     const t0 = performance.now();
@@ -185,7 +196,35 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     };
     raf = requestAnimationFrame(paso);
     return () => cancelAnimationFrame(raf);
-  }, [zonasAlerta, listo]);
+  }, [zonasAlerta, listo, colorAlerta]);
+
+  // Zonas resaltadas (filtro del chat)
+  useEffect(() => {
+    const m = mapa.current; if (!m || !listo) return;
+    m.setFilter('zona-resaltada', ['all', ['==', ['get', 'elemento'], 'zona'], ['in', ['get', 'id_zona'], ['literal', zonasResaltadas ?? []]]]);
+  }, [zonasResaltadas, listo]);
+
+  // Encuadre pedido por el chat: fitBounds a una caja o flyTo a un punto
+  useEffect(() => {
+    const m = mapa.current; if (!m || !listo || !encuadre) return;
+    const duration = movReducido() ? 0 : 1400;
+    if (encuadre.centro) m.flyTo({ center: encuadre.centro, zoom: encuadre.zoom ?? 16, duration, essential: true });
+    else if (encuadre.bbox) m.fitBounds([[encuadre.bbox[0], encuadre.bbox[1]], [encuadre.bbox[2], encuadre.bbox[3]]], { padding: 48, duration, maxZoom: 15.5 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [encuadre?.n, listo]);
+
+  // Pulso sobrio en el halo de los inmuebles críticos
+  useEffect(() => {
+    const m = mapa.current; if (!m || !listo || !pulsoCriticos || movReducido()) return;
+    let raf = 0; const t0 = performance.now();
+    const paso = (t: number) => {
+      const k = (Math.sin((t - t0) / 600) + 1) / 2;
+      m.setPaintProperty('inm-halo', 'circle-opacity', 0.08 + 0.22 * k);
+      raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(raf);
+  }, [pulsoCriticos, listo]);
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-muted">
