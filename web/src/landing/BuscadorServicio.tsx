@@ -119,7 +119,7 @@ export function BuscadorServicio({ barrios, localidad, cargando, alBuscar, alMap
               aria-selected={modo === k} aria-controls={`${id}-panel`} tabIndex={modo === k ? 0 : -1}
               onClick={() => cambiarModo(k)} onKeyDown={(e) => teclaTab(e, i)}
               className={cn('relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors sm:px-5 sm:text-[0.9375rem]',
-                modo === k ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+                modo === k ? 'text-foreground' : 'text-foreground/75 hover:text-foreground')}>
               {modo === k && <motion.span layoutId={`${id}-pildora`} className="absolute inset-0 rounded-full bg-background shadow-sm" transition={{ type: 'spring', bounce: 0.18, duration: 0.45 }} />}
               <Icono className="relative size-4" aria-hidden />
               <span className="relative sm:hidden" aria-hidden>{corto}</span><span className="relative max-sm:sr-only">{nombre}</span>

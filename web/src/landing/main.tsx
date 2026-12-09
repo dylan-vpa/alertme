@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../index.css';
+import './accesibilidad.css';
 import { Landing } from './Landing';
 
 // Landing pública (/). La app interna vive en /app/ (app/index.html → src/main.tsx).
