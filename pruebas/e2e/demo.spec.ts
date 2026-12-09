@@ -373,7 +373,7 @@ test.describe('mapa sin red', () => {
 // ---------------- Vistas de la barra lateral ----------------
 const TITULO: Record<string, RegExp> = {
   'Mapa': /Mapa de riesgo|Riesgo por zona/, 'Plan por zona': /Plan de prevención por zona/, 'Indicadores': /Indicadores|Meta/,
-  'Alerta por lluvia': /Alerta por lluvia/, 'Lista priorizada': /Lista priorizada|prioriza/i, 'Calidad de datos': /Calidad/, 'Base de conocimiento': /Base de conocimiento/, 'Configuración': /Configuración/,
+  'Alerta por lluvia': /Alerta por lluvia/, 'Lista priorizada': /Lista priorizada|prioriza/i, 'Calidad de datos': /Calidad/, 'Configuración': /Configuración/,
 };
 const CON_MAPA = new Set(['Mapa', 'Alerta por lluvia']);
 
@@ -385,7 +385,7 @@ async function irAVista(page: Page, nombre: string) {
 
 test.describe('vistas', () => {
   for (const rol of ['funcionario', 'publico'] as const) {
-    const vistas = Object.keys(TITULO).filter((v) => rol === 'funcionario' || !['Lista priorizada', 'Configuración', 'Base de conocimiento'].includes(v));
+    const vistas = Object.keys(TITULO).filter((v) => rol === 'funcionario' || !['Lista priorizada', 'Configuración'].includes(v));
     test(`${rol}: cada vista abre sin errores, sin scroll horizontal${rol === 'publico' ? ' y sin inmuebles' : ''}`, async ({ page }) => {
       test.setTimeout(120_000);
       const errores: string[] = [];
@@ -405,7 +405,8 @@ test.describe('vistas', () => {
       }
       if (rol === 'publico') {
         await expect(page.getByRole('button', { name: 'Lista priorizada', exact: true })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Base de conocimiento', exact: true }), 'Ciudadanía no ve la base de conocimiento').toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Configuración', exact: true }), 'Ciudadanía no ve Configuración (ni su pestaña de base de conocimiento)').toHaveCount(0);
+        await expect(page.getByRole('tab', { name: /Base de conocimiento/ })).toHaveCount(0);
         expect(pedidas.filter((u) => /^\/api\/(inmuebles|hogares|servicios|kb)|\/assets\/inmuebles-/.test(u))).toEqual([]);
       }
       expect(errores).toEqual([]);
@@ -495,11 +496,14 @@ test.describe('divisor del panel', () => {
   }
 });
 
-test.describe('base de conocimiento (vista)', () => {
+test.describe('base de conocimiento (pestaña de Configuración)', () => {
   test('Prevención: lista documentos y abre uno', async ({ page }) => {
     await abrir(page, 'funcionario');
-    await irAVista(page, 'Base de conocimiento');
-    await expect(page.getByRole('heading', { name: 'Base de conocimiento' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Base de conocimiento', exact: true }), 'ya no es vista de la barra').toHaveCount(0);
+    await irAVista(page, 'Configuración');
+    await expect(page.getByRole('tab', { name: /Servicios/ })).toBeVisible();
+    await page.getByRole('tab', { name: /Base de conocimiento/ }).click();
+    await expect(page.getByRole('tab', { name: /Base de conocimiento/ })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText(/Ley 1523/).first()).toBeVisible();
     await page.getByText(/Ley 1523/).first().click();
     await expect(page.getByRole('heading', { level: 3 }).filter({ hasText: /1523/ }).first()).toBeVisible();
@@ -510,6 +514,7 @@ test.describe('base de conocimiento (vista)', () => {
   test('Campo tampoco ve la base de conocimiento', async ({ page }) => {
     await abrir(page, 'campo');
     await page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first().click().catch(() => {});
-    await expect(page.getByRole('button', { name: 'Base de conocimiento', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Configuración', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: /Base de conocimiento/ })).toHaveCount(0);
   });
 });

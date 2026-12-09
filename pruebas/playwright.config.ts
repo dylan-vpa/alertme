@@ -12,6 +12,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 const PORT = Number(process.env.TP_PORT || 4330);
+// Base de usuarios propia de cada corrida (los workers heredan la variable del proceso principal). El servidor crea
+// el admin inicial de prueba desde ADMIN_USUARIO/ADMIN_CLAVE (valores ficticios, ver utiles.ts → ADMIN).
+process.env.TP_AUTH_DB ||= path.join(os.tmpdir(), `tp-e2e-auth-${PORT}-${Date.now()}.db`);
 export const BASE = process.env.TP_URL || `http://localhost:${PORT}`;
 const QVAC = process.env.TP_QVAC_URL || 'http://localhost:4321';
 const navegador = { channel: process.env.TP_CANAL || 'chrome', locale: 'es-CO' };
@@ -38,7 +41,7 @@ export default defineConfig({
   webServer: process.env.TP_URL || process.argv.some((a) => a.includes('qvac-real')) ? undefined : {
     command: 'node server/index.js',
     cwd: '..',
-    env: { PORT: String(PORT), IA: 'off', DEMO: '1', AUTH_DB: path.join(os.tmpdir(), `tp-e2e-auth-${PORT}.db`), NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'simulado', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // nunca envío real
+    env: { PORT: String(PORT), IA: 'off', DEMO: '1', AUTH_DB: process.env.TP_AUTH_DB, ADMIN_USUARIO: 'qa-admin', ADMIN_NOMBRE: 'Admin de pruebas', ADMIN_CLAVE: 'clave-temporal-e2e-0001', NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'simulado', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // nunca envío real
     url: `${BASE}/api/estado`,
     reuseExistingServer: true,
     timeout: 60_000,

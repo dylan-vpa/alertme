@@ -15,6 +15,7 @@ test.describe('permisos', () => {
   const rutas: [string, string, any?][] = [
     ['get', '/api/kb'], ['get', '/api/kb/estado'], ['get', '/api/kb/registro'], ['get', '/api/kb/ley-1523-2012'],
     ['post', '/api/kb', { titulo: 'x', texto: 'x' }], ['put', '/api/kb/ley-1523-2012', { resumen: 'x' }], ['delete', '/api/kb/ley-1523-2012'], ['post', '/api/kb/reindexar'],
+    ['post', '/api/kb/convertir', { archivo: { nombre: 'a.md', base64: Buffer.from('# Hola').toString('base64') } }],
   ];
   for (const rol of ['publico', 'campo'] as const) {
     test(`403 para ${rol} en todas las rutas de /api/kb`, async ({ request }) => {
@@ -28,6 +29,50 @@ test.describe('permisos', () => {
   test('sin X-Rol también es 403 y la ley sigue en su sitio', async ({ request }) => {
     expect((await request.get('/api/kb')).status()).toBe(403);
     expect((await request.get('/api/kb/ley-1523-2012', { headers: F })).status()).toBe(200);
+  });
+});
+
+test.describe('convertir (vista previa sin guardar)', () => {
+  const b64 = (t: string | Buffer) => Buffer.from(t).toString('base64');
+  async function huella() { // nombres y tamaños de todo data/kb: convertir no debe tocar nada
+    const out: string[] = [];
+    for (const e of await fs.readdir(KB, { recursive: true, withFileTypes: true })) {
+      if (e.isFile()) { const f = path.join(e.parentPath ?? (e as any).path, e.name); out.push(`${path.relative(KB, f)}:${(await fs.stat(f)).size}`); }
+    }
+    return out.sort();
+  }
+
+  test('markdown, CSV y HTML se convierten; imagen sin OCR → 415; nada se guarda', async ({ request }) => {
+    const antes = await huella();
+    const conv = async (nombre: string, contenido: string | Buffer) =>
+      request.post('/api/kb/convertir', { headers: F, data: { archivo: { nombre, base64: b64(contenido) } } });
+
+    const md = await conv('Protocolo_de_prueba.md', `# Protocolo ${TOKEN}
+
+Evacuar por la vía alta.
+`);
+    expect(md.status()).toBe(200);
+    const vm = await md.json();
+    expect(vm).toEqual(expect.objectContaining({ markdown: expect.stringContaining(TOKEN), titulo: expect.any(String), formato: expect.any(String), caracteres: expect.any(Number), fragmentos: expect.any(Number) }));
+    expect(vm.fragmentos).toBeGreaterThanOrEqual(1);
+    expect(vm.caracteres).toBe(vm.markdown.length);
+
+    const csv = await (await conv('barrios.csv', 'barrio;viviendas\nLas Garzas;82\nAlto Bonito;40\n')).json();
+    expect(csv.markdown).toMatch(/\|\s*barrio\s*\|\s*viviendas\s*\|/);
+    expect(csv.markdown).toContain('Las Garzas');
+
+    const html = await (await conv('aviso.html', '<h1>Aviso</h1><p>Use <strong>la ruta</strong></p><script>alert(1)</script>')).json();
+    expect(html.markdown).toMatch(/# Aviso/);
+    expect(html.markdown).not.toContain('alert(1)');
+
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    expect((await conv('foto.png', png)).status(), 'imagen sin OCR de QVAC').toBe(415);
+    expect((await conv('virus.exe', 'MZ')).status()).toBe(415);
+    expect((await request.post('/api/kb/convertir', { headers: F, data: { archivo: { nombre: 'x.md' } } })).status()).toBe(400);
+
+    expect(await huella(), 'data/kb sin cambios tras convertir').toEqual(antes);
+    const busca = await (await request.get(`/api/kb?q=${TOKEN}`, { headers: F })).json();
+    expect(busca.total, 'la vista previa no crea documento').toBe(0);
   });
 });
 
