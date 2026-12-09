@@ -115,6 +115,28 @@ Si `data/basemap` no existe, el mapa usa las teselas de OpenStreetMap en línea.
 
 Los datos son © OpenStreetMap contributors (ODbL), en el esquema de Protomaps. La atribución aparece en el mapa.
 
+### Instalar como app (PC y celular, sin tiendas)
+
+AlertMe es una PWA: se instala desde el navegador y abre en su propia ventana, con ícono, sin barra de direcciones y sin app nativa. Hay dos apps instalables:
+
+| App | Dirección | Para quién |
+|---|---|---|
+| **AlertMe** | `/` | Ciudadanía: consulta del barrio, alerta y qué hacer |
+| **AlertMe GR** | `/app/` | Oficina de Gestión del Riesgo (con login) |
+
+- **PC (Chrome o Edge):** abra la dirección y use el ícono de instalar al final de la barra de direcciones, o el menú del navegador → «Instalar AlertMe…» (en Edge: Aplicaciones → Instalar este sitio como una aplicación).
+- **Android (Chrome):** menú ⋮ → «Instalar app» o «Agregar a la pantalla principal».
+- **iPhone (Safari):** botón Compartir → «Agregar a inicio».
+
+Requisito del navegador: la instalación y el modo sin conexión solo funcionan en un contexto seguro, es decir, `http://localhost` / `http://127.0.0.1` en el mismo PC o **HTTPS** desde otro equipo. Un celular que entra por `http://<ip-del-pc>:4321` ve la página pero no puede instalarla; para eso el servidor debe ir detrás de HTTPS (ver [arquitectura](docs/arquitectura.md), cookie de sesión y HTTP).
+
+Sin conexión:
+- El service worker guarda el shell (HTML, JS, CSS, íconos) y las teselas del fondo de calles local ya vistas. Nunca guarda `/api/*`.
+- La consulta ciudadana guarda en el navegador la última respuesta de cada barrio o zona (solo datos públicos agregados). Sin red, la muestra con el aviso «Sin conexión» y la fecha de la copia.
+- Los reportes y la inscripción a alertas necesitan conexión.
+
+`npm run test:e2e` incluye `pruebas/e2e/pwa.spec.ts`, que en un Pixel 7 emulado comprueba los manifiestos, los íconos 192/512/maskable, los criterios de instalación de Chrome, la caché del service worker y la consulta sin conexión. Los PNG se regeneran desde `web/public/favicon.svg` con `node scripts/iconos-pwa.mjs`.
+
 ## Roles y privacidad (Ley 1581 de 2012)
 
 El equipo entra con usuario y contraseña en **`/app/login`**; la ciudadanía usa **`/app`** sin login. Todo es local (SQLite + scrypt, sin internet). Hay 3 roles de usuario: `admin` (todo lo de prevención + la vista **Usuarios**: crear, cambiar rol, desactivar, resetear clave y auditoría), `prevencion` y `campo`.
