@@ -28,8 +28,8 @@ Cada corrección queda en dos sitios: en el inmueble (`alertas_calidad`) y en el
 | Regla | README | Encontrado | Tratamiento |
 |---|---|---|---|
 | Filas duplicadas | 5 | **5** (filas idénticas: INM-00033, 00122, 00210, 00307, 00739) | Se conserva una sola fila: 915 filas → **910 inmuebles** |
-| Latitud y longitud invertidas | 3 | **3** (INM-00067, 00142, 00259) | Si \|lat\| > 30 y \|lon\| ≤ 30 se intercambian (la zona está en lat ≈ 10,9 y lon ≈ −74,8) |
-| Barrios en MAYÚSCULAS | 6 | **6** | Se compara sin tildes ni mayúsculas y se reemplaza por la escritura correcta más frecuente ("LA ESPERANZA" → "La Esperanza") |
+| Latitud y longitud invertidas | 3 | **3** (INM-00067, 00142, 00259) | Si el punto cae fuera de la caja del municipio y con lat/lon intercambiadas cae dentro, se intercambian (regla genérica, sirve en cualquier municipio) |
+| Barrios en MAYÚSCULAS | 6 | **6** | Se compara sin tildes, mayúsculas ni espacios contra los barrios de las zonas (`zonas_amenaza.geojson`) ("LA ESPERANZA" → "La Esperanza"); sin esa lista, la escritura correcta más frecuente |
 | `material_predominante` vacío | 15 | **15** | Para el cálculo se usa el material más común entre las viviendas del **mismo tipo de ocupación en la misma zona**. Es conservador: una vivienda informal vacía toma el material típico informal del vecindario (precario), no el promedio de la ciudad. Queda la alerta "confirmar en visita" |
 | `estado_estructural` vacío | 22 | **22** | Moda del estado entre viviendas del mismo material, **sin bajar nunca de "Regular"**: no suponemos que una vivienda sin dato está en buen estado |
 | Construcciones de 2026 en zona de amenaza | 41 | **41** (todas informales; **30 sin visita técnica**; 21 en amenaza alta) | Alerta "construcción nueva … SIN visita técnica" y medida **vigilar** (visita y control de ocupación), salvo las 10 que cumplen una regla de reubicación |
@@ -47,28 +47,38 @@ La validación corre sola cada vez que se cargan los datos, en todas las tablas.
 
 Las reglas van en `territorios/<id>.json` → `validacion` (caja del municipio, rangos y catálogos), así aplican igual en cualquier municipio.
 
+Orden: duplicados → espacios en ids → catálogos → sí/no → números y rangos → fechas → campos clave vacíos → coordenadas → ids huérfanos. Si un valor inválido está en un **campo clave**, el registro se excluye (una sola anotación); si no, el campo queda vacío y el modelo lo trata como «sin dato».
+
 | Regla | Qué revisa | Hallazgos en el sample | Acción |
 |---|---|---|---|
-| Duplicados | Mismo id en inmuebles, hogares, eventos o lecturas de lluvia | 5 inmuebles | Excluidos (se conserva la primera fila) |
-| Coordenadas invertidas | Latitud y longitud intercambiadas | 3 | Corregidas |
-| Barrios mal escritos | Mayúsculas, tildes y espacios | 6 | Corregidos al nombre más frecuente |
-| Vacíos en material y estado | Campos clave sin dato | 15 + 22 | Imputados (conservador) y marcados para visita |
+| Duplicados | Mismo id en inmuebles, hogares, eventos, estaciones, lecturas de lluvia o costos | 5 inmuebles | Excluidos (se conserva la primera fila). Mismo id con datos distintos: `llave_repetida` |
+| Coordenadas | Invertidas, en otro sistema (Web Mercator EPSG:3857, se convierte) o fuera de la caja del municipio | 3 invertidas | Corregidas. Fuera del municipio o en un sistema no reconocido: inmueble excluido, evento o estación marcados |
+| Categorías mal escritas | Tildes, mayúsculas y espacios en todas las categorías (amenaza, nivel, uso, ocupación, material, estado, barrio, localidad, Sisbén, tenencia, canal, tipo de evento, sí/no) | 6 barrios | Corregidas al catálogo. Fuera del catálogo: campo vacío y marcado (o excluido si es campo clave) |
+| Campos clave vacíos | `id_zona`, `tipo_amenaza`, `nivel_amenaza`, coordenadas, `id_inmueble` de un hogar, fecha de un evento… | 0 | Excluido |
+| Vacíos en material y estado | Campos que el modelo necesita | 15 + 22 | Imputados (conservador) y marcados para visita |
+| Valores imposibles | Rangos por campo (pendiente 0–100 %, estrato 1–6, año 1900–hoy, personas ≥ 0, lluvia 0–300 mm/h…); coma decimal | 0 | Campo vacío (o excluido si es clave); `12,5` → `12.5` |
+| Ids huérfanos | Inmueble → zona, hogar → inmueble (también si el inmueble fue excluido), evento → zona, lluvia → estación, estación → zonas cubiertas | 0 | Excluidos; en la estación se quitan los ids malos |
+| Coherencia con la zona | `tipo_amenaza` y `localidad` del inmueble frente a los de su zona | 0 | Se usa el de la zona |
+| Personas ≠ hogares | Personas, hogares y vulnerables del inmueble frente a la suma de `hogares.csv` | 0 | Se usa la suma de los hogares |
 | **Visita anterior a la construcción** | La fecha de la visita es de un año anterior al de la construcción | **27** | La visita no evaluó la casa actual: se trata como sin visita vigente |
-| **Nivel de amenaza distinto al polígono** | El campo no coincide con el polígono de su zona | **5** | 3 decían «media» y están en el polígono alto: se usa alta (criterio de prevención). 2 decían «alta» y caen en el medio: se conserva alta y se marcan |
+| **Nivel de amenaza distinto al polígono** | El campo no coincide con el polígono de su zona | **5** | 3 decían «media» y están en el polígono alto: se usa alta (criterio de prevención; `nivel_vs_poligono: "marcar"` solo avisa). 2 decían «alta» y caen en el medio: se conserva alta y se marcan |
 | Fuera de su zona | El punto no cae en ningún polígono de su zona | 2 | Marcados |
 | **Dentro de otra zona** | El punto cae en el polígono de otra zona | **6** | Marcados (posible amenaza múltiple) |
-| **Fechas futuras** | Fechas inválidas o posteriores a hoy | **1 evento** (EVT-0133, 2026-12-13) | Excluido |
-| Grupos superpuestos | Más personas vulnerables que residentes | 1 inmueble y 8 hogares | Marcados: una persona puede ser adulto mayor y tener discapacidad |
-| Construcciones de 2026 | Ocupación reciente en zona de amenaza | 41 (39 sin visita vigente) | Marcadas |
-| Ids huérfanos, valores imposibles, categorías fuera de catálogo, coordenadas fuera del municipio | — | 0 en el sample | Excluidos o corregidos si aparecen |
+| **Fechas inválidas o futuras** | Fechas que no existen o posteriores a la fecha de corte (hoy, o `fecha_corte`); `dd/mm/aaaa` se pasa a ISO | **1 evento** (EVT-0133, 2026-12-13) | Excluido (la fecha es campo clave del evento) |
+| Grupos superpuestos | Más personas vulnerables que residentes | 1 inmueble y 8 hogares | Observación: una persona puede ser adulto mayor y tener discapacidad |
+| Construcciones de 2026 | Ocupación reciente en zona de amenaza | 41 (39 sin visita vigente) | Observación para la visita |
 
-En total hay 142 hallazgos: 39 corregidos, 37 imputados, 6 excluidos y 60 marcados, en 53 inmuebles. Con esos hallazgos, cada zona recibe un **porcentaje de confiabilidad** (inmuebles sin hallazgos que afecten el dato); el más bajo es ZI-06, con 86,7 %.
+En total hay 142 hallazgos: 92 errores y 50 observaciones; 39 corregidos, 37 imputados, 6 excluidos y 60 marcados. Cada zona recibe un **porcentaje de confiabilidad**: inmuebles sin hallazgos que afecten el dato (imputaciones, ubicación dudosa, valores fuera de rango) sobre inmuebles válidos más excluidos. Global: 94,5 % (50 inmuebles con hallazgos); la más baja es ZI-06, con 86,7 %. Las correcciones exactas (coordenadas invertidas, barrios) no bajan la confiabilidad.
 
-**Cómo cambian las cifras con la validación:**
+El chat responde «¿qué errores tenía la data?» (intención `calidad`, `docs/chat.md`) con estas mismas cifras.
 
-| | Antes | Después |
+**Cómo cambian las cifras con la validación** (se recalcula en cada carga: `GET /api/calidad` → `impacto`, el mismo modelo con y sin las reglas):
+
+| | Sin validar | Validado |
 |---|---|---|
+| Inmuebles / personas | 915 filas / 4.577 | 910 / 4.560 (5 duplicados fuera) |
 | Críticos (meta) | 110 → 5 | 110 → 5 (sin cambio) |
+| Altos y críticos hoy | 347 | 348 (3 inmuebles suben a amenaza alta por su polígono) |
 | Altos y críticos después del plan | 37 | 36 |
 | Personas que bajan al menos un nivel | 1.793 | 1.791 |
 | Vigilar / mitigar / comunicar | 159 / 221 / 439 | 161 / 222 / 436 |

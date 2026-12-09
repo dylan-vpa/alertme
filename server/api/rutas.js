@@ -35,17 +35,22 @@ export function crearRutas(datos) {
   r.get('/api/modelo', () => datos.modelo);
 
   // Calidad de datos (validación en cada carga). Funcionario: resumen + registro completo
-  // (?regla=&tabla=&id= para filtrar). Campo: resumen + registro sin la tabla hogares (ni sus ejemplos).
-  // Público: solo el resumen, sin ids de registros ni ejemplos.
+  // (?regla=&tabla=&accion=&id=&zona= para filtrar el registro). Campo: resumen + registro sin la tabla hogares
+  // (ni sus ejemplos). Público: solo agregados, sin ids ni ejemplos.
+  const zonaDeInmueble = new Map(datos.inmuebles.map((x) => [x.id_inmueble, x.id_zona]));
   r.get('/api/calidad', ({ url, rol }) => {
     const { registro, por_regla, ...resumen } = datos.calidad;
     if (rol === 'publico') {
       return { ...resumen, por_regla: por_regla.map(({ ejemplo, ...x }) => x) }; // eslint-disable-line no-unused-vars
     }
-    const f = (k) => url.searchParams.get(k);
     const permitida = (t) => rol === 'funcionario' || t !== 'hogares';
-    const filas = registro.filter((x) => permitida(x.tabla) && (!f('regla') || x.regla === f('regla')) && (!f('tabla') || x.tabla === f('tabla')) && (!f('id') || x.id_registro.toUpperCase() === f('id').toUpperCase()));
-    return { ...resumen, por_regla: por_regla.map((x) => (permitida(x.tabla) ? x : (({ ejemplo, ...y }) => y)(x))), registro: filas }; // eslint-disable-line no-unused-vars
+    const f = (k) => url.searchParams.get(k);
+    const zona = f('zona') && f('zona').toUpperCase();
+    const visibles = registro.filter((x) => permitida(x.tabla));
+    const filas = visibles.filter((x) => (!f('regla') || x.regla === f('regla')) && (!f('tabla') || x.tabla === f('tabla')) &&
+      (!f('accion') || x.accion === f('accion')) && (!f('id') || x.id_registro.toUpperCase() === f('id').toUpperCase()) &&
+      (!zona || (x.tabla === 'inmuebles' && zonaDeInmueble.get(x.id_registro) === zona)));
+    return { ...resumen, por_regla: por_regla.map((x) => (permitida(x.tabla) ? x : (({ ejemplo, ...y }) => y)(x))), total_registro: visibles.length, registro: filas }; // eslint-disable-line no-unused-vars
   });
 
   r.get('/api/agregados', ({ url }) => {

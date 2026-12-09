@@ -139,7 +139,14 @@
     "anio_min": 1900,
     "personas_max_inmueble": 60,
     "pendiente_max_pct": 100,
-    "categorias": "opcional: sobreescribe los catálogos por defecto de server/datos/validacion.js"
+    "categorias": "opcional: sobreescribe los catálogos por defecto de server/datos/validacion.js",
+    "fecha_corte": null,
+    "margen_caja_km": 2,
+    "nivel_vs_poligono": "maximo",
+    "tablas": {
+      "inmuebles": { "coordenadas_fuera": "excluir", "rangos": { "estrato": [1, 6] } },
+      "hogares": { "catalogos": { "grupo_sisben": ["A", "B", "C", "D", "Sin encuesta"] } }
+    }
   },
   "ejemplo_segundo_territorio": {
     "municipio": "Cartagena",

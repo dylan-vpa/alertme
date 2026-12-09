@@ -55,43 +55,67 @@
   },
   "calidad_datos": [
     {
-      "regla": "Filas duplicadas eliminadas (el README dice 5; 915 filas → 910 inmuebles únicos)",
-      "filas": 5
-    },
-    {
-      "regla": "Latitud y longitud invertidas, corregidas intercambiándolas (README: 3)",
-      "filas": 3
-    },
-    {
-      "regla": "Barrios escritos en MAYÚSCULAS normalizados al nombre bien escrito más frecuente (README: 6)",
-      "filas": 6
-    },
-    {
-      "regla": "material_predominante vacío: imputado con la moda de la zona y tipo de ocupación, marcado para visita (README: 15)",
-      "filas": 15
-    },
-    {
-      "regla": "estado_estructural vacío: imputado con la moda del mismo material, sin bajar de \"Regular\", marcado para visita (README: 22)",
-      "filas": 22
-    },
-    {
-      "regla": "Construcciones nuevas de 2026 en zona de amenaza (README: 41)",
+      "regla": "Construcciones nuevas de 2026 en zona de amenaza (inmuebles): 41 marcados",
       "filas": 41
     },
     {
-      "regla": "… de ellas sin visita técnica",
-      "filas": 39
+      "regla": "Visita técnica anterior a la construcción (inmuebles): 27 corregidos",
+      "filas": 27
     },
     {
-      "regla": "… de ellas en amenaza alta",
-      "filas": 21
+      "regla": "Estado estructural vacío (imputado) (inmuebles): 22 imputados",
+      "filas": 22
     },
     {
-      "regla": "Inmuebles con amenaza alta/media cuya ubicación cae fuera del polígono de su zona (revisión adicional)",
+      "regla": "Material vacío (imputado) (inmuebles): 15 imputados",
+      "filas": 15
+    },
+    {
+      "regla": "Casos con más personas vulnerables que residentes (una persona en dos grupos) (hogares): 8 marcados",
+      "filas": 8
+    },
+    {
+      "regla": "Barrios mal escritos (mayúsculas, tildes, espacios) (inmuebles): 6 corregidos",
+      "filas": 6
+    },
+    {
+      "regla": "Ubicado dentro de otra zona de amenaza (inmuebles): 6 marcados",
+      "filas": 6
+    },
+    {
+      "regla": "Filas duplicadas (inmuebles): 5 excluidos",
+      "filas": 5
+    },
+    {
+      "regla": "Nivel de amenaza distinto al de su polígono (inmuebles): 3 corregidos, 2 marcados",
+      "filas": 5
+    },
+    {
+      "regla": "Coordenadas con latitud y longitud invertidas (inmuebles): 3 corregidos",
+      "filas": 3
+    },
+    {
+      "regla": "Ubicación fuera del polígono de su zona (inmuebles): 2 marcados",
       "filas": 2
     },
     {
-      "regla": "Inmuebles sin ninguna visita técnica registrada",
+      "regla": "Casos con más personas vulnerables que residentes (una persona en dos grupos) (inmuebles): 1 marcados",
+      "filas": 1
+    },
+    {
+      "regla": "Fechas inválidas o futuras (eventos): 1 excluidos",
+      "filas": 1
+    },
+    {
+      "regla": "Construcciones de 2026 sin visita técnica vigente",
+      "filas": 39
+    },
+    {
+      "regla": "Construcciones de 2026 en amenaza alta",
+      "filas": 21
+    },
+    {
+      "regla": "Inmuebles sin visita técnica vigente",
       "filas": 317
     },
     {

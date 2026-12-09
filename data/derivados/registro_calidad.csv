@@ -1,0 +1,143 @@
+tabla,id_registro,regla,campo,valor_original,valor_corregido,accion,motivo
+inmuebles,INM-00020,barrio_mal_escrito,barrio,LA ESPERANZA,La Esperanza,corregido,"""LA ESPERANZA"" se normalizó a ""La Esperanza"""
+inmuebles,INM-00045,barrio_mal_escrito,barrio,VILLA DEL SOL,Villa del Sol,corregido,"""VILLA DEL SOL"" se normalizó a ""Villa del Sol"""
+inmuebles,INM-00067,coordenadas_invertidas,"latitud,longitud","-74.773531, 10.963104","10.963104, -74.773531",corregido,"latitud y longitud invertidas (venía lat -74.773531, lon 10.963104): se intercambiaron"
+inmuebles,INM-00083,barrio_mal_escrito,barrio,LA ESPERANZA,La Esperanza,corregido,"""LA ESPERANZA"" se normalizó a ""La Esperanza"""
+inmuebles,INM-00142,coordenadas_invertidas,"latitud,longitud","-74.779526, 10.983567","10.983567, -74.779526",corregido,"latitud y longitud invertidas (venía lat -74.779526, lon 10.983567): se intercambiaron"
+inmuebles,INM-00259,coordenadas_invertidas,"latitud,longitud","-74.817184, 10.941408","10.941408, -74.817184",corregido,"latitud y longitud invertidas (venía lat -74.817184, lon 10.941408): se intercambiaron"
+inmuebles,INM-00296,barrio_mal_escrito,barrio,VILLA PARAÍSO,Villa Paraíso,corregido,"""VILLA PARAÍSO"" se normalizó a ""Villa Paraíso"""
+inmuebles,INM-00483,barrio_mal_escrito,barrio,ALTO BONITO,Alto Bonito,corregido,"""ALTO BONITO"" se normalizó a ""Alto Bonito"""
+inmuebles,INM-00590,barrio_mal_escrito,barrio,LOMA VERDE,Loma Verde,corregido,"""LOMA VERDE"" se normalizó a ""Loma Verde"""
+inmuebles,INM-00210,duplicado,fila,,,excluido,fila idéntica repetida en la fuente: se conservó la primera
+inmuebles,INM-00122,duplicado,fila,,,excluido,fila idéntica repetida en la fuente: se conservó la primera
+inmuebles,INM-00739,duplicado,fila,,,excluido,fila idéntica repetida en la fuente: se conservó la primera
+inmuebles,INM-00033,duplicado,fila,,,excluido,fila idéntica repetida en la fuente: se conservó la primera
+inmuebles,INM-00307,duplicado,fila,,,excluido,fila idéntica repetida en la fuente: se conservó la primera
+inmuebles,INM-00020,visita_anterior_a_construccion,fecha_ultima_visita,2024-06-28,,corregido,"la visita (2024-06-28) es anterior a la construcción (2026): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00024,visita_anterior_a_construccion,fecha_ultima_visita,2021-10-09,,corregido,"la visita (2021-10-09) es anterior a la construcción (2025): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00027,visita_anterior_a_construccion,fecha_ultima_visita,2022-01-15,,corregido,"la visita (2022-01-15) es anterior a la construcción (2024): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00123,visita_anterior_a_construccion,fecha_ultima_visita,2024-03-27,,corregido,"la visita (2024-03-27) es anterior a la construcción (2025): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00127,visita_anterior_a_construccion,fecha_ultima_visita,2022-11-22,,corregido,"la visita (2022-11-22) es anterior a la construcción (2023): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00237,visita_anterior_a_construccion,fecha_ultima_visita,2024-09-21,,corregido,"la visita (2024-09-21) es anterior a la construcción (2025): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00263,visita_anterior_a_construccion,fecha_ultima_visita,2024-02-24,,corregido,"la visita (2024-02-24) es anterior a la construcción (2025): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00329,visita_anterior_a_construccion,fecha_ultima_visita,2023-11-25,,corregido,"la visita (2023-11-25) es anterior a la construcción (2026): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00363,visita_anterior_a_construccion,fecha_ultima_visita,2024-11-20,,corregido,"la visita (2024-11-20) es anterior a la construcción (2025): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00406,visita_anterior_a_construccion,fecha_ultima_visita,2021-01-29,,corregido,"la visita (2021-01-29) es anterior a la construcción (2024): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00411,visita_anterior_a_construccion,fecha_ultima_visita,2024-11-06,,corregido,"la visita (2024-11-06) es anterior a la construcción (2025): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00414,visita_anterior_a_construccion,fecha_ultima_visita,2021-06-26,,corregido,"la visita (2021-06-26) es anterior a la construcción (2026): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00443,visita_anterior_a_construccion,fecha_ultima_visita,2023-11-10,,corregido,"la visita (2023-11-10) es anterior a la construcción (2026): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00480,visita_anterior_a_construccion,fecha_ultima_visita,2021-02-02,,corregido,"la visita (2021-02-02) es anterior a la construcción (2024): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00502,visita_anterior_a_construccion,fecha_ultima_visita,2023-12-01,,corregido,"la visita (2023-12-01) es anterior a la construcción (2025): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00571,visita_anterior_a_construccion,fecha_ultima_visita,2023-04-23,,corregido,"la visita (2023-04-23) es anterior a la construcción (2024): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00577,visita_anterior_a_construccion,fecha_ultima_visita,2022-11-20,,corregido,"la visita (2022-11-20) es anterior a la construcción (2023): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00593,visita_anterior_a_construccion,fecha_ultima_visita,2023-10-29,,corregido,"la visita (2023-10-29) es anterior a la construcción (2026): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00617,grupos_superpuestos,"menores_5,adultos_mayores,personas_discapacidad",2 en 1 personas,,marcado,"hay más personas en grupos vulnerables que residentes: una persona puede estar en dos grupos; se conserva"
+inmuebles,INM-00657,visita_anterior_a_construccion,fecha_ultima_visita,2021-03-02,,corregido,"la visita (2021-03-02) es anterior a la construcción (2026): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00665,visita_anterior_a_construccion,fecha_ultima_visita,2021-02-15,,corregido,"la visita (2021-02-15) es anterior a la construcción (2022): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00682,visita_anterior_a_construccion,fecha_ultima_visita,2023-10-09,,corregido,"la visita (2023-10-09) es anterior a la construcción (2025): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00694,visita_anterior_a_construccion,fecha_ultima_visita,2023-08-20,,corregido,"la visita (2023-08-20) es anterior a la construcción (2026): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00731,visita_anterior_a_construccion,fecha_ultima_visita,2022-11-13,,corregido,"la visita (2022-11-13) es anterior a la construcción (2023): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00745,visita_anterior_a_construccion,fecha_ultima_visita,2025-12-30,,corregido,"la visita (2025-12-30) es anterior a la construcción (2026): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00780,visita_anterior_a_construccion,fecha_ultima_visita,2022-12-28,,corregido,"la visita (2022-12-28) es anterior a la construcción (2023): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00811,visita_anterior_a_construccion,fecha_ultima_visita,2024-06-15,,corregido,"la visita (2024-06-15) es anterior a la construcción (2026): no evaluó la edificación actual, se trata como sin visita vigente"
+inmuebles,INM-00854,visita_anterior_a_construccion,fecha_ultima_visita,2021-05-29,,corregido,"la visita (2021-05-29) es anterior a la construcción (2024): no evaluó la edificación actual, se trata como sin visita vigente"
+eventos,EVT-0133,fecha_invalida,fecha,2026-12-13,,excluido,"fecha futura (posterior a la fecha de corte 2026-12-09); es un campo clave: se excluye el registro"
+inmuebles,INM-00028,vacio_material,material_predominante,,Materiales recuperados,imputado,"material vacío: para el cálculo se asumió ""Materiales recuperados"" (lo más común en viviendas informales de la zona); confirmar en visita"
+inmuebles,INM-00043,vacio_material,material_predominante,,Bloque/concreto,imputado,"material vacío: para el cálculo se asumió ""Bloque/concreto"" (lo más común en viviendas formales de la zona); confirmar en visita"
+inmuebles,INM-00088,vacio_material,material_predominante,,Bloque/concreto,imputado,"material vacío: para el cálculo se asumió ""Bloque/concreto"" (lo más común en viviendas formales de la zona); confirmar en visita"
+inmuebles,INM-00117,vacio_material,material_predominante,,Materiales recuperados,imputado,"material vacío: para el cálculo se asumió ""Materiales recuperados"" (lo más común en viviendas informales de la zona); confirmar en visita"
+inmuebles,INM-00130,vacio_material,material_predominante,,Bloque/concreto,imputado,"material vacío: para el cálculo se asumió ""Bloque/concreto"" (lo más común en viviendas formales de la zona); confirmar en visita"
+inmuebles,INM-00145,vacio_material,material_predominante,,Bloque/concreto,imputado,"material vacío: para el cálculo se asumió ""Bloque/concreto"" (lo más común en viviendas formales de la zona); confirmar en visita"
+inmuebles,INM-00260,vacio_material,material_predominante,,Bloque/concreto,imputado,"material vacío: para el cálculo se asumió ""Bloque/concreto"" (lo más común en viviendas informales de la zona); confirmar en visita"
+inmuebles,INM-00414,vacio_material,material_predominante,,Bloque/concreto,imputado,"material vacío: para el cálculo se asumió ""Bloque/concreto"" (lo más común en viviendas informales de la zona); confirmar en visita"
+inmuebles,INM-00419,vacio_material,material_predominante,,Bloque/concreto,imputado,"material vacío: para el cálculo se asumió ""Bloque/concreto"" (lo más común en viviendas formales de la zona); confirmar en visita"
+inmuebles,INM-00478,vacio_material,material_predominante,,Madera,imputado,"material vacío: para el cálculo se asumió ""Madera"" (lo más común en viviendas informales de la zona); confirmar en visita"
+inmuebles,INM-00479,vacio_material,material_predominante,,Bloque/concreto,imputado,"material vacío: para el cálculo se asumió ""Bloque/concreto"" (lo más común en viviendas formales de la zona); confirmar en visita"
+inmuebles,INM-00501,vacio_material,material_predominante,,Bloque/concreto,imputado,"material vacío: para el cálculo se asumió ""Bloque/concreto"" (lo más común en viviendas informales de la zona); confirmar en visita"
+inmuebles,INM-00516,vacio_material,material_predominante,,Bloque/concreto,imputado,"material vacío: para el cálculo se asumió ""Bloque/concreto"" (lo más común en viviendas formales de la zona); confirmar en visita"
+inmuebles,INM-00545,vacio_material,material_predominante,,Bloque/concreto,imputado,"material vacío: para el cálculo se asumió ""Bloque/concreto"" (lo más común en viviendas informales de la zona); confirmar en visita"
+inmuebles,INM-00772,vacio_material,material_predominante,,Materiales recuperados,imputado,"material vacío: para el cálculo se asumió ""Materiales recuperados"" (lo más común en viviendas informales de la zona); confirmar en visita"
+inmuebles,INM-00020,vacio_estado,estado_estructural,,Malo,imputado,"estado estructural vacío: para el cálculo se asumió ""Malo"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00150,vacio_estado,estado_estructural,,Malo,imputado,"estado estructural vacío: para el cálculo se asumió ""Malo"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00185,vacio_estado,estado_estructural,,Malo,imputado,"estado estructural vacío: para el cálculo se asumió ""Malo"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00249,vacio_estado,estado_estructural,,Malo,imputado,"estado estructural vacío: para el cálculo se asumió ""Malo"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00318,vacio_estado,estado_estructural,,Malo,imputado,"estado estructural vacío: para el cálculo se asumió ""Malo"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00339,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00353,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00378,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00380,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00407,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00417,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00528,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00533,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00563,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00579,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00607,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00610,vacio_estado,estado_estructural,,Malo,imputado,"estado estructural vacío: para el cálculo se asumió ""Malo"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00769,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00790,vacio_estado,estado_estructural,,Malo,imputado,"estado estructural vacío: para el cálculo se asumió ""Malo"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00804,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00830,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00840,vacio_estado,estado_estructural,,Regular,imputado,"estado estructural vacío: para el cálculo se asumió ""Regular"" (conservador: nunca ""Bueno"" sin visita); confirmar en visita"
+inmuebles,INM-00016,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00020,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00063,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00100,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00120,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00170,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00181,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00236,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00290,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00329,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00344,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00349,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00410,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta: verificar legalidad y control de ocupación
+inmuebles,INM-00414,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00440,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00443,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00451,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00485,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media: verificar legalidad y control de ocupación
+inmuebles,INM-00535,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00545,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza baja SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00547,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00549,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00562,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00590,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00593,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00617,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00621,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00626,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00657,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza baja SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00694,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00697,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza baja SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00698,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00745,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00758,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00759,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00763,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza baja SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00777,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00801,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00811,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00831,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza media SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00889,construccion_2026,anio_construccion_aprox,2026,,marcado,construcción nueva (2026) en zona de amenaza alta SIN visita técnica: priorizar visita y control de ocupación
+inmuebles,INM-00056,nivel_amenaza_inconsistente,nivel_amenaza,alta,,marcado,el dato dice amenaza alta pero el punto cae en el polígono de amenaza media: se conserva alta (criterio de prevención) y se marca para visita
+inmuebles,INM-00065,fuera_de_su_zona,"latitud,longitud","10.959048, -74.77381",,marcado,la ubicación cae fuera del polígono de su zona de amenaza: revisar georreferenciación
+inmuebles,INM-00422,nivel_amenaza_inconsistente,nivel_amenaza,alta,,marcado,el dato dice amenaza alta pero el punto cae en el polígono de amenaza media: se conserva alta (criterio de prevención) y se marca para visita
+inmuebles,INM-00481,nivel_amenaza_inconsistente,nivel_amenaza,media,alta,corregido,el inmueble está dentro del polígono de amenaza alta pero el dato decía media: se usa alta (criterio de prevención)
+inmuebles,INM-00704,nivel_amenaza_inconsistente,nivel_amenaza,media,alta,corregido,el inmueble está dentro del polígono de amenaza alta pero el dato decía media: se usa alta (criterio de prevención)
+inmuebles,INM-00714,en_otra_zona,id_zona,ZD-04,,marcado,"está fuera de su zona ZD-04 y dentro de ZI-05 (inundacion): posible amenaza múltiple, revisar"
+inmuebles,INM-00715,en_otra_zona,id_zona,ZD-04,,marcado,"está fuera de su zona ZD-04 y dentro de ZI-05 (inundacion): posible amenaza múltiple, revisar"
+inmuebles,INM-00727,en_otra_zona,id_zona,ZD-04,,marcado,"está fuera de su zona ZD-04 y dentro de ZI-05 (inundacion): posible amenaza múltiple, revisar"
+inmuebles,INM-00736,en_otra_zona,id_zona,ZD-04,,marcado,"está fuera de su zona ZD-04 y dentro de ZI-05 (inundacion): posible amenaza múltiple, revisar"
+inmuebles,INM-00738,en_otra_zona,id_zona,ZD-04,,marcado,"está fuera de su zona ZD-04 y dentro de ZI-05 (inundacion): posible amenaza múltiple, revisar"
+inmuebles,INM-00748,en_otra_zona,id_zona,ZD-04,,marcado,"está fuera de su zona ZD-04 y dentro de ZI-05 (inundacion): posible amenaza múltiple, revisar"
+inmuebles,INM-00844,nivel_amenaza_inconsistente,nivel_amenaza,media,alta,corregido,el inmueble está dentro del polígono de amenaza alta pero el dato decía media: se usa alta (criterio de prevención)
+inmuebles,INM-00860,fuera_de_su_zona,"latitud,longitud","10.921893, -74.849723",,marcado,la ubicación cae fuera del polígono de su zona de amenaza: revisar georreferenciación
+hogares,HOG-00319,grupos_superpuestos,"menores_5,adultos_mayores,personas_discapacidad",3 en 2 personas,,marcado,"más personas en grupos vulnerables que integrantes: una persona puede estar en dos grupos; se conserva"
+hogares,HOG-00386,grupos_superpuestos,"menores_5,adultos_mayores,personas_discapacidad",4 en 3 personas,,marcado,"más personas en grupos vulnerables que integrantes: una persona puede estar en dos grupos; se conserva"
+hogares,HOG-00437,grupos_superpuestos,"menores_5,adultos_mayores,personas_discapacidad",5 en 4 personas,,marcado,"más personas en grupos vulnerables que integrantes: una persona puede estar en dos grupos; se conserva"
+hogares,HOG-00832,grupos_superpuestos,"menores_5,adultos_mayores,personas_discapacidad",2 en 1 personas,,marcado,"más personas en grupos vulnerables que integrantes: una persona puede estar en dos grupos; se conserva"
+hogares,HOG-00855,grupos_superpuestos,"menores_5,adultos_mayores,personas_discapacidad",2 en 1 personas,,marcado,"más personas en grupos vulnerables que integrantes: una persona puede estar en dos grupos; se conserva"
+hogares,HOG-00877,grupos_superpuestos,"menores_5,adultos_mayores,personas_discapacidad",3 en 2 personas,,marcado,"más personas en grupos vulnerables que integrantes: una persona puede estar en dos grupos; se conserva"
+hogares,HOG-00924,grupos_superpuestos,"menores_5,adultos_mayores,personas_discapacidad",2 en 1 personas,,marcado,"más personas en grupos vulnerables que integrantes: una persona puede estar en dos grupos; se conserva"
+hogares,HOG-01093,grupos_superpuestos,"menores_5,adultos_mayores,personas_discapacidad",3 en 2 personas,,marcado,"más personas en grupos vulnerables que integrantes: una persona puede estar en dos grupos; se conserva"

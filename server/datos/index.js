@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { limpiarInmuebles } from './limpieza.js';
-import { validarInmueblesCrudos, validarUbicacion, validarTablas, resumenCalidad } from './validacion.js';
+import { validarCarga, validarUbicacion, validarHogares, resumenCalidad, NOMBRE_REGLA } from './validacion.js';
 import { VERSION, PESOS, RANGOS, DESCRIPCION, agregarHogares, indiceEventos, calcularRiesgo } from './modelo.js';
 import { categoriaOficial, FUENTES_OFICIALES } from './oficial.js';
 import { calcularPropagacion } from './propagacion.js';
@@ -42,6 +42,40 @@ export function parseCsv(txt) {
   const [cab, ...resto] = filas.filter((f) => f.length > 1 || f[0]);
   return resto.map((f) => Object.fromEntries(cab.map((k, i) => [k.trim(), f[i] ?? ''])));
 }
+/** Riesgo, medidas, costeo, plan e indicadores sobre inmuebles limpios. Pura: no toca sus entradas salvo los items. */
+function modelar(limpios, hogares, eventos, zonas, costos, calidad) {
+  const ctx = { hog: agregarHogares(hogares), ev: indiceEventos(eventos) };
+  const items = limpios.map((x) => ({ x, ...calcularRiesgo(x, ctx) }));
+  for (const it of items) Object.assign(it, decidirMedida(it.x, it));
+  const geo = geometriaZonas(zonas);
+  const { obra, C } = aplicarMedidas(items, ctx, geo, costos);
+  // Prioridad: puntaje; empates → más personas vulnerables, más personas.
+  const vul = (x) => x.menores_5 + x.adultos_mayores + x.personas_discapacidad;
+  items.sort((a, b) => b.puntaje - a.puntaje || vul(b.x) - vul(a.x) || b.x.num_personas - a.x.num_personas || a.x.id_inmueble.localeCompare(b.x.id_inmueble));
+  const plan = planPorZona(items, geo, ctx.ev, obra, C);
+  const ind = indicadores(items, calidad);
+  ind.meta.costo_total_cop = plan.reduce((a, z) => a + z.costo_total_cop, 0);
+  return { items, plan, ind };
+}
+
+/** Cifras que se comparan antes y después de validar. */
+function cifras({ items, plan, ind }) {
+  const m = ind.meta;
+  return {
+    inmuebles: items.length,
+    personas: items.reduce((a, i) => a + i.x.num_personas, 0),
+    criticos: m.criticos_antes,
+    criticos_despues_del_plan: m.criticos_despues,
+    personas_criticas: m.personas_criticas_antes,
+    altos_y_criticos: m.altos_y_criticos_antes,
+    reubicar: items.filter((i) => i.medida === 'reubicar').length,
+    mitigar: items.filter((i) => i.medida === 'mitigar').length,
+    personas_que_bajan: m.personas_que_bajan,
+    costo_total_cop: m.costo_total_cop,
+    primera_zona: plan[0]?.id_zona ?? null,
+  };
+}
+
 let cache;
 export async function cargarTodo() {
   if (cache) return cache;
@@ -52,35 +86,40 @@ export async function cargarTodo() {
   // Rangos de nivel y supuestos de costeo del territorio (mismos valores por defecto que el código).
   if (terr.modelo?.rangos) Object.assign(RANGOS, terr.modelo.rangos);
   if (terr.modelo?.supuestos_costeo) Object.assign(SUPUESTOS, terr.modelo.supuestos_costeo);
-  const [inm, hogaresCrudos, eventosCrudos, estaciones, lluviaCruda, costos] = await Promise.all(
+  const [inm, hogaresCrudos, eventosCrudos, estacionesCrudas, lluviaCruda, costosCrudos] = await Promise.all(
     [A.inmuebles, A.hogares, A.eventos, A.estaciones, A.lluvia, A.costos].map(leerCsv));
   const zonas = JSON.parse(await fs.readFile(path.join(dir, A.zonas), 'utf8'));
+  const crudos = { inmuebles: inm, hogares: hogaresCrudos, eventos: eventosCrudos, estaciones: estacionesCrudas, lluvia: lluviaCruda, costos: costosCrudos };
 
-  // 1. Validación y limpieza en cada carga (reglas en territorios/<id>.json → "validacion").
-  //    Cada hallazgo queda en `registro`; el modelo corre solo sobre los datos validados.
-  const registro = [];
-  const hoy = new Date().toISOString().slice(0, 10);
-  const filasCrudas = { inmuebles: inm.length, hogares: hogaresCrudos.length, eventos: eventosCrudos.length, lluvia: lluviaCruda.length };
-  validarInmueblesCrudos(inm, terr.validacion, registro, hoy);
-  const { inmuebles: limpios, calidad } = limpiarInmuebles(inm, zonas, registro);
-  validarUbicacion(limpios, zonas, terr.validacion, registro);
-  const { hogares, eventos, lluvia } = validarTablas({ inmuebles: limpios, hogares: hogaresCrudos, eventos: eventosCrudos, estaciones, lluvia: lluviaCruda, zonas }, registro, hoy);
-  const conHogares = new Set(hogares.map((h) => h.id_inmueble));
-  const sinHogaresConPersonas = limpios.filter((x) => x.num_personas > 0 && !conHogares.has(x.id_inmueble)).length;
-  if (sinHogaresConPersonas) calidad.push({ regla: 'Inmuebles con personas pero sin filas en hogares.csv (vulnerabilidad social parcial)', filas: sinHogaresConPersonas });
+  // 1. Validación en cada carga (reglas en territorios/<id>.json → "validacion") y limpieza.
+  //    Cada hallazgo queda en `registro`; el modelo, el plan y los indicadores corren solo sobre lo validado.
+  const v = validarCarga(crudos, zonas, terr.validacion);
+  const { registro } = v;
+  const { inmuebles: limpios, calidad: observaciones } = limpiarInmuebles(v.inmuebles, zonas, registro);
+  validarUbicacion(limpios, zonas, v.reglas, registro);
+  validarHogares(v.hogares, limpios, registro);
+  const { hogares, eventos, estaciones, lluvia, costos } = v;
+  const filasCrudas = Object.fromEntries(Object.entries(crudos).map(([k, f]) => [k, f.length]));
+  const resumen = resumenCalidad(registro, limpios, filasCrudas, { zonas, crudosInmuebles: inm });
+  // indicadores.calidad_datos (contrato: { regla, filas }): una línea por regla + observaciones operativas.
+  const calidad = [
+    ...resumen.por_regla.map((r) => ({ regla: `${r.nombre} (${r.tabla}): ${['corregidos', 'imputados', 'excluidos', 'marcados'].filter((k) => r[k]).map((k) => `${r[k]} ${k}`).join(', ')}`, filas: r.registros })),
+    ...observaciones,
+  ];
 
-  // 2. Riesgo
-  const ctx = { hog: agregarHogares(hogares), ev: indiceEventos(eventos) };
-  const items = limpios.map((x) => ({ x, ...calcularRiesgo(x, ctx) }));
+  // 2–4. Riesgo, medidas, costeo, plan e indicadores (solo datos validados).
+  const { items, plan, ind } = modelar(limpios, hogares, eventos, zonas, costos, calidad);
 
-  // 3. Medida, efecto (post) y costeo
-  for (const it of items) Object.assign(it, decidirMedida(it.x, it));
-  const geo = geometriaZonas(zonas);
-  const { obra, C } = aplicarMedidas(items, ctx, geo, costos);
-
-  // Prioridad: puntaje; empates → más personas vulnerables, más personas.
-  const vul = (x) => x.menores_5 + x.adultos_mayores + x.personas_discapacidad;
-  items.sort((a, b) => b.puntaje - a.puntaje || vul(b.x) - vul(a.x) || b.x.num_personas - a.x.num_personas || a.x.id_inmueble.localeCompare(b.x.id_inmueble));
+  // Impacto de validar: el mismo modelo sobre los datos tal como llegaron, sin las reglas de validación
+  // (solo con las imputaciones mínimas que el modelo necesita para correr).
+  let impacto = null;
+  try {
+    const sinValidar = modelar(limpiarInmuebles(inm, zonas, [], { crudo: true }).inmuebles, hogaresCrudos, eventosCrudos, zonas, costosCrudos, []);
+    const a = cifras(sinValidar), d = cifras({ items, plan, ind });
+    impacto = { sin_validar: a, validado: d, diferencia: Object.fromEntries(Object.keys(d).filter((k) => typeof d[k] === 'number').map((k) => [k, d[k] - a[k]])) };
+  } catch (e) {
+    impacto = { error: `No se pudo correr el modelo sin validar: ${e.message}` };
+  }
 
   for (const it of items) it.oficial = categoriaOficial(it.x, it.medida);
   const inmuebles = items.map((it, i) => {
@@ -114,10 +153,6 @@ export async function cargarTodo() {
     };
   });
 
-  // 4. Plan por zona e indicadores
-  const plan = planPorZona(items, geo, ctx.ev, obra, C);
-  const ind = indicadores(items, calidad);
-  ind.meta.costo_total_cop = plan.reduce((a, z) => a + z.costo_total_cop, 0);
   // Capa oficial: conteo por categoría (Decreto 1807 + SGC 2016 + matriz MinAmbiente 2014).
   const CATS = ['alto_no_mitigable', 'alto_mitigable', 'medio', 'bajo'];
   const porCat = (xs) => Object.fromEntries(CATS.map((c) => {
@@ -135,7 +170,7 @@ export async function cargarTodo() {
   cache = {
     territorio: { id: terr.id, municipio: terr.municipio, departamento: terr.departamento, divipola: terr.divipola, capas_abiertas: terr.capas_abiertas ?? [] },
     inmuebles, hogares, zonas, plan, indicadores: ind, eventos, estaciones, lluvia, costos,
-    calidad: { ...resumenCalidad(registro, limpios, filasCrudas), registro },
+    calidad: { territorio: terr.id, fecha_corte: v.fecha_corte, caja_municipio: v.caja, ...resumen, impacto, reglas: NOMBRE_REGLA, registro },
     modelo: {
       version: VERSION,
       pesos: PESOS,

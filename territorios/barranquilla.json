@@ -99,6 +99,13 @@
     "anio_min": 1900,
     "personas_max_inmueble": 60,
     "pendiente_max_pct": 100,
+    "fecha_corte": null,
+    "nivel_vs_poligono": "maximo",
+    "tablas": {
+      "inmuebles": { "coordenadas_fuera": "excluir" },
+      "eventos": { "coordenadas_fuera": "marcar" }
+    },
+    "nota_reglas": "fecha_corte: null = hoy (fechas posteriores son futuras). nivel_vs_poligono: 'maximo' usa el nivel más alto entre el dato y el polígono (prevención) o 'marcar' solo avisa. tablas.<tabla>: sobreescribe catalogos, rangos, obligatorios, referencias y coordenadas_fuera ('excluir' | 'marcar') de TABLAS_POR_DEFECTO en server/datos/validacion.js. Sin caja_municipio se usa la caja de las zonas más margen_caja_km.",
     "nota": "Reglas de validación del territorio. caja_municipio es un rectángulo amplio alrededor de Barranquilla [minLon, minLat, maxLon, maxLat] (supuesto nuestro; en producción se usa el polígono del MGN del DANE). Las categorías válidas por defecto están en server/datos/validacion.js y se pueden sobreescribir aquí en 'categorias'."
   }
 }

@@ -13,6 +13,7 @@ import { checklistVisita, consejosAmenaza, nivelBarrio, NIVEL_SIMPLE } from './c
 import { alertasLluvia } from './alertas.js';
 import { tareas, transmitir } from '../ia/index.js';
 import { resumenZonas, resumenIndicadores, tareaPropagacion } from '../ia/tareas-chat.js';
+import { explicarCalidad } from '../datos/validacion.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
 const MAX_PREGUNTA = 500;
@@ -69,11 +70,12 @@ const AMENAZA_VERBO = [
   { amenaza: 'incendio_forestal', re: /\b(incendia\w*|quema\w*)\b/ },
   { amenaza: 'deslizamiento', re: /\b(derrumba\w*|viene abajo|se cae la loma)\b/ },
 ];
-const RE_CALIDAD = /(calidad (de (los )?datos|de la data)|que (errores|problemas|fallas) (tenia|tiene|habia|hay) (la data|los datos|el sample)|que se corrigi\w*|datos corregidos|limpieza de (los )?datos|errores (de|en) (la data|los datos))/;
 const RE_VISITAS = /\b(visit\w*|que (inspecciono|reviso hoy))\b/;
 const RE_REVISO = /\b(que|q) (reviso|revisar|reviso alli|miro|mirar|verifico|verificar|inspecciono|inspeccionar|chequeo|chequear)\b|\b(checklist|lista de (chequeo|verificacion))\b/;
 const RE_MI_BARRIO = /\bmi (barrio|sector|casa|vivienda|cuadra)\b/;
 const RE_QUE_HAGO = /\bque (hago|hacer|debo hacer|hacemos)\b|\bcomo me (preparo|protejo)\b/;
+// Calidad de datos: «¿qué errores tenía la data?», «qué tan confiables son los datos», «qué se corrigió».
+const RE_CALIDAD = /\b(errores|error en (la|los) (data|datos)|errad[oa]s?|calidad (de (los )?datos?|del dato|de la data)|la data|datos (sucios|malos|corregidos|validados|excluidos)|limpieza de (los )?datos|validac\w*|correccion(es)?|que se corrigio|duplicad\w*|confiab\w*|inconsistenc\w*)\b/;
 const RE_INDICADORES =/\b(indicador\w*|como vamos|metas?|resumen|panorama|en general|balance|estadistic\w*|cifras generales)\b/;
 
 const escaparRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -163,7 +165,7 @@ export function detectarComando(texto, idx, rol) {
       return { intencion: cmd === 'reviso' || rol === 'campo' ? 'que_reviso' : 'inmueble', id };
     }
     case 'indicadores': return { intencion: 'indicadores' };
-    case 'calidad': return { intencion: 'calidad' };
+    case 'calidad': return { intencion: 'calidad', id_zona: q ? zonaDeTexto(q, idx) : null };
     case 'lluvia': {
       const v = q ? Number((q.match(/(\d+(?:[.,]\d+)?)/)?.[1] ?? '').replace(',', '.')) : NaN;
       return { intencion: 'lluvia', mm: Number.isFinite(v) && q ? v : null, que_hacer: rol === 'publico' };
@@ -197,15 +199,15 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
     : hits.length ? ((amenaza && hits.find((h) => h.tipo === amenaza)) || hits[0]).id_zona : null;
   const barrio = idx.barrios?.find((b) => contienePalabra(q, b.alias))?.barrio ?? null;
 
-  // 2. Propagación (efecto cascada): zona nombrada, o la más prioritaria de la amenaza, o la primera del plan
+  // 2. Calidad de los datos (validación en cada carga); acepta una zona nombrada
+  if (RE_CALIDAD.test(q)) return { intencion: 'calidad', id_zona: zonaNombrada };
+
+  // 3. Propagación (efecto cascada): zona nombrada, o la más prioritaria de la amenaza, o la primera del plan
   if (RE_PROPAGACION.test(q)) {
     const tipo = amenaza || AMENAZA_VERBO.find((a) => a.re.test(q))?.amenaza || null;
     const id = zonaNombrada || (tipo && idx.primeraDe.get(tipo)) || idx.primeraDe.get('*');
     return { intencion: 'propagacion', id_zona: id };
   }
-
-  // 2a. Calidad de datos
-  if (RE_CALIDAD.test(q)) return { intencion: 'calidad' };
 
   // 2b. Visitas técnicas pendientes («¿qué visito hoy en ZD-01?», «visitas pendientes»)
   if (RE_VISITAS.test(q)) return { intencion: 'visitas', id_zona: mz ? zonaNombrada : null, barrio };
@@ -443,6 +445,27 @@ ${tarea.plantilla()}`);
             break;
           }
 
+          case 'calidad': {
+            const c = datos.calidad;
+            if (!c) { textoFijo('La validación de datos no está disponible en este servidor.'); origen = 'sin_datos'; break; }
+            const z = int.id_zona && idx.porId.get(int.id_zona);
+            const { registro, ...resumen } = c;
+            const tarjeta = { ...resumen, por_regla: resumen.por_regla.map(({ ejemplo, ...x }) => x), id_zona: z ? z.id_zona : null }; // eslint-disable-line no-unused-vars
+            let delZona = null;
+            if (z) {
+              const ids = new Set(datos.inmuebles.filter((x) => x.id_zona === z.id_zona).map((x) => x.id_inmueble));
+              delZona = registro.filter((r) => r.tabla === 'inmuebles' && ids.has(r.id_registro));
+              data('accion', { tipo: 'zona', id_zona: z.id_zona, bbox: bboxDe([z.id_zona]) });
+            } else data('accion', { tipo: 'general' });
+            // Funcionario: además los casos concretos (con id del registro). Público: solo agregados (Ley 1581).
+            if (rol === 'funcionario') tarjeta.registro = (delZona ?? registro).filter((r) => r.regla !== 'construccion_2026').slice(0, 50);
+            data('tarjeta', { tipo: 'calidad', datos: tarjeta });
+            data('fuentes', [{ n: 1, fuente: 'Validación de datos en cada carga (GET /api/calidad)' }]);
+            textoFijo(explicarCalidad(c, z ? z.id_zona : null, delZona));
+            origen = 'reglas';
+            break;
+          }
+
           case 'lluvia': {
             const filas = filasLluvia(datos, int.mm);
             const enAlerta = filas.filter((f) => f.en_alerta);
@@ -472,21 +495,6 @@ ${tarea.plantilla()}`);
             const lista = COMANDOS.filter((c) => c.roles.includes(rol)).map((c) => `/${c.cmd}`).join(', ');
             textoFijo(`${int.error} Comandos disponibles: ${lista}.`);
             origen = 'sin_datos';
-            break;
-          }
-
-          case 'calidad': {
-            const cal = datos.calidad;
-            if (!cal) { textoFijo('El resumen de calidad de datos no está disponible en este servidor.'); origen = 'sin_datos'; break; }
-            const { registro, ...resumen } = cal; // eslint-disable-line no-unused-vars
-            // Sin ejemplos (pueden traer valores de un registro concreto): la tarjeta es el resumen.
-            data('tarjeta', { tipo: 'calidad', datos: { ...resumen, por_regla: resumen.por_regla.map(({ ejemplo, ...x }) => x) } }); // eslint-disable-line no-unused-vars
-            const top = [...resumen.por_regla].sort((a, b) => b.registros - a.registros).slice(0, 3).map((x) => `${x.nombre.toLowerCase()} (${x.registros})`).join(', ');
-            const baja = resumen.confiabilidad_por_zona.filter((z) => z.nivel === 'baja').map((z) => z.id_zona);
-            textoFijo(`La validación encontró **${resumen.hallazgos} hallazgos**: ${resumen.corregidos} corregidos, ${resumen.imputados} imputados, ${resumen.excluidos} excluidos y ${resumen.marcados} marcados para revisar. ` +
-              `Los más frecuentes: ${top}. ` + (baja.length ? `Zonas con confiabilidad baja: ${baja.join(', ')}. ` : '') +
-              'Nada se borra en silencio: cada cambio queda registrado con su valor original. El detalle está en la vista «Calidad de datos».');
-            origen = 'reglas';
             break;
           }
 
