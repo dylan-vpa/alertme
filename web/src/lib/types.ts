@@ -64,7 +64,7 @@ export interface Agregado { clave: string; inmuebles: number; personas: number; 
 export interface AlertaLluvia { id_zona: string; estacion: string; nombre_estacion?: string; lluvia_mm_h: number; umbral: number | null; en_alerta: boolean }
 
 export interface ResultadoNotificacion {
-  enviados: number; omitidos_sin_consentimiento: number; canales: Record<string, number>;
+  enviados: number; omitidos_sin_consentimiento: number; no_notificables_sin_canal?: number; canales: Record<string, number>;
   mensaje_individual?: string; nota?: string; alerta_general?: { alcance: string; mensaje: string };
   por_canal?: { canal: CanalNotificacion; nombre: string; hogares: number; mensaje_formateado: string | null }[];
   proveedor?: { id: 'zommia' | 'simulado'; nombre: string; modo: 'simulado' };

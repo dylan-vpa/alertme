@@ -30,7 +30,7 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 
 - Tres roles: prevención ve inmuebles y hogares sin teléfono; campo ve datos físicos y conteos, nunca hogares, SISBÉN ni teléfonos; ciudadanía ve solo agregados por zona o barrio.
 - Las rutas por inmueble u hogar responden 403 al rol público. El mapa público no lleva puntos de vivienda; al GeoJSON se le quitan coordenadas e identificadores.
-- Mensajes dirigidos solo a hogares con `acepta_notificaciones = True`: en ZI-06, la zona en alerta de la demo, se envían 52 y se omiten 7; en ZI-01, 106 y 25. Las alertas generales por zona no tienen esa restricción, como dice el reto.
+- Mensajes dirigidos solo a hogares con `acepta_notificaciones = True`: en ZI-06, la zona en alerta de la demo, se envían 46, 6 no tienen canal digital (se les avisa por visita o alerta general) y se omiten 7 sin consentimiento; en ZI-01, 96, 10 y 25. Las alertas generales por zona no tienen esa restricción, como dice el reto.
 - Teléfonos siempre enmascarados. Sin nombres ni documentos.
 - La IA corre en local: no hay transferencia a terceros ni a la nube.
 - **Base legal:** la Ley 1581, art. 10 a), permite a la entidad pública usar los datos para sus funciones (gestión del riesgo, Ley 1523) sin autorización individual. Si nosotros operamos la herramienta, lo hacemos como encargados del tratamiento por convenio con la alcaldía y solo para esa finalidad.

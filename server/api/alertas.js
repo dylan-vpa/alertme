@@ -77,16 +77,20 @@ export function simularNotificaciones(datos, idZona, { niveles } = {}) {
   for (const h of hogares) if (!aceptaNotificaciones(h)) { const n = inm.get(h.id_inmueble).nivel; omitidosPorNivel[n] = (omitidosPorNivel[n] || 0) + 1; }
   const mensaje = `Gestión del Riesgo: su vivienda está en la zona "${zona.nombre_zona}". Revise su ficha de preparación y tenga lista la mochila de emergencia. Línea de emergencias: 123.`;
   const proveedor = infoProveedor();
+  // Los hogares sin canal digital (vacío, «Visita presencial»…) no reciben mensaje: van aparte como no notificables.
+  const filasCanal = porCanal(con, mensaje);
+  const sinCanal = filasCanal.find((f) => f.canal === 'sin_canal')?.hogares ?? 0;
   return {
     simulado: true,
     id_zona: idZona, nombre_zona: zona.nombre_zona,
     hogares_en_zona: hogares.length,
-    enviados: con.length,
+    enviados: con.length - sinCanal,
+    no_notificables_sin_canal: sinCanal,
     omitidos_sin_consentimiento: hogares.length - con.length,
     omitidos_por_nivel: omitidosPorNivel,
     canales,
     // Por canal (whatsapp, telegram, sms, llamada, app; "sin canal" si el valor no es un canal digital).
-    por_canal: porCanal(con, mensaje),
+    por_canal: filasCanal.filter((f) => f.canal !== 'sin_canal'),
     proveedor,
     ...(proveedor.id === 'zommia' ? { via: 'ZommIA' } : {}),
     mensaje_individual: mensaje,
@@ -96,6 +100,6 @@ export function simularNotificaciones(datos, idZona, { niveles } = {}) {
       barrios: zona.barrios,
       mensaje: `Alerta para ${zona.barrios.join(', ')}: ${zona.tipo_amenaza === 'incendio_forestal' ? 'riesgo de incendio de cobertura vegetal; no queme basuras ni vegetación' : 'lluvias fuertes; aléjese de cauces y laderas y siga las indicaciones de los organismos de socorro'}. Línea 123.`,
     },
-    nota: 'Simulación: no se envió ningún mensaje. Los mensajes individuales solo van a hogares que aceptaron notificaciones (Ley 1581 de 2012).',
+    nota: 'Simulación: no se envió ningún mensaje. Los mensajes individuales solo van a hogares que aceptaron notificaciones (Ley 1581 de 2012). Los que no tienen canal digital se cuentan aparte: se les avisa por visita o por la alerta general de la zona.',
   };
 }

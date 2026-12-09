@@ -24,6 +24,10 @@ export function CanalesNotificacion({ r, className }: { r: ResultadoNotificacion
           );
         })}
       </ul>
+      {(r.no_notificables_sin_canal ?? 0) > 0 && (
+        <p className="inline-flex items-center gap-1"><CircleOff className="size-3.5 shrink-0" aria-hidden />
+          <span className="font-medium tabular-nums">{n(r.no_notificables_sin_canal)}</span> sin canal digital: no notificables por mensaje (visita o alerta general)</p>
+      )}
       <p className="text-[0.6875rem] opacity-70">{r.via ? `Simulado · vía ${r.via}` : 'Simulado'}</p>
     </div>
   );

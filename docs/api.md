@@ -185,7 +185,7 @@ Mapeo de `canal_contacto_preferido`: `WhatsApp` → whatsapp, `SMS` → sms, `Ll
 
 Formato por canal: WhatsApp hasta 1024 caracteres, Telegram 4096, SMS 306 sin tildes (2 segmentos GSM-7), Llamada como guion de voz (600), App como push (178).
 
-Ejemplo ZI-01: 106 enviados, 25 omitidos; WhatsApp 61, SMS 17, Llamada 18, Telegram 0, App 0, sin canal 10.
+Ejemplo ZI-01: 96 enviados (WhatsApp 61, SMS 17, Llamada 18, Telegram 0, App 0), 10 no notificables por mensaje (`no_notificables_sin_canal`: sin canal digital; se les avisa por visita o alerta general) y 25 omitidos sin consentimiento. `por_canal` ya no incluye «sin canal».
 
 ## Ejemplos con curl
 

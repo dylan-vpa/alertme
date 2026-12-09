@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, ExpressionSpecification, MapLayerMouseEvent } from 'maplibre-gl';
 import type { InmuebleRiesgo, Nivel } from '@/lib/types';
 import { AMENAZA, NIVEL, NIVELES, n, pt } from '@/lib/dominio';
-import { ACENTO, CAUCE, COLOR_AMENAZA, ESTILO_MAPA, FUENTE_CIFRAS, RANGO, agregarIconosNivel, colorAmenaza, colorRango } from '@/lib/mapa-estilo';
+import { ACENTO, CAUCE, COLOR_AMENAZA, ESTILO_MAPA, RANGO, agregarIconosNivel, cifraGrupo, colorAmenaza, colorRango } from '@/lib/mapa-estilo';
 import { EtiquetaNivel, MarcaNivel } from './ui/nivel';
 
 // Coordenadas: la API entrega lat/lon en WGS84 (EPSG:4326), ya con las 3 filas invertidas corregidas en
@@ -74,6 +74,15 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     });
     m.touchZoomRotate.disableRotation();
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+    // Cifras de los grupos bajo demanda (sin glifos remotos).
+    m.on('styleimagemissing', (e) => { const id = e.id; if (id.startsWith('cifra-')) cifraGrupo(m, id); });
+    // Sin internet: si el fondo de OpenStreetMap no carga, se oculta y queda el fondo liso; zonas, cauces e inmuebles son locales.
+    const sinFondo = () => { if (m.getLayer('base')) m.setLayoutProperty('base', 'visibility', 'none'); };
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) m.once('styledata', sinFondo);
+    m.on('error', (e) => { const ev = e as unknown as { sourceId?: string }; if (ev.sourceId === 'base') sinFondo(); else console.warn('[mapa]', e.error?.message ?? e); });
+    const alVolver = () => { if (m.getLayer('base')) m.setLayoutProperty('base', 'visibility', 'visible'); };
+    window.addEventListener('online', alVolver);
+    m.once('remove', () => window.removeEventListener('online', alVolver));
     m.on('load', () => {
       m.resize();
       agregarIconosNivel(m);
@@ -122,9 +131,10 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
           'circle-radius': ['step', ['get', 'point_count'], 10, 10, 12, 30, 14.5, 80, 17],
           'circle-opacity': 0.92, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5,
         } });
+      // La cifra se dibuja en canvas (cifraGrupo) para no depender de glifos descargados: funciona sin internet.
       m.addLayer({ id: 'grupo-cifra', type: 'symbol', source: 'inmuebles', filter: ES_GRUPO,
-        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': FUENTE_CIFRAS, 'text-size': 11, 'text-allow-overlap': true, 'text-ignore-placement': true },
-        paint: { 'text-color': ['case', ['==', ['get', 'rango'], RANGO.medio], '#422006', '#ffffff'] } });
+        layout: { 'icon-image': ['concat', 'cifra-', ['case', ['==', ['get', 'rango'], RANGO.medio], 'o', 'c'], '-', ['to-string', ['get', 'point_count']]],
+          'icon-allow-overlap': true, 'icon-ignore-placement': true } });
 
       // Inmuebles uno por uno: forma y color por nivel, borde blanco, crecen con el zoom
       m.addLayer({ id: 'inm-halo', type: 'circle', source: 'inmuebles', filter: ['all', NO_GRUPO, ['==', ['get', 'rango'], RANGO.critico]],

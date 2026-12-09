@@ -5,10 +5,9 @@ import { NIVEL } from './dominio';
 // Fondo claro tipo Positron. Las teselas raster de CARTO (light_all) hoy devuelven una imagen «API KEY REQUIRED»
 // con código 200, así que se usa OpenStreetMap (libre, sin clave) desaturado y aclarado para que se parezca.
 // Sin internet queda la capa de fondo lisa y las zonas e inmuebles se siguen viendo (son capas locales).
-// Glifos de OpenFreeMap (sin clave): solo se usan para la cifra dentro de los grupos de inmuebles.
+// Sin glifos remotos: la cifra de los grupos se dibuja en canvas (cifraGrupo), así funciona sin internet.
 export const ESTILO_MAPA: StyleSpecification = {
   version: 8,
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   sources: {
     base: {
       type: 'raster', tileSize: 256, maxzoom: 19,
@@ -23,7 +22,6 @@ export const ESTILO_MAPA: StyleSpecification = {
   ],
 };
 
-export const FUENTE_CIFRAS = ['Noto Sans Bold'];
 
 export const ACENTO = '#0d9488';
 export const CAUCE = '#3d8fd1';
@@ -65,4 +63,22 @@ export function agregarIconosNivel(m: { addImage: (id: string, img: ImageData, o
     g.lineJoin = 'round'; g.lineWidth = 1.1; g.strokeStyle = '#ffffff'; g.stroke();
     m.addImage(id, g.getImageData(0, 0, s, s), { pixelRatio: r });
   }
+}
+
+/** Dibuja la cifra de un grupo («cifra-c-45» clara u «cifra-o-12» oscura) con la fuente del sistema, sin red. */
+export function cifraGrupo(m: { addImage: (id: string, img: ImageData, o: { pixelRatio: number }) => void; hasImage: (id: string) => boolean }, id: string) {
+  if (m.hasImage(id)) return;
+  const [, tono, num] = id.split('-');
+  const valor = Number(num);
+  const texto = valor >= 1000 ? `${(valor / 1000).toFixed(1).replace('.0', '')}k` : String(valor);
+  const r = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
+  const w = 34, h = 16;
+  const c = document.createElement('canvas'); c.width = w * r; c.height = h * r;
+  const g = c.getContext('2d'); if (!g) return;
+  g.scale(r, r);
+  g.font = '600 11px Geist, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = tono === 'o' ? '#422006' : '#ffffff';
+  g.fillText(texto, w / 2, h / 2 + 0.5);
+  m.addImage(id, g.getImageData(0, 0, w * r, h * r), { pixelRatio: r });
 }
