@@ -4,18 +4,48 @@
 // Cada modelo se carga la primera vez que se usa y solo si ya está descargado (ver catalogo.js).
 import { loadModel, transcribe, textToSpeech } from '@qvac/sdk';
 import { CATALOGO, asegurar, disponibilidad, elegido, estadoModelo, olvidar, usar } from './catalogo.js';
-import { conReintento } from './errores.js';
+import { Cancelado, conReintento, NoDisponible } from './errores.js';
 import { wavParaWhisper, crearWav } from './audio.js';
 
 const CPU_THREADS = Number(process.env.IA_VOZ_HILOS || 0) || undefined;
 const MAX_TEXTO_TTS = 900;
+const colaConfigurada = Number(process.env.VOZ_COLA_MAX || 4);
+const MAX_PENDIENTES = Number.isSafeInteger(colaConfigurada) && colaConfigurada >= 0 ? colaConfigurada : 4;
 
-function crearCola() {
-  let cola = Promise.resolve();
-  return (fn) => { const r = cola.then(fn, fn); cola = r.catch(() => {}); return r; };
+/** Serializa cada motor y comparte el cupo de espera entre ambos. */
+export function crearColaVoz(max = MAX_PENDIENTES) {
+  const pendientes = [];
+  const activos = new Set();
+
+  async function ejecutar(motor, fn, resolver, rechazar) {
+    activos.add(motor);
+    try { resolver(await fn()); } catch (e) { rechazar(e); }
+    finally {
+      activos.delete(motor);
+      const siguiente = pendientes.findIndex((tarea) => tarea.motor === motor);
+      if (siguiente !== -1) pendientes.splice(siguiente, 1)[0].iniciar();
+    }
+  }
+
+  return (motor, fn, signal) => new Promise((resolver, rechazar) => {
+    if (signal?.aborted) return rechazar(new Cancelado());
+    if (!activos.has(motor)) return ejecutar(motor, fn, resolver, rechazar);
+    if (pendientes.length >= max) {
+      return rechazar(new NoDisponible('La voz está ocupada en este momento. Intente de nuevo en unos segundos.'));
+    }
+    const cancelar = () => {
+      pendientes.splice(pendientes.indexOf(tarea), 1);
+      rechazar(new Cancelado());
+    };
+    const tarea = { motor, iniciar() {
+      signal?.removeEventListener('abort', cancelar);
+      ejecutar(motor, fn, resolver, rechazar);
+    } };
+    pendientes.push(tarea);
+    signal?.addEventListener('abort', cancelar, { once: true });
+  });
 }
-const colaStt = crearCola();
-const colaTts = crearCola();
+const enCola = crearColaVoz();
 
 // ---------------- voz a texto ----------------
 function cargarWhisper(id) {
@@ -45,16 +75,18 @@ export function estadoHablar() {
  * WAV (cualquier tasa, mono o estéreo) → texto. El buffer se procesa en memoria y se descarta.
  * @returns {{ texto: string, segundos: number, ms: number, modelo: string }}
  */
-export async function transcribir(wav) {
+export async function transcribir(wav, { signal } = {}) {
   const id = elegido('voz_a_texto');
-  const { pcm, segundos } = wavParaWhisper(wav);
   const t0 = Date.now();
-  const texto = await colaStt(() => conReintento(async () => {
-    const modelId = await asegurar(id, () => cargarWhisper(id));
-    usar(id);
-    return transcribe({ modelId, audioChunk: pcm });
-  }, { antes: async () => olvidar(id) }));
-  return { texto: limpiarTranscripcion(texto), segundos, ms: Date.now() - t0, modelo: CATALOGO[id].nombre };
+  return enCola('stt', async () => {
+    const { pcm, segundos } = wavParaWhisper(wav);
+    const texto = await conReintento(async () => {
+      const modelId = await asegurar(id, () => cargarWhisper(id));
+      usar(id);
+      return transcribe({ modelId, audioChunk: pcm });
+    }, { antes: async () => olvidar(id) });
+    return { texto: limpiarTranscripcion(texto), segundos, ms: Date.now() - t0, modelo: CATALOGO[id].nombre };
+  }, signal);
 }
 
 /** Quita marcas de Whisper ([BLANK_AUDIO], (música)…) y espacios sobrantes. */
@@ -96,18 +128,18 @@ export function textoParaVoz(t) {
  * Texto → WAV PCM 16 bits mono (Buffer en memoria).
  * @returns {{ wav: Buffer, tasa: number, ms: number, modelo: string, segundos: number }}
  */
-export async function hablar(texto) {
+export async function hablar(texto, { signal } = {}) {
   const id = elegido('texto_a_voz');
   const limpio = textoParaVoz(texto);
   if (!limpio) { const e = new Error('No hay texto para leer.'); e.status = 400; throw e; }
   const t0 = Date.now();
-  const { muestras, tasa } = await colaTts(() => conReintento(async () => {
+  const { muestras, tasa } = await enCola('tts', () => conReintento(async () => {
     const modelId = await asegurar(id, () => cargarTts(id));
     usar(id);
     const r = textToSpeech({ modelId, text: limpio, inputType: 'text', stream: false });
     const muestras = await r.buffer;
     const tasa = (await r.sampleRate) ?? (id === 'chatterbox_ml' ? 24000 : 44100);
     return { muestras, tasa };
-  }, { antes: async () => olvidar(id) }));
+  }, { antes: async () => olvidar(id) }), signal);
   return { wav: crearWav(muestras, tasa), tasa, ms: Date.now() - t0, modelo: CATALOGO[id].nombre, segundos: +(muestras.length / tasa).toFixed(2) };
 }

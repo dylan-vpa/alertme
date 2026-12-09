@@ -21,9 +21,31 @@ function fallo(res, e) {
   return json(res, { error: t.mensaje, codigo: t.codigo }, 500);
 }
 
-export function rutasVoz(r) {
+function conPeticionVoz(fn) {
+  return async ({ req, res }) => {
+    const control = new AbortController();
+    const cancelar = () => control.abort();
+    // IncomingMessage también emite close al terminar de leer un cuerpo completo.
+    const cerrarReq = () => { if (!req.complete || req.aborted) cancelar(); };
+    req.once('close', cerrarReq);
+    req.once('aborted', cancelar);
+    res.once('close', cancelar);
+    try {
+      if (req.aborted || res.destroyed) return;
+      return await fn(req, res, control.signal);
+    } catch (e) {
+      if (!control.signal.aborted) return fallo(res, e);
+    } finally {
+      req.off('close', cerrarReq);
+      req.off('aborted', cancelar);
+      res.off('close', cancelar);
+    }
+  };
+}
+
+export function rutasVoz(r, voz = { estadoTranscribir, estadoHablar, transcribir, hablar }) {
   r.get('/api/voz/estado', () => {
-    const stt = estadoTranscribir(), tts = estadoHablar();
+    const stt = voz.estadoTranscribir(), tts = voz.estadoHablar();
     return {
       transcribir: { disponible: stt.disponible, motivo: stt.motivo, modelo: stt.modelo, experimental: stt.experimental, estado: stt.estado },
       hablar: { disponible: tts.disponible, motivo: tts.motivo, modelo: tts.modelo, experimental: true, estado: tts.estado },
@@ -32,37 +54,35 @@ export function rutasVoz(r) {
     };
   });
 
-  r.post('/api/voz/transcribir', async ({ req, res }) => {
-    const d = estadoTranscribir();
+  r.post('/api/voz/transcribir', conPeticionVoz(async (req, res, signal) => {
+    const d = voz.estadoTranscribir();
     if (!d.disponible) { req.resume(); return noDisponible(res, d); }
-    try {
-      const audio = await leerBinario(req, MAX_AUDIO);
-      if (!audio.length) throw new ErrorHttp(400, 'Falta el audio (WAV en el cuerpo de la petición).');
-      const out = await transcribir(audio);
-      console.log(`[voz] transcripción de ${out.segundos} s en ${out.ms} ms`); // sin el texto (privacidad)
-      return json(res, out);
-    } catch (e) { return fallo(res, e); }
-  });
+    const audio = await leerBinario(req, MAX_AUDIO);
+    if (!audio.length) throw new ErrorHttp(400, 'Falta el audio (WAV en el cuerpo de la petición).');
+    const out = await voz.transcribir(audio, { signal });
+    if (signal.aborted) return;
+    console.log(`[voz] transcripción de ${out.segundos} s en ${out.ms} ms`); // sin el texto (privacidad)
+    return json(res, out);
+  }));
 
-  r.post('/api/voz/hablar', async ({ req, res }) => {
-    const d = estadoHablar();
+  r.post('/api/voz/hablar', conPeticionVoz(async (req, res, signal) => {
+    const d = voz.estadoHablar();
     const { texto, uso } = await leerBody(req, 32 * 1024);
     if (!texto || !String(texto).trim()) throw new ErrorHttp(400, 'Falta el texto');
     if (!d.disponible) return noDisponible(res, d);
-    try {
-      const out = await hablar(String(texto));
-      const llamada = uso === 'alerta' || uso === 'notificacion';
-      res.writeHead(200, {
-        'Content-Type': 'audio/wav',
-        'Content-Length': out.wav.length,
-        'Cache-Control': 'no-store',
-        'X-Voz-Modelo': encodeURIComponent(out.modelo),
-        'X-Voz-Ms': String(out.ms),
-        ...(llamada ? { 'X-Voz-Uso': 'llamada-simulada', 'X-Voz-Nota': encodeURIComponent(NOTA_LLAMADAS) } : {}),
-        'Access-Control-Expose-Headers': 'X-Voz-Modelo, X-Voz-Ms, X-Voz-Uso, X-Voz-Nota, X-Rol-Efectivo',
-      });
-      console.log(`[voz] ${out.segundos} s de audio en ${out.ms} ms${llamada ? ' (llamada simulada)' : ''}`);
-      return res.end(out.wav);
-    } catch (e) { return fallo(res, e); }
-  });
+    const out = await voz.hablar(String(texto), { signal });
+    if (signal.aborted) return;
+    const llamada = uso === 'alerta' || uso === 'notificacion';
+    res.writeHead(200, {
+      'Content-Type': 'audio/wav',
+      'Content-Length': out.wav.length,
+      'Cache-Control': 'no-store',
+      'X-Voz-Modelo': encodeURIComponent(out.modelo),
+      'X-Voz-Ms': String(out.ms),
+      ...(llamada ? { 'X-Voz-Uso': 'llamada-simulada', 'X-Voz-Nota': encodeURIComponent(NOTA_LLAMADAS) } : {}),
+      'Access-Control-Expose-Headers': 'X-Voz-Modelo, X-Voz-Ms, X-Voz-Uso, X-Voz-Nota, X-Rol-Efectivo',
+    });
+    console.log(`[voz] ${out.segundos} s de audio en ${out.ms} ms${llamada ? ' (llamada simulada)' : ''}`);
+    return res.end(out.wav);
+  }));
 }

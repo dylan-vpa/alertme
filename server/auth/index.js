@@ -40,16 +40,35 @@ export function crearAuth({
 } = {}) {
   const almacen = abrirAlmacen(archivo);
   almacen.purgarVencidas(ahora());
-  const fallos = new Map(); // clave → [marcas de tiempo]
+  const intentos = new Map();
 
   const cookie = (nombre, valor, { httpOnly = true, maxAge } = {}) =>
     `${nombre}=${encodeURIComponent(valor)}; Path=/; SameSite=Lax${httpOnly ? '; HttpOnly' : ''}${cookieSegura ? '; Secure' : ''}${maxAge != null ? `; Max-Age=${maxAge}` : ''}`;
   const borrarCookies = (res) => res.setHeader('Set-Cookie', [cookie(COOKIE, '', { maxAge: 0 }), cookie(COOKIE_CSRF, '', { httpOnly: false, maxAge: 0 })]);
 
   // ---------- límite de intentos
-  const recientes = (k) => (fallos.get(k) || []).filter((t) => t > ahora() - VENTANA_MS);
-  const bloqueado = (usuario, ip) => recientes(`u:${usuario}|${ip}`).length >= MAX_FALLOS_USUARIO || recientes(`ip:${ip}`).length >= MAX_FALLOS_IP;
-  const anotarFallo = (usuario, ip) => { for (const k of [`u:${usuario}|${ip}`, `ip:${ip}`]) fallos.set(k, [...recientes(k), ahora()]); };
+  function reservarIntento(usuario, ip) {
+    const corte = ahora() - VENTANA_MS;
+    const limites = [[`u:${usuario}`, MAX_FALLOS_USUARIO], [`ip:${ip}`, MAX_FALLOS_IP]];
+    const registros = limites.map(([clave, max]) => {
+      const registro = intentos.get(clave) ?? { enCurso: 0, fallos: [] };
+      registro.fallos = registro.fallos.filter((marca) => marca > corte);
+      return { clave, max, registro };
+    });
+    if (registros.some(({ registro, max }) => registro.enCurso + registro.fallos.length >= max)) return null;
+    for (const { clave, registro } of registros) {
+      registro.enCurso++;
+      intentos.set(clave, registro);
+    }
+    return (valido) => {
+      for (const { clave, registro } of registros) {
+        registro.enCurso--;
+        if (valido === false) registro.fallos.push(ahora());
+        if (valido === true && clave === `u:${usuario}`) registro.fallos = [];
+        if (!registro.enCurso && !registro.fallos.length) intentos.delete(clave);
+      }
+    };
+  }
 
   /** Contexto de la petición: rol de datos, usuario y sesión. `vencida`: trajo cookie de una sesión que ya no sirve. */
   function contexto(req) {
@@ -100,22 +119,29 @@ export function crearAuth({
     const { usuario, clave } = await leerBody(ctx.req, 4096);
     const u = normalizarUsuario(usuario), ip = ipDe(ctx.req);
     if (!u || !clave) throw new ErrorHttp(400, 'Escriba usuario y contraseña.');
-    if (bloqueado(u, ip)) {
+    const concluir = reservarIntento(u, ip);
+    if (!concluir) {
       almacen.auditar(u, 'login_bloqueado', u, null, ip);
       ctx.res.setHeader('Retry-After', String(VENTANA_MS / 1000));
       throw new ErrorHttp(429, 'Demasiados intentos. Espere 15 minutos e intente de nuevo.');
     }
-    const fila = almacen.buscar(u);
-    const ok = await verificarClave(String(clave), fila?.hash);
-    if (!ok || !fila.activo) {
-      anotarFallo(u, ip);
-      almacen.auditar(u, 'login_fallido', u, { motivo: !fila ? 'no_existe' : !ok ? 'clave' : 'inactivo' }, ip);
-      throw new ErrorHttp(401, 'Usuario o contraseña incorrectos.');
+    let fila, s, valido;
+    try {
+      const anterior = almacen.buscar(u);
+      const ok = await verificarClave(String(clave), anterior?.hash);
+      fila = ok && anterior ? almacen.porId(anterior.id) : anterior;
+      if (ok && fila?.activo && fila.hash === anterior.hash) s = almacen.abrirSesion(fila.id, duracionMs, ahora(), anterior.hash);
+      valido = !!s;
+      if (!valido) {
+        const motivo = !fila ? 'no_existe' : ok && !fila.activo ? 'inactivo' : 'clave';
+        almacen.auditar(u, 'login_fallido', u, { motivo }, ip);
+        throw new ErrorHttp(401, 'Usuario o contraseña incorrectos.');
+      }
+    } finally {
+      concluir(valido);
     }
-    fallos.delete(`u:${u}|${ip}`);
     const viejo = leerCookies(ctx.req)[COOKIE];
     if (viejo) almacen.cerrarSesion(viejo);
-    const s = almacen.abrirSesion(fila.id, duracionMs, ahora());
     almacen.marcarIngreso(fila.id);
     almacen.auditar(u, 'login', u, null, ip);
     const maxAge = Math.floor(duracionMs / 1000);
@@ -139,7 +165,10 @@ export function crearAuth({
     const error = validarClaveNueva(nueva);
     if (error) throw new ErrorHttp(400, error);
     if (nueva === actual) throw new ErrorHttp(400, 'La contraseña nueva debe ser distinta de la actual.');
-    const u = await almacen.actualizar(fila.id, { clave: nueva, debeCambiar: false });
+    const u = await almacen.actualizar(fila.id, { clave: nueva, debeCambiar: false }, {
+      hashActual: fila.hash, sesionConservada: ctx.sesion.id,
+    });
+    if (!u) throw new ErrorHttp(409, 'La contraseña o la sesión cambió. Inicie sesión de nuevo.');
     almacen.auditar(quien(ctx), 'clave_cambiada', quien(ctx), null, ipDe(ctx.req));
     return yo({ usuario: almacen.publico(u), rol: ROL_DATOS[u.rol] });
   });
@@ -188,8 +217,9 @@ export function crearAuth({
     const u = almacen.porId(ctx.params.id);
     if (!u) throw new ErrorHttp(404, `No existe el usuario ${ctx.params.id}`);
     const temporal = claveTemporal();
-    await almacen.actualizar(u.id, { clave: temporal, debeCambiar: true });
-    almacen.cerrarSesionesDe(u.id);
+    await almacen.actualizar(u.id, { clave: temporal, debeCambiar: true }, {
+      sesionConservada: u.id === ctx.usuario.id ? ctx.sesion.id : undefined,
+    });
     almacen.auditar(quien(ctx), 'clave_reseteada', u.usuario, null, ipDe(ctx.req));
     return { usuario: almacen.publico(almacen.porId(u.id)), clave_temporal: temporal };
   });

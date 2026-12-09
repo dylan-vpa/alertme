@@ -15,7 +15,9 @@ import { loadModel, ocr } from '@qvac/sdk';
 import { CATALOGO, asegurar, disponibilidad, elegido, olvidar, usar } from './catalogo.js';
 import { conReintento, NoDisponible, traducirError } from './errores.js';
 
-const MAX_PAGINAS = Number(process.env.OCR_MAX_PAGINAS || 20);
+const paginasConfiguradas = Number(process.env.OCR_MAX_PAGINAS || 20);
+const MAX_PAGINAS = Number.isSafeInteger(paginasConfiguradas) && paginasConfiguradas > 0 ? paginasConfiguradas : 20;
+const MAX_PIXELES = 40_000_000;
 const MAX_BYTES = 15 * 1024 * 1024;
 
 let cola = Promise.resolve();
@@ -30,6 +32,34 @@ export function firma(buf) {
   if (buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
   if (buf.length >= 4 && (buf.toString('ascii', 0, 4) === 'II*\0' || buf.toString('ascii', 0, 4) === 'MM\0*')) return 'tif';
   return null;
+}
+
+function dimensiones(buf, formato) {
+  if (formato === 'png' && buf.length >= 24 && buf.toString('ascii', 12, 16) === 'IHDR') {
+    return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+  }
+  if (formato === 'bmp' && buf.length >= 22) {
+    const cabecera = buf.readUInt32LE(14);
+    if (cabecera === 12) return [buf.readUInt16LE(18), buf.readUInt16LE(20)];
+    if (cabecera >= 40 && cabecera <= buf.length - 14) return [buf.readInt32LE(18), Math.abs(buf.readInt32LE(22))];
+  }
+  if (formato === 'jpg') {
+    let pos = 2;
+    while (pos < buf.length && buf[pos++] === 0xff) {
+      while (buf[pos] === 0xff) pos++;
+      const marcador = buf[pos++];
+      if (marcador === 0xda || marcador === 0xd9 || pos + 2 > buf.length) break;
+      if (marcador === 0x01 || (marcador >= 0xd0 && marcador <= 0xd7)) continue;
+      const largo = buf.readUInt16BE(pos);
+      if (largo < 2 || pos + largo > buf.length) break;
+      // SOF: los demás marcadores de este rango son tablas o control de codificación.
+      if (marcador >= 0xc0 && marcador <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marcador) && largo >= 8) {
+        return [buf.readUInt16BE(pos + 5), buf.readUInt16BE(pos + 3)];
+      }
+      pos += largo;
+    }
+  }
+  return [];
 }
 
 export function estadoOCR() {
@@ -86,18 +116,6 @@ export function unirEnLineas(bloques) {
   return lineas.map((l) => l.p.sort((p, q) => p.x - q.x).map((x) => x.t).join(' ')).join('\n');
 }
 
-/** Imágenes de cada página de un PDF escaneado (PNG en memoria), la más grande primero. */
-async function imagenesPdf(buffer) {
-  const { getDocumentProxy, extractImages } = await import('unpdf');
-  const pdf = await getDocumentProxy(new Uint8Array(buffer));
-  const paginas = [];
-  for (let p = 1; p <= Math.min(pdf.numPages, MAX_PAGINAS); p++) {
-    const imgs = await extractImages(pdf, p, { format: 'png' }).catch(() => []);
-    paginas.push(imgs.filter((x) => x.width >= 200 && x.height >= 200).sort((a, b) => b.width * b.height - a.width * a.height).map((x) => Buffer.from(x.data)));
-  }
-  return paginas;
-}
-
 /**
  * @param {Buffer} buffer archivo completo (no se guarda)
  * @param {{ tipo: 'pdf' | 'imagen', nombre?: string }} opciones
@@ -107,10 +125,16 @@ async function imagenesPdf(buffer) {
 export async function extraerTextoOCR(buffer, { tipo, nombre } = {}) {
   const id = elegido('ocr');
   const d = disponibilidad(id);
+  const esBuffer = Buffer.isBuffer(buffer);
+  if (esBuffer && buffer.length > MAX_BYTES) throw errorOcr('El archivo pasa de 15 MB.');
+  const real = esBuffer ? firma(buffer) : null;
+  if (['png', 'jpg', 'bmp'].includes(real)) {
+    const [ancho, alto] = dimensiones(buffer, real);
+    if (ancho * alto > MAX_PIXELES) throw errorOcr('La imagen pasa de 40 megapíxeles. Reduzca su tamaño y súbala de nuevo.');
+    if (d.disponible && !(ancho > 0 && alto > 0)) throw errorOcr('No se pudieron leer las dimensiones de la imagen. Guárdela como PNG o JPEG y súbala de nuevo.');
+  }
   if (!d.disponible) return { disponible: false, motivo: d.motivo };
-  if (!Buffer.isBuffer(buffer) || !buffer.length) throw errorOcr('El archivo está vacío.');
-  if (buffer.length > MAX_BYTES) throw errorOcr('El archivo pasa de 15 MB.');
-  const real = firma(buffer);
+  if (!esBuffer || !buffer.length) throw errorOcr('El archivo está vacío.');
   const esPdf = real === 'pdf' || (!real && tipo === 'pdf');
   if (!esPdf && !['png', 'jpg', 'bmp'].includes(real)) {
     const fmt = real || (nombre?.split('.').pop() ?? 'desconocido');
@@ -126,13 +150,24 @@ export async function extraerTextoOCR(buffer, { tipo, nombre } = {}) {
       }, { antes: async () => olvidar(id) });
       let paginas;
       if (esPdf) {
-        let imgsPorPagina;
-        try { imgsPorPagina = await imagenesPdf(buffer); } catch (e) { throw errorOcr('No se pudo leer el PDF (¿está dañado?).', e); }
+        const { getDocumentProxy, extractImages } = await import('unpdf');
+        let pdf;
+        try {
+          pdf = await getDocumentProxy(new Uint8Array(buffer), { maxImageSize: MAX_PIXELES });
+        } catch (e) { throw errorOcr('No se pudo leer el PDF (¿está dañado?).', e); }
         paginas = [];
-        for (let i = 0; i < imgsPorPagina.length; i++) {
-          const partes = [];
-          for (const img of imgsPorPagina[i]) partes.push(await correr(img));
-          paginas.push({ n: i + 1, texto: partes.filter(Boolean).join('\n') });
+        try {
+          for (let n = 1; n <= Math.min(pdf.numPages, MAX_PAGINAS); n++) {
+            const imgs = await extractImages(pdf, n, { format: 'png' }).catch(() => []);
+            const grandes = imgs.filter((x) => x.width >= 200 && x.height >= 200)
+              .sort((a, b) => b.width * b.height - a.width * a.height);
+            const partes = [];
+            for (const img of grandes) partes.push(await correr(Buffer.from(img.data)));
+            paginas.push({ n, texto: partes.filter(Boolean).join('\n') });
+            await pdf.cleanup();
+          }
+        } finally {
+          await pdf.destroy();
         }
       } else {
         paginas = [{ n: 1, texto: await correr(buffer) }];
