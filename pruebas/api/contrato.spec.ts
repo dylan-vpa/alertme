@@ -460,3 +460,22 @@ test.describe('notificaciones vía ZommIA (simuladas) y PWA', () => {
     expect(sw.headers()['content-type']).toMatch(/javascript/);
   });
 });
+
+test.describe('GET /api/servicios (Configuración)', () => {
+  test('403 para campo y público', async ({ request }) => {
+    expect((await request.get('/api/servicios')).status()).toBe(403);
+    expect((await request.get('/api/servicios', { headers: H('campo') })).status()).toBe(403);
+  });
+
+  test('funcionario: secciones esperadas y nunca el valor de una variable de entorno', async ({ request }) => {
+    const r = await request.get('/api/servicios', { headers: H('funcionario') });
+    expect(r.status()).toBe(200);
+    const s = await r.json();
+    for (const k of ['servidor', 'ia', 'territorio', 'adaptadores', 'notificaciones', 'cap', 'pwa']) expect(s, `falta ${k}`).toHaveProperty(k);
+    expect(s.notificaciones.modo ?? s.notificaciones.proveedor?.modo).toBe('simulado');
+    const cuerpo = JSON.stringify(s);
+    // El servidor de pruebas arranca con ZOMMIA_API_KEY ficticia: no debe aparecer su valor.
+    if (!process.env.TP_URL) expect(cuerpo).not.toContain('clave-ficticia-de-prueba-123');
+    expect(cuerpo).not.toMatch(RE_PRIVADO);
+  });
+});
