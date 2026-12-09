@@ -1,0 +1,79 @@
+# Pitch: Territorio Previene (5 minutos con demo en vivo, más 5 de preguntas)
+
+> Las cifras salen del modelo 1.1.0 sobre el sample de los mentores, que son datos sintéticos.
+> Si el modelo cambia, se regeneran con `node scripts/modelo.js`.
+
+## Guion
+
+**0:00 – 0:30 · El problema**
+Hoy la información para prevenir está dispersa: fichas de visita, predios, eventos y mapas de amenaza, cada uno en un formato distinto.
+La pregunta es simple y nadie la responde rápido: **¿qué zonas atiendo primero, con qué medida y por qué?**
+
+**0:30 – 1:00 · La solución**
+*Territorio Previene* junta todo en un mapa y le da a cada uno de los 910 inmuebles un **puntaje de riesgo de 0 a 100 que se puede explicar**.
+- Fórmula, según la Ley 1523: amenaza × vulnerabilidad × exposición.
+- Con ese puntaje arma un **plan por zona** con medida, orden, costo y meta.
+- Lo explica una **IA que corre en este portátil con QVAC de Tether**. Ningún dato de los hogares sale del equipo.
+
+**1:00 – 1:30 · Demo 1: los datos se limpian solos y quedan trazados**
+Mostrar el panel de calidad de datos. El sistema detectó y trató:
+- 5 duplicados;
+- 3 coordenadas invertidas;
+- 6 barrios escritos en mayúsculas;
+- 37 vacíos, imputados y marcados;
+- 41 construcciones de 2026 en zona de amenaza, 30 de ellas sin visita técnica.
+
+**1:30 – 2:30 · Demo 2: dónde y por qué**
+- En el mapa, los inmuebles aparecen coloreados por nivel. Hay **110 críticos, donde viven 705 personas**.
+- Abrimos INM-00352 en El Porvenir: puntaje 90,1, crítico. Las barras muestran qué lo sube:
+  - 15 personas;
+  - amenaza alta y a 55 m del cauce;
+  - estructura en mal estado;
+  - 3 menores de 5 años y 1 adulto mayor;
+  - SISBÉN A/B.
+- Pulsamos **«Explicar con IA local»**: QVAC lo redacta en vivo, sin internet.
+- Pulsamos **«Ficha para la familia»**: lenguaje sencillo, qué hacer antes y durante la emergencia, lista para imprimir.
+
+**2:30 – 3:30 · Demo 3: el plan**
+- Las 14 zonas salen ordenadas. **La medida depende de la amenaza**:
+  - en las laderas, **reubicar**;
+  - en los cauces, **mitigar** con limpieza del cauce y mejoramiento de viviendas;
+  - en las zonas de incendio, **vigilar** con franja cortafuego.
+- Ejemplo: la zona 1 es ZI-01, San Isidro – La Esperanza. Sus críticos pasan **de 20 a 1**.
+- Comparación de costos:
+  - canalizar todos los cauces costaría $252.741 millones;
+  - reubicar todo lo que está en riesgo alto o crítico, $67.770 millones;
+  - **el plan cuesta $30.604 millones**.
+
+**3:30 – 4:15 · Demo 4: la meta y los más vulnerables**
+- **Los inmuebles críticos pasan de 110 a 5 (−95 %)** y **1.793 personas bajan al menos un nivel**.
+- Mostramos cuántos menores de 5 años, adultos mayores y personas con discapacidad viven hoy en riesgo crítico.
+- Bonus de alerta por lluvia: el 20 de septiembre a la 1 p. m. caen 47 mm/h en la Estación Norte, y **ZI-06 llega al 188 % de su umbral**.
+- «Simular notificación»: se envían mensajes solo a los hogares que aceptaron recibirlos (106 en ZI-01) y se omiten los 25 que no, como exige la Ley 1581.
+
+**4:15 – 4:45 · Privacidad y viabilidad**
+- Cambiamos al rol **Consulta pública**: solo se ven agregados por zona, sin inmuebles ni hogares.
+- Costo de la IA para la entidad: **$0 por consulta**. Corre en CPU, con software libre y estándares abiertos (GeoJSON y API REST documentada).
+- La integración con catastro, SISBÉN, POT y atención de emergencias está en el documento de integración.
+- Ejemplo real: ya probamos las capas oficiales de amenaza de Barranquilla (Inundación2024 y Remoción2024 en el ArcGIS público de la Alcaldía). Además, los datos de la UNGRD del Atlántico respaldan el modelo: hay 552 incendios de cobertura vegetal y 160 inundaciones registrados.
+
+**4:45 – 5:00 · Cierre**
+Prevenir es decidir antes. Con *Territorio Previene*, el equipo de gestión del riesgo sabe dónde, con qué y en qué orden, y puede explicarlo inmueble por inmueble.
+
+## Preguntas probables del jurado
+- **¿Por qué esos pesos?**
+  - La vulnerabilidad pesa 45 %, la amenaza 35 % y la exposición 20 %. Le damos prioridad a la población vulnerable, que es el criterio de impacto.
+  - Los pesos se pueden ajustar y el modelo tiene versión (`/api/modelo`).
+  - Los cortes dejan el 12 % de los inmuebles en nivel crítico.
+- **¿Y si la IA se equivoca?**
+  - El puntaje y el plan no dependen de la IA: son reglas auditables.
+  - La IA solo redacta a partir de esos datos y cita sus fuentes.
+  - Cada texto lleva la advertencia «validar con un técnico».
+- **¿Por qué QVAC?**
+  - Por los datos sensibles de los hogares (Ley 1581): no se transfieren a terceros.
+  - Funciona sin conexión durante la emergencia.
+  - No tiene costo por consulta.
+- **¿Cómo escala?**
+  - El cálculo crece en línea recta con el número de inmuebles.
+  - Para agregar una amenaza nueva basta con un bloque de variables y reglas.
+  - Las fuentes nuevas entran con un lector que entrega los datos en el formato del contrato.

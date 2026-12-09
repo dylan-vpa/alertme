@@ -117,3 +117,11 @@ Para elegir el rol se envía la cabecera `X-Rol: funcionario | publico`. Si no s
 - Vite + React + TypeScript + Tailwind + shadcn/ui. El mapa va con MapLibre GL o Leaflet.
 - En desarrollo, el puerto 5173 hace proxy de `/api` a `http://localhost:4321`.
 - Mientras la API no exista, se usan mocks generados desde el stub (`web/src/mocks/*.json`).
+
+## Campos adicionales (opcionales, ya implementados)
+- `InmuebleRiesgo`: `regla_medida` (R1, R1L, R2, R3, R3F, R4, R5), `motivo_medida`, `costo_medida_cop`, `num_hogares`, `uso` y variables crudas de amenaza y vulnerabilidad.
+- `ZonaPlan`: `eventos_historicos`, `altos`, `altos_post`, `puntaje_medio`, `puntaje_medio_post`, `construcciones_2026` y `costeo` (mitigar vs. reubicar, `alternativa_canalizacion_cop`).
+- `Indicadores.meta`: `inmuebles_que_bajan`, `reduccion_criticos_pct`, `personas_criticas_antes`/`despues`, `altos_y_criticos_antes`/`despues`, `costo_total_cop` y `descripcion`.
+- `modelo`: `pesos.peso_amenaza`, `peso_vulnerabilidad`, `peso_exposicion`, `supuestos_costeo`, `efectos_medidas` y `reglas_medida`.
+- `hogares`, `eventos`, `estaciones`, `lluvia` y `costos` llegan como strings crudos del CSV; por ejemplo, `acepta_notificaciones` llega como `'True'` o `'False'`.
+- NDJSON: el evento `fin` trae `origen` (`qvac`, `cache` o `plantilla`), `ms_ia` y `modelo`. Las fuentes del RAG traen `id`, `extracto` y `score`. Las rutas de IA aceptan `regenerar: true`.
