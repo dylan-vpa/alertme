@@ -71,7 +71,7 @@ export function BotonMicrofono({ rol, alTexto, deshabilitado }: { rol: Rol; alTe
   );
 }
 
-/** «Escuchar»: lee el texto con TTS local (QVAC). En alertas y notificaciones explica que es el audio de la llamada simulada. */
+/** «Escuchar»: lee el texto con TTS local (QVAC). En alertas y notificaciones es la vista previa local del audio de una llamada. */
 export function BotonEscuchar({ rol, texto, uso = 'chat', className }: { rol: Rol; texto: string; uso?: UsoVoz; className?: string }) {
   const estado = useEstadoVoz(rol);
   const [fase, setFase] = useState<'libre' | 'cargando' | 'sonando'>('libre');
@@ -85,7 +85,7 @@ export function BotonEscuchar({ rol, texto, uso = 'chat', className }: { rol: Ro
   if (!estado || !texto.trim()) return null;
   const boton = (
     <Button type="button" size="sm" variant="ghost" className={cn('h-7 px-2 text-xs', className)} disabled={!estado.hablar.disponible || fase === 'cargando'}
-      aria-label={fase === 'sonando' ? 'Detener la lectura' : llamada ? 'Escuchar el audio de la llamada (simulado, voz sintética)' : 'Escuchar la respuesta (voz sintética)'}
+      aria-label={fase === 'sonando' ? 'Detener la lectura' : llamada ? 'Escuchar la vista previa del audio de la llamada (voz sintética local)' : 'Escuchar la respuesta (voz sintética)'}
       onClick={async () => {
         if (fase === 'sonando') { parar.current?.(); return; }
         setError(null); setFase('cargando');

@@ -18,6 +18,10 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
     );
     CREATE INDEX IF NOT EXISTS avisos_creados ON avisos(creado_ms);
     CREATE INDEX IF NOT EXISTS avisos_aprobados ON avisos(aprobado_ms);
+    CREATE TABLE IF NOT EXISTS inscripciones (
+      telefono TEXT NOT NULL, barrio TEXT NOT NULL, canal TEXT NOT NULL, creado TEXT NOT NULL,
+      PRIMARY KEY (telefono, barrio)
+    );
     CREATE TABLE IF NOT EXISTS sms_entrantes (
       sid TEXT PRIMARY KEY, recibido TEXT NOT NULL, telefono TEXT NOT NULL
     );
@@ -31,6 +35,9 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
   const diario = db.prepare("SELECT COALESCE(SUM(json_extract(ficha, '$.reservados')), 0) AS n FROM avisos WHERE aprobado_ms >= ?");
   const recibidos = db.prepare('SELECT recibido, telefono FROM sms_entrantes ORDER BY rowid DESC LIMIT 30');
   const recibir = db.prepare('INSERT OR IGNORE INTO sms_entrantes VALUES (?, ?, ?)');
+  const inscribirStmt = db.prepare(`INSERT INTO inscripciones (telefono, barrio, canal, creado) VALUES (?, ?, ?, ?)
+    ON CONFLICT (telefono, barrio) DO UPDATE SET canal = excluded.canal, creado = excluded.creado`);
+  const inscritosStmt = db.prepare('SELECT telefono, barrio, canal FROM inscripciones');
   const borradoresMinuto = db.prepare('SELECT COUNT(*) AS n FROM avisos WHERE creado_ms > ?');
   const aprobacionesMinuto = db.prepare('SELECT COUNT(*) AS n FROM avisos WHERE aprobado_ms > ?');
 
@@ -55,6 +62,7 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
   return {
     cerrar: () => db.close(),
     listar: () => recientes.all().map(({ ficha }) => JSON.parse(ficha)),
+    obtener: (id) => { const f = buscar.get(id); return f ? JSON.parse(f.ficha) : null; },
     seguimiento: () => seguimiento.all().map(({ ficha }) => JSON.parse(ficha)),
     disponibles: (ahora, limite) => {
       const dia = 24 * 60 * MINUTO;
@@ -63,6 +71,10 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
       return Math.max(0, limite - diario.get(inicio).n);
     },
     recibidos: () => recibidos.all(),
+    /** Inscripción ciudadana con consentimiento (Ley 1581): el número solo se usa para avisos aprobados. */
+    inscribir: ({ telefono, barrio, canal }) => inscribirStmt.run(telefono, barrio, canal, new Date().toISOString()),
+    /** Inscritos de estos barrios. Uso interno del envío: los números nunca salen en una respuesta. */
+    inscritos: (barrios) => { const b = new Set(barrios); return inscritosStmt.all().filter((r) => b.has(r.barrio)); },
     recibir: (sid, fecha, telefono) => recibir.run(sid, fecha, telefono),
     crear: (ficha, ahora, res) => transaccion(() => {
       limitar(borradoresMinuto, 15, ahora, res);
@@ -81,4 +93,12 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
     }),
     guardar: (ficha) => guardar.run(JSON.stringify(ficha), ficha.id),
   };
+}
+
+const abiertas = new Map();
+/** Una sola conexión por archivo, compartida por las rutas de avisos y la inscripción pública. */
+export function bitacoraCompartida(archivo = process.env.NOTIF_DB) {
+  const clave = archivo || RUTA;
+  if (!abiertas.has(clave)) abiertas.set(clave, abrirBitacora(archivo));
+  return abiertas.get(clave);
 }

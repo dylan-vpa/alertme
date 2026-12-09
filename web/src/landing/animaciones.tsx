@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { motion, useReducedMotion, type MotionValue } from 'motion/react';
+import { motion, type MotionValue } from 'motion/react';
+import { useQuieto } from './accesibilidad';
 import { cn } from '@/lib/utils';
 
 // Lenguaje de movimiento propio de AlertMe, ligado a la lluvia: gotas que caen, lluvia que se intensifica
@@ -9,6 +10,8 @@ import { cn } from '@/lib/utils';
 /** Título cuyas palabras caen como gotas y se asientan (una vez, al entrar en vista). */
 export function TituloGota({ texto, className, alCargar }: { texto: string; className?: string; alCargar?: boolean }) {
   const palabras = texto.split(' ');
+  const quieto = useQuieto();
+  if (quieto) return <span className={cn('block', className)}>{texto}</span>;
   const inicio = alCargar ? { animate: 'dentro' } : { whileInView: 'dentro', viewport: { once: true, margin: '-40px' } };
   return (
     <motion.span className={cn('block', className)} initial="fuera" {...inicio} transition={{ staggerChildren: 0.045, delayChildren: alCargar ? 0.1 : 0 }}>
@@ -34,7 +37,7 @@ interface Gota { x: number; y: number; v: number; l: number; a: number }
  */
 export function Lluvia({ intensidad = 0.4, color = '255 255 255', className }: { intensidad?: number | MotionValue<number>; color?: string; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const quieto = useReducedMotion();
+  const quieto = useQuieto();
   useEffect(() => {
     const cv = ref.current;
     if (!cv || quieto) return;

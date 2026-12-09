@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-CO">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0f766e" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -15,6 +15,8 @@
     <meta name="description" content="AlertMe: consulte el riesgo de su barrio por inundación, deslizamiento o incendio, reciba la alerta cuando llueva fuerte y sepa qué hacer. Gratis y sin crear cuenta." />
     <!-- Tema antes de pintar (misma clave que /app: localStorage «tema» = 'oscuro' | 'claro'; sin elección, el del sistema) -->
     <script>try{var t=localStorage.getItem('tema'),d=t==='oscuro'||t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light'}catch(e){}</script>
+    <!-- Preferencias de accesibilidad antes de pintar (localStorage «accesibilidad», ver src/landing/accesibilidad.tsx) -->
+    <script>try{var a=JSON.parse(localStorage.getItem('accesibilidad')||'{}'),c=document.documentElement.classList;c.toggle('a11y-texto-grande',a.texto==='grande');c.toggle('a11y-texto-muy-grande',a.texto==='muy-grande');c.toggle('a11y-contraste',!!a.contraste);c.toggle('a11y-quieto',!!a.quieto);c.toggle('a11y-subrayar',!!a.subrayar);c.toggle('a11y-espaciado',!!a.espaciado)}catch(e){}</script>
   </head>
   <body>
     <div id="root"></div>

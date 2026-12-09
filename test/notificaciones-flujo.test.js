@@ -79,7 +79,7 @@ async function iniciar(t, opciones = {}) {
     body: JSON.stringify(opciones.seleccion ?? { id_zona: 'Z1', nivel: 'alto' }),
   });
   const post = (id, accion, headers) => pedir(`/${id}/${accion}`, { method: 'POST', headers });
-  return { pedir, post, borrador, llamadas, campo, prevencion, env, base };
+  return { pedir, post, borrador, llamadas, campo, prevencion, env, base, almacen };
 }
 
 test('webhook SMS: apagado por defecto, verifica URL y formulario firmados y deduplica', async (t) => {
@@ -303,4 +303,36 @@ test('SMS por Sendblue o Twilio como alternativa', async () => {
   assert.equal((await enviar({ canal: 'sms', destino: AUTORIZADO, mensaje: 'Hola' }, { config: twilio, fetchImpl })).estado, 'aceptado');
   assert.match(pedidas[1].url, /^https:\/\/api\.twilio\.com\//);
   assert.deepEqual(configurarNotificaciones({ NOTIF_PROVEEDOR_SMS: 'sendblue', NOTIF_NUMEROS_PRUEBA: AUTORIZADO }).faltantes.sms, ['SENDBLUE_API_KEY_ID', 'SENDBLUE_API_SECRET']);
+});
+
+test('el texto sale de la plantilla local del flujo «Aviso a hogares», con PRUEBA delante en modo prueba', async (t) => {
+  const s = await iniciar(t);
+  const { status, data } = await s.borrador();
+  assert.equal(status, 201);
+  const sms = data.vista_previa.find((c) => c.canal === 'sms');
+  assert.match(sms.mensaje, /^PRUEBA\. Gestion del Riesgo: su vivienda esta en la zona "Sector de prueba"/);
+  assert.doesNotMatch(sms.mensaje, /[áéíóú]/, 'el SMS va sin tildes');
+  assert.equal(typeof data.plantilla_version, 'number');
+});
+
+test('real: los ciudadanos inscritos en los barrios de la zona reciben el aviso aprobado', async (t) => {
+  const datos = { ...padron([], true), plan: [{ id_zona: 'Z1', nombre_zona: 'Sector de prueba', barrios: ['Barrio Uno'] }] };
+  const s = await iniciar(t, { datos, env: { NOTIF_MODO: 'real', NOTIF_REAL_CONFIRMADO: '1', NOTIF_NUMEROS_PRUEBA: undefined } });
+  s.almacen.inscribir({ telefono: SEGUNDO, barrio: 'Barrio Uno', canal: 'sms' });
+  s.almacen.inscribir({ telefono: AJENO, barrio: 'Otro barrio', canal: 'sms' });
+  const { data } = await s.borrador();
+  assert.equal(data.inscritos, 1);
+  assert.ok(!JSON.stringify(data).includes(SEGUNDO), 'el número inscrito no sale en la respuesta');
+  const aprobado = await s.post(data.id, 'aprobar');
+  assert.equal(aprobado.status, 200);
+  assert.deepEqual(s.llamadas.map(({ cuerpo }) => cuerpo.contacts[0].telefono), [SEGUNDO]);
+  assert.doesNotMatch(s.llamadas[0].cuerpo.contacts[0].mensaje, /^PRUEBA/);
+});
+
+test('ZommIA 429 con su propio cuerpo: el motivo dice cuándo reintentar', async (t) => {
+  const s = await iniciar(t, { respuesta: () => Response.json({ error: 'rate_limited', retryAfter: 30 }, { status: 429 }) });
+  const { data } = await s.borrador();
+  const aprobado = await s.post(data.id, 'aprobar');
+  const sms = aprobado.data.resultados.filter((r) => r.canal === 'sms');
+  assert.ok(sms.length && sms.every((r) => r.estado === 'error' && /Reintente en 30 s/.test(r.motivo)));
 });

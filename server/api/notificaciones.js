@@ -4,28 +4,38 @@ import { exigir } from './permisos.js';
 import { aceptaNotificaciones, enmascararTelefono, NIVELES } from './privacidad.js';
 import { CANALES, mapearCanal } from '../notificaciones/canales.js';
 import { CANALES_AVISO, configurarNotificaciones, consultarEstado, enviar, errorConfiguracion, E164, NOMBRES_PROVEEDOR } from '../notificaciones/proveedores.js';
-import { abrirBitacora } from '../notificaciones/almacen.js';
+import { bitacoraCompartida } from '../notificaciones/almacen.js';
+import { obtenerFlujo, variablesZona, vistaPrevia } from '../agente/flujos.js';
 import { MAX_MENSAJE_LLAMADA } from '../notificaciones/proveedores/zommia.js';
 import { recibirSms } from '../notificaciones/entrantes.js';
 
 const VIGENCIA_MS = 30 * 60_000;
-const NOMBRES_NIVEL = { critico: 'crítico', alto: 'alto', medio: 'medio', bajo: 'bajo' };
-const orientacion = {
-  critico: 'Manténgase alerta y siga de inmediato las instrucciones de los organismos de socorro.',
-  alto: 'Tenga lista su mochila de emergencia y siga las indicaciones oficiales.',
-  medio: 'Revise su ruta de evacuación y consulte los avisos oficiales.',
-  bajo: 'Manténgase informado por los canales oficiales.',
-};
+/**
+ * Texto de cada canal desde las plantillas LOCALES del flujo «Aviso a hogares» (Configuración → Agente), con las
+ * cifras de la zona. Ningún proveedor ni modelo lo redacta. Devuelve también la versión del flujo usada.
+ */
+export async function textosAviso(datos, zona, nivel) {
+  const flujo = await obtenerFlujo('aviso-hogares');
+  if (!flujo) throw new ErrorHttp(409, 'Falta el flujo «Aviso a hogares» en Configuración → Agente.');
+  const vars = variablesZona(datos, zona, { hogares: true, niveles: [nivel] });
+  const textos = {};
+  for (const c of CANALES_AVISO) {
+    const plantilla = flujo.plantillas[c] ?? flujo.plantillas.sms;
+    if (plantilla) textos[c] = vistaPrevia(c in flujo.plantillas ? c : 'sms', plantilla, vars).texto;
+  }
+  return { textos, version: flujo.version };
+}
 
-// El texto de todos los canales sale de estas plantillas locales; ningún proveedor ni modelo lo redacta.
 // El SMS por ZommIA es solo transporte: se envía tal cual en la columna {{mensaje}}.
-function preparar(datos, zona, nivel, config, disponibles) {
+// `inscritos`: ciudadanos inscritos en los barrios de la zona (con consentimiento), además de los hogares del territorio.
+function preparar(datos, zona, nivel, config, disponibles, { textos, inscritos = [] }) {
   const inmuebles = new Set(datos.inmuebles.filter((x) => x.id_zona === zona.id_zona && x.nivel === nivel).map((x) => x.id_inmueble));
-  const mensaje = `${config.modo === 'prueba' ? 'PRUEBA. ' : ''}Gestión del Riesgo. Aviso para ${zona.nombre_zona}, nivel ${NOMBRES_NIVEL[nivel]}. ${orientacion[nivel]} Emergencias: 123.`;
+  const prefijo = config.modo === 'prueba' ? 'PRUEBA. ' : '';
+  const mensaje = `${prefijo}${textos.sms}`;
   const lotes = Object.fromEntries(CANALES_AVISO.map((c) => [c, {
     canal: c, nombre: CANALES[c].nombre, hogares: 0,
-    mensaje: c === 'llamada' && config.proveedores.llamada === 'zommia'
-      ? CANALES.llamada.formatear(mensaje).slice(0, MAX_MENSAJE_LLAMADA) : CANALES[c].formatear(mensaje),
+    mensaje: c === 'llamada' ? CANALES.llamada.formatear(`${prefijo}${textos.llamada}`).slice(0, MAX_MENSAJE_LLAMADA)
+      : CANALES[c].formatear(`${prefijo}${textos[c]}`),
     proveedor: NOMBRES_PROVEEDOR[config.proveedores[c]] ?? 'Sin proveedor',
     configuracion: config.faltantes[c].length ? errorConfiguracion(config, [c]).message : null,
     ...(c === 'whatsapp' && config.plantilla ? { plantilla: config.plantilla } : {}),
@@ -39,14 +49,18 @@ function preparar(datos, zona, nivel, config, disponibles) {
   }
   // En prueba el aviso va solo a los números autorizados (NOTIF_NUMEROS_PRUEBA), por cada canal: así se verifica
   // lo que recibirían los hogares sin contactar a ninguno. En real va a los hogares con consentimiento y teléfono verificado.
+  for (const i of inscritos) if (lotes[i.canal]) lotes[i.canal].hogares++;
   const candidatos = config.modo === 'prueba'
     ? [...config.numeros].flatMap((telefono) => CANALES_AVISO.map((canal) => ({ canal, telefono, prueba: true })))
-    : hogares.map((h) => ({ canal: mapearCanal(h.canal_contacto_preferido), telefono: datos.telefonosNotificacion?.get(h.id_hogar) ?? null, enmascarado: h.telefono_enmascarado }));
-  const destinos = candidatos.map(({ canal, telefono, prueba, enmascarado }) => {
+    : [
+      ...hogares.map((h) => ({ canal: mapearCanal(h.canal_contacto_preferido), telefono: datos.telefonosNotificacion?.get(h.id_hogar) ?? null, enmascarado: h.telefono_enmascarado })),
+      ...inscritos.map((i) => ({ canal: i.canal, telefono: i.telefono, inscrito: true })),
+    ];
+  const destinos = candidatos.map(({ canal, telefono, prueba, enmascarado, inscrito }) => {
     const fila = { canal, telefono: enmascararTelefono(telefono) ?? (enmascarado ? '••••' : null), ...(prueba && { prueba: true }) };
     let motivo;
     if (!CANALES_AVISO.includes(canal)) motivo = 'El hogar no tiene un canal habilitado para avisos.';
-    else if (!prueba && datos.contactosSinteticos) motivo = 'El hogar pertenece a los datos sintéticos de muestra.';
+    else if (!prueba && !inscrito && datos.contactosSinteticos) motivo = 'El hogar pertenece a los datos sintéticos de muestra.';
     else if (!E164.test(telefono ?? '')) motivo = 'El hogar no tiene un teléfono verificado en formato internacional.';
     else if (config.modo === 'prueba' && !config.numeros.has(telefono)) motivo = 'El número no está autorizado para pruebas.';
     else if (config.faltantes[canal].length) motivo = lotes[canal].configuracion;
@@ -68,7 +82,7 @@ function preparar(datos, zona, nivel, config, disponibles) {
     throw errorConfiguracion(config, bloqueados);
   }
   if (!intentos && CANALES_AVISO.every((c) => config.faltantes[c].length)) throw errorConfiguracion(config, CANALES_AVISO);
-  return { vista_previa: Object.values(lotes), destinatarios: hogares.length, intentos, destinos };
+  return { vista_previa: Object.values(lotes), destinatarios: hogares.length + inscritos.length, inscritos: inscritos.length, intentos, destinos };
 }
 
 function fichaPublica({ huella, reservados, resultados, ...ficha }, ahora = Date.now()) {
@@ -86,10 +100,11 @@ function fichaPublica({ huella, reservados, resultados, ...ficha }, ahora = Date
 
 export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, almacen, intervalo = 15_000 } = {}) {
   let bitacora = almacen;
-  const obtenerBitacora = () => bitacora ??= abrirBitacora(env.NOTIF_DB);
+  const obtenerBitacora = () => bitacora ??= bitacoraCompartida(env.NOTIF_DB);
   let sondeando = false;
+  let pausaHasta = 0; // tras un 429 de ZommIA se espera lo que indique antes de volver a consultar
   async function sondear() {
-    if (sondeando) return;
+    if (sondeando || Date.now() < pausaHasta) return;
     sondeando = true;
     try {
       const db = obtenerBitacora();
@@ -104,6 +119,7 @@ export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, al
             if (fila.motivo) { delete fila.motivo; cambio = true; }
           } catch (error) {
             if (fila.motivo !== error.message) { fila.motivo = error.message; cambio = true; }
+            if (error.limite) { pausaHasta = Date.now() + error.reintentar_en_s * 1000; break; }
           }
         }
         if (cambio) {
@@ -135,11 +151,12 @@ export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, al
     const config = configurarNotificaciones(env);
     const ahora = Date.now();
     const db = obtenerBitacora();
-    const plan = preparar(datos, zona, nivel, config, db.disponibles(ahora, config.limite));
+    const { textos, version } = await textosAviso(datos, zona, nivel);
+    const plan = preparar(datos, zona, nivel, config, db.disponibles(ahora, config.limite), { textos, inscritos: db.inscritos(zona.barrios ?? []) });
     const ficha = {
       id: randomUUID(), id_zona, nombre_zona: zona.nombre_zona, nivel,
       modo: config.modo, numeros_prueba: config.numeros.size,
-      destinatarios: plan.destinatarios, intentos: plan.intentos, limite: config.limite, vista_previa: plan.vista_previa,
+      destinatarios: plan.destinatarios, inscritos: plan.inscritos, intentos: plan.intentos, plantilla_version: version, limite: config.limite, vista_previa: plan.vista_previa,
       estado: 'borrador', creado_en: new Date(ahora).toISOString(), vence_en: new Date(ahora + VIGENCIA_MS).toISOString(),
       creado_por: ctx.req.usuario?.usuario ?? null,
       huella: huella(config, plan),
@@ -160,11 +177,16 @@ export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, al
     if (config.modo === 'real' && !config.confirmado) throw new ErrorHttp(409, 'El modo real requiere confirmación del sistema.');
     const ahora = Date.now();
     const db = obtenerBitacora();
+    const previa = db.obtener(ctx.params.id);
+    const zonaPrevia = previa && datos.plan.find((z) => z.id_zona === previa.id_zona);
+    const extra = zonaPrevia
+      ? { textos: (await textosAviso(datos, zonaPrevia, previa.nivel)).textos, inscritos: db.inscritos(zonaPrevia.barrios ?? []) }
+      : null;
     let destinos;
     const ficha = db.cambiar(ctx.params.id, ctx.res, (f) => {
       const zona = datos.plan.find((z) => z.id_zona === f.id_zona);
-      if (!zona || Date.parse(f.vence_en) <= ahora) throw new ErrorHttp(409, 'El borrador venció. Prepare uno nuevo.');
-      const plan = preparar(datos, zona, f.nivel, config, db.disponibles(ahora, config.limite));
+      if (!zona || !extra || Date.parse(f.vence_en) <= ahora) throw new ErrorHttp(409, 'El borrador venció. Prepare uno nuevo.');
+      const plan = preparar(datos, zona, f.nivel, config, db.disponibles(ahora, config.limite), extra);
       if (f.huella !== huella(config, plan)) throw new ErrorHttp(409, 'El borrador cambió o el servidor se reinició. Prepare uno nuevo.');
       destinos = plan.destinos;
       f.aprobado_por = usuario.usuario;

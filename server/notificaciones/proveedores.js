@@ -16,7 +16,7 @@ export const PROVEEDORES_POR_CANAL = { whatsapp: ['zommia'], sms: ['zommia', 'se
 export const PLANTILLA_WHATSAPP = 'Falta una plantilla de WhatsApp aprobada por Meta';
 // Las llamadas de ZommIA las hace un agente de voz conversacional con IA en la nube de terceros. El reto prohíbe
 // dependencias de IA en la nube, así que quedan apagadas (NOTIF_LLAMADAS_ZOMMIA=0) hasta después del hackathon.
-export const LLAMADAS_DESACTIVADAS = 'Llamadas de voz: desactivadas durante la competencia porque el proveedor usa un agente de voz con IA externa';
+export const LLAMADAS_DESACTIVADAS = 'Llamadas de voz desactivadas durante la competencia: el proveedor usa un agente de voz con IA externa';
 export const VARIABLES_MENSAJERIA = [
   'NOTIF_MODO', 'NOTIF_NUMEROS_PRUEBA', 'NOTIF_TOPE_DIARIO', 'NOTIF_REAL_CONFIRMADO',
   'NOTIF_PROVEEDOR_WHATSAPP', 'NOTIF_PROVEEDOR_SMS', 'NOTIF_PROVEEDOR_LLAMADA', 'NOTIF_WHATSAPP_PLANTILLA', 'NOTIF_LLAMADAS_ZOMMIA',

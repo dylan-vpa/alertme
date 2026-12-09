@@ -48,9 +48,11 @@ El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion
 | `GET /api/visitas` | funcionario, campo | Visitas registradas (`data/visitas/visitas.json`) |
 | `POST /api/visitas` `{ id_inmueble, estado_estructural, material, tiene_muro, observaciones, requiere_reubicacion }` | funcionario, campo | 201 con la visita (`id_visita`, `fecha`, `estado: 'pendiente_revision'`). 400 con todos los errores. **No recalcula el modelo**: queda pendiente de revisión por el equipo de prevención |
 | `GET /api/inmuebles/:id` | funcionario, campo | funcionario: `InmuebleRiesgo & { hogares: HogarSinTelefono[] }`. campo: `InmuebleCampo` |
-| `GET /api/alertas/lluvia?fecha_hora=2026-09-20 13:00` | todos | `{ id_zona, nombre_zona, tipo_amenaza, estacion, nombre_estacion, fecha_hora, lluvia_mm_h, umbral, en_alerta, pct_umbral }[]`. Sin `fecha_hora` usa la hora más lluviosa de septiembre de 2026 (demo). Las zonas de incendio no tienen umbral (`umbral: null`, `en_alerta: false`) |
+| `GET /api/alertas/lluvia?fecha_hora=2026-09-20 13:00` | todos | `{ id_zona, nombre_zona, tipo_amenaza, estacion, nombre_estacion, fecha_hora, lluvia_mm_h, umbral, en_alerta, pct_umbral, fuente, etiqueta_fuente, pronostico }[]`. **Sin `fecha_hora`** (fuente principal): una fila por zona con la lluvia real de Open-Meteo (`fuente: 'open-meteo'`, `estacion: 'open-meteo'`); `en_alerta` es verdadero si la lluvia de la hora actual o la pronosticada en 24 h alcanza el umbral; trae además `actualizado_en` y `desactualizado`. Sin ningún dato real: 503 `{ error, codigo: 'CLIMA_SIN_DATOS' }`. **Con `fecha_hora`**: la serie de estaciones del reto, etiquetada `fuente: 'historico_reto'` («Histórico del reto»), con el pronóstico real vigente en `pronostico` (o `null` si no hay ningún dato de clima). |
+| `GET /api/clima/zonas` | Prevención y Campo | Clima y pronóstico por zona de amenaza, con el centroide del polígono para el mapa. |
+| `GET /api/publico/clima?barrio=Las%20Garzas` o `?zona=ZI-07` | todos | Clima de las zonas asociadas al barrio, o de una zona por código o nombre. Indique exactamente un filtro (400) y use un barrio o zona con cobertura (404). |
 | `GET /api/propagacion?zona=` | todos | Propagación en cascada por zona (ver abajo). Sin `zona`, todas; con `zona=ZI-01`, una sola (404 si no existe). El rol público recibe solo agregados |
-| `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | todos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Ver abajo |
+| `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | todos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Sin `fecha_hora`: lluvia real de Open-Meteo (`<status>Actual</status>`), con el umbral vigente del flujo «Alerta por lluvia» del agente; sin ningún dato real, 503 `CLIMA_SIN_DATOS`. Con `fecha_hora`: histórico del reto (`<status>Exercise</status>`). Ver abajo |
 | `POST /api/notificaciones/simular` `{ id_zona, niveles? }` | funcionario | `{ simulado, enviados, omitidos_sin_consentimiento, omitidos_por_nivel, canales, por_canal, proveedor, via?, mensaje_individual, alerta_general, nota }`. No envía nada (ver «Notificaciones y canales») |
 | `POST /api/notificaciones/borrador` `{ id_zona, nivel }` | funcionario | 201 con identificador, modo, conteos y vista previa por canal |
 | `POST /api/notificaciones/:id/aprobar` | funcionario con sesión y CSRF | Registra quién aprobó y devuelve el resultado por destinatario |
@@ -78,7 +80,7 @@ Las rutas `/api/publico/*` se pueden usar sin sesión ni `X-Rol`. Código en [`s
 | `GET /api/publico/barrio?nombre=&fecha_hora=` | Resumen por barrio. `nombre` es obligatorio (400 si falta, 404 si no se encuentra) |
 | `GET /api/publico/zona?id=&fecha_hora=` | Resumen por zona. 404 si `id` falta o no se encuentra |
 | `GET /api/publico/zonas-nivel` | `[{ id_zona, nivel }]` para colorear el mapa |
-| `GET /api/publico/estado` | `{ fecha_hora, zonas_en_alerta, hora_pico, zonas_en_alerta_pico }`. Las listas contienen IDs de zona. `fecha_hora` es la última lectura del conjunto de datos |
+| `GET /api/publico/estado` | `{ fecha_hora, fuente, desactualizado, codigo?, zonas_en_alerta, hora_pico, zonas_en_alerta_pico }`. Las listas contienen IDs de zona. `fecha_hora` es la hora de la descarga de Open-Meteo (`desactualizado: true` si es la última guardada, sin red); sin ningún dato, `codigo: 'CLIMA_SIN_DATOS'` y lista vacía. `hora_pico` es la simulación con el histórico del reto |
 | `GET /api/publico/consejos` | `{ consejos, fuentes, linea_emergencias }`. Cada consejo agrupa `antes`, `durante` y `despues` por tipo de amenaza |
 | `POST /api/publico/direccion` | `{ texto }` → `{ estado, direccion, candidatos, mensaje }`. Busca un barrio nombrado o una vía en el catálogo local. `estado` puede ser `barrio`, `elegir`, `no_entendida` o `sin_coincidencia` |
 | `POST /api/publico/alertas` | `{ barrio, canal, consentimiento, telefono }` → `{ simulado: true, barrio, canal, proveedor, contacto, mensaje }`. Valida barrio, consentimiento explícito, canal `whatsapp`, `sms` o `llamada` y celular colombiano. 400 si falla. Enmascara `contacto` y descarta el número tras la simulación, sin enviar mensajes |
@@ -110,6 +112,16 @@ El flujo normal abre con `start`, entrega el texto entre `text-start`, `text-del
 Solo Prevención (incluido `admin`, cuyo rol de datos es `funcionario`). El cuerpo `{ proveedor }` acepta `local`, `fabric` o `null` para volver a la configuración de `QVAC_PROVEEDOR`. El cambio afecta a todo el proceso y vive en memoria. Al reiniciar se aplica la configuración de entorno.
 
 Devuelve el mismo objeto que `GET /api/servicios` → `ia.inferencia`: `{ proveedor, texto, url_configurada, token_configurado, fabric_disponible, motivo_fabric, local_disponible }`. Responde 400 para un proveedor inválido, 403 para un rol insuficiente y 409 al solicitar `fabric` sin una URL válida o sin token configurado. Si se arrancó en modo Fabric, el LLM local no se carga al inicio. [Flujo de inferencia](arquitectura.md#diagrama-ruta-de-datos-e-inferencia).
+
+## Clima por zona
+
+La respuesta de los dos endpoints de clima es `{ fuente, actualizado_en, desactualizado, zona_horaria, zonas }`. `fuente` es siempre `open-meteo`: no hay datos simulados. Cada zona contiene `id_zona`, `nombre_zona`, `barrios`, `fuente`, `actualizado_en`, `desactualizado`, `estado`, `texto` y la última hora disponible en `actual`. Incluye `max_6h_mm_h`, `max_24h_mm_h`, `probabilidad_max_pct`, `hora_pico`, `umbral_mm_h`, `pct_umbral` y `horas` con hasta 24 entradas posteriores a `actual`. Cada hora trae `hora`, `lluvia_mm_h`, `probabilidad_pct`, `temperatura_c`, `viento_km_h` y `codigo_tiempo` (WMO). Las horas de las series y del pico son locales de Colombia. `actualizado_en` es la hora UTC en que el servidor obtuvo el lote o preparó el respaldo.
+
+- `alerta` si el máximo previsto en 24 h alcanza el umbral de lluvia de la zona. `vigilancia` si llega al 70 % del umbral o si alguna hora alcanza 60 % de probabilidad de precipitación. En los demás casos el estado es `normal`. La probabilidad es de precipitación por hora y el umbral puede ser `null` en zonas de incendio. El pico se omite con `null` si no hay lluvia o no hay lecturas.
+- Una consulta HTTPS sin clave envía a `api.open-meteo.com` los centroides de los polígonos del territorio y pide 48 horas en `America/Bogota`. El servidor rechaza redirecciones, espera hasta 10 s y reutiliza el resultado 15 min. [Documentación de Open-Meteo](https://open-meteo.com/en/docs).
+- Cada respuesta válida se guarda en `data/clima/ultima.json` (o `CLIMA_ARCHIVO`). Si Open-Meteo falla, se usa esa última respuesta real con su `actualizado_en` y `desactualizado: true`; se reintenta al minuto. Si no hay ninguna, los endpoints responden 503 `{ error: 'Sin conexión al servicio de clima', codigo: 'CLIMA_SIN_DATOS' }`. Nunca se recurre a la serie de muestra.
+- El centroide se limita a `GET /api/clima/zonas`. La consulta pública y el campo `pronostico` de alertas incluyen únicamente datos meteorológicos y nombres o códigos de zona y barrio. Las consultas GET pasan por el control de sesión y de permisos normal y no requieren token CSRF.
+- En el chat, `/clima Las Garzas`, `/clima ZI-07` o «¿Va a llover fuerte en Las Garzas?» consultan el mismo lote en el servidor. El texto se genera con reglas a partir de esos datos. `/lluvia` sigue sirviendo para la lectura histórica y la simulación con una cantidad en milímetros.
 
 ## Alerta en CAP 1.2 (`GET /api/alertas/lluvia/cap`)
 
@@ -363,8 +375,8 @@ Estado de servicios e integraciones para la vista **Configuración**. Nunca devu
 - `servidor`: estado, activo desde, versión de Node.
 - `ia`: motor QVAC, modelos, estado del LLM y de los embeddings, índice, tiempos de carga y `latencia` (media en memoria de las respuestas del chat desde el arranque; `ms_media_ia` solo cuenta las que generó el modelo).
 - `territorio`: id, DIVIPOLA, fuente, última carga, registros, resumen de calidad y capas abiertas del POT declaradas en `territorios/<id>.json`.
-- `adaptadores`: fuentes de la plantilla con `estado` = `conectado` | `disponible` (no conectado) | `convenio`. Hoy ninguna externa está conectada.
-- `notificaciones`: proveedor Twilio, `configurado`, modo, canales y nombres de variables con indicador de configuración.
+- `adaptadores`: fuentes de la plantilla con `estado` = `conectado` | `disponible` | `convenio`. Open-Meteo aparece en uso y publica la `fuente` efectiva y `actualizado_en` después de la primera consulta de clima.
+- `notificaciones`: modo (`prueba` o `real`), proveedor por canal (ZommIA, Sendblue o Twilio para SMS), si está configurado y los nombres de las variables que faltan (nunca sus valores).
 - `cap`: versión CAP 1.2, `status=Exercise` y endpoint de exportación.
 - `pwa`: manifest y service worker.
 

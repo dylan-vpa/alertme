@@ -214,8 +214,9 @@ export async function cargarTodo() {
   // 5. Propagación en cascada (no cambia puntaje ni meta). Usa el material de cálculo (imputado si falta).
   cache.propagacion = calcularPropagacion(cache, { materialCalculo: new Map(items.map((i) => [i.x.id_inmueble, i.x.material_calculo])) });
   Object.defineProperties(cache, {
-    telefonosNotificacion: { value: telefonosNotificacion },
-    contactosSinteticos: { value: contactosSinteticos },
+    // No enumerables: nunca salen en un JSON. Escribibles para que las pruebas puedan poner teléfonos de prueba.
+    telefonosNotificacion: { value: telefonosNotificacion, writable: true, configurable: true },
+    contactosSinteticos: { value: contactosSinteticos, writable: true, configurable: true },
   });
   return cache;
 }

@@ -42,17 +42,31 @@ Todo corre en un solo equipo con Node.js. Para crecer basta con un servidor inst
   - Puede salir por redes, emisoras comunitarias o líderes de las JAC.
   - No necesita consentimiento.
 - **Mensajes a un hogar**: solo a hogares con `acepta_notificaciones = True`, por su canal preferido (WhatsApp, SMS, llamada o visita).
-  - El envío de SMS y WhatsApp usa Twilio tras la aprobación de Prevención. La llamada conserva una vista previa de voz.
+  - El envío real es por **SMS** (ZommIA por defecto; Sendblue o Twilio como alternativa) y solo después de que una persona de Prevención apruebe el aviso con su cuenta.
+  - Ciudadanos que se inscriben en la landing (barrio, canal y celular, con consentimiento) también reciben los avisos aprobados de las zonas de su barrio. El número se guarda solo en la bitácora local y nunca sale en una respuesta.
 - **Ficha para la familia**: la redacta la IA local en lenguaje sencillo y se imprime para entregarla en la visita de campo.
 
-### Avisos por SMS y WhatsApp
+### Avisos por SMS, llamada y WhatsApp
 
-1. Arranque con `NOTIF_MODO=simulado`. Inicie sesión en Prevención, abra **Alerta por lluvia**, seleccione una hora con alerta y pulse **Preparar aviso**. Elija un nivel, revise el texto por canal y apruebe o cancele. Consulte la bitácora en la misma vista.
-2. Para una prueba con entrega, use un padrón institucional de prueba fuera de `data/sample/`. En la configuración del territorio indique `datos.contactos_reales: true` y añada al CSV privado de hogares la columna `telefono` con números E.164 verificados y el consentimiento correspondiente. El cargador separa esa columna antes de construir datos de API o de IA. Mantenga ese archivo fuera de git y con acceso restringido. La muestra del reto se bloquea incluso si un número coincide con la lista de pruebas.
-3. Configure la cuenta mediante `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_SMS` y `TWILIO_FROM_WHATSAPP`. Use un remitente SMS habilitado y, en el sandbox, `whatsapp:+14155238886`. Cada contacto de prueba de WhatsApp debe unirse al sandbox y abrir la ventana de atención antes de recibir los textos libres de AlertMe. Los avisos iniciados por la entidad fuera de esa ventana requieren plantillas aprobadas por WhatsApp y una integración con Content Templates. [Sandbox de WhatsApp](https://www.twilio.com/docs/whatsapp/sandbox), [API de mensajes](https://www.twilio.com/docs/messaging/api/message-resource).
-4. Seleccione `NOTIF_MODO=prueba` y configure `NOTIF_NUMEROS_PRUEBA` con números E.164 separados por comas. Los avisos se marcan como prueba. Para operar con el padrón habilitado en producción, el entorno exige `NOTIF_MODO=real` y `NOTIF_REAL_CONFIRMADO=1`. Antes de esa activación, la entidad debe validar con su responsable de datos el uso de Twilio para transferir el teléfono y el texto del aviso.
+**Proveedor por canal.** `NOTIF_PROVEEDOR_SMS=zommia|sendblue|twilio` (por defecto `zommia`). El texto sale **solo** de las plantillas locales del flujo «Aviso a hogares» (Configuración → Agente) con las cifras de la zona; ningún proveedor ni modelo lo redacta.
 
-AlertMe registra la aceptación de la solicitud por Twilio. La confirmación de entrega al teléfono requeriría un callback de estado. La bitácora SQLite se guarda en `data/notificaciones/bitacora.db` por defecto y conserva teléfonos enmascarados.
+**ZommIA (Voice API).** Base `ZOMMIA_API_URL=https://sales.ikoodi.com/api/ext/v1`, cabecera `Authorization: Bearer ${ZOMMIA_API_KEY}` (la llave empieza por `zk_` y nunca se imprime).
+- SMS: `POST /message-campaigns` con `{ name, channel: "sms", body: "{{mensaje}}", perMinute, contacts: [{ nombre, telefono, mensaje }] }` → `201 { campaignId: "mcp_…", queued, skipped[] }`.
+- Estado: AlertMe consulta `GET /campaigns/:cid` cada 15 s hasta el estado final y lo guarda en la bitácora (ZommIA no tiene webhooks).
+- Límites: 1.500 peticiones cada 15 minutos. Un 429 trae otro cuerpo (y a veces `Retry-After`): AlertMe lo lee, anota «Reintente en N s» en la bitácora y pausa el seguimiento ese tiempo.
+
+**Llamadas de voz: desactivadas durante la competencia** (`NOTIF_LLAMADAS_ZOMMIA=0`). ZommIA hace las llamadas con un agente de voz conversacional que usa IA propia en la nube, y el reto prohíbe la inferencia de IA en la nube. La interfaz dice: «Llamadas de voz desactivadas durante la competencia: el proveedor usa un agente de voz con IA externa». El botón «Escuchar» de las alertas es una vista previa local (Supertonic con QVAC) y no llama a nadie.
+
+**WhatsApp: desactivado** mientras `NOTIF_WHATSAPP_PLANTILLA` esté vacía. La interfaz dice «Falta una plantilla de WhatsApp aprobada por Meta». La única línea de WhatsApp disponible es de un cliente (RAC Seguros) y no se usa.
+
+**Modos** (no existe un modo que finja envíos):
+- `NOTIF_MODO=prueba` (por defecto): solo envía a `NOTIF_NUMEROS_PRUEBA` (E.164 separados por coma), con el texto precedido de «PRUEBA.» y un tope diario `NOTIF_TOPE_DIARIO` (por defecto 20).
+- `NOTIF_MODO=real` con `NOTIF_REAL_CONFIRMADO=1`: envía a los hogares con consentimiento y teléfono verificado (padrón institucional fuera de `data/sample/`, con `datos.contactos_reales: true`) y a los ciudadanos inscritos. La muestra sintética del reto nunca recibe avisos.
+- Si faltan credenciales, la API responde `503 { codigo: "MENSAJERIA_SIN_CONFIGURAR", faltantes: [...] }` con los nombres de las variables (nunca sus valores) y la interfaz explica qué configurar.
+
+**Uso.** Inicie sesión en Prevención, abra **Alerta por lluvia** (o la tarjeta de lluvia del chat), pulse **Preparar aviso**, elija el nivel, revise el texto por canal y apruebe o cancele. La bitácora está en la misma vista. Las pruebas automáticas usan `fetch` simulado y nunca envían un SMS real.
+
+La bitácora SQLite se guarda en `data/notificaciones/bitacora.db` (fuera de git) y conserva teléfonos enmascarados.
 
 ### SMS entrantes
 
@@ -80,4 +94,17 @@ AlertMe registra la aceptación de la solicitud por Twilio. La confirmación de 
   - React y MapLibre o Leaflet.
   - QVAC (Apache 2.0) con modelos abiertos.
 - **Costo de operación:** el del equipo donde corre; no hay licencias ni pago por consulta a una IA.
+
+**Costo anual de operación (COP).** Solo se ponen cifras que se pudieron verificar en una fuente publicada, consultada el 9 de diciembre de 2026. Las que no se pudieron verificar se dicen así, sin estimarlas. Conversión con la TRM del 8 de diciembre de 2026: **3.490,52 COP por USD** ([datos.gov.co, TRM](https://www.datos.gov.co/resource/32sa-8pi3.json?$order=vigenciadesde%20DESC&$limit=1)).
+
+| Rubro | Valor | Base de cálculo | Fuente |
+|---|---|---|---|
+| Hardware: un PC de referencia (AMD Ryzen 5, 16 GB de RAM, SSD de 512 GB) | **1.969.990 COP** una vez; **≈ 492.500 COP/año** si se reparte en 4 años | Precio de lista de un portátil Lenovo V15 G4 en un vendedor del marketplace. Los 4 años de vida útil son un supuesto nuestro. Con 16 GB corre el servidor, la web y los modelos locales de QVAC. | [Falabella Colombia, portátiles](https://www.falabella.com.co/falabella-co/category/cat1361001/Computadores-Portatiles) (precio de un vendedor del marketplace, aviso patrocinado; puede cambiar) |
+| Licencias de software y consultas a IA | **0 COP** | Todo es software libre y la IA corre en el equipo (QVAC) | «Software libre», arriba en esta sección |
+| Energía del equipo | **No verificado** | Depende de la tarifa de Air-e por estrato o sector y de las horas de uso. No se consultó una tarifa publicada. | — |
+| Operación y mantenimiento (técnico SIG o de datos) | **No verificado** | Es el costo del personal que ya tiene la Oficina de Gestión del Riesgo. No se consultó una escala salarial publicada. | — |
+| Mensajería: SMS a Colombia | **0,0592 USD ≈ 206,6 COP por segmento** (≈ 206.640 COP por cada 1.000 SMS de un segmento) | Mensaje saliente de Twilio. Pueden sumarse cargos del operador. | [Twilio, precios de SMS para Colombia](https://www.twilio.com/en-us/sms/pricing/co) («Pricing current as of November 2026») |
+| Mensajería: WhatsApp | **No verificado para Colombia** | Twilio cobra **0,005 USD ≈ 17,5 COP por mensaje**, y a eso se suma la tarifa de Meta por mensaje. La tarifa de Meta para Colombia solo está en su tabla de tarifas descargable, que no se pudo leer; además, Meta anuncia un alza para Colombia desde el 1 de enero de 2027. | [Twilio, precios de WhatsApp](https://www.twilio.com/en-us/whatsapp/pricing) · [Meta, precios de WhatsApp Business](https://developers.facebook.com/docs/whatsapp/pricing) |
+
+El número de mensajes al año depende de cuántas alertas haya y de cuántos hogares acepten notificaciones (ver la sección 4). Por eso no se fija un total anual de mensajería: se multiplica el costo por mensaje por los envíos reales.
 - **Equipo mínimo para operarlo:** un técnico SIG o de datos, y el personal de la Oficina de Gestión del Riesgo como usuario.
