@@ -79,6 +79,8 @@ export default function App() {
 
   // Abrir un panel: con zona, el mapa vuela a ella. Desde Configuración vuelve al Asistente.
   const abrirPanel = useCallback((id: string, params: ParamsPanel = {}, op?: { enfocar?: boolean }) => {
+    if (id === 'config') { if (rol === 'funcionario') setVista('config'); return; } // la herramienta abrir_panel también lleva a Configuración
+    if (id === 'chat') { setVista('asistente'); return; }
     if (!puedeVer(rol, id)) return;
     setVista('asistente');
     paneles.abrir(id, params, op);

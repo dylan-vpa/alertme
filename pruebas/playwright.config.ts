@@ -50,7 +50,10 @@ export default defineConfig({
       REPORTES_ARCHIVO: path.join(os.tmpdir(), `tp-e2e-reportes-${PORT}-${Date.now()}.json`), // reportes ciudadanos fuera de data/
       CONV_DB: path.join(os.tmpdir(), `tp-e2e-conversaciones-${PORT}-${Date.now()}.db`), // historial del Asistente fuera de data/
       QVAC_FABRIC_URL: 'https://64.226.114.64', QVAC_FABRIC_TOKEN: FABRIC_TOKEN, // proveedor sigue local: solo para ver que el token no se expone
-      NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'simulado', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // nunca envío real
+      AGENTE_ARCHIVO: path.join(os.tmpdir(), `tp-e2e-agente-${PORT}-${Date.now()}.json`), AGENTE_MOTOR: 'off', // flujos del agente fuera de data/
+      DATOS_ABIERTOS: 'off', // sin consultas a datos.gov.co al arrancar (las pruebas no dependen de la red)
+      NOTIF_DB: path.join(os.tmpdir(), `tp-e2e-notificaciones-${PORT}-${Date.now()}.db`), // inscripciones y bitácora fuera de data/
+      NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'prueba', NOTIF_NUMEROS_PRUEBA: '', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // prueba sin números: nunca envío real
     url: `${BASE}/api/estado`,
     reuseExistingServer: false, // nunca compartir servidor con otra corrida
     timeout: 60_000,

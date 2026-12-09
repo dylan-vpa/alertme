@@ -458,6 +458,7 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
                 <Download /> Descargar alerta CAP
               </a>
             </Button>
+            {!datos?.[0]?.fecha_hora && <p className="mt-1.5 text-xs text-muted-foreground">La alerta CAP usa la lluvia real de ahora (Open-Meteo), no los milímetros de esta consulta.</p>}
           </div>
         )}
       </CardContent>

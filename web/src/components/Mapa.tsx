@@ -10,6 +10,8 @@ import type { StyleSpecification } from 'maplibre-gl';
 const fondoLocal: Promise<boolean> = typeof window === 'undefined' ? Promise.resolve(false)
   : fetch('/basemap/fuente.json', { cache: 'no-store' }).then((r) => r.ok).catch(() => false);
 import { EtiquetaNivel, MarcaNivel } from './ui/nivel';
+import { CapaClima } from './clima/CapaClima';
+import type { ClimaZonaMapa } from '@/lib/clima';
 
 // Coordenadas: la API entrega lat/lon en WGS84 (EPSG:4326), ya con las 3 filas invertidas corregidas en
 // server/datos/limpieza.js. MapLibre recibe siempre [lon, lat].
@@ -47,7 +49,15 @@ interface Props {
   leyenda?: boolean;
   /** false en páginas con scroll (landing): la rueda no hace zoom y en móvil se arrastra con dos dedos. */
   zoomConRueda?: boolean;
+  /** Capas que se pueden apagar desde el selector del Asistente. Por defecto, todas encendidas. */
+  capas?: { riesgo: boolean; alertas: boolean };
+  /** Pronóstico real por zona (Open-Meteo) para la capa de clima; null la quita. */
+  clima?: ClimaZonaMapa[] | null;
+  /** Puntos de alerta (zonas con lluvia sobre el umbral y reportes ciudadanos): botones sobre el mapa. */
+  puntos?: PuntoAlerta[];
 }
+
+export interface PuntoAlerta { id: string; tipo: 'zona' | 'reporte'; lon: number; lat: number; etiqueta: string; cifra?: number; alTocar: () => void }
 
 type Hover =
   | { x: number; y: number; tipo: 'inmueble'; d: InmuebleRiesgo }
@@ -57,7 +67,7 @@ type Hover =
 
 const NIVEL_DE_RANGO: Nivel[] = ['bajo', 'medio', 'alto', 'critico'];
 
-export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona, encuadre, zonasResaltadas, colorAlerta = '#f59e0b', pulsoCriticos, seguirSeleccion = true, rellenoIzquierdo, rellenoDerecho = 0, propagacion, leyenda = true, zoomConRueda = true }: Props) {
+export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona, encuadre, zonasResaltadas, colorAlerta = '#f59e0b', pulsoCriticos, seguirSeleccion = true, rellenoIzquierdo, rellenoDerecho = 0, propagacion, leyenda = true, zoomConRueda = true, capas, clima, puntos }: Props) {
   const movReducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<maplibregl.Map | null>(null);
@@ -367,12 +377,44 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     return () => cancelAnimationFrame(raf);
   }, [pulsoCriticos, listo]);
 
+  // Selector de capas: Riesgo (zonas e inmuebles) y Puntos de alerta (zonas en alerta e inmuebles críticos).
+  const capaRiesgo = capas?.riesgo ?? true, capaAlertas = capas?.alertas ?? true;
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !listo) return;
+    const ver = (ids: string[], v: boolean) => ids.forEach((id) => { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none'); });
+    ver(['zona-relleno', 'zona-borde', 'grupo', 'grupo-cifra', 'inm'], capaRiesgo);
+    ver(['zona-alerta', 'zona-alerta-borde', 'inm-halo'], capaAlertas);
+  }, [listo, capaRiesgo, capaAlertas]);
+
+  // Puntos de alerta: marcadores HTML (botones con nombre) que abren su panel al tocarlos.
+  const puntosRef = useRef(puntos); puntosRef.current = puntos;
+  const clavePuntos = (puntos ?? []).map((p) => `${p.id}:${p.cifra ?? ''}`).join('|');
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !listo || !capaAlertas) return;
+    const marcas = (puntosRef.current ?? []).map((p) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = p.tipo === 'zona'
+        ? 'flex items-center gap-1 rounded-full border-2 border-white bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-md outline-none focus-visible:ring-3 focus-visible:ring-ring'
+        : 'grid size-7 place-items-center rounded-full border-2 border-white bg-amber-500 text-[11px] font-bold text-black shadow-md outline-none focus-visible:ring-3 focus-visible:ring-ring';
+      el.textContent = p.tipo === 'zona' ? '!' + (p.cifra != null ? ` ${p.cifra} %` : '') : String(p.cifra ?? '!');
+      el.setAttribute('aria-label', p.etiqueta);
+      el.title = p.etiqueta;
+      el.addEventListener('click', (e) => { e.stopPropagation(); puntosRef.current?.find((x) => x.id === p.id)?.alTocar(); });
+      return new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(m);
+    });
+    return () => marcas.forEach((x) => x.remove());
+  }, [listo, capaAlertas, clavePuntos]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const conPuntos = !!inmuebles;
   const publico = !!coloresZona && Object.keys(coloresZona).length > 0;
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-muted">
       <div ref={div} className="!absolute inset-0" role="region" data-inmuebles={inmuebles?.length ?? 0} aria-label={conPuntos ? 'Mapa de zonas de amenaza e inmuebles' : 'Mapa de zonas de amenaza'} />
+      {clima && zonas && listo && <CapaClima mapa={mapa.current} geometria={zonas} zonas={clima} antesDe="grupo" />}
       {hover && (
         <div className="pointer-events-none absolute z-20 max-w-64 -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-md border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-md"
           style={{ left: hover.x, top: hover.y }}>
@@ -408,7 +450,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
       {leyenda && (
         <div className="pointer-events-none absolute bottom-3 z-10 rounded-md border bg-card/95 px-2.5 py-2 text-[11px] leading-tight text-muted-foreground shadow-sm backdrop-blur max-sm:hidden"
           style={{ left: izqLeyenda, maxWidth: `calc(100% - ${izqLeyenda}px - 150px)` }}>
-          {(conPuntos || publico) && (
+          {capaRiesgo && (conPuntos || publico) && (
             <>
               <div className="mb-1 font-medium text-foreground">{publico ? 'Proporción de críticos por zona' : 'Nivel de riesgo'}</div>
               <div className="flex flex-wrap gap-x-2.5 gap-y-1">
@@ -421,13 +463,29 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
               </div>
             </>
           )}
-          <div className={(conPuntos || publico) ? 'mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 border-t pt-1.5' : 'flex flex-wrap gap-x-2.5 gap-y-1'}>
-            {conPuntos && <span className="flex items-center gap-1 whitespace-nowrap"><span className="grid size-3 place-items-center rounded-full bg-zinc-500 text-[7px] font-bold text-white">n</span>Grupo · peor nivel</span>}
-            {!publico && Object.entries(COLOR_AMENAZA).map(([k, c]) => (
+          {clima && (
+            <div className={capaRiesgo && (conPuntos || publico) ? 'mt-1.5 border-t pt-1.5' : ''}>
+              <div className="mb-1 font-medium text-foreground">Lluvia pronosticada (Open-Meteo, 24 h)</div>
+              <div className="flex flex-wrap gap-x-2.5 gap-y-1">
+                {([['Normal', NIVEL.bajo.color], ['Vigilancia', NIVEL.medio.color], ['Alerta', NIVEL.critico.color], ['Sin datos', '#71717a']] as const).map(([t, c]) => (
+                  <span key={t} className="flex items-center gap-1 whitespace-nowrap"><span className="h-2 w-3 rounded-[2px] border" style={{ background: `${c}47`, borderColor: c }} />{t}</span>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className={(capaRiesgo && (conPuntos || publico)) || clima ? 'mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 border-t pt-1.5' : 'flex flex-wrap gap-x-2.5 gap-y-1'}>
+            {capaRiesgo && conPuntos && <span className="flex items-center gap-1 whitespace-nowrap"><span className="grid size-3 place-items-center rounded-full bg-zinc-500 text-[7px] font-bold text-white">n</span>Grupo · peor nivel</span>}
+            {capaRiesgo && !publico && Object.entries(COLOR_AMENAZA).map(([k, c]) => (
               <span key={k} className="flex items-center gap-1 whitespace-nowrap"><span className="h-2 w-3 rounded-[2px] border" style={{ background: `${c}30`, borderColor: `${c}b0` }} />{k === 'deslizamiento' ? 'Ladera' : k === 'incendio_forestal' ? 'Incendio' : AMENAZA[k]}</span>
             ))}
             <span className="flex items-center gap-1 whitespace-nowrap"><span className="h-0.5 w-3 rounded" style={{ background: CAUCE }} />Cauce</span>
-            {!!zonasAlerta?.length && <span className="flex items-center gap-1 whitespace-nowrap" style={{ color: colorAlerta }}><span className="h-2 w-3 rounded-[2px]" style={{ background: `${colorAlerta}66` }} />En alerta</span>}
+            {capaAlertas && !!puntos?.length && (
+              <>
+                {puntos.some((p) => p.tipo === 'zona') && <span className="flex items-center gap-1 whitespace-nowrap"><span className="grid h-3 place-items-center rounded-full bg-red-600 px-1 text-[8px] font-bold text-white">!</span>Lluvia sobre el umbral</span>}
+                {puntos.some((p) => p.tipo === 'reporte') && <span className="flex items-center gap-1 whitespace-nowrap"><span className="grid size-3 place-items-center rounded-full bg-amber-500 text-[8px] font-bold text-black">n</span>Reportes ciudadanos</span>}
+              </>
+            )}
+            {capaAlertas && !!zonasAlerta?.length && <span className="flex items-center gap-1 whitespace-nowrap" style={{ color: colorAlerta }}><span className="h-2 w-3 rounded-[2px]" style={{ background: `${colorAlerta}66` }} />En alerta</span>}
           </div>
         </div>
       )}

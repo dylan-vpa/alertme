@@ -102,6 +102,7 @@ test.describe('paneles sobre el mapa', () => {
   test('el panel lateral se redimensiona con teclado', async ({ page }) => {
     await abrir(page);
     await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByRole('dialog', { name: 'Buscar o abrir' }).getByRole('combobox')).toBeFocused();
     await page.keyboard.type('Indicadores');
     await page.keyboard.press('Enter');
     const asa = paneles(page).getByRole('separator', { name: 'Ancho del panel' });
@@ -112,16 +113,26 @@ test.describe('paneles sobre el mapa', () => {
     const min = Number(await asa.getAttribute('aria-valuenow'));
     expect(min).toBeLessThanOrEqual(a0);
     await page.keyboard.press('ArrowLeft');
-    expect(Number(await asa.getAttribute('aria-valuenow'))).toBeGreaterThan(min);
+    // Crece hasta el máximo que deja el mapa (a 800 px el mapa es angosto y el máximo puede ser el mismo mínimo).
+    const max = Number(await asa.getAttribute('aria-valuemax'));
+    const ahora = Number(await asa.getAttribute('aria-valuenow'));
+    if (max > min) expect(ahora).toBeGreaterThan(min); else expect(ahora).toBe(min);
+    expect(ahora).toBeLessThanOrEqual(max);
+    await page.keyboard.press('End');
+    expect(Number(await asa.getAttribute('aria-valuenow'))).toBe(max);
   });
 });
 
 test.describe('historial de conversaciones', () => {
   test('cada conversación guarda sus mensajes y sus paneles; nueva, renombrar, fijar, buscar y borrar', async ({ page }) => {
     test.setTimeout(120_000);
+    // En DEMO=1 el historial es del rol (demo:funcionario) y lo comparten las dos resoluciones y las demás pruebas:
+    // preguntas con el nombre del proyecto para no confundir conversaciones de otra corrida.
+    const sufijo = ` (${test.info().project.name})`;
+    const META = PREGUNTAS.meta + sufijo, LLUVIA = PREGUNTAS.lluvia47 + sufijo, NOMBRE = 'Meta del plan' + sufijo;
     await abrir(page);
     // Conversación 1: meta + panel de indicadores
-    await preguntar(page, PREGUNTAS.meta);
+    await preguntar(page, META);
     await page.getByRole('button', { name: 'Abrir indicadores' }).last().click();
     await expect(page.getByRole('tab', { name: /^Indicadores/, selected: true })).toBeVisible();
     await page.waitForTimeout(700); // los paneles se guardan con una pausa corta
@@ -130,66 +141,67 @@ test.describe('historial de conversaciones', () => {
     await page.getByRole('button', { name: 'Nueva conversación', exact: true }).filter({ visible: true }).first().click();
     await expect(page.getByRole('heading', { name: '¿Qué quiere revisar hoy?' })).toBeVisible();
     await expect(paneles(page), 'una conversación nueva empieza sin paneles').toHaveCount(0);
-    await preguntar(page, PREGUNTAS.lluvia47);
+    await preguntar(page, LLUVIA);
     await verBarra(page);
-    await expect(historial(page).getByRole('button', { name: PREGUNTAS.meta, exact: true })).toBeVisible();
-    await expect(historial(page).getByRole('button', { name: PREGUNTAS.lluvia47, exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(historial(page).getByRole('button', { name: META, exact: true })).toBeVisible();
+    await expect(historial(page).getByRole('button', { name: LLUVIA, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(historial(page).getByText('Hoy')).toBeVisible();
 
     // Persisten en el servidor: al recargar siguen ahí y la primera recupera su mensaje y su panel.
     await page.reload();
     await verBarra(page);
-    await historial(page).getByRole('button', { name: PREGUNTAS.meta, exact: true }).click();
-    await expect(page.locator('.is-user').getByText(PREGUNTAS.meta, { exact: true })).toBeVisible();
+    await historial(page).getByRole('button', { name: META, exact: true }).click();
+    await expect(page.locator('.is-user').getByText(META, { exact: true })).toBeVisible();
     await expect(page.getByRole('tab', { name: /^Indicadores/ })).toBeVisible();
 
     // Renombrar con el menú de la conversación
     await verBarra(page);
-    await historial(page).getByRole('button', { name: `Opciones de «${PREGUNTAS.meta}»` }).click({ force: true });
+    await historial(page).getByRole('button', { name: `Opciones de «${META}»` }).click({ force: true });
     await page.getByRole('menuitem', { name: 'Renombrar' }).click();
     const nombre = page.getByRole('textbox', { name: 'Nuevo nombre de la conversación' });
-    await nombre.fill('Meta del plan');
+    await nombre.fill(NOMBRE);
     await nombre.press('Enter');
-    await expect(historial(page).getByRole('button', { name: 'Meta del plan', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1, name: 'Meta del plan' }), 'el encabezado sigue al nombre').toBeVisible();
+    await expect(historial(page).getByRole('button', { name: NOMBRE, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: NOMBRE }), 'el encabezado sigue al nombre').toBeVisible();
 
     // Fijar: pasa al grupo «Fijadas»
-    await historial(page).getByRole('button', { name: 'Opciones de «Meta del plan»' }).click({ force: true });
+    await historial(page).getByRole('button', { name: `Opciones de «${NOMBRE}»` }).click({ force: true });
     await page.getByRole('menuitem', { name: 'Fijar' }).click();
     await expect(historial(page).getByText('Fijadas')).toBeVisible();
 
     // Buscar
     await page.getByRole('button', { name: 'Buscar conversaciones', exact: true }).filter({ visible: true }).first().click();
-    await page.getByRole('textbox', { name: 'Buscar conversaciones' }).fill('llueve');
-    await expect(historial(page).getByRole('button', { name: 'Meta del plan', exact: true })).toHaveCount(0);
-    await expect(historial(page).getByRole('button', { name: PREGUNTAS.lluvia47, exact: true })).toBeVisible();
+    await page.getByRole('textbox', { name: 'Buscar conversaciones' }).fill('llueve 47 mm?' + sufijo);
+    await expect(historial(page).getByRole('button', { name: NOMBRE, exact: true })).toHaveCount(0);
+    await expect(historial(page).getByRole('button', { name: LLUVIA, exact: true })).toBeVisible();
     await page.getByRole('textbox', { name: 'Buscar conversaciones' }).press('Escape');
 
     // Borrar pide confirmación; Cancelar no borra.
-    await historial(page).getByRole('button', { name: 'Opciones de «Meta del plan»' }).click({ force: true });
+    await historial(page).getByRole('button', { name: `Opciones de «${NOMBRE}»` }).click({ force: true });
     await page.getByRole('menuitem', { name: 'Borrar' }).click();
     const confirmar = page.getByRole('dialog', { name: '¿Borrar esta conversación?' });
     await expect(confirmar).toContainText('No se puede deshacer');
     await confirmar.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(historial(page).getByRole('button', { name: 'Meta del plan', exact: true })).toBeVisible();
-    await historial(page).getByRole('button', { name: 'Opciones de «Meta del plan»' }).click({ force: true });
+    await expect(historial(page).getByRole('button', { name: NOMBRE, exact: true })).toBeVisible();
+    await historial(page).getByRole('button', { name: `Opciones de «${NOMBRE}»` }).click({ force: true });
     await page.getByRole('menuitem', { name: 'Borrar' }).click();
     await confirmar.getByRole('button', { name: 'Borrar' }).click();
-    await expect(historial(page).getByRole('button', { name: 'Meta del plan', exact: true })).toHaveCount(0);
+    await expect(historial(page).getByRole('button', { name: NOMBRE, exact: true })).toHaveCount(0);
     // Era la abierta: empieza una nueva.
     await expect(page.getByRole('heading', { name: '¿Qué quiere revisar hoy?' })).toBeVisible();
   });
 
   test('el historial anterior (un chat por rol en el navegador) pasa a la primera conversación', async ({ page }) => {
+    const titulo = `Conversación de antes del historial (${test.info().project.name})`; // el historial demo:campo es compartido
     const viejo = [
-      { id: 'u-antes', role: 'user', parts: [{ type: 'text', text: 'Conversación de antes del historial' }] },
+      { id: 'u-antes', role: 'user', parts: [{ type: 'text', text: titulo }] },
       { id: 'a-antes', role: 'assistant', parts: [{ type: 'text', text: 'Respuesta guardada en el navegador.' }] },
     ];
     await page.addInitScript((ms) => { try { if (!sessionStorage.getItem('tp-migra')) { localStorage.setItem('chat:campo', JSON.stringify(ms)); localStorage.setItem('rol', 'campo'); sessionStorage.setItem('tp-migra', '1'); } } catch {} }, viejo);
     await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
     await page.goto('/app/');
     await verBarra(page);
-    await historial(page).getByRole('button', { name: 'Conversación de antes del historial', exact: true }).click();
+    await historial(page).getByRole('button', { name: titulo, exact: true }).click();
     await expect(page.getByText('Respuesta guardada en el navegador.')).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('chat:campo')), 'la clave vieja se borra').toBeNull();
   });

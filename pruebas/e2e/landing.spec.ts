@@ -60,7 +60,7 @@ test('landing: buscar un barrio muestra solo agregados, alerta y qué hacer', as
   await expect(page.getByText(/no es un sitio oficial/).first()).toBeVisible();
 });
 
-test('landing: inscripción a alertas exige consentimiento y es simulada', async ({ page }) => {
+test('landing: inscripción a alertas exige consentimiento y nunca muestra el número completo', async ({ page }) => {
   await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
   await page.goto('/#alertas');
   const form = page.locator('#alertas');
@@ -71,7 +71,9 @@ test('landing: inscripción a alertas exige consentimiento y es simulada', async
   await expect(form.getByRole('alert')).toContainText('aceptar el tratamiento');
   await form.getByRole('checkbox', { name: /Autorizo/ }).check();
   await form.getByRole('button', { name: 'Quiero recibir alertas' }).click();
-  await expect(form.getByRole('status')).toContainText('no se guardó su número');
+  // Inscripción real (tarea 3): queda en la base local de esta corrida (NOTIF_DB temporal) y cada aviso lo aprueba una persona.
+  await expect(form.getByRole('status')).toContainText('quedó inscrito');
+  await expect(form.getByRole('status')).toContainText('lo aprueba una persona');
   await expect(form.getByRole('status')).toContainText('300*****67');
   expect(await form.innerText()).not.toContain('3001234567');
 });

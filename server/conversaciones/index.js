@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crearRouter, json, leerBody, ErrorHttp } from '../api/http.js';
+import { exigir } from '../api/permisos.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const CONV_POR_DEFECTO = path.join(ROOT, 'data/conversaciones/conversaciones.db');
@@ -85,6 +86,7 @@ export function crearConversaciones({ archivo = process.env.CONV_DB || CONV_POR_
 
   const r = crearRouter();
   const quien = (ctx) => {
+    exigir(ctx, 'conversaciones');
     const d = duenoDe(ctx, demo);
     if (!d) throw new ErrorHttp(401, 'Inicie sesión para guardar sus conversaciones en el servidor.');
     return d;

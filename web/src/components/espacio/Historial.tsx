@@ -94,7 +94,7 @@ export function Historial({ historial, actual, alElegir, alBorrada, buscando, se
                         <SidebarMenuButton id={`conv-${c.id}`} isActive={actual === c.id} aria-current={actual === c.id ? 'page' : undefined}
                           onClick={() => alElegir(c.id)} title={c.titulo}
                           className="h-9 rounded-lg pr-8 text-[0.875rem] data-active:bg-black/[0.06] data-active:font-normal dark:data-active:bg-white/[0.08]">
-                          {c.fijada && <Pin className="size-3.5! text-muted-foreground" aria-label="Fijada" />}
+                          {c.fijada && <Pin className="size-3.5! text-muted-foreground" aria-hidden />}
                           <span className="truncate">{c.titulo}</span>
                         </SidebarMenuButton>
                         <DropdownMenu>

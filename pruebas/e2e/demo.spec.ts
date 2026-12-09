@@ -86,7 +86,8 @@ test.describe('preguntas sugeridas (funcionario)', () => {
     const antes = await fotoMapa(page);
     await preguntar(page, PREGUNTAS.inmueble);
     await expect(page.getByRole('button', { name: /Ficha para la familia/ })).toBeVisible();
-    await expect(page.getByText(/crític/i).first()).toBeVisible();
+    // En el chat (la barra lateral, oculta a 800 px, también lista la pregunta como título de la conversación).
+    await expect(page.getByRole('region', { name: 'Asistente' }).getByText(/crític/i).first()).toBeVisible();
     expect(await fotoMapa(page), 'el mapa debe volar al inmueble').not.toEqual(antes);
   });
 
@@ -172,7 +173,10 @@ test.describe('alerta CAP', () => {
     expect(descarga.suggestedFilename()).toMatch(/\.xml$/);
     const xml = await (await import('node:fs/promises')).readFile(await descarga.path(), 'utf8');
     expect(xml).toContain('urn:oasis:names:tc:emergency:cap:1.2');
-    expect(xml).toMatch(/<info>/);
+    // La exportación usa la lluvia real de Open-Meteo (no los 47 mm de la pregunta): con lluvia sobre el umbral trae
+    // un bloque <info> por zona; sin ninguna zona en alerta, una <note> que lo dice. Nunca un mensaje vacío sin explicar.
+    if (!/<info>/.test(xml)) expect(xml).toMatch(/<note>Ninguna zona supera su umbral de lluvia[^<]*<\/note>/);
+    await expect(page.getByText('La alerta CAP usa la lluvia real de ahora')).toBeVisible();
   });
 
   test('comando /alerta-cap', async ({ page }) => {
@@ -191,7 +195,16 @@ test.describe('roles y privacidad (Ley 1581)', () => {
     page.on('request', (r) => pedidas.push(r.url()));
     page.on('response', async (r: Response) => {
       if (!r.url().includes('/api/')) return;
-      const cuerpo = await r.text().catch(() => '');
+      let cuerpo = await r.text().catch(() => '');
+      // El historial guarda lo que escribió el propio usuario («/inmueble INM-00352»): eso no es una fuga.
+      // Se revisa todo lo demás de la conversación (respuestas del asistente, paneles, título).
+      if (new URL(r.url()).pathname.startsWith('/api/conversaciones')) {
+        try {
+          const j = JSON.parse(cuerpo);
+          const sinUsuario = (c: { titulo?: string; mensajes?: { role: string }[] }) => ({ ...c, titulo: undefined, mensajes: c.mensajes?.filter((x) => x.role !== 'user') });
+          cuerpo = JSON.stringify(Array.isArray(j) ? j.map(sinUsuario) : sinUsuario(j));
+        } catch { /* no es JSON: se revisa tal cual */ }
+      }
       const m = cuerpo.match(RE_ID);
       if (m) fugas.push(`${new URL(r.url()).pathname} → ${m[0]}`);
     });
@@ -476,7 +489,12 @@ test.describe('divisor del panel', () => {
       const raiz = c.vista === 'Asistente' ? page.locator('main') : page.locator('[data-paneles]');
       const div = raiz.getByRole('separator', { name: /Ancho/ }).filter({ visible: true }).first();
       await expect(div).toBeVisible();
-      const x = async () => { const b = (await div.boundingBox())!; return b.x + b.width / 2; };
+      // Tras recargar, el divisor puede volver a montarse entre la comprobación y la medida: se espera a tener caja.
+      const x = async () => {
+        let b = await div.boundingBox();
+        await expect.poll(async () => (b = await div.boundingBox()) !== null, { message: 'el divisor debe tener caja' }).toBe(true);
+        return b!.x + b!.width / 2;
+      };
       const guardado = () => page.evaluate((k) => localStorage.getItem(k), `tp:ancho-panel:${c.clave}`);
       const scrollPegado = async () => {
         await sinScrollHorizontal(page);

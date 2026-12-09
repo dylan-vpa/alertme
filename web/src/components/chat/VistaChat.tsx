@@ -24,12 +24,14 @@ import { Command, CommandGroup, CommandItem, CommandList } from '../ui/command';
 import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
-import { Mapa } from '../Mapa';
+import { Mapa, type PuntoAlerta } from '../Mapa';
 import { ChipIA } from '../BarraSuperior';
 import { FichaFamilia } from '../FichaFamilia';
 import { TarjetaChat, type ContextoTarjeta } from './Tarjetas';
 import { BotonEscuchar, BotonMicrofono } from './BotonesVoz';
 import { comprimirFoto, subirFoto } from '@/lib/fotos';
+import { clima as apiClima, type ClimaZonaMapa } from '@/lib/clima';
+import { CAPAS_INICIALES, SelectorCapas, type Capas, type IdCapa } from '../espacio/SelectorCapas';
 
 /* ---------- sugerencias y comandos por rol ---------- */
 type Sugerencia = { texto: string; Icono: LucideIcon; ayuda: string };
@@ -57,9 +59,10 @@ const SUGERENCIAS: Record<Rol, Sugerencia[]> = {
 
 // Mismos comandos que COMANDOS en server/api/chat.js. `plantilla`: lo que se inserta al elegirlo; sin plantilla se ejecuta.
 // `panel`: además abre ese panel sobre el mapa. `local`: solo abre el panel, no va al asistente.
-type Comando = { cmd: string; descripcion: string; plantilla?: string; roles: Rol[]; panel?: string; local?: boolean };
+type Comando = { cmd: string; descripcion: string; plantilla?: string; roles: Rol[]; panel?: string; local?: boolean; capa?: IdCapa };
 const TODOS: Rol[] = ['funcionario', 'campo', 'publico'];
 const COMANDOS: Comando[] = [
+  { cmd: 'clima', descripcion: 'Pronóstico de lluvia por zona; enciende la capa de clima', plantilla: '', roles: TODOS, capa: 'clima' },
   { cmd: 'zona', descripcion: 'Plan, medidas y costo de una zona', plantilla: 'ZI-01', roles: TODOS },
   { cmd: 'inmueble', descripcion: 'Explicación del puntaje de un inmueble', plantilla: 'INM-', roles: ['funcionario', 'campo'] },
   { cmd: 'plan', descripcion: 'Plan por zona: todas en orden o una sola', plantilla: '', roles: TODOS, panel: 'plan' },
@@ -75,6 +78,8 @@ const COMANDOS: Comando[] = [
   { cmd: 'mapa', descripcion: 'Abre el panel del mapa con filtros y leyenda', roles: TODOS, panel: 'mapa', local: true },
   { cmd: 'lista', descripcion: 'Abre la lista priorizada de inmuebles', roles: ['funcionario'], panel: 'prioridad', local: true },
 ];
+// Preguntas que encienden la capa de clima además de responder: «¿dónde va a llover fuerte?», «¿va a llover hoy?».
+const RE_CAPA_CLIMA = /donde (va a )?llover|llover(a)? fuerte|lluvia fuerte|va a llover|pronostico/;
 const RE_ZONA = /\b(Z[A-Z]-\d{2})\b/i;
 const descCampo: Record<string, string> = { inmueble: 'Qué revisar en un inmueble' };
 
@@ -112,7 +117,7 @@ function descargar(url: string, nombre?: string) {
 }
 
 /** Lo que el espacio del Asistente puede pedirle al chat y al mapa desde fuera (paneles, paleta). */
-export interface ControlChat { aplicar: (a: Accion) => void; enviar: (texto: string) => void }
+export interface ControlChat { aplicar: (a: Accion) => void; enviar: (texto: string) => void; capa: (id: IdCapa, v: boolean) => void }
 
 export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbrirPanel, sobreMapa, refMapa, rellenoDerecho = 0, control }: {
   rol: Rol; d: Datos; alInmueble?: (id: string) => void;
@@ -135,6 +140,26 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
   const zonasRef = useRef(d.zonas); zonasRef.current = d.zonas;
   const enviarRef = useRef<(t: string) => void>(() => {});
 
+  /* ---------- capas del mapa: Riesgo, Clima (Open-Meteo real) y Puntos de alerta ---------- */
+  const [capas, setCapas] = useState<Capas>(CAPAS_INICIALES);
+  const [climaZonas, setClimaZonas] = useState<ClimaZonaMapa[] | null>(null);
+  const [estadoClima, setEstadoClima] = useState<{ cargando: boolean; error: string | null }>({ cargando: false, error: null });
+  const cambiarCapa = useCallback((id: IdCapa, v: boolean) => setCapas((c) => (c[id] === v ? c : { ...c, [id]: v })), []);
+  const climaActiva = capas.clima && rol !== 'publico';
+  useEffect(() => {
+    if (rol === 'publico' || !capas.clima) return;
+    const ctl = new AbortController();
+    const pedir = () => {
+      setEstadoClima((e) => ({ ...e, cargando: true }));
+      apiClima.zonas(rol, ctl.signal)
+        .then((r) => { setClimaZonas(r.zonas); setEstadoClima({ cargando: false, error: null }); })
+        .catch((e) => { if (!ctl.signal.aborted) setEstadoClima({ cargando: false, error: e instanceof Error ? e.message : 'No pudimos consultar el clima.' }); });
+    };
+    pedir();
+    const t = setInterval(pedir, 15 * 60_000); // el servidor guarda el pronóstico 15 minutos
+    return () => { ctl.abort(); clearInterval(t); };
+  }, [capas.clima, rol]);
+
   const aplicar = useCallback((a: Accion) => {
     const enc = (e: Omit<NonNullable<typeof encuadre>, 'n'>) => setEncuadre({ ...e, n: ++contador.current });
     if (a?.tipo === 'descargar') return;
@@ -153,6 +178,7 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
         enc({ bbox: a.bbox ?? bboxDe(zonasRef.current, [a.id_zona]) });
         break;
       case 'lluvia':
+        setCapas((c) => (c.alertas ? c : { ...c, alertas: true }));
         setEnAlerta(a.zonas_en_alerta ?? []); setResaltadas([]); setFoco(null); setAmenaza(null);
         enc({ bbox: bboxDe(zonasRef.current, a.zonas_en_alerta?.length ? a.zonas_en_alerta : undefined) });
         break;
@@ -165,6 +191,9 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
         enc({ bbox: a.bbox ?? bboxDe(zonasRef.current, [a.id_zona]) });
         break;
       }
+      case 'abrir_panel':
+        abrirPanelRef.current(a.panel, a.id_zona ? { zona: a.id_zona } : {});
+        return;
       case 'general':
         setAmenaza(null); setResaltadas([]); setEnAlerta([]); setFoco(null);
         enc({ bbox: bboxDe(zonasRef.current) });
@@ -174,7 +203,50 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
 
   // Al cambiar de rol o de conversación el mapa vuelve a la vista general.
   useEffect(() => { aplicar({ tipo: 'general' }); }, [rol, clave, aplicar]);
-  if (control) control.current = { aplicar, enviar: (t) => enviarRef.current(t) };
+  if (control) control.current = { aplicar, enviar: (t) => enviarRef.current(t), capa: cambiarCapa };
+
+  /* ---------- puntos de alerta: zonas con lluvia real sobre el umbral y reportes ciudadanos por barrio ---------- */
+  const [alertasReales, setAlertasReales] = useState<{ id_zona: string; nombre_zona?: string; en_alerta: boolean; pct_umbral?: number | null }[]>([]);
+  const [reportes, setReportes] = useState<{ barrio: string; tipo_texto?: string }[]>([]);
+  useEffect(() => {
+    if (!capas.alertas) return;
+    const ctl = new AbortController();
+    const pedir = async <T,>(ruta: string): Promise<T | null> => {
+      const r = await fetch(ruta, { signal: ctl.signal, headers: { 'X-Rol': rol } }).catch(() => null);
+      return r?.ok ? r.json() as Promise<T> : null;
+    };
+    const cargar = () => {
+      pedir<typeof alertasReales>('/api/alertas/lluvia').then((a) => { if (a) setAlertasReales(a); });
+      if (rol !== 'publico') pedir<typeof reportes>('/api/reportes').then((x) => { if (x) setReportes(x); });
+    };
+    cargar();
+    const t = setInterval(cargar, 15 * 60_000);
+    return () => { ctl.abort(); clearInterval(t); };
+  }, [capas.alertas, rol]);
+  const abrirPanelRef = useRef(alAbrirPanel); abrirPanelRef.current = alAbrirPanel;
+  const puntos = useMemo<PuntoAlerta[]>(() => {
+    const centro = (ids: string[]) => { const b = bboxDe(d.zonas, ids); return b ? [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] as const : null; };
+    const zonaDeBarrio = new Map<string, { id_zona: string; lon: number; lat: number; n: number }>();
+    for (const x of d.inmuebles) {
+      const z = zonaDeBarrio.get(x.barrio) ?? { id_zona: x.id_zona, lon: 0, lat: 0, n: 0 };
+      z.lon += x.lon; z.lat += x.lat; z.n++; zonaDeBarrio.set(x.barrio, z);
+    }
+    const enAlertaReal = alertasReales.filter((a) => a.en_alerta).flatMap((a): PuntoAlerta[] => {
+      const c = centro([a.id_zona]);
+      return c ? [{ id: `zona:${a.id_zona}`, tipo: 'zona', lon: c[0], lat: c[1], cifra: a.pct_umbral ?? undefined,
+        etiqueta: `Lluvia sobre el umbral en ${a.nombre_zona ?? a.id_zona}${a.pct_umbral != null ? ` (${a.pct_umbral} % del umbral)` : ''}. Abrir la alerta por lluvia`,
+        alTocar: () => abrirPanelRef.current('lluvia', { zona: a.id_zona }) }] : [];
+    });
+    const porBarrio = new Map<string, number>();
+    for (const r of reportes) porBarrio.set(r.barrio, (porBarrio.get(r.barrio) ?? 0) + 1);
+    const deReportes = [...porBarrio].flatMap(([barrio, n]): PuntoAlerta[] => {
+      const z = zonaDeBarrio.get(barrio);
+      return z ? [{ id: `reporte:${barrio}`, tipo: 'reporte', lon: z.lon / z.n, lat: z.lat / z.n, cifra: n,
+        etiqueta: `${n} ${n === 1 ? 'reporte ciudadano' : 'reportes ciudadanos'} en ${barrio}. Abrir el plan de la zona`,
+        alTocar: () => abrirPanelRef.current('plan', { zona: z.id_zona }) }] : [];
+    });
+    return [...enAlertaReal, ...deReportes];
+  }, [alertasReales, reportes, d.zonas, d.inmuebles]);
 
   /* ---------- datos del mapa ---------- */
   const publico = rol === 'publico';
@@ -201,17 +273,26 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
         rellenoIzquierdo={40}
         rellenoDerecho={rellenoDerecho}
         alInmueble={alPunto}
+        capas={{ riesgo: capas.riesgo, alertas: capas.alertas }}
+        clima={climaActiva ? climaZonas : null}
+        puntos={puntos}
       />
   );
+  const mapaConCapas = (
+    <>
+      {mapa}
+      <SelectorCapas capas={capas} alCambiar={cambiarCapa} sinClima={publico} estadoClima={estadoClima} />
+    </>
+  );
   return (
-    <PanelChat key={`${rol}:${clave}`} rol={rol} d={d} aplicar={aplicar} alInmueble={rol === 'funcionario' ? alInmueble : undefined} enviarRef={enviarRef} mapa={mapa}
+    <PanelChat key={`${rol}:${clave}`} rol={rol} d={d} aplicar={aplicar} alInmueble={rol === 'funcionario' ? alInmueble : undefined} enviarRef={enviarRef} mapa={mapaConCapas} alCapa={cambiarCapa}
       inicial={inicial} alGuardar={alGuardar} alAbrirPanel={alAbrirPanel} sobreMapa={sobreMapa} refMapa={refMapa} />
   );
 }
 
 /* ---------- panel del chat (se monta de nuevo por rol y por conversación) ---------- */
-function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, inicial, alGuardar, alAbrirPanel, sobreMapa, refMapa }: {
-  rol: Rol; d: Datos; aplicar: (a: Accion) => void; alInmueble?: (id: string) => void; enviarRef: React.MutableRefObject<(t: string) => void>; mapa: React.ReactNode;
+function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, alCapa, inicial, alGuardar, alAbrirPanel, sobreMapa, refMapa }: {
+  rol: Rol; d: Datos; aplicar: (a: Accion) => void; alInmueble?: (id: string) => void; enviarRef: React.MutableRefObject<(t: string) => void>; mapa: React.ReactNode; alCapa: (id: IdCapa, v: boolean) => void;
   inicial: MensajeChat[]; alGuardar: (ms: MensajeChat[]) => void;
   alAbrirPanel: (id: string, params?: ParamsPanel, op?: { enfocar?: boolean }) => void;
   sobreMapa?: React.ReactNode; refMapa?: React.Ref<HTMLDivElement>;
@@ -252,6 +333,9 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, inicial, alGu
     if (!t) return;
     // Comandos de panel: «/plan ZI-06» abre el plan en esa zona (y el mapa vuela a ella); «/mapa» solo abre el panel.
     const m = /^\/([\w-]+)\s*(.*)$/.exec(t);
+    const cc = m && COMANDOS.find((x) => x.cmd === m[1].toLowerCase() && x.roles.includes(rol) && x.capa);
+    if (cc?.capa) alCapa(cc.capa, true);
+    else if (RE_CAPA_CLIMA.test(t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())) alCapa('clima', true); // «/clima» enciende la capa de clima y además pregunta al asistente
     const c = m && COMANDOS.find((x) => x.cmd === m[1].toLowerCase() && x.roles.includes(rol) && x.panel);
     if (c?.panel && puedeVer(rol, c.panel)) {
       const zona = RE_ZONA.exec(m![2])?.[1]?.toUpperCase();
@@ -263,7 +347,7 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, inicial, alGu
     sendMessage({ text: t });
     setEntrada('');
     requestAnimationFrame(() => campo.current?.focus());
-  }, [ocupado, error, stop, clearError, sendMessage, rol, alAbrirPanel]);
+  }, [ocupado, error, stop, clearError, sendMessage, rol, alAbrirPanel, alCapa]);
   enviarRef.current = enviar;
 
   // La foto se limpia en el navegador, se guarda en el servidor y el asistente la analiza con el modelo local.
