@@ -518,11 +518,16 @@ function TarjetaPropagacion({ p, ctx }: { p: Propagacion; ctx: ContextoTarjeta }
             ))}
           </div>
         )}
-        {h && (
+        {h && typeof h.eventos !== 'number' && typeof (h as unknown as { lectura?: unknown }).lectura === 'string' && (
+          <p className="text-xs text-muted-foreground">Histórico: {(h as unknown as { lectura: string }).lectura}</p>
+        )}
+        {h && typeof h.eventos === 'number' && (h.eventos === 0 ? (
+          <p className="text-xs text-muted-foreground">Histórico: sin eventos de este tipo en la zona para calibrar.</p>
+        ) : (
           <p className="text-xs text-muted-foreground">
             Histórico: <span className="tabular-nums text-foreground">{n(h.eventos)}</span> eventos; en promedio <span className="tabular-nums text-foreground">{n(h.prom_viviendas_afectadas)}</span> viviendas afectadas, máximo <span className="tabular-nums text-foreground">{n(h.max_viviendas_afectadas)}</span>.
           </p>
-        )}
+        ))}
         {c && (
           <div className="rounded-lg border border-acento/40 bg-acento/[.06] p-3">
             <p className="flex items-center gap-1.5 text-xs font-medium text-acento"><Scissors className="size-3.5" /> Qué corta la cadena</p>
