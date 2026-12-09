@@ -221,7 +221,8 @@ async function alertasDeRespaldo(fechaHora: string): Promise<AlertaLluvia[]> {
   return plan.map((z) => {
     const est = ll.estaciones.find((e) => e.zonas.includes(z.id_zona));
     const mm = est && i >= 0 ? ll.serie[est.id][i] : 0;
-    return { id_zona: z.id_zona, estacion: est?.nombre ?? '—', lluvia_mm_h: mm, umbral: z.umbral_lluvia_mm_h, en_alerta: z.umbral_lluvia_mm_h != null && mm >= z.umbral_lluvia_mm_h };
+    // Respaldo sin API: la misma serie histórica del reto (no lluvia de ahora), marcada como tal.
+    return { id_zona: z.id_zona, estacion: est?.nombre ?? '—', lluvia_mm_h: mm, umbral: z.umbral_lluvia_mm_h, en_alerta: z.umbral_lluvia_mm_h != null && mm >= z.umbral_lluvia_mm_h, fuente: 'historico_reto' as const, etiqueta_fuente: 'Histórico del reto (respaldo sin conexión)' };
   });
 }
 
