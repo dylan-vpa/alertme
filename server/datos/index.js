@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { limpiarInmuebles } from './limpieza.js';
 import { VERSION, PESOS, RANGOS, DESCRIPCION, agregarHogares, indiceEventos, calcularRiesgo } from './modelo.js';
 import { categoriaOficial, FUENTES_OFICIALES } from './oficial.js';
+import { calcularPropagacion } from './propagacion.js';
 import { decidirMedida, aplicarMedidas, geometriaZonas, planPorZona, indicadores, SUPUESTOS, EFECTOS } from './plan.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -127,5 +128,7 @@ export async function cargarTodo() {
       },
     },
   };
+  // 5. Propagación en cascada (no cambia puntaje ni meta). Usa el material de cálculo (imputado si falta).
+  cache.propagacion = calcularPropagacion(cache, { materialCalculo: new Map(items.map((i) => [i.x.id_inmueble, i.x.material_calculo])) });
   return cache;
 }

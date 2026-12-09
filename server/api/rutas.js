@@ -2,6 +2,7 @@
 import { crearRouter, json, leerBody, ErrorHttp } from './http.js';
 import { agregar, hogarSinTelefono, normalizarTexto, NIVELES } from './privacidad.js';
 import { alertasLluvia, simularNotificaciones } from './alertas.js';
+import { propagacionPublica, propagacionFuncionario } from '../datos/propagacion.js';
 import { estadoIA, MODELOS, tareas, responder } from '../ia/index.js';
 
 const soloFuncionario = (ctx) => {
@@ -46,6 +47,17 @@ export function crearRutas(datos) {
     const x = inmueble(ctx.params.id);
     if (!x) throw new ErrorHttp(404, `No existe el inmueble ${ctx.params.id}`);
     return { ...sinHogares(x), hogares: datos.hogares.filter((h) => h.id_inmueble === x.id_inmueble).map(hogarSinTelefono) };
+  });
+
+  // Propagación en cascada. Funcionario: completo. Público: solo agregados por zona y el tramo de
+  // cauce o el área (sin ids, sin coordenadas de inmuebles, sin puntos de vivienda). Ley 1581 de 2012.
+  r.get('/api/propagacion', ({ url, rol }) => {
+    const zona = url.searchParams.get('zona');
+    const vista = rol === 'funcionario' ? propagacionFuncionario : propagacionPublica;
+    if (!zona) return (datos.propagacion ?? []).map(vista);
+    const z = (datos.propagacion ?? []).find((p) => igual(p.id_zona, zona));
+    if (!z) throw new ErrorHttp(404, `No hay propagación para la zona ${zona}`);
+    return vista(z);
   });
 
   r.get('/api/alertas/lluvia', ({ url }) => alertasLluvia(datos, url.searchParams.get('fecha_hora')));

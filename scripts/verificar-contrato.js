@@ -72,8 +72,20 @@ if (typeof M.version !== 'string' || typeof M.descripcion !== 'string') err('mod
 for (const n of NIV) if (!Array.isArray(M.rangos?.[n]) || M.rangos[n].length !== 2) err(`modelo.rangos.${n}`);
 if (d.zonas?.type !== 'FeatureCollection') err('zonas no es FeatureCollection');
 
+// Propagación en cascada (no cambia puntaje ni meta)
+if (!Array.isArray(d.propagacion) || d.propagacion.length !== d.plan.length) err(`propagacion: ${d.propagacion?.length} zonas != ${d.plan.length}`);
+buscarNaN(d.propagacion, 'propagacion');
+for (const z of d.propagacion ?? []) {
+  const r = `propagacion ${z.id_zona}`;
+  if (!['punto_desborde', 'viviendas'].includes(z.origen?.tipo)) err(`${r}.origen.tipo`);
+  for (const k of ['viviendas_expuestas', 'personas_expuestas', 'fuera_de_la_zona']) if (!esNum(z[k])) err(`${r}.${k}`);
+  if (z.viviendas_expuestas > z.expuestas.length) err(`${r} viviendas > expuestas`);
+  if (z.geojson?.type !== 'FeatureCollection') err(`${r}.geojson`);
+  if (!z.corta_la_cadena?.medida || !Array.isArray(z.supuestos) || !z.supuestos.length) err(`${r} sin medida o supuestos`);
+}
+
 if (errores.length) {
   console.error(`FALLA (${errores.length} errores):\n  ` + errores.join('\n  '));
   process.exit(1);
 }
-console.log(`OK: forma del contrato, sin NaN. ${d.inmuebles.length} inmuebles, ${d.plan.length} zonas, ${d.hogares.length} hogares.`);
+console.log(`OK: forma del contrato, sin NaN. ${d.inmuebles.length} inmuebles, ${d.plan.length} zonas, ${d.hogares.length} hogares, propagación en ${d.propagacion.length} zonas.`);

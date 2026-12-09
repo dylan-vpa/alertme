@@ -56,6 +56,7 @@ puntaje = 100 · A^0,35 · V^0,45 · E^0,20                               (V = 0
 - **Por qué una media geométrica ponderada:** es la misma estructura multiplicativa de R, pero cada factor entra con su peso y el puntaje queda en la escala de los componentes (75 ≈ "factores alrededor de 0,75"). Sin ella, el producto de tres números menores que 1 aplasta todo hacia abajo y un "45" sería crítico.
 - **Por qué 35 / 45 / 20 % (amenaza / vulnerabilidad / exposición):** el reto evalúa el **impacto en poblaciones vulnerables (25 % de la calificación)**. Por eso la vulnerabilidad física y social juntas reciben el mayor peso (45 %). La amenaza sigue un peso alto (35 %) porque es la condición del sitio. La exposición (20 %) solo ajusta según el número de personas. En la versión 1.0, con pesos iguales, la exposición dominaba: en INM-00352, las 15 personas aportaban 33 de 92 puntos. Ahora aportan 20 de 90.
 - **Por qué 0,6 / 0,4 dentro de la vulnerabilidad:** la vulnerabilidad física decide si la vivienda resiste el evento (colapso, arrastre). La social decide cuánto le cuesta a la familia protegerse y recuperarse. Pesa más la física porque es la que causa víctimas en el momento del evento.
+- **Marco equivalente:** [CLIMADA](https://github.com/CLIMADA-project/climada_python) (ETH Zúrich, licencia GPL-3.0) usa la misma estructura: riesgo = amenaza × exposición × vulnerabilidad, y evalúa medidas de adaptación con su costo y su beneficio (riesgo evitado). Nuestro plan sigue esa lógica: cada medida tiene costo (`costo_medida_cop`) y beneficio (`puntaje_post`, críticos que bajan). No usamos su código; lo citamos como referencia metodológica.
 
 ### 2.2 Variables y pesos
 
@@ -254,6 +255,58 @@ No pudimos abrir el PMGRD 2024, el estudio AFD ni el POT de Barranquilla (barran
 - el mapeo de material a tipología SGC (recuperados F; madera y bahareque E; mixto D; bloque informal D; bloque formal B);
 - los valores de conservación Regular 0,25 y Malo 0,75, los cortes de fragilidad 0,9 / 0,7 y no usar la edad;
 - «no mitigable» en la capa oficial = el plan reubica (reglas R1, R1L y R1M).
+
+## 6c. Propagación en cascada (`server/datos/propagacion.js`)
+
+Responde dos preguntas por zona: **dónde empieza** el riesgo y **hasta dónde puede llegar**. Es una capa de lectura: **no cambia el puntaje, la medida ni la meta** (110 → 5 críticos, 91 reubicar, $34.626 M siguen iguales). Sale en `Datos.propagacion` y en `GET /api/propagacion` (ver `docs/api.md`).
+
+| Amenaza | Origen | Cómo se propaga | Corta la cadena |
+|---|---|---|---|
+| Inundación | Punto de desborde: primer punto del cauce, en el sentido del flujo, que cruza o está dentro del polígono de amenaza alta | Aguas abajo por el cauce. Expuestas: inmuebles de cualquier zona de inundación cuya proyección sobre el cauce cae aguas abajo del desborde y están a **30 m o menos** de la línea (ronda hídrica, **Decreto 2811 de 1974, art. 83**) | Limpieza del cauce en el tramo del desborde (ya en el plan) y alerta por umbral de lluvia (`ZonaPlan.alerta_temprana`, Decreto 1807 de 2014, art. 20) |
+| Deslizamiento | Inmuebles en riesgo crítico o alto dentro de la amenaza alta | Ladera abajo, dentro de un radio `r = 20 m + 1 m × pendiente_terreno_pct`, con tope de 80 m, en el sentido que se aleja del centroide del polígono de amenaza alta. Solo la misma zona | Muro y drenaje en la vivienda de origen (mitigar) o reubicación |
+| Incendio forestal | Inmuebles a 30 m o menos de la vegetación (`distancia_vegetacion_m`) | De vivienda a vivienda: salto a vecinas a 10 m o menos, o a 15 m o menos si una de las dos es de madera o materiales recuperados. Hasta 3 saltos (búsqueda en anchura) | Franja cortafuego de 30 m (ya en el plan): separa los orígenes de la vegetación y la cadena vuelve a cero |
+
+**Fuentes y supuestos.**
+
+- Oficial: la banda de 30 m es la ronda hídrica (Decreto 2811 de 1974, art. 83, faja de hasta 30 m); la alerta por umbral es medida no estructural (Decreto 1807 de 2014, art. 20).
+- Supuesto nuestro: el **sentido del flujo** es el orden de los puntos del cauce (LineString), porque el sample no trae elevación.
+- Supuesto nuestro: el **radio por pendiente** y el sentido **«ladera abajo» = alejarse del centroide de la amenaza alta**. La metodología de referencia para el alcance de un movimiento en masa es **Flow-R** (Universidad de Lausana, UNIL, https://www.flow-r.org, licencia por verificar): propaga el material desde la fuente con la dirección de flujo de **Holmgren** (reparto entre las celdas vecinas según la pendiente de un modelo digital de terreno) y lo detiene con un **ángulo de alcance** (línea de energía). Nuestro radio es una simplificación de ese alcance porque **no tenemos modelo de terreno**; con un DEM del municipio se reemplaza por Flow-R. El SGC calcula el alcance con estudios de detalle que tampoco tenemos.
+- Supuesto nuestro: las **distancias de salto del fuego** (10 m y 15 m) y los 3 saltos. No hay norma colombiana con esa distancia.
+- La distancia al cauce se mide con la geometría (proyección local en metros), no con `distancia_cauce_m`. Se reportan las dos (`distancia_m` y `distancia_cauce_m_fuente`).
+- Calibración con `eventos_historicos.csv`: inundación usa «Inundación» y «Arrastre por corriente» (no «Encharcamiento», que no es desborde); ladera usa «Deslizamiento», «Agrietamiento de viviendas» y «Caída de muro»; incendio usa «Incendio que alcanzó viviendas».
+
+**Ejemplo real: ZI-01 (Inundación San Isidro - La Esperanza).**
+
+- Punto de desborde: lon −74,781993, lat 10,969994, a 1 m del inicio del cauce. El cauce corre por dentro de la amenaza alta, así que el tramo aguas abajo es casi todo el cauce: 2.112 m.
+- Expuestos en la ronda de 30 m aguas abajo: **22 inmuebles (21 viviendas), 118 personas, 39 vulnerables** (28 menores de 5, 10 adultos mayores, 1 con discapacidad). 8 están en riesgo crítico, 9 en alto y 5 en medio. Ninguno es de otra zona.
+- Histórico: 10 eventos de inundación o arrastre (2015–2026), con 5 viviendas afectadas en promedio y 12 como máximo. Las 21 expuestas son 1,8 veces el peor evento registrado: es la exposición potencial si el desborde recorre todo el tramo, no una predicción.
+- Corta la cadena: limpieza de 2.118 m de cauce durante 4 años (ya en el plan) y alerta a 25 mm/h. De las 22 expuestas, el plan reubica 7, mitiga 10 y vigila 5.
+- Sanity check: la distancia geométrica al cauce difiere como máximo 0,5 m de `distancia_cauce_m` en las 22 expuestas, y en la zona hay exactamente 22 inmuebles con `distancia_cauce_m ≤ 30` en la fuente.
+
+**Cifras de todas las zonas** (las produce `cargarTodo().propagacion`):
+
+| Zona | Origen | Viviendas expuestas | Personas | Vulnerables | Por propagación | Histórico (prom / máx) |
+|---|---|---|---|---|---|---|
+| ZI-01 | desborde | 21 | 118 | 39 | 22 | 5 / 12 |
+| ZI-07 | desborde | 20 | 102 | 36 | 20 | 4,1 / 12 |
+| ZD-01 | 17 viviendas | 19 | 117 | 39 | 2 | 8,8 / 35 |
+| ZD-03 | 12 viviendas | 16 | 70 | 24 | 4 | 8,9 / 35 |
+| ZI-05 | desborde | 16 | 87 | 23 | 16 | 6,3 / 20 |
+| ZD-04 | 13 viviendas | 15 | 63 | 21 | 3 | 5,2 / 20 |
+| ZI-04 | desborde | 15 | 87 | 24 | 15 | 4,1 / 20 |
+| ZD-05 | 8 viviendas | 10 | 45 | 12 | 2 | 4,7 / 20 |
+| ZF-01 | 9 viviendas | 9 | 37 | 9 | 0 | 2,3 / 3 |
+| ZI-03 | desborde | 9 | 50 | 15 | 9 | 4,7 / 8 |
+| ZD-02 | 8 viviendas | 8 | 37 | 10 | 1 | 6,4 / 20 |
+| ZI-02 | desborde | 8 | 34 | 12 | 8 | 5,5 / 12 |
+| ZI-06 | desborde | 5 | 44 | 9 | 5 | 11,7 / 35 |
+| ZF-02 | 2 viviendas | 2 | 14 | 4 | 0 | 35 / 35 |
+
+Lectura del sanity check:
+
+- Inundación: las expuestas quedan entre 0,1 y 2 veces el máximo histórico de la zona. Es razonable para una exposición potencial.
+- Ladera: la propagación suma pocas viviendas (1 a 4 por zona) porque casi todas las vecinas ladera abajo ya son orígenes. ZD-01 y ZD-03 tienen 1 origen cada una sin medida que corte la cadena (construcción de 2026 en vigilancia).
+- Incendio: **no hay saltos**. En el sample ningún inmueble de las zonas de incendio tiene una vecina a 15 m o menos, salvo los dos orígenes de ZF-02, que están a 8 m entre sí. El histórico de ZF-02 (35 viviendas en un evento) supera con creces lo que el modelo ve: con los supuestos de salto actuales la cadena de fuego está subestimada en zonas densas, y es el primer parámetro a revisar con datos reales.
 
 ## 7. Validación con datos abiertos
 

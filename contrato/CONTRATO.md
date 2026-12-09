@@ -95,6 +95,7 @@ Para elegir el rol se envía la cabecera `X-Rol: funcionario | publico`. Si no s
 | `GET /api/inmuebles?zona=&barrio=&localidad=&tipo=&nivel=` | funcionario | `InmuebleRiesgo[]` sin hogares |
 | `GET /api/inmuebles/:id` | funcionario | `InmuebleRiesgo & { hogares: HogarSinTelefono[] }` |
 | `GET /api/modelo` | ambos | `Datos['modelo']` |
+| `GET /api/propagacion?zona=` | ambos* | Propagación en cascada por zona (ver sección «Propagación»). *El rol público solo recibe agregados |
 | `GET /api/alertas/lluvia?fecha_hora=` | ambos | `{ id_zona, estacion, lluvia_mm_h, umbral, en_alerta }[]` |
 | `POST /api/notificaciones/simular` `{id_zona}` | funcionario | `{ enviados, omitidos_sin_consentimiento, canales }`: simulado, no envía nada |
 | `POST /api/ia/explicar` `{id_inmueble}` | funcionario | NDJSON en streaming (ver abajo) |
@@ -134,3 +135,28 @@ Para elegir el rol se envía la cabecera `X-Rol: funcionario | publico`. Si no s
 - `ZonaPlan.alerta_temprana`: `{ umbral_lluvia_mm_h, accion, fuente } | null`.
 - `ZonaPlan.categorias_oficiales` e `Indicadores.capa_oficial.por_categoria`: `{ [categoria]: { inmuebles, personas } }`.
 - `Indicadores.capa_oficial`: incluye además `criticos_por_categoria`, `nota` y `fuentes[]` con `{ id, nombre, url, aplica }`.
+
+## Propagación
+
+`Datos.propagacion: Propagacion[]` (lo calcula `server/datos/propagacion.js` dentro de `cargarTodo()`). **No cambia el puntaje, la medida ni la meta.** Una entrada por zona, ordenada por viviendas expuestas.
+
+```ts
+interface Expuesta { id_inmueble: string; lat: number; lon: number; salto: number; distancia_m: number; nivel: Nivel; id_zona: string; medida: Medida; desde?: string }
+
+interface Propagacion {
+  id_zona: string; nombre_zona: string; tipo_amenaza: 'inundacion' | 'deslizamiento' | 'incendio_forestal';
+  origen: { tipo: 'punto_desborde'; coords: [number, number]; n: 1 } | { tipo: 'viviendas'; ids: string[]; n: number };
+  expuestas: Expuesta[];                 // salto 0 = origen; 1..3 = pasos de la cadena
+  inmuebles_expuestos: number; viviendas_expuestas: number; personas_expuestas: number;
+  vulnerables_expuestos: { menores_5: number; adultos_mayores: number; discapacidad: number; total: number };
+  fuera_de_la_zona: number; por_nivel: Record<Nivel, number>; por_propagacion: number;
+  historico: { eventos: number; prom_viviendas_afectadas: number | null; max_viviendas_afectadas: number | null };
+  corta_la_cadena: { medida: string; descripcion: string; fuente: string; en_el_plan: boolean };
+  supuestos: string[];
+  geojson: GeoJSON.FeatureCollection;   // properties.capa: origen | tramo_aguas_abajo | radio | salto | expuesta | area
+}
+```
+
+- `GET /api/propagacion` devuelve todas las zonas; `?zona=ZI-01`, una sola.
+- Rol `funcionario`: completo. Rol `publico`: sin `expuestas`, sin `origen.ids` y sin puntos de vivienda en `geojson` (solo punto de desborde, tramo de cauce o polígono de la zona). Ley 1581 de 2012.
+- Reglas y supuestos: `docs/modelo.md`, sección «Propagación en cascada».

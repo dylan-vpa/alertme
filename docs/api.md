@@ -39,11 +39,50 @@ En la demo no hay login: el rol se envía en la cabecera **`X-Rol: funcionario |
 | `GET /api/inmuebles?zona=&barrio=&localidad=&tipo=&nivel=` | funcionario | `InmuebleRiesgo[]` (sin hogares). Filtros opcionales; barrio, zona y localidad no distinguen mayúsculas ni tildes |
 | `GET /api/inmuebles/:id` | funcionario | `InmuebleRiesgo & { hogares: HogarSinTelefono[] }` |
 | `GET /api/alertas/lluvia?fecha_hora=2026-09-20 13:00` | ambos | `{ id_zona, nombre_zona, tipo_amenaza, estacion, nombre_estacion, fecha_hora, lluvia_mm_h, umbral, en_alerta, pct_umbral }[]`. Sin `fecha_hora` usa la hora más lluviosa de septiembre de 2026 (demo). Las zonas de incendio no tienen umbral (`umbral: null`, `en_alerta: false`) |
+| `GET /api/propagacion?zona=` | ambos | Propagación en cascada por zona (ver abajo). Sin `zona`, todas; con `zona=ZI-01`, una sola (404 si no existe). El rol público recibe solo agregados |
 | `POST /api/notificaciones/simular` `{ id_zona, niveles? }` | funcionario | `{ simulado, enviados, omitidos_sin_consentimiento, omitidos_por_nivel, canales, mensaje_individual, alerta_general, nota }`. No envía nada |
 | `POST /api/ia/explicar` `{ id_inmueble }` | funcionario | NDJSON: por qué el inmueble tiene ese puntaje (solo con sus contribuciones, componentes y medida) |
 | `POST /api/ia/plan-zona` `{ id_zona }` | funcionario | NDJSON: justificación del orden, la medida, la meta y el costo de la zona |
 | `POST /api/ia/ficha-familia` `{ id_inmueble }` | funcionario | NDJSON: ficha en lenguaje sencillo (nivel, por qué, qué hacer antes y durante), sin datos personales |
 | `POST /api/ia/preguntar` `{ pregunta }` | ambos | NDJSON: respuesta con búsqueda semántica (RAG) y citas `[n]` |
+
+## Propagación en cascada (`GET /api/propagacion`)
+
+Dónde empieza el riesgo y hasta dónde puede llegar en cada zona. **No cambia el puntaje ni la meta.** Método y supuestos: `docs/modelo.md`, sección «Propagación en cascada».
+
+- **Inundación**: el origen es el punto de desborde del cauce (`origen.tipo = 'punto_desborde'`, `coords`), y se cuentan las viviendas a 30 m o menos del cauce aguas abajo (ronda hídrica, Decreto 2811 de 1974, art. 83).
+- **Deslizamiento**: los orígenes son viviendas críticas o altas en amenaza alta; el alcance va ladera abajo dentro de un radio `20 m + 1 m × pendiente`, con tope de 80 m.
+- **Incendio forestal**: los orígenes son viviendas a 30 m o menos de la vegetación; el fuego salta a vecinas a 10 m o menos (15 m si hay madera o materiales recuperados), hasta 3 saltos.
+
+**Rol `funcionario`** (respuesta completa):
+
+```ts
+{
+  id_zona, nombre_zona, tipo_amenaza,
+  origen: { tipo: 'punto_desborde', coords: [lon, lat], criterio, abscisa_m, n: 1 }
+        | { tipo: 'viviendas', ids: string[], n, centroide_amenaza_alta? },
+  expuestas: { id_inmueble, lat, lon, salto, distancia_m, nivel, id_zona, medida,
+               desde?, aguas_abajo_m?, distancia_cauce_m_fuente?, radio_m?, distancia_vegetacion_m? }[],
+  inmuebles_expuestos, viviendas_expuestas, personas_expuestas,
+  vulnerables_expuestos: { menores_5, adultos_mayores, discapacidad, total },
+  fuera_de_la_zona, por_nivel: { critico, alto, medio, bajo }, por_propagacion,
+  tramo_aguas_abajo_m?,                       // solo inundación
+  historico: { eventos, tipos_evento, prom_viviendas_afectadas, max_viviendas_afectadas, expuestas_vs_max, lectura },
+  corta_la_cadena: { medida, descripcion, fuente, en_el_plan, ... },
+  supuestos: string[],
+  geojson: FeatureCollection   // properties.capa: origen | tramo_aguas_abajo | radio | salto | expuesta
+}
+```
+
+- `salto`: 0 = vivienda de origen; 1, 2, 3 = pasos de la cadena. En inundación todas las expuestas tienen `salto = 1`.
+- `distancia_m`: inundación, distancia al cauce medida con la geometría (`distancia_cauce_m_fuente` es la del CSV); deslizamiento, distancia a la vivienda de origen; incendio, distancia a la vivienda desde la que salta.
+
+**Rol `publico`** (Ley 1581): los mismos conteos, `historico`, `supuestos` y `corta_la_cadena` (sin los campos por inmueble). `origen` trae solo `tipo` y `n` (y `coords` del punto de desborde, que es un punto del cauce y no una vivienda). Sin `expuestas`, sin ids y sin coordenadas de inmuebles. El `geojson` trae solo el punto de desborde y el tramo del cauce aguas abajo (inundación) o el polígono de la zona (`capa: 'area'`) en ladera e incendio.
+
+```bash
+curl -s localhost:4321/api/propagacion?zona=ZI-01 -H 'X-Rol: funcionario'
+curl -s localhost:4321/api/propagacion                       # público: agregados
+```
 
 Las rutas de IA aceptan `"regenerar": true` en el cuerpo para ignorar la caché.
 
