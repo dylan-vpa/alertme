@@ -176,35 +176,33 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
   // Campo: tocar un inmueble pregunta qué revisar allí. Prevención: abre el detalle.
   const alPunto = rol === 'campo' ? (id: string) => enviarRef.current(`¿Qué reviso en ${id}?`) : publico ? undefined : alInmueble;
 
+  // Un solo lienzo que se desplaza: el chat a la izquierda y el mapa fijo (sticky) a la derecha.
+  // Así la barra de desplazamiento queda en el borde derecho de la pantalla, como en ChatGPT, sin división entre chat y mapa.
+  const mapa = (
+      <Mapa
+        zonas={d.zonas}
+        inmuebles={inmuebles}
+        coloresZona={coloresZona}
+        zonasAlerta={enAlerta}
+        colorAlerta="#dc2626"
+        zonasResaltadas={resaltadas}
+        seleccionado={foco}
+        seguirSeleccion={false}
+        encuadre={encuadre}
+        pulsoCriticos={rol === 'funcionario'}
+        propagacion={prop}
+        rellenoIzquierdo={40}
+        alInmueble={alPunto}
+      />
+  );
   return (
-    <div className="absolute inset-0 flex flex-col md:grid md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]">
-      {/* Mapa: arriba en móvil, a la derecha del chat en tablet y escritorio ; sin borde entre chat y mapa: comparten el mismo lienzo */}
-      <div className="relative h-[34dvh] shrink-0 overflow-hidden md:order-last md:h-auto lg:m-3 lg:mt-0 lg:ml-1 lg:rounded-xl lg:border lg:shadow-xs">
-        <Mapa
-          zonas={d.zonas}
-          inmuebles={inmuebles}
-          coloresZona={coloresZona}
-          zonasAlerta={enAlerta}
-          colorAlerta="#dc2626"
-          zonasResaltadas={resaltadas}
-          seleccionado={foco}
-          seguirSeleccion={false}
-          encuadre={encuadre}
-          pulsoCriticos={rol === 'funcionario'}
-          propagacion={prop}
-          rellenoIzquierdo={40}
-          alInmueble={alPunto}
-        />
-      </div>
-
-      <PanelChat key={rol} rol={rol} d={d} aplicar={aplicar} alInmueble={rol === 'funcionario' ? alInmueble : undefined} enviarRef={enviarRef} />
-    </div>
+    <PanelChat key={rol} rol={rol} d={d} aplicar={aplicar} alInmueble={rol === 'funcionario' ? alInmueble : undefined} enviarRef={enviarRef} mapa={mapa} />
   );
 }
 
 /* ---------- panel del chat (se monta de nuevo por rol, con su propio historial) ---------- */
-function PanelChat({ rol, d, aplicar, alInmueble, enviarRef }: {
-  rol: Rol; d: Datos; aplicar: (a: Accion) => void; alInmueble?: (id: string) => void; enviarRef: React.MutableRefObject<(t: string) => void>;
+function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
+  rol: Rol; d: Datos; aplicar: (a: Accion) => void; alInmueble?: (id: string) => void; enviarRef: React.MutableRefObject<(t: string) => void>; mapa: React.ReactNode;
 }) {
   const [ficha, setFicha] = useState<InmuebleRiesgo | null>(null);
   const transporte = useMemo(() => crearTransporte(() => rol), [rol]);
@@ -282,15 +280,20 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef }: {
   const sugerencias = SUGERENCIAS[rol];
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col bg-background md:h-full" aria-label="Asistente">
+    <Conversation className="scroll-fino absolute inset-0 overflow-y-hidden">
+      <ConversationContent className="grid min-h-full gap-0 p-0 md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]">
+      {/* Mapa: arriba en móvil y a la derecha en tablet y escritorio; queda fijo mientras el chat se desplaza. */}
+      <div className="sticky top-0 z-20 h-[34dvh] bg-background md:order-last md:h-[calc(100dvh-3.5rem)] md:self-start md:p-3 md:pt-0 md:pl-1">
+        <div className="relative size-full overflow-hidden md:rounded-xl md:border md:shadow-xs">{mapa}</div>
+      </div>
+    <section className="flex min-h-[calc(100dvh-3.5rem-34dvh)] min-w-0 flex-col bg-background md:min-h-[calc(100dvh-3.5rem)]" aria-label="Asistente">
       {messages.length > 0 && (
-        <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+        <div className="sticky top-[34dvh] z-10 flex items-center justify-between gap-2 bg-background px-3 py-1.5 md:top-0">
           <p className="truncate text-xs text-muted-foreground">Conversación guardada en este equipo para este rol</p>
           <Button variant="ghost" size="sm" onClick={nueva}><SquarePen /> Nueva conversación</Button>
         </div>
       )}
-      <Conversation className="scroll-fino min-h-0 flex-1">
-        <ConversationContent className="gap-6 px-4 py-5 sm:px-5" aria-live="polite" aria-relevant="additions text" aria-busy={ocupado}>
+        <div className="flex flex-1 flex-col gap-6 px-4 py-5 sm:px-5" aria-live="polite" aria-relevant="additions text" aria-busy={ocupado}>
           {messages.length === 0 ? (
             <Bienvenida rol={rol} d={d} alElegir={enviar} />
           ) : (
@@ -346,11 +349,9 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef }: {
               </AlertDescription>
             </Alert>
           )}
-        </ConversationContent>
-        <ConversationScrollButton aria-label="Ir al final" />
-      </Conversation>
+        </div>
 
-      <div className="border-t bg-background p-3 sm:p-4">
+      <div className="sticky bottom-0 z-10 bg-background p-3 sm:p-4">
         {messages.length > 0 && !ocupado && (
           <Suggestions className="mb-2.5">
             {sugerencias.map((s) => (
@@ -398,8 +399,11 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef }: {
         </form>
         <div className="mt-1.5 flex justify-center"><ChipIA rol={rol} /></div>
       </div>
-      {ficha && <FichaFamilia x={ficha} alCerrar={() => setFicha(null)} />}
     </section>
+      </ConversationContent>
+      <ConversationScrollButton aria-label="Ir al final" className="bottom-36 md:left-[22.5%] lg:left-[210px] xl:left-[240px]" />
+      {ficha && <FichaFamilia x={ficha} alCerrar={() => setFicha(null)} />}
+    </Conversation>
   );
 }
 
