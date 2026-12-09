@@ -1,0 +1,33 @@
+{
+  "name": "alertme-escritorio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AlertMe para el equipo de Gestión del Riesgo",
+  "author": "Equipo AlertMe",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "predist": "node preparar.js",
+    "dist": "node empaquetar.js"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "sharp": "^0.34.5"
+  },
+  "build": {
+    "appId": "co.alertme.escritorio",
+    "productName": "AlertMe",
+    "artifactName": "AlertMe-${version}-${os}-${arch}.${ext}",
+    "files": ["main.js", "servidor.js", "cargando.html"],
+    "extraResources": [
+      { "from": ".empaque/servidor", "to": "servidor" },
+      { "from": ".empaque/icono.png", "to": "icono.png" }
+    ],
+    "win": { "target": ["nsis", "zip"], "icon": ".empaque/icono.png" },
+    "mac": { "target": "dmg", "category": "public.app-category.productivity", "icon": ".empaque/icono.png" },
+    "linux": { "target": "AppImage", "category": "Utility", "icon": ".empaque/icono.png" },
+    "nsis": { "installerLanguages": ["es_ES"], "language": "3082" }
+  }
+}

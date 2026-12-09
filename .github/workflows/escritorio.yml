@@ -1,0 +1,46 @@
+# Compila el instalador de Windows de la app de escritorio (apps/escritorio, Electron) y lo deja como artefacto.
+# Se compila aquí porque el Control inteligente de aplicaciones de Windows no deja ejecutar el instalador sin firma
+# en el computador de desarrollo, y electron-builder lo necesita para extraer el desinstalador.
+name: Instalador Windows
+
+on:
+  push:
+    branches: [main, codex/nativas]
+    paths: ['apps/escritorio/**', 'server/**', 'web/**', 'package-lock.json', '.github/workflows/escritorio.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            apps/escritorio/package-lock.json
+
+      - name: Dependencias de la web y del empaquetador
+        run: |
+          npm ci --prefix web --no-audit --no-fund
+          npm ci --prefix apps/escritorio --no-audit --no-fund
+
+      - name: Instalador
+        working-directory: apps/escritorio
+        run: npm run dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alertme-windows
+          path: |
+            apps/escritorio/dist/*.exe
+            apps/escritorio/dist/*.zip
+          if-no-files-found: error
+          retention-days: 14

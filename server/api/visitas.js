@@ -34,8 +34,12 @@ export function visitasPendientes(datos, { zona, registradas = [] } = {}) {
     .map((x) => ({
       ...inmuebleCampo(x),
       motivos: motivosPendiente(x),
-      visita_registrada: ya.has(x.id_inmueble) ? { id_visita: ya.get(x.id_inmueble).id_visita, fecha: ya.get(x.id_inmueble).fecha, estado: ESTADO_REVISION } : null,
+      visita_registrada: ya.has(x.id_inmueble) ? resumenVisita(ya.get(x.id_inmueble)) : null,
     }));
+}
+
+function resumenVisita({ id_visita, fecha, fotoId }) {
+  return { id_visita, fecha, estado: ESTADO_REVISION, ...(fotoId && { fotoId }) };
 }
 
 // ---------------- Almacenamiento (JSON en disco, escrituras en cola) ----------------

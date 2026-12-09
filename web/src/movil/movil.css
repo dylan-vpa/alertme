@@ -1,0 +1,21 @@
+:root { font-family: system-ui, sans-serif; color: #f2f7fa; background: #0a1628; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 40rem; margin: auto; padding: max(1rem, env(safe-area-inset-top)) 1rem max(2rem, env(safe-area-inset-bottom)); }
+header { display: flex; gap: .625rem; align-items: center; margin: .5rem 0 1.25rem; font-size: 1.3rem; font-weight: 750; }
+.tarjeta { margin-bottom: 1rem; padding: 1.25rem; border-radius: 1rem; border: 1px solid #35475d; background: #122239; }
+h1, h2 { margin: 0 0 .75rem; line-height: 1.15; }
+h1 { font-size: clamp(1.65rem, 7vw, 2.2rem); }
+p, li { line-height: 1.5; }
+label { display: block; margin: 1rem 0 .4rem; font-weight: 650; }
+input, select, button { width: 100%; font: inherit; padding: .8rem; min-height: 3rem; border-radius: .6rem; }
+input, select { background: #0a1628; color: inherit; border: 1px solid #64778a; }
+button { margin-top: .8rem; border: 1px solid transparent; background: #5ee6c0; color: #0a1628; font-weight: 750; }
+button:disabled { opacity: .65; }
+.secundario { background: transparent; color: #f2f7fa; border-color: #64778a; }
+:focus-visible { outline: 3px solid #f6c945; outline-offset: 3px; }
+.nota { color: #c0ceda; font-size: .92rem; }
+.alerta { padding: .9rem; border: 1px solid #f6c945; border-radius: .6rem; background: #302812; }
+.alerta p:last-child { margin-bottom: 0; }
+details { border-top: 1px solid #35475d; padding: .8rem 0; }
+summary { font-weight: 650; cursor: pointer; }

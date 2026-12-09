@@ -11,7 +11,7 @@ const CANALES = [
   { id: 'llamada', nombre: 'Llamada', icono: PhoneCall },
 ] as const;
 
-/** Inscripción a alertas (SIMULADA): consentimiento explícito, sin guardar el número. */
+/** Inscripción a alertas: consentimiento explícito; el número se guarda solo en el servidor de la Oficina. */
 export function Alertas({ barrios, barrioInicial }: { barrios: BarrioLista[]; barrioInicial: string | null }) {
   const id = useId();
   const [barrio, setBarrio] = useState(barrioInicial ?? '');
@@ -40,7 +40,7 @@ export function Alertas({ barrios, barrioInicial }: { barrios: BarrioLista[]; ba
       <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} role="status"
         className="rounded-2xl border bg-card p-6 shadow-sm">
         <CheckCircle2 className="size-8 text-acento" aria-hidden />
-        <p className="titulo mt-3 text-xl font-semibold">Listo (simulación)</p>
+        <p className="titulo mt-3 text-xl font-semibold">Listo</p>
         <p className="mt-2 text-sm text-pretty text-muted-foreground">{ok.mensaje}</p>
         <p className="mt-3 text-sm">Barrio: <b>{ok.barrio}</b> · Canal: <b>{CANALES.find((c) => c.id === ok.canal)?.nombre}</b> · Número: <b className="tabular-nums">{ok.contacto}</b></p>
         <Button variant="outline" className="mt-5" onClick={() => setOk(null)}>Inscribir otro número</Button>
@@ -50,8 +50,8 @@ export function Alertas({ barrios, barrioInicial }: { barrios: BarrioLista[]; ba
 
   return (
     <form onSubmit={enviar} noValidate className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6" aria-describedby={`${id}-sim`}>
-      <p id={`${id}-sim`} className="mb-5 inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-800">
-        Demo: no se guarda el número ni se envía ningún mensaje
+      <p id={`${id}-sim`} className="mb-5 text-xs text-muted-foreground">
+        Su número se guarda solo en el equipo de la Oficina de Gestión del Riesgo y se usa únicamente para los avisos que apruebe una persona.
       </p>
       <div className="grid gap-4">
         <div className="grid gap-1.5">

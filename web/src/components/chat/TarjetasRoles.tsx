@@ -1,5 +1,6 @@
 // Tarjetas del chat para los roles campo y ciudadanía, más la ficha y la calidad de datos.
 import { useState } from 'react';
+import { FotosVisita } from '../fotos/FotosVisita';
 import { motion } from 'motion/react';
 import {
   AlertTriangle, BellRing, CheckCircle2, ClipboardCheck, ClipboardPen, Database, FileHeart, HardHat, MapPin, Phone, ShieldCheck, Users,
@@ -52,6 +53,7 @@ export function FormularioVisita({ x, abierto, alCerrar, alGuardar, rol }: {
   const [paso, setPaso] = useState<'datos' | 'confirmar' | 'enviando' | 'listo'>('datos');
   const [error, setError] = useState<string | null>(null);
   const [guardada, setGuardada] = useState<string | null>(null);
+  const [fotoId, setFotoId] = useState<string | undefined>();
   const completo = b.estado_estructural && b.material && b.tiene_muro !== null && b.requiere_reubicacion !== null;
   const siNo = (v: boolean | null) => (v === null ? '—' : v ? 'Sí' : 'No');
 
@@ -61,6 +63,7 @@ export function FormularioVisita({ x, abierto, alCerrar, alGuardar, rol }: {
       const v = await api.registrarVisita(rol, {
         id_inmueble: x.id_inmueble, estado_estructural: b.estado_estructural as NuevaVisita['estado_estructural'], material: b.material,
         tiene_muro: b.tiene_muro!, requiere_reubicacion: b.requiere_reubicacion!, observaciones: b.observaciones,
+        ...(fotoId && { fotoId }),
       });
       setGuardada(v.id_visita); setPaso('listo'); alGuardar(v.id_visita);
     } catch (e) {
@@ -100,6 +103,9 @@ export function FormularioVisita({ x, abierto, alCerrar, alGuardar, rol }: {
               <Textarea id="obs-visita" value={b.observaciones} maxLength={1000} rows={4} onChange={(e) => setB({ ...b, observaciones: e.target.value })}
                 placeholder="Grietas, drenaje, distancia al cauce… Sin nombres ni teléfonos." className="text-base md:text-base" />
             </div>
+            {(rol === 'campo' || rol === 'funcionario') && (
+              <FotosVisita rol={rol} idInmueble={x.id_inmueble} fotoId={fotoId} alGuardar={setFotoId} />
+            )}
             <Button type="submit" className="h-12 text-base" disabled={!completo}>Revisar y confirmar</Button>
             {!completo && <p className="-mt-3 text-center text-xs text-muted-foreground">Complete estado, material, muro y reubicación.</p>}
           </form>
@@ -112,6 +118,7 @@ export function FormularioVisita({ x, abierto, alCerrar, alGuardar, rol }: {
               <dt className="text-muted-foreground">Muro</dt><dd className="font-medium">{siNo(b.tiene_muro)}</dd>
               <dt className="text-muted-foreground">Reubicación</dt><dd className="font-medium">{siNo(b.requiere_reubicacion)}</dd>
               {b.observaciones.trim() && <><dt className="text-muted-foreground">Notas</dt><dd className="whitespace-pre-wrap">{b.observaciones.trim()}</dd></>}
+              <dt className="text-muted-foreground">Foto</dt><dd className="font-medium">{fotoId ? 'Adjunta' : 'Sin foto'}</dd>
             </dl>
             <p className="text-xs text-muted-foreground">Quedará «{TEXTO_REVISION.toLowerCase()}». No cambia el puntaje del modelo.</p>
             {error && <p className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-800" role="alert">{error}</p>}

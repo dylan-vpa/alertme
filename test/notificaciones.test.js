@@ -1,7 +1,7 @@
-// Pruebas de la capa de notificaciones (todo simulado; no hay llamadas de red).
+// Pruebas de la capa de notificaciones (sin llamadas de red).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CANALES, mapearCanal, porCanal, proveedorActivo, infoProveedor, enviar } from '../server/notificaciones/index.js';
+import { CANALES, mapearCanal, porCanal, infoProveedor, configurarNotificaciones, enviar } from '../server/notificaciones/index.js';
 
 test('mapea los valores reales de canal_contacto_preferido', () => {
   assert.equal(mapearCanal('WhatsApp'), 'whatsapp');
@@ -26,11 +26,13 @@ test('formato por canal respeta el largo máximo', () => {
   assert.equal(CANALES.sms.formatear('Línea'), 'Linea');
 });
 
-test('proveedor: simulado por defecto; zommia sin NOTIF_MODO=real no envía', async () => {
-  assert.equal(proveedorActivo({}).id, 'simulado');
-  assert.deepEqual(infoProveedor({ NOTIF_PROVEEDOR: 'zommia' }), { id: 'zommia', nombre: 'ZommIA', modo: 'simulado' });
-  assert.equal(proveedorActivo({ NOTIF_PROVEEDOR: 'zommia' }).modo, 'simulado');
-  const r = await enviar([{ canal: 'sms', hogares: 3 }], { NOTIF_PROVEEDOR: 'zommia' });
-  assert.deepEqual(r, { proveedor: 'zommia', modo: 'simulado', enviados: 3 });
-  await assert.rejects(enviar([], { NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'real' }), /integración real pendiente/);
+test('proveedor: modo prueba por defecto, sin modo simulado; sin credenciales no se envía nada', async () => {
+  assert.deepEqual(infoProveedor({}), { id: 'zommia', nombre: 'ZommIA', modo: 'prueba' });
+  assert.equal(configurarNotificaciones({ NOTIF_MODO: 'simulado' }).modo, 'prueba');
+  assert.equal(infoProveedor({ NOTIF_PROVEEDOR_SMS: 'twilio', NOTIF_MODO: 'real' }).nombre, 'Twilio');
+  let llamadas = 0;
+  const config = configurarNotificaciones({ NOTIF_NUMEROS_PRUEBA: '+573001234567' });
+  await assert.rejects(enviar({ canal: 'sms', destino: '+573001234567', mensaje: 'x' }, { config, fetchImpl: async () => { llamadas++; } }),
+    (e) => e.detalles?.codigo === 'MENSAJERIA_SIN_CONFIGURAR' && e.detalles.faltantes.includes('ZOMMIA_API_KEY'));
+  assert.equal(llamadas, 0);
 });

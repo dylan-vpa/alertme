@@ -218,7 +218,7 @@ async function enrutar(pregunta: string, rol: Rol, escribir: Escribir, senal?: A
     tarjeta({ tipo: 'lluvia', datos });
     const personas = plan.filter((z) => alerta.some((a) => a.id_zona === z.id_zona)).reduce((a, z) => a + z.personas, 0);
     return texto(escribir, alerta.length
-      ? `Con ${n(mm)} mm/h, ${alerta.length} de ${datos.length} zonas superan su umbral de alerta. Allí viven ${n(personas)} personas. ${rol === 'funcionario' ? 'Puede simular la notificación a los hogares que dieron su consentimiento.' : 'La alcaldía avisa a los hogares que aceptaron recibir notificaciones.'}`
+      ? `Con ${n(mm)} mm/h, ${alerta.length} de ${datos.length} zonas superan su umbral de alerta. Allí viven ${n(personas)} personas. ${rol === 'funcionario' ? 'Puede preparar el aviso a los hogares que dieron su consentimiento; sale solo con su aprobación.' : 'La alcaldía avisa a los hogares que aceptaron recibir notificaciones.'}`
       : `Con ${n(mm)} mm/h ninguna zona supera su umbral de alerta.`, senal);
   }
 

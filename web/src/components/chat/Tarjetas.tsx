@@ -3,12 +3,12 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from 'rec
 import { motion } from 'motion/react';
 import {
   Accessibility, ArrowRight, Baby, BellRing, CloudRain, FileHeart, Flame, Lock, MountainSnow, PanelRightOpen,
-  PersonStanding, Scissors, Send, ShieldOff, Waves, Download, Wrench,
+  PersonStanding, Scissors, Waves, Download, Wrench,
 } from 'lucide-react';
 import type { Accion, LluviaZona, Propagacion, Tarjeta, ZonaResumen } from '@/lib/chat';
-import type { Indicadores, InmuebleRiesgo, PorCategoria, ResultadoNotificacion, Rol, ZonaPlan } from '@/lib/types';
+import type { Indicadores, InmuebleRiesgo, PorCategoria, Rol, ZonaPlan } from '@/lib/types';
 import { api } from '@/lib/api';
-import { CanalesNotificacion } from '../CanalesNotificacion';
+import { DialogoAviso } from '../notificaciones/DialogoAviso';
 import { AMENAZA, CATEGORIA, CATEGORIAS, MEDIDA, NIVEL, NIVELES, cop, n, nombreNivel, pt } from '@/lib/dominio';
 import { TarjetaCalidad, TarjetaChecklist, TarjetaFicha, TarjetaMiBarrio, TarjetaVisitas } from './TarjetasRoles';
 import { cn } from '@/lib/utils';
@@ -380,14 +380,8 @@ const textoAlerta = (alerta: LluviaZona[]) =>
   (alerta.find((d) => d.accion)?.accion ?? 'Siga las indicaciones de los organismos de socorro.');
 
 function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarjeta }) {
-  const [notif, setNotif] = useState<Record<string, ResultadoNotificacion | 'enviando'>>({});
   const [planes, setPlanes] = useState<Map<string, ZonaPlan> | null>(null);
   const alerta = (datos ?? []).filter((d) => d.en_alerta);
-  const simular = async (id: string) => {
-    setNotif((s) => ({ ...s, [id]: 'enviando' }));
-    const r = await api.simularNotificacion(id);
-    setNotif((s) => ({ ...s, [id]: r }));
-  };
   useEffect(() => { let vivo = true; api.plan(ctx.rol).then((p) => vivo && setPlanes(new Map(p.map((z) => [z.id_zona, z])))); return () => { vivo = false; }; }, [ctx.rol]);
   return (
     <Card size="sm">
@@ -399,7 +393,6 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
       <CardContent className="px-2">
         <ul className="space-y-1">
           {(datos ?? []).map((d, i) => {
-            const r = notif[d.id_zona];
             const k = d.umbral && d.mm != null ? Math.min(1.5, d.mm / d.umbral) : 0;
             const at = d.accion ? { accion: d.accion, fuente: planes?.get(d.id_zona)?.alerta_temprana?.fuente ?? 'Decreto 1807 de 2014, art. 20' } : planes?.get(d.id_zona)?.alerta_temprana;
             return (
@@ -419,22 +412,7 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
                 {d.en_alerta && at && <p className="mt-1.5 ml-5.5 text-xs leading-snug text-muted-foreground">{at.accion} <span className="opacity-70">({at.fuente})</span></p>}
                 {d.en_alerta && ctx.rol === 'funcionario' && (
                   <div className="mt-2 ml-5.5">
-                    {!r ? (
-                      <Button size="sm" variant="outline" onClick={() => simular(d.id_zona)}><Send /> Simular notificación</Button>
-                    ) : r === 'enviando' ? (
-                      <span className="animate-pulso text-xs text-muted-foreground">Preparando mensajes…</span>
-                    ) : (
-                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-1.5 text-xs">
-                        <div className="flex flex-wrap gap-x-4 gap-y-1">
-                          <span><span className="text-base font-semibold tabular-nums text-acento">{n(r.enviados)}</span> enviados (simulado)</span>
-                          <span className="inline-flex items-center gap-1"><ShieldOff className="size-3.5 text-muted-foreground" /><span className="font-semibold tabular-nums">{n(r.omitidos_sin_consentimiento)}</span> sin consentimiento</span>
-                        </div>
-                        <CanalesNotificacion r={r} className="text-muted-foreground" />
-                        {r.mensaje_individual && <blockquote className="border-l-2 border-acento/60 pl-2 text-muted-foreground">{r.mensaje_individual}</blockquote>}
-                        {r.mensaje_individual && <BotonEscuchar rol={ctx.rol} texto={r.mensaje_individual} uso="notificacion" className="-ml-2" />}
-                        <p className="text-muted-foreground">{r.nota ?? 'Simulación: no se envió ningún mensaje. Solo se notifica a hogares que aceptaron (Ley 1581 de 2012).'}</p>
-                      </motion.div>
-                    )}
+                    <DialogoAviso zona={d.id_zona} nombre={d.nombre_zona} />
                   </div>
                 )}
               </motion.li>
@@ -443,7 +421,7 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
         </ul>
         {alerta.length > 0 && (
           <div className="mt-2 px-1">
-            {/* Lectura de la alerta (CAP) con TTS local: es el audio que ZommIA usaría en las llamadas (simulado). */}
+            {/* Lectura de la alerta (CAP) con TTS local: vista previa del audio; no llama a nadie. */}
             <BotonEscuchar rol={ctx.rol} uso="alerta" texto={textoAlerta(alerta)} />
           </div>
         )}

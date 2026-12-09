@@ -40,6 +40,11 @@
     "adultos_mayores": 77,
     "discapacidad": 13
   },
+  "criticos_vulnerables_post": {
+    "menores_5": 3,
+    "adultos_mayores": 8,
+    "discapacidad": 0
+  },
   "meta": {
     "criticos_antes": 110,
     "criticos_despues": 5,

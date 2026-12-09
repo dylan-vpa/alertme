@@ -6,14 +6,25 @@ data/derivados/*
 !data/derivados/plan_por_zona.csv
 !data/derivados/indicadores.json
 web/dist/
+apps/*/dist/
+apps/*/node_modules/
+apps/escritorio/.empaque/
 !data/derivados/registro_calidad.csv
 data/visitas/
 data/reportes/
+data/fotos/
 data/basemap/
 data/auth/
+data/notificaciones/
+data/clima/
+data/agente/
 
 # Base de conocimiento: registro de cambios, papelera y originales subidos (locales)
 data/kb/_registro.jsonl
 data/kb/_papelera/
 data/kb/_originales/
 data/kb/*.tmp
+
+# Respuestas de clima y bitácora local de mensajería.
+data/clima/
+data/notificaciones/
