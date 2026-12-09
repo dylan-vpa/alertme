@@ -41,7 +41,7 @@ test('chat: plan para San Isidro con IA local (qvac o caché)', async ({ request
 });
 
 test('interfaz: la respuesta llega con el chip de IA local', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app/');
   await page.getByRole('textbox', { name: 'Mensaje para el asistente' }).fill(PREGUNTAS.meta);
   await page.keyboard.press('Enter');
   await expect(page.getByText('Meta de reducción')).toBeVisible({ timeout: 10_000 });
