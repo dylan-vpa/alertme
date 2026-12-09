@@ -13,10 +13,10 @@ export function Paleta({ abierta, setAbierta, rol, plan, conversaciones, alPanel
   const paneles = usePaneles(rol);
   const hacer = (f: () => void) => () => { setAbierta(false); f(); };
   return (
-    <CommandDialog open={abierta} onOpenChange={setAbierta} title="Buscar o abrir" description="Abra una vista, el plan de una zona o una conversación" className="sm:max-w-xl">
+    <CommandDialog open={abierta} onOpenChange={setAbierta} title="Buscar o abrir" description="Abra una vista, el plan de una zona o una conversación" className="top-1/2 -translate-y-1/2 sm:max-w-xl">
       <Command loop>
       <CommandInput placeholder="Buscar una vista, una zona o una conversación…" />
-      <CommandList className="max-h-[min(60dvh,26rem)]">
+      <CommandList className="h-[min(60dvh,26rem)] max-h-none">
         <CommandEmpty>Sin resultados.</CommandEmpty>
         <CommandGroup heading="Vistas">
           {paneles.map((p) => (
