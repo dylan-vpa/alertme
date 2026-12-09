@@ -39,12 +39,12 @@ function useTemaOscuro() {
 // Entrada suave (tw-animate-css). Con «reducir movimiento» no se anima.
 const aparece = 'animate-in fade-in slide-in-from-bottom-3 fill-mode-both duration-700 ease-out motion-reduce:animate-none';
 
-const claseCampo = 'h-12 w-full rounded-2xl border bg-background px-4 text-[0.95rem] shadow-xs outline-none transition-[border-color,box-shadow] '
-  + 'placeholder:text-muted-foreground/70 focus:border-foreground/30 focus:ring-4 focus:ring-acento/15 '
-  + 'aria-invalid:border-destructive/60 aria-invalid:focus:ring-destructive/15 disabled:opacity-60';
+const claseCampo = 'h-12 w-full rounded-2xl border border-input bg-background px-4 text-[0.95rem] shadow-xs outline-none transition-[border-color,box-shadow] '
+  + 'placeholder:text-muted-foreground/70 focus:border-ring focus:ring-4 focus:ring-acento/15 '
+  + 'aria-invalid:border-destructive aria-invalid:focus:ring-destructive/15 disabled:opacity-60';
 
-function Campo({ id, etiqueta, invalido, tipo = 'text', ...props }: {
-  id: string; etiqueta: string; invalido?: boolean; tipo?: 'text' | 'password';
+function Campo({ id, etiqueta, ayuda, invalido, tipo = 'text', ...props }: {
+  id: string; etiqueta: string; ayuda?: string; invalido?: boolean; tipo?: 'text' | 'password';
 } & Omit<React.ComponentProps<'input'>, 'type'>) {
   const [visible, setVisible] = useState(false);
   const clave = tipo === 'password';
@@ -52,7 +52,7 @@ function Campo({ id, etiqueta, invalido, tipo = 'text', ...props }: {
     <div className="grid gap-2">
       <label htmlFor={id} className="text-sm font-medium">{etiqueta}</label>
       <div className="relative">
-        <input id={id} name={id} type={clave && !visible ? 'password' : 'text'} aria-invalid={invalido || undefined} className={cn(claseCampo, clave && 'pr-12')} {...props} />
+        <input id={id} name={id} type={clave && !visible ? 'password' : 'text'} aria-invalid={invalido || undefined} aria-describedby={ayuda ? `${id}-ayuda` : undefined} className={cn(claseCampo, clave && 'pr-12')} {...props} />
         {clave && (
           <button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={visible}
             className="absolute top-1/2 right-2 flex size-9 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
@@ -60,6 +60,7 @@ function Campo({ id, etiqueta, invalido, tipo = 'text', ...props }: {
           </button>
         )}
       </div>
+      {ayuda && <p id={`${id}-ayuda`} className="text-xs text-muted-foreground">{ayuda}</p>}
     </div>
   );
 }
@@ -212,7 +213,7 @@ export default function PaginaLogin() {
   const quitarError = () => error && setError(null);
 
   return (
-    <div className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[1fr_1.05fr]">
+    <div className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[1fr_1.05fr] [--input:oklch(0.58_0_0)] [--ring:oklch(0.5_0_0)] dark:[--input:oklch(1_0_0/45%)] dark:[--ring:oklch(0.78_0_0)]">
       <main className="flex min-h-dvh flex-col px-5 py-5 sm:px-10 lg:px-14">
         <header>
           <a href="/" className="inline-flex items-center gap-2.5 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" aria-label={`${NOMBRE}, inicio`}>
@@ -241,7 +242,7 @@ export default function PaginaLogin() {
             ) : cambiar ? (
               <form className="grid gap-5" onSubmit={cambiarClave} aria-busy={enviando || undefined}>
                 <Campo id="actual" etiqueta={sesion.debe_cambiar ? 'Clave temporal' : 'Contraseña actual'} tipo="password" autoComplete="current-password" required autoFocus invalido={invalido} disabled={enviando} />
-                <Campo id="nueva" etiqueta="Contraseña nueva (mínimo 10 caracteres)" tipo="password" autoComplete="new-password" minLength={10} required invalido={invalido} disabled={enviando} />
+                <Campo id="nueva" etiqueta="Contraseña nueva" ayuda="Mínimo 10 caracteres." tipo="password" autoComplete="new-password" minLength={10} required invalido={invalido} disabled={enviando} />
                 <Campo id="repetir" etiqueta="Repita la contraseña nueva" tipo="password" autoComplete="new-password" minLength={10} required invalido={invalido} disabled={enviando} />
                 <BotonEnviar enviando={enviando}>{enviando ? 'Guardando…' : 'Guardar y entrar'}</BotonEnviar>
                 <button type="button" className="justify-self-center rounded-lg px-2 py-1 text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

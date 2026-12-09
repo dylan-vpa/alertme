@@ -57,7 +57,7 @@ test('Prevención: clave temporal → cambio → entra a la app sin «Usuarios»
   await ingresar(page, u.usuario, u.temporal);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Elija su contraseña');
   await page.getByLabel('Clave temporal').fill(u.temporal);
-  await page.getByLabel('Contraseña nueva', { exact: true }).fill('clave-ui-e2e-0004');
+  await page.getByLabel(/^Contraseña nueva/).fill('clave-ui-e2e-0004');
   await page.getByLabel('Repita la contraseña nueva', { exact: true }).fill('clave-ui-e2e-0004');
   await page.getByRole('button', { name: /Guardar y entrar/ }).click();
 
