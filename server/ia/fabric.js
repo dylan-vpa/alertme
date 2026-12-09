@@ -107,6 +107,10 @@ const endpoint = () => destinoFabric().url + '/v1/chat/completions';
  * Misma forma que qvac.generar: { history, predict, signal, onDelta(texto) } → texto completo.
  * Lanza un Error con name 'FabricError' (mensaje sin el token) si el servidor responde mal.
  */
+// Modelo que reportó el servidor en la última respuesta (para atribuir cada respuesta del chat).
+let ultimoModelo = null;
+export const modeloFabric = () => ultimoModelo;
+
 export async function generarFabric({ history, predict = 320, signal, onDelta = () => {} }) {
   const d = destinoFabric();
   if (proveedor() !== 'fabric' || !d.ok) throw Object.assign(new Error(`QVAC Fabric no disponible: ${d.motivo || 'QVAC_PROVEEDOR no es fabric'}`), { name: 'FabricError' });
@@ -134,7 +138,9 @@ export async function generarFabric({ history, predict = 320, signal, onDelta = 
       const m = l.match(/^data:\s*(.*)$/);
       if (!m || m[1] === '[DONE]') continue;
       try {
-        const d = JSON.parse(m[1]).choices?.[0]?.delta?.content;
+        const j = JSON.parse(m[1]);
+        if (j.model) ultimoModelo = String(j.model);
+        const d = j.choices?.[0]?.delta?.content;
         if (d) { texto += d; onDelta(d); }
       } catch { /* línea parcial o de control */ }
     }
