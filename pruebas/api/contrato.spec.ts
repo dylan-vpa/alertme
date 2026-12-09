@@ -194,18 +194,17 @@ test.describe('alertas', () => {
     expect((await request.get('/api/alertas/lluvia/cap?zona=ZX-99')).status()).toBe(404);
   });
 
-  test('POST /api/notificaciones/simular: solo con consentimiento', async ({ request }) => {
-    expect((await request.post('/api/notificaciones/simular', { data: { id_zona: ZONA } })).status()).toBe(403);
-    const r = await request.post('/api/notificaciones/simular', { headers: H('funcionario'), data: { id_zona: ZONA } });
-    expect(r.status()).toBe(200);
-    const n = await r.json();
-    expect(n.simulado).toBe(true);
-    expect(n.enviados).toBeGreaterThan(0);
-    expect(n.omitidos_sin_consentimiento).toBeGreaterThan(0);
-    const porCanal = Object.values(n.canales as Record<string, number>).reduce((a, b) => a + b, 0);
-    expect(porCanal).toBe(n.enviados);
-    expect((await request.post('/api/notificaciones/simular', { headers: H('funcionario'), data: {} })).status()).toBe(400);
-    expect((await request.post('/api/notificaciones/simular', { headers: H('funcionario'), data: { id_zona: 'ZX-99' } })).status()).toBe(404);
+  // Desde la tarea 3 no hay envíos simulados: el aviso es un borrador que aprueba una persona con sesión.
+  test('POST /api/notificaciones/borrador: solo Prevención; sin ZommIA configurado dice qué falta', async ({ request }) => {
+    expect((await request.post('/api/notificaciones/borrador', { data: { id_zona: ZONA, nivel: 'critico' } })).status()).toBe(403);
+    const r = await request.post('/api/notificaciones/borrador', { headers: H('funcionario'), data: { id_zona: ZONA, nivel: 'critico' } });
+    expect(r.status()).toBe(503);
+    const j = await r.json();
+    expect(j.codigo).toBe('MENSAJERIA_SIN_CONFIGURAR');
+    expect(j.error).toMatch(/^Falta/);
+    expect(j.faltantes).toEqual(expect.arrayContaining(['ZOMMIA_API_KEY', 'NOTIF_NUMEROS_PRUEBA']));
+    expect((await request.post('/api/notificaciones/borrador', { headers: H('funcionario'), data: { id_zona: ZONA } })).status()).toBe(400);
+    expect((await request.post('/api/notificaciones/borrador', { headers: H('funcionario'), data: { id_zona: 'ZX-99', nivel: 'critico' } })).status()).toBe(404);
   });
 });
 
@@ -393,7 +392,7 @@ test.describe('rol campo', () => {
     expect((await request.get('/api/hogares', { headers: C })).status()).toBe(403);
     expect((await request.get('/api/hogares')).status()).toBe(403);
     for (const ruta of ['/api/ia/explicar', '/api/ia/ficha-familia']) expect((await request.post(ruta, { headers: C, data: { id_inmueble: 'INM-00352' } })).status()).toBe(403);
-    expect((await request.post('/api/notificaciones/simular', { headers: C, data: { id_zona: 'ZI-01' } })).status()).toBe(403);
+    expect((await request.post('/api/notificaciones/borrador', { headers: C, data: { id_zona: 'ZI-01', nivel: 'critico' } })).status()).toBe(403);
   });
 
   test('visitas: pendientes y validación del POST', async ({ request }) => {
@@ -435,30 +434,19 @@ test.describe('chat: comandos «/» e intenciones nuevas', () => {
   }
 });
 
-test.describe('notificaciones vía ZommIA (simuladas) y PWA', () => {
-  for (const [zona, enviados, sinCanal, omitidos] of [['ZI-01', 96, 10, 25], ['ZI-06', 46, 6, 7]] as const) {
-    test(`${zona}: ${enviados} enviados, ${sinCanal} sin canal, ${omitidos} sin consentimiento`, async ({ request }) => {
-      const n = await (await request.post('/api/notificaciones/simular', { headers: H('funcionario'), data: { id_zona: zona } })).json();
-      expect(n.enviados).toBe(enviados);
-      expect(n.no_notificables_sin_canal).toBe(sinCanal);
-      expect(n.sin_canal_por_valor).toEqual({ 'Visita presencial': sinCanal });
-      expect(Object.values(n.canales as Record<string, number>).reduce((x, y) => x + y, 0)).toBe(enviados);
-      expect(n.omitidos_sin_consentimiento).toBe(omitidos);
-      expect(n.por_canal.some((c: any) => c.canal === 'sin_canal'), 'por_canal no debe traer la fila sin_canal').toBe(false);
-      expect(n.por_canal.reduce((a: number, c: any) => a + c.hogares, 0)).toBe(n.enviados);
-      for (const c of n.por_canal) if (c.hogares > 0) expect(typeof c.mensaje_formateado).toBe('string');
+test.describe('notificaciones vía ZommIA (con aprobación humana) y PWA', () => {
+  for (const zona of ['ZI-01', 'ZI-06']) {
+    test(`${zona}: sin llave de ZommIA no se prepara ni se envía nada, y la clave nunca aparece`, async ({ request }) => {
+      const r = await request.post('/api/notificaciones/borrador', { headers: H('funcionario'), data: { id_zona: zona, nivel: 'critico' } });
+      expect(r.status()).toBe(503);
+      const texto = await r.text();
+      expect(texto).not.toContain('clave-ficticia-de-prueba-123');
+      expect(texto).not.toMatch(RE_PRIVADO);
+      // Aprobar exige sesión: con el rol de la cabecera (modo demo) nunca se envía.
+      expect((await request.post('/api/notificaciones/no-existe/aprobar', { headers: H('funcionario') })).status()).toBe(403);
+      expect((await request.get('/api/notificaciones', { headers: H('funcionario') })).status()).toBe(403);
     });
   }
-
-  test('ZI-01: proveedor ZommIA simulado y desglose por canal', async ({ request }) => {
-    const n = await (await request.post('/api/notificaciones/simular', { headers: H('funcionario'), data: { id_zona: 'ZI-01' } })).json();
-    expect(n.proveedor.modo, 'las pruebas nunca deben enviar mensajes reales').toBe('simulado');
-    expect(n.proveedor.id).toBe('zommia');
-    expect(n.via).toBe('ZommIA');
-    const por = Object.fromEntries(n.por_canal.map((c: any) => [c.nombre ?? c.canal, c.hogares]));
-    expect(por).toMatchObject({ WhatsApp: 61, SMS: 17, Llamada: 18 });
-    for (const c of n.por_canal) expect(JSON.stringify(c)).not.toMatch(RE_PRIVADO);
-  });
 
   test('manifest y service worker se sirven', async ({ request }) => {
     const m = await request.get('/manifest.webmanifest');
@@ -483,7 +471,8 @@ test.describe('GET /api/servicios (Configuración)', () => {
     expect(r.status()).toBe(200);
     const s = await r.json();
     for (const k of ['servidor', 'ia', 'territorio', 'adaptadores', 'notificaciones', 'cap', 'pwa']) expect(s, `falta ${k}`).toHaveProperty(k);
-    expect(s.notificaciones.modo ?? s.notificaciones.proveedor?.modo).toBe('simulado');
+    // Nunca hay modo simulado: «prueba» solo envía a números autorizados (ninguno en esta corrida) y tras aprobación.
+    expect(s.notificaciones.modo ?? s.notificaciones.proveedor?.modo).toBe('prueba');
     const cuerpo = JSON.stringify(s);
     // El servidor de pruebas arranca con ZOMMIA_API_KEY ficticia: no debe aparecer su valor.
     if (!process.env.TP_URL) expect(cuerpo).not.toContain('clave-ficticia-de-prueba-123');

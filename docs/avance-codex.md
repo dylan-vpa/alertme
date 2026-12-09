@@ -13,6 +13,38 @@ Registro de las 10 tareas de `alertme-pendientes-para-codex.md`: estado, commit,
 | 7 | Chat al centro: paneles sobre el mapa, historial en el servidor y capas | Terminada | `73c83cd` | `npm test` (207/208, 1 omitida) y build web. E2E completo a 1440 y 800 px: 126 pasan, 4 omitidas (se corrigieron 11 fallas: títulos repetidos entre resoluciones, CAP con lluvia real que puede venir sin `<info>`, inscripción real de la tarea 3, carreras de teclado y del divisor). Navegador a 1440 y 375 px con el servidor real: capa Clima con las 14 zonas de Open-Meteo y su leyenda; «¿Dónde va a llover fuerte?» y `/clima` encienden la capa; dos reportes ciudadanos reales (`POST /api/publico/reportes`) aparecen como puntos y al tocar el de Puerto Nuevo se abre «Plan por zona · ZI-06»; historial guardado, renombrar, fijar, buscar y borrar; Ctrl+K y Esc; hoja inferior en el celular | Puntos de lluvia sobre el umbral: hoy ninguna zona supera su umbral, así que solo se vio el de reportes |
 | 8 | Herramientas del agente en el chat (Fabric con `tools` y Qwen local con JSON validado) | Terminada | `fa4e11a` | `npm test` (216/217, 1 omitida) y build web. Servidor real con Fabric del evento: «Abre el plan de ZI-06» → `abrir_panel` en 1,8 s y el navegador abre el panel «Plan por zona · ZI-06»; «Llévame al panel de alerta por lluvia» 1,0 s; «Prepara un borrador de aviso por SMS para ZI-01» → `preparar_aviso` en 1,0 s (borrador, no se envía). Con Qwen3 1.7B local: 5 de 6 aciertos en 4 a 8 s; el fallo (un `id_zona` inválido) ahora cae en reglas fijas. Una pregunta con `INM-` nunca sale a Fabric | — |
 | 9 | Brechas del puntaje de Tether | Terminada | `892da85`, `5ec57d6` | `npm test` (217/218, 1 omitida) y build web. **demo.md:** Plan B «Fabric del evento» y Plan C «respuestas QVAC en caché»; el C probado de verdad: con `IA=off`, `POST /api/ia/explicar` de INM-00352 devuelve `"origen":"cache"` con el texto de Qwen3 1.7B, y un inmueble sin caché devuelve la plantilla. **arquitectura.md:** latencia honesta (25,8 s de media del chat local frente a 1,8 s de Fabric) más una medición nueva con QVAC local: primer texto a 2,7 s y respuesta completa de 10,8 a 17,7 s, en streaming; `IA_PRECALENTAR=1` probado (registro «precalentadas 1 zonas y 1 inmuebles», caché de 3 a 6). **README:** receta de red local con `HOST=0.0.0.0`, login, Caddy + mkcert y `COOKIE_SEGURA=1`; probado que el servidor responde desde la IP de la red, que `X-Rol` no vale sin sesión (403) y que `DEMO=1` no arranca con `HOST=0.0.0.0`. **sin-nube:** prueba nueva que falla si algo importa `@ai-sdk/gateway` (comprobado con un archivo de prueba en `server/`). Comentario en `catalogo.js` (Hugging Face solo para descargar pesos). Commit 82682c0 integrado (tarjeta de vulnerables con `@container`) | Caddy y mkcert no están instalados en este PC (ver «Requiere a Dylan») |
+| 10 | Cierre: E2E completo, trazabilidad, issues y revisión en navegador | Terminada | ver merge «tarea 10» | Suite completa de Playwright: API 102/102, E2E a 1440 y 800 px 121 pasan + 4 omitidas (más 16/16 repetidas de divisor y redimensionado), QVAC real 5/5 contra el servidor en :4321 (en la primera corrida «Detener» falló una vez mientras el modelo cargaba; en las dos siguientes pasó). Las pruebas de API usaban `/api/notificaciones/simular`, que la tarea 3 quitó: ahora prueban el flujo real (borrador solo para Prevención, 503 «Falta configurar» sin llave, aprobar exige sesión). Navegador: landing, login y app a 1440 y 375 px en claro y oscuro, sin scroll horizontal. Respaldo sin API revisado (`web/src/lib/api.ts`): es una copia de los datos reales del modelo, con el aviso «API sin conexión: datos de respaldo»; las alertas de respaldo ahora dicen «Histórico del reto». Trazabilidad: Q-08, Q-12 y Q-22 a Cumple | Q-18 (proxy HTTPS) y Q-09 (repo público) dependen de Dylan |
+
+## Resumen final (9 de diciembre de 2026)
+
+Las 10 tareas están en `main` y subidas a GitHub. `npm test`: 217 de 218 pasan (1 omitida). Playwright: API 102/102, E2E 121 + 4 omitidas, QVAC real 5/5.
+
+**Cómo abrir la app**
+
+```powershell
+npm start                     # con .env; IA local con QVAC
+$env:DEMO='1'; npm start      # para probar sin login (solo en este equipo)
+```
+
+- App interna: http://localhost:4321/app/ (con `DEMO=1`, el rol se cambia en el pie; sin él, se entra por http://localhost:4321/app/login).
+- Página ciudadana: http://localhost:4321/
+- App de Windows: `C:\Users\dylan\repos\tp-codex\nativas\apps\escritorio\dist\win-unpacked\AlertMe.exe` (y `AlertMe-0.1.0-win-x64.zip` en la misma carpeta `dist`). Arranca su propio servidor en `127.0.0.1` con QVAC local.
+- APK de Android: todavía no existe. `.github/workflows/android.yml` está listo, pero GitHub Actions termina en `startup_failure` sin arrancar (ver «Requiere a Dylan»).
+
+**Qué funciona y cómo probarlo**
+
+| Función | Cómo verlo |
+|---|---|
+| Chat al centro con paneles sobre el mapa | Escriba «Abre el plan de ZI-06», use «/» o Ctrl+K; Esc cierra; en el celular sale como hoja inferior |
+| Historial de conversaciones en el servidor | Barra lateral: buscar, renombrar, fijar y borrar con confirmación |
+| Capas del mapa | Riesgo, Clima (lluvia pronosticada de Open-Meteo) y Puntos de alerta (lluvia sobre el umbral y reportes ciudadanos; al tocarlos abren su panel). «¿Dónde va a llover fuerte?» enciende la capa de clima |
+| Herramientas del asistente | Con Fabric decide en 1 a 2 s y con Qwen local en 4 a 8 s: abre paneles y prepara borradores de aviso. Nunca envía nada |
+| Clima real y alerta CAP 1.2 | «/lluvia», Alerta por lluvia y «Descargar alerta CAP» |
+| Avisos por SMS con aprobación humana | Bandeja de avisos: borrador y aprobación con sesión de Prevención. Sin la llave de ZommIA dice «Falta configurar ZommIA» |
+| Fotos con visión local | Visita de campo, chat (clip) y reporte ciudadano: VisionPsy Nano en este equipo, de 22 a 25 s por foto |
+| Datos abiertos | Indicadores → «Contexto municipal» y Configuración: 6 fuentes de datos.gov.co con entidad y fecha |
+| Sin nube | `node --test test/sin-nube.test.js`: proveedores de IA, hosts y `@ai-sdk/gateway` |
+| Plan B y Plan C de la demo | `docs/demo.md`: Fabric del evento; respuestas QVAC en caché con `IA_PRECALENTAR` |
 
 ## Requiere a Dylan
 
