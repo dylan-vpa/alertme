@@ -136,7 +136,7 @@ function historico(eventos, id_zona, tipo) {
 const exp = (x, salto, distancia_m, extra = {}) => ({
   id_inmueble: x.id_inmueble, lat: x.lat, lon: x.lon, salto, distancia_m: r1(distancia_m), nivel: x.nivel, id_zona: x.id_zona, medida: x.medida, ...extra,
 });
-const ptExp = (e) => feature({ type: 'Point', coordinates: [e.lon, e.lat] }, { capa: 'expuesta', id_inmueble: e.id_inmueble, salto: e.salto, nivel: e.nivel, distancia_m: e.distancia_m });
+const ptExp = (e) => feature({ type: 'Point', coordinates: [e.lon, e.lat] }, { tipo: 'expuesta', capa: 'expuesta', id_inmueble: e.id_inmueble, salto: e.salto, nivel: e.nivel, distancia_m: e.distancia_m });
 
 // ------------------------------------------------------------------ geometría de zonas
 function geometria(zonas) {
@@ -197,12 +197,12 @@ function inundacion(z, ctx) {
       expuestas_en_ronda_con_reubicacion: expuestas.filter((e) => e.medida === 'reubicar').length,
     },
     geojson: [
-      feature({ type: 'Point', coordinates: desborde }, { capa: 'origen', tipo: 'punto_desborde' }),
-      feature({ type: 'LineString', coordinates: tramo }, { capa: 'tramo_aguas_abajo', largo_m: r1(ln.largo - s0), ronda_m: RONDA_M }),
+      feature({ type: 'Point', coordinates: desborde }, { tipo: 'origen', capa: 'origen', origen: 'punto_desborde' }),
+      feature({ type: 'LineString', coordinates: tramo }, { tipo: 'cauce', capa: 'tramo_aguas_abajo', largo_m: r1(ln.largo - s0), ronda_m: RONDA_M }),
     ],
     geojson_publico: [
-      feature({ type: 'Point', coordinates: desborde }, { capa: 'origen', tipo: 'punto_desborde' }),
-      feature({ type: 'LineString', coordinates: tramo }, { capa: 'tramo_aguas_abajo', largo_m: r1(ln.largo - s0), ronda_m: RONDA_M }),
+      feature({ type: 'Point', coordinates: desborde }, { tipo: 'origen', capa: 'origen', origen: 'punto_desborde' }),
+      feature({ type: 'LineString', coordinates: tramo }, { tipo: 'cauce', capa: 'tramo_aguas_abajo', largo_m: r1(ln.largo - s0), ronda_m: RONDA_M }),
     ],
   };
 }
@@ -241,9 +241,9 @@ function deslizamiento(z, ctx) {
   const cortan = new Set(origenes.filter((o) => o.medida === 'mitigar' || o.medida === 'reubicar').map((o) => o.id_inmueble));
   const siguen = new Set(saltos.filter((s) => !cortan.has(s.o.id_inmueble)).map((s) => s.h.id_inmueble));
   const geo = [
-    ...origenes.map((o) => feature({ type: 'Point', coordinates: [o.lon, o.lat] }, { capa: 'origen', tipo: 'vivienda', id_inmueble: o.id_inmueble, nivel: o.nivel, medida: o.medida, radio_m: r1(radio.get(o.id_inmueble)) })),
-    ...origenes.map((o) => feature({ type: 'Polygon', coordinates: [circulo(P([o.lon, o.lat]), radio.get(o.id_inmueble))] }, { capa: 'radio', id_inmueble: o.id_inmueble, radio_m: r1(radio.get(o.id_inmueble)) })),
-    ...saltos.map((s) => feature({ type: 'LineString', coordinates: [[s.o.lon, s.o.lat], [s.h.lon, s.h.lat]] }, { capa: 'salto', desde: s.o.id_inmueble, hasta: s.h.id_inmueble, distancia_m: r1(s.d) })),
+    ...origenes.map((o) => feature({ type: 'Point', coordinates: [o.lon, o.lat] }, { tipo: 'origen', capa: 'origen', origen: 'vivienda', id_inmueble: o.id_inmueble, nivel: o.nivel, medida: o.medida, radio_m: r1(radio.get(o.id_inmueble)) })),
+    ...origenes.map((o) => feature({ type: 'Polygon', coordinates: [circulo(P([o.lon, o.lat]), radio.get(o.id_inmueble))] }, { tipo: 'radio', capa: 'radio', id_inmueble: o.id_inmueble, radio_m: r1(radio.get(o.id_inmueble)) })),
+    ...saltos.map((s) => feature({ type: 'LineString', coordinates: [[s.o.lon, s.o.lat], [s.h.lon, s.h.lat]] }, { tipo: 'salto', capa: 'salto', desde: s.o.id_inmueble, hasta: s.h.id_inmueble, salto: 1, distancia_m: r1(s.d) })),
   ];
   return {
     origen: { tipo: 'viviendas', ids: origenes.map((o) => o.id_inmueble), centroide_amenaza_alta: lonlat(c) },
@@ -258,7 +258,7 @@ function deslizamiento(z, ctx) {
       expuestas_por_propagacion_despues: siguen.size,
     },
     geojson: geo,
-    geojson_publico: [feature({ type: 'Polygon', coordinates: [z.media ?? z.alta] }, { capa: 'area', descripcion: 'Ladera (amenaza alta y media) donde puede ocurrir la propagación' })],
+    geojson_publico: [feature({ type: 'Polygon', coordinates: [z.media ?? z.alta] }, { tipo: 'area', capa: 'area', descripcion: 'Ladera (amenaza alta y media) donde puede ocurrir la propagación' })],
   };
 }
 
@@ -300,10 +300,10 @@ function incendio(z, ctx) {
       expuestas_por_propagacion_despues: obra ? 0 : expuestas.length,
     },
     geojson: [
-      ...origenes.map((o) => feature({ type: 'Point', coordinates: [o.lon, o.lat] }, { capa: 'origen', tipo: 'vivienda', id_inmueble: o.id_inmueble, distancia_vegetacion_m: o.distancia_vegetacion_m })),
-      ...saltos.map((s) => feature({ type: 'LineString', coordinates: [[s.a.lon, s.a.lat], [s.b.lon, s.b.lat]] }, { capa: 'salto', desde: s.a.id_inmueble, hasta: s.b.id_inmueble, salto: s.k, distancia_m: r1(s.d) })),
+      ...origenes.map((o) => feature({ type: 'Point', coordinates: [o.lon, o.lat] }, { tipo: 'origen', capa: 'origen', origen: 'vivienda', id_inmueble: o.id_inmueble, distancia_vegetacion_m: o.distancia_vegetacion_m })),
+      ...saltos.map((s) => feature({ type: 'LineString', coordinates: [[s.a.lon, s.a.lat], [s.b.lon, s.b.lat]] }, { tipo: 'salto', capa: 'salto', desde: s.a.id_inmueble, hasta: s.b.id_inmueble, salto: s.k, distancia_m: r1(s.d) })),
     ],
-    geojson_publico: [feature({ type: 'Polygon', coordinates: [z.alta] }, { capa: 'area', descripcion: 'Borde de la cobertura vegetal (amenaza alta) donde empieza la propagación' })],
+    geojson_publico: [feature({ type: 'Polygon', coordinates: [z.alta] }, { tipo: 'area', capa: 'area', descripcion: 'Borde de la cobertura vegetal (amenaza alta) donde empieza la propagación' })],
   };
 }
 
@@ -329,7 +329,7 @@ export function calcularPropagacion(datos, opts = {}) {
     const res = resumen(r.expuestas, inm, z.id_zona);
     const hist = historico(datos.eventos, z.id_zona, z.tipo_amenaza);
     const origenN = r.origen.tipo === 'viviendas' ? r.origen.ids.length : 1;
-    const expPts = r.expuestas.map(ptExp);
+    const expPts = r.expuestas.filter((e) => e.salto >= 1).map(ptExp); // los orígenes (salto 0) ya van como 'origen'
     out.push({
       id_zona: z.id_zona,
       nombre_zona: z.nombre_zona,

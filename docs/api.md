@@ -86,14 +86,23 @@ Dónde empieza el riesgo y hasta dónde puede llegar en cada zona. **No cambia e
   historico: { eventos, tipos_evento, prom_viviendas_afectadas, max_viviendas_afectadas, expuestas_vs_max, lectura },
   corta_la_cadena: { medida, descripcion, fuente, en_el_plan, ... },
   supuestos: string[],
-  geojson: FeatureCollection   // properties.capa: origen | tramo_aguas_abajo | radio | salto | expuesta
+  geojson: FeatureCollection
 }
 ```
+
+`geojson`, por `properties.tipo` (la interfaz pinta con esta propiedad; `properties.capa` se conserva con el nombre detallado):
+
+- `'origen'` (Point): el punto de desborde (`origen: 'punto_desborde'`) o una vivienda de origen (`origen: 'vivienda'`, con `id_inmueble`).
+- `'expuesta'` (Point): vivienda expuesta, con `id_inmueble`, `salto` (desde 1) y `nivel`. Los orígenes (salto 0) no se repiten aquí.
+- `'cauce'` (LineString): tramo del cauce aguas abajo del desborde, con `largo_m` y `ronda_m`.
+- `'salto'` (LineString): de la vivienda origen a la vivienda alcanzada, con `desde`, `hasta`, `salto` y `distancia_m`.
+- `'radio'` (Polygon, solo ladera): radio de alcance de cada origen.
+- `'area'` (Polygon, solo rol público en ladera e incendio): polígono de la zona.
 
 - `salto`: 0 = vivienda de origen; 1, 2, 3 = pasos de la cadena. En inundación todas las expuestas tienen `salto = 1`.
 - `distancia_m`: inundación, distancia al cauce medida con la geometría (`distancia_cauce_m_fuente` es la del CSV); deslizamiento, distancia a la vivienda de origen; incendio, distancia a la vivienda desde la que salta.
 
-**Rol `publico`** (Ley 1581): los mismos conteos, `historico`, `supuestos` y `corta_la_cadena` (sin los campos por inmueble). `origen` trae solo `tipo` y `n` (y `coords` del punto de desborde, que es un punto del cauce y no una vivienda). Sin `expuestas`, sin ids y sin coordenadas de inmuebles. El `geojson` trae solo el punto de desborde y el tramo del cauce aguas abajo (inundación) o el polígono de la zona (`capa: 'area'`) en ladera e incendio.
+**Rol `publico`** (Ley 1581): los mismos conteos, `historico`, `supuestos` y `corta_la_cadena` (sin los campos por inmueble). `origen` trae solo `tipo` y `n` (y `coords` del punto de desborde, que es un punto del cauce y no una vivienda). Sin `expuestas`, sin ids y sin coordenadas de inmuebles. El `geojson` va sin puntos de vivienda: solo el punto de desborde (`tipo: 'origen'`) y el tramo del cauce aguas abajo (`tipo: 'cauce'`) en inundación, o el polígono de la zona (`tipo: 'area'`) en ladera e incendio.
 
 ```bash
 curl -s localhost:4321/api/propagacion?zona=ZI-01 -H 'X-Rol: funcionario'

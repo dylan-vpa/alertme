@@ -154,7 +154,7 @@ interface Propagacion {
   historico: { eventos: number; prom_viviendas_afectadas: number | null; max_viviendas_afectadas: number | null };
   corta_la_cadena: { medida: string; descripcion: string; fuente: string; en_el_plan: boolean };
   supuestos: string[];
-  geojson: GeoJSON.FeatureCollection;   // properties.capa: origen | tramo_aguas_abajo | radio | salto | expuesta | area
+  geojson: GeoJSON.FeatureCollection;   // properties.tipo: origen | expuesta (salto ≥ 1, id_inmueble, nivel) | cauce | salto | radio | area
 }
 ```
 
