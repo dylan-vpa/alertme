@@ -46,6 +46,22 @@ test('sin nube: el código no llama a hosts de IA en la nube ni a modelos vía A
   }
 });
 
+// ai@7 trae @ai-sdk/gateway como dependencia: es el cliente del AI Gateway de Vercel (inferencia en la nube).
+// Aquí está inerte: solo se usan los tipos y el stream de mensajes del paquete `ai`, nunca un modelo.
+// Esta prueba falla si algún archivo lo importa, directo o a través de `ai` (gateway, createGateway) o con un id de modelo «proveedor/modelo».
+const IMPORTA_GATEWAY = /from\s+['"]@ai-sdk\/gateway['"]|require\(\s*['"]@ai-sdk\/gateway['"]\s*\)|import\(\s*['"]@ai-sdk\/gateway['"]\s*\)|\b(gateway|createGateway)\s*\(/;
+
+test('sin nube: nadie importa @ai-sdk/gateway (viene con ai@7, inerte)', () => {
+  // La regla detecta los casos que debe detectar.
+  for (const malo of ["import { gateway } from '@ai-sdk/gateway';", "const g = require('@ai-sdk/gateway')", "await import('@ai-sdk/gateway')", "streamText({ model: gateway('openai/gpt-5') })", "const g = createGateway({})"]) {
+    assert.ok(IMPORTA_GATEWAY.test(malo), `la regla no detecta: ${malo}`);
+  }
+  const archivos = ['server', 'web/src', 'scripts', 'apps'].flatMap((d) => fs.existsSync(path.join(ROOT, d)) ? archivosCodigo(path.join(ROOT, d)) : []);
+  for (const f of archivos) {
+    assert.ok(!IMPORTA_GATEWAY.test(fs.readFileSync(f, 'utf8')), `${path.relative(ROOT, f)} usa @ai-sdk/gateway (inferencia en la nube)`);
+  }
+});
+
 test('mensajería: ZommIA, Sendblue y Twilio se usan solo como APIs HTTPS de SMS, sin inferencia ni redirecciones', async () => {
   const { enviarTwilio, configuracionTwilio } = await import('../server/notificaciones/proveedores/twilio.js');
   const { enviarZommia } = await import('../server/notificaciones/proveedores/zommia.js');

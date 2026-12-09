@@ -70,7 +70,7 @@ En modo local, el chat, el plan, las alertas y la consulta ciudadana funcionan s
 
 Con Fabric, salen por HTTPS el mensaje de sistema y el texto de usuario de la tarea admitida. Pueden incluir la pregunta y el contexto recuperado por RAG. El modo está previsto para preguntas y resúmenes sin datos de viviendas ni hogares. `aptaFabric` limita el envío a `plan-zona`, `chat-zonas`, `chat-indicadores`, `chat-propagacion` y `preguntar`, y revisa ambos textos para bloquear patrones de identificadores `INM-` seguidos de un dígito, `id_hogar`, teléfono, dirección y cédula. Las fichas, las explicaciones de inmuebles y lo que el filtro bloquee se responden con el modelo local de este equipo (o con la plantilla si no está cargado). Cada respuesta guarda el proveedor y el modelo efectivos, y ambos entran en la clave de caché. El texto libre puede contener datos identificables que el filtro por patrones no detecta. [Filtro y petición HTTPS](../server/ia/fabric.js).
 
-La prueba [`sin-nube`](../test/sin-nube.test.js) comprueba reglas de dependencias, destinos y tareas. Las mediciones de IA de esta página corresponden al modo local. Fabric del evento, medido el 9-dic-2026 con una pregunta sin datos de hogares: HTTPS con certificado válido, primer token a 1,44 s y respuesta completa en 1,8 s; el servidor reporta el modelo `qwen4-mtp`. Un intento anterior devolvió HTTP 503.
+La prueba [`sin-nube`](../test/sin-nube.test.js) comprueba reglas de dependencias, destinos y tareas. El paquete `ai@7.1.3` (solo el stream de mensajes del chat y sus tipos) trae como dependencia `@ai-sdk/gateway`, el cliente del AI Gateway de Vercel. Está instalado pero inerte: ningún archivo lo importa ni llama a `gateway()` o `createGateway()`, y `sin-nube` falla si alguno de `server/`, `web/src`, `scripts/` o `apps/` lo hace. Las mediciones de IA de esta página corresponden al modo local. Fabric del evento, medido el 9-dic-2026 con una pregunta sin datos de hogares: HTTPS con certificado válido, primer token a 1,44 s y respuesta completa en 1,8 s; el servidor reporta el modelo `qwen4-mtp`. Un intento anterior devolvió HTTP 503.
 
 ## Piezas
 
@@ -120,6 +120,25 @@ EasyOCR conserva todas las tildes, pero es entre 17 y 39 veces más lento en est
 
 
 `node scripts/medir-rerank.js` repite la medición de búsqueda. El reranking queda en `IA_RERANK=auto`: se usa si el modelo está en disco. Whisper small, Chatterbox y Qwen3 4B figuran como sin probar. La suite con QVAC real comprueba el estado y la generación local mediante la API y el chat. [Prerrequisitos de `npm run test:qvac`](../pruebas/README.md).
+
+### Latencia del texto: modelo local frente a Fabric
+
+El modelo local es lento en este CPU, y conviene decirlo. Qwen3 1.7B en CPU tardó **25,8 s de media** por respuesta del chat en la medición anterior (con la búsqueda en la base de conocimiento). Fabric del evento tarda **1,8 s** (primer token a 1,44 s).
+
+Medición del 9 de diciembre de 2026 de la explicación de un inmueble (`POST /api/ia/explicar` con `regenerar: true`, sin caché):
+
+| Inmueble | Primer texto | Respuesta completa |
+|---|---|---|
+| INM-00352 | 2,7 s | 10,8 s |
+| INM-00010 | 2,8 s | 17,7 s |
+| INM-00100 | 2,7 s | 12,4 s |
+
+Cómo se compensa:
+
+- **Streaming desde el primer token.** `transmitir` (`server/ia/respuestas.js`) pasa cada token de `qvac.generar` al NDJSON de `/api/ia/*` y al stream del chat. El primer texto aparece a unos 2,7 s, aunque la respuesta completa tarde de 10 a 26 s.
+- **La tarjeta y el mapa no esperan al modelo.** Llegan en milisegundos; la IA solo redacta.
+- **`IA_PRECALENTAR=n`** genera al arrancar, con QVAC, las explicaciones y fichas de los `n` inmuebles más urgentes y los planes de las `n` zonas, y las guarda en la caché (`data/derivados/respuestas_ia.json`). Probado con `IA_PRECALENTAR=1`: el registro dice «precalentadas 1 zonas y 1 inmuebles» y la caché pasa de 3 a 6 respuestas. Con `IA=off` esas preguntas siguen saliendo de la caché (`"origen":"cache"`, modelo Qwen3 1.7B), no de la plantilla. Es el Plan C de [demo.md](demo.md).
+- **Con Fabric del evento** (Plan B) la respuesta completa baja a 1 o 2 s. Las preguntas con datos de un hogar siguen siendo locales.
 
 ### Herramientas en el chat (`server/ia/agente-chat.js`)
 

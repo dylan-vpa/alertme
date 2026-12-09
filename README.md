@@ -137,6 +137,38 @@ Sin conexión:
 
 `npm run test:e2e` incluye `pruebas/e2e/pwa.spec.ts`, que en un Pixel 7 emulado comprueba los manifiestos, los íconos 192/512/maskable, los criterios de instalación de Chrome, la caché del service worker y la consulta sin conexión. Los PNG se regeneran desde `web/public/favicon.svg` con `node scripts/iconos-pwa.mjs`.
 
+### Red local con HTTPS (celulares de la oficina, sin Holesail)
+
+Holesail no sirve en este PC: el Control inteligente de aplicaciones de Windows lo bloquea. Para que los celulares de la oficina entren por la red local e instalen la PWA (que pide HTTPS):
+
+1. **Abrir el servidor a la red, con login obligatorio.** `HOST=0.0.0.0` escucha en todas las interfaces. `DEMO=1` se rechaza fuera de `127.0.0.1` y la cabecera `X-Rol` deja de valer: cada persona entra con su usuario (cree el primero con `node --env-file-if-exists=.env scripts/crear-admin.js`).
+
+   ```powershell
+   $env:HOST='0.0.0.0'; $env:COOKIE_SEGURA='1'; npm start
+   ```
+
+   `COOKIE_SEGURA=1` marca la cookie de sesión como `Secure`, así que el navegador solo la manda por HTTPS (paso 2). Para entrar por `http://` sin el paso 2, quítela.
+
+2. **HTTPS local con Caddy y un certificado de mkcert.** Ninguno de los dos viene en el repo: instálelos con `winget install FiloSottile.mkcert CaddyServer.Caddy`.
+
+   ```powershell
+   mkcert -install                       # CA local en este PC
+   mkcert 192.168.1.50                   # su IP de la red local: crea 192.168.1.50.pem y 192.168.1.50-key.pem
+   @"
+   https://192.168.1.50:8443 {
+     tls 192.168.1.50.pem 192.168.1.50-key.pem
+     reverse_proxy 127.0.0.1:4321
+   }
+   "@ | Set-Content -Encoding utf8 Caddyfile
+   caddy run --config Caddyfile
+   ```
+
+   Caddy pasa el encabezado `Host` sin cambios, así que la comprobación de origen del login y del CSRF funciona sin tocar `CORS_ORIGINS`. Si el servidor queda detrás de Caddy, puede dejar `HOST=127.0.0.1` y exponer solo el puerto 8443.
+
+3. **En cada celular**, instale la CA de mkcert (`mkcert -CAROOT` muestra dónde está `rootCA.pem`; en Android: Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado → Certificado de CA). Abra `https://192.168.1.50:8443/app/` y use «Instalar app».
+
+Probado el 9 de diciembre de 2026 con `HOST=0.0.0.0`: el servidor responde desde la IP de la red, `/api/inmuebles` devuelve 403 aun con `X-Rol: funcionario` (sin sesión no hay rol), y `DEMO=1` con `HOST=0.0.0.0` no arranca. Caddy y mkcert no están instalados en este PC: el paso 2 queda en «Requiere a Dylan» en [docs/avance-codex.md](docs/avance-codex.md).
+
 ### Apps nativas (Windows y Android)
 
 Además de la PWA hay dos apps nativas, descritas en [docs/apps.md](docs/apps.md):
