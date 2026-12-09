@@ -216,7 +216,7 @@ function PanelServicios({ rol }: { rol: Rol }) {
               </Tarjeta>
 
               <Tarjeta Icono={BellRing} titulo="Notificaciones" descripcion={`Proveedor: ${s.notificaciones.nombre}`}
-                estado={<Estado tono={s.notificaciones.modo === 'real' ? 'ok' : 'info'}>{s.notificaciones.modo === 'real' ? 'Real' : 'Simulado'}</Estado>}>
+                estado={<Estado tono={s.notificaciones.modo === 'real' ? 'ok' : 'info'}>{s.notificaciones.modo === 'real' ? 'Real' : 'Prueba'}</Estado>}>
                 <div className="flex flex-wrap gap-1.5">
                   {s.notificaciones.canales.map((c) => <span key={c.id} className="rounded-md border bg-background px-2 py-0.5 text-xs">{c.nombre}</span>)}
                 </div>

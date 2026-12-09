@@ -7,14 +7,18 @@ import { ErrorHttp } from './http.js';
 export const PERMISOS = {
   kb_ver: ['funcionario', 'admin'],     // listar y leer la base de conocimiento completa (con internos)
   kb_editar: ['funcionario', 'admin'],  // subir, editar, desactivar, eliminar y reindexar
+  notificaciones: ['funcionario'],
+  notificaciones_entrantes: ['twilio'],
 };
 
 export const puede = (rol, accion) => (PERMISOS[accion] || []).includes(rol);
 
 /** Lanza 403 si el rol de la petición no puede hacer la acción. */
 export function exigir(ctx, accion) {
-  if (!puede(ctx.rol, accion))
-    throw new ErrorHttp(403, `Solo el equipo de Prevención puede ${accion === 'kb_ver' ? 'ver' : 'editar'} la base de conocimiento. Inicie sesión con un usuario de Prevención o admin.`);
+  if (puede(ctx.rol, accion)) return;
+  if (accion === 'notificaciones_entrantes') throw new ErrorHttp(403, 'Firma de Twilio inválida.');
+  if (accion === 'notificaciones') throw new ErrorHttp(403, 'Solo el equipo de Prevención puede gestionar los avisos.');
+  throw new ErrorHttp(403, `Solo el equipo de Prevención puede ${accion === 'kb_ver' ? 'ver' : 'editar'} la base de conocimiento. Inicie sesión con un usuario de Prevención o admin.`);
 }
 
 /**

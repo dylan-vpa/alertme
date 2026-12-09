@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { estadoIA, MODELOS } from '../ia/index.js';
-import { CANALES, proveedorActivo } from '../notificaciones/index.js';
+import { CANALES } from '../notificaciones/index.js';
+import { estadoMensajeria, VARIABLES_MENSAJERIA } from '../notificaciones/proveedores.js';
 import { resumenLatencia, inicio } from './metricas.js';
 import { CAP_SENDER } from './cap.js';
 import { CATALOGO, estadoModelo, elegido } from '../ia/catalogo.js';
@@ -65,7 +66,12 @@ function modelosIA(ia) {
 export function estadoServicios(datos) {
   const ia = estadoIA();
   const lat = resumenLatencia();
-  const prov = proveedorActivo();
+  const mensajeria = estadoMensajeria();
+  const activos = mensajeria.canales.filter((c) => c.configurado);
+  const modo = mensajeria.modo === 'prueba'
+    ? `Prueba: solo se envía a ${mensajeria.numeros_prueba} números autorizados, con un tope de ${mensajeria.tope_diario} envíos al día.`
+    : mensajeria.confirmado ? `Real: cada aviso requiere la aprobación de Prevención. Tope de ${mensajeria.tope_diario} envíos al día.`
+      : 'Real: el envío está deshabilitado hasta que se confirme el modo (NOTIF_REAL_CONFIRMADO=1).';
   const t = datos.territorio || {};
   const c = datos.calidad || {};
   const dirSw = path.resolve(import.meta.dirname, '../../web/dist/sw.js');
@@ -108,10 +114,16 @@ export function estadoServicios(datos) {
     },
     adaptadores: ADAPTADORES,
     notificaciones: {
-      proveedor: prov.id, nombre: prov.nombre, modo: prov.modo,
-      canales: Object.values(CANALES).map((x) => ({ id: x.id, nombre: x.nombre })),
-      nota: 'Simulado: no se envía ningún mensaje. La integración real con ZommIA va después del hackathon.',
-      variables: env(['NOTIF_PROVEEDOR', 'NOTIF_MODO', 'ZOMMIA_API_URL', 'ZOMMIA_API_KEY']),
+      proveedor: [...new Set(mensajeria.canales.map((c) => c.proveedor))].join(','),
+      nombre: [...new Set(mensajeria.canales.map((c) => c.nombre_proveedor))].join(' · '),
+      modo: mensajeria.modo, configurado: activos.length > 0,
+      canales: mensajeria.canales.map((c) => ({
+        id: c.id, nombre: `${CANALES[c.id].nombre} (${c.nombre_proveedor})`, configurado: c.configurado, aviso: c.aviso,
+        ...(c.proveedor === 'sendblue' && { nota: 'Sendblue entrega por iMessage o SMS según su cobertura.' }),
+      })),
+      nota: [activos.length ? `Canales listos: ${activos.map((c) => CANALES[c.id].nombre).join(', ')}.` : 'Ningún canal está configurado.', modo,
+        ...mensajeria.canales.filter((c) => !c.configurado && c.aviso).map((c) => `${c.aviso}.`)].join(' '),
+      variables: env(VARIABLES_MENSAJERIA),
     },
     cap: { version: 'CAP 1.2 (OASIS)', status: 'Exercise', exporta: true, endpoint: '/api/alertas/lluvia/cap', remitente: CAP_SENDER },
     pwa: { manifest: true, service_worker: fs.existsSync(dirSw) },

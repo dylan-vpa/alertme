@@ -29,7 +29,7 @@ El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion
 - **publico**: solo agregados por zona o barrio (indicadores, plan, agregados, alertas, zonas). Las rutas por inmueble u hogar responden **403**. En `/api/ia/preguntar`, el contexto de la IA solo contiene documentos agregados y la Ley 1523.
 - **campo** (funcionario de campo): ve los inmuebles con sus **datos físicos** (material, estado, pendiente, muro, distancia al cauce y a la vegetación, año, visita, nivel, puntaje, medida y motivo) y **solo conteos** de personas (`num_personas`, `num_vulnerables`). No ve hogares, SISBÉN, tenencia ni teléfonos: `/api/hogares` y las rutas de IA por inmueble responden 403. Programa y registra visitas técnicas.
 - **funcionario** (equipo de prevención): además ve inmuebles completos y la composición de sus hogares. En `/api/inmuebles/:id` los hogares van **sin `telefono_enmascarado`**; en `/api/hogares` el teléfono va **siempre enmascarado** (3 primeros y 2 últimos dígitos).
-- Notificaciones: los mensajes individuales solo van (simulados) a hogares con `acepta_notificaciones = True`; los demás se cuentan como omitidos. La alerta general por zona no usa datos personales y no requiere consentimiento.
+- Los avisos individuales se limitan a hogares con `acepta_notificaciones = True`. La alerta general por zona usa datos agregados y no requiere consentimiento.
 
 ## Rutas
 
@@ -52,6 +52,11 @@ El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion
 | `GET /api/propagacion?zona=` | todos | Propagación en cascada por zona (ver abajo). Sin `zona`, todas; con `zona=ZI-01`, una sola (404 si no existe). El rol público recibe solo agregados |
 | `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | todos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Ver abajo |
 | `POST /api/notificaciones/simular` `{ id_zona, niveles? }` | funcionario | `{ simulado, enviados, omitidos_sin_consentimiento, omitidos_por_nivel, canales, por_canal, proveedor, via?, mensaje_individual, alerta_general, nota }`. No envía nada (ver «Notificaciones y canales») |
+| `POST /api/notificaciones/borrador` `{ id_zona, nivel }` | funcionario | 201 con identificador, modo, conteos y vista previa por canal |
+| `POST /api/notificaciones/:id/aprobar` | funcionario con sesión y CSRF | Registra quién aprobó y devuelve el resultado por destinatario |
+| `POST /api/notificaciones/:id/cancelar` | funcionario | Cancela un borrador y devuelve su estado |
+| `GET /api/notificaciones` | funcionario | Bitácora reciente con teléfonos enmascarados |
+| `POST /api/notificaciones/entrante` | Twilio con firma válida | Recibe SMS con formulario y responde con TwiML vacío. Desactivado por defecto |
 | `POST /api/ia/explicar` `{ id_inmueble }` | funcionario | NDJSON: por qué el inmueble tiene ese puntaje (solo con sus contribuciones, componentes y medida) |
 | `POST /api/ia/plan-zona` `{ id_zona }` | funcionario | NDJSON: justificación del orden, la medida, la meta y el costo de la zona |
 | `POST /api/ia/ficha-familia` `{ id_inmueble }` | funcionario | NDJSON: ficha en lenguaje sencillo (nivel, por qué, qué hacer antes y durante), sin datos personales |
@@ -258,7 +263,7 @@ for (;;) {
 ```
 
 ## Notificaciones y canales (`POST /api/notificaciones/simular`)
-**Todo es simulado: no se envía ningún mensaje.** La integración real con ZommIA va después del hackathon. Campos nuevos (los anteriores no cambian):
+El simulador anterior calcula la cobertura y formatea los mensajes sin llamar a proveedores:
 
 - `por_canal`: `[{ canal, nombre, hogares, mensaje_formateado }]`. Siempre los cinco canales (`whatsapp`, `telegram`, `sms`, `llamada`, `app`), aunque tengan 0 hogares, y `sin_canal` si hay hogares cuyo canal no es digital o está vacío (`mensaje_formateado: null`).
 - `proveedor`: `{ id: 'zommia' | 'simulado', nombre, modo: 'simulado' }`.
@@ -269,6 +274,15 @@ Mapeo de `canal_contacto_preferido`: `WhatsApp` → whatsapp, `SMS` → sms, `Ll
 Formato por canal: WhatsApp hasta 1024 caracteres, Telegram 4096, SMS 306 sin tildes (2 segmentos GSM-7), Llamada como guion de voz (600), App como push (178).
 
 Ejemplo ZI-01: 96 enviados (WhatsApp 61, SMS 17, Llamada 18, Telegram 0, App 0), 10 no notificables por mensaje (`no_notificables_sin_canal`: sin canal digital; se les avisa por visita o alerta general) y 25 omitidos sin consentimiento. `por_canal` ya no incluye «sin canal».
+
+### Flujo de avisos con aprobación
+
+- Cree un borrador con `{ "id_zona": "ZI-01", "nivel": "alto" }`. Los niveles disponibles son `critico`, `alto`, `medio` y `bajo`. La respuesta incluye `id`, `modo`, `destinatarios` (hogares con consentimiento), `numeros_prueba` (conteo de números autorizados), `intentos` (solicitudes previstas a Twilio), `limite`, `vence_en`, `requiere_sesion`, `requiere_confirmacion` y `vista_previa[]` con `{ canal, nombre, mensaje, hogares }`. Los textos se construyen con plantillas locales.
+- Apruebe o cancele con un POST sin cuerpo. Use la cookie de sesión y `X-CSRF` en las mutaciones de navegador. La aprobación exige inicio de sesión con rol efectivo de Prevención, que incluye a Admin. Campo, Ciudadanía y el selector de rol de la demo reciben 403 al aprobar. El modo demo permite revisar borradores. Un borrador puede aprobarse una sola vez, vence en 30 minutos y debe generarse de nuevo tras un reinicio o un cambio en el alcance del envío.
+- En `simulado` la aprobación queda registrada y se realizan cero solicitudes a Twilio. En `prueba` se usa exclusivamente la lista E.164 de `NOTIF_NUMEROS_PRUEBA`. En `real` el servidor exige además `NOTIF_REAL_CONFIRMADO=1`. Los hogares de la muestra quedan excluidos de los envíos. La llamada se muestra como guion de voz.
+- Cada aprobación admite hasta 20 solicitudes a Twilio. Los destinos duplicados en el mismo canal y los que exceden el límite quedan como rechazados. El servicio permite hasta 15 borradores y 3 aprobaciones por minuto en total. Al superar el límite devuelve 429 con `Retry-After`. Si el aviso ya se tramitó, si venció o si cambió el plan, responde 409.
+- `GET /api/notificaciones` devuelve `{ avisos, sms_entrantes }`, con hasta 30 registros de cada clase. Cada aviso aprobado registra fecha y usuario, y `resultados[]` incluye `{ canal, telefono, estado, motivo? }`. Los teléfonos están enmascarados. Los estados por destino son `enviado` (Twilio aceptó la solicitud), `rechazado`, `error`, `simulado` y `pendiente` (aprobación en curso). Los envíos inciertos tras una interrupción se muestran como errores y no se reintentan automáticamente.
+- El webhook se habilita con `NOTIF_ENTRANTES=1`, recibe `application/x-www-form-urlencoded` y verifica `X-Twilio-Signature` contra la URL pública exacta. Responde 404 si está apagado y 403 si la firma es inválida. [Configuración de Twilio y del webhook](integracion.md#sms-entrantes).
 
 ## Ejemplos con curl
 
@@ -350,7 +364,7 @@ Estado de servicios e integraciones para la vista **Configuración**. Nunca devu
 - `ia`: motor QVAC, modelos, estado del LLM y de los embeddings, índice, tiempos de carga y `latencia` (media en memoria de las respuestas del chat desde el arranque; `ms_media_ia` solo cuenta las que generó el modelo).
 - `territorio`: id, DIVIPOLA, fuente, última carga, registros, resumen de calidad y capas abiertas del POT declaradas en `territorios/<id>.json`.
 - `adaptadores`: fuentes de la plantilla con `estado` = `conectado` | `disponible` (no conectado) | `convenio`. Hoy ninguna externa está conectada.
-- `notificaciones`: proveedor (ZommIA o simulado), modo y canales.
+- `notificaciones`: proveedor Twilio, `configurado`, modo, canales y nombres de variables con indicador de configuración.
 - `cap`: versión CAP 1.2, `status=Exercise` y endpoint de exportación.
 - `pwa`: manifest y service worker.
 

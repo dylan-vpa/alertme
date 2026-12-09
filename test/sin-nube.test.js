@@ -46,6 +46,28 @@ test('sin nube: el código no llama a hosts de IA en la nube ni a modelos vía A
   }
 });
 
+test('Twilio: api.twilio.com se usa solo como API HTTPS de mensajería, sin inferencia ni redirecciones', async () => {
+  const { configuracionTwilio, enviarTwilio } = await import('../server/notificaciones/proveedores.js');
+  const telefono = '+12025550101';
+  const config = configuracionTwilio({
+    NOTIF_MODO: 'prueba', NOTIF_NUMEROS_PRUEBA: telefono,
+    TWILIO_ACCOUNT_SID: `AC${'a'.repeat(32)}`, TWILIO_AUTH_TOKEN: 'token-de-prueba',
+    TWILIO_FROM_SMS: '+12025550100',
+  });
+  let llamadas = 0;
+  await enviarTwilio({ canal: 'sms', telefono, mensaje: 'Mensaje de prueba' }, config, async (url, init) => {
+    llamadas++;
+    assert.equal(url.origin, 'https://api.twilio.com');
+    assert.match(url.pathname, /^\/2010-04-01\/Accounts\/AC[0-9a-f]{32}\/Messages\.json$/);
+    assert.equal(init.method, 'POST');
+    assert.equal(init.redirect, 'error');
+    assert.deepEqual([...init.body.keys()], ['From', 'To', 'Body']);
+    assert.ok(init.signal instanceof AbortSignal);
+    return new Response(null, { status: 201 });
+  });
+  assert.equal(llamadas, 1);
+});
+
 test('QVAC Fabric: solo el servidor del evento, por HTTPS; nunca una API de nube ni datos de hogares', async () => {
   const { destinoFabric, aptaFabric, generarFabric } = await import('../server/ia/fabric.js');
   for (const u of ['https://api.openai.com/v1', 'https://api.anthropic.com', 'https://generativelanguage.googleapis.com',

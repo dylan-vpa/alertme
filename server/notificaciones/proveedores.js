@@ -1,40 +1,124 @@
-// Proveedores de envío. Se elige con variables de entorno (solo process.env; nunca claves en el código):
-//   NOTIF_PROVEEDOR = zommia | simulado   (por defecto: simulado)
-//   NOTIF_MODO      = real | simulado     (por defecto: simulado; solo "real" intentaría enviar)
-//   ZOMMIA_API_URL, ZOMMIA_API_KEY        (solo para el modo real, que aún no existe)
+// Envío de avisos por proveedor, elegido por canal con variables de entorno (las claves nunca se imprimen):
+//   NOTIF_PROVEEDOR_WHATSAPP = zommia
+//   NOTIF_PROVEEDOR_SMS      = zommia | sendblue | twilio
+//   NOTIF_PROVEEDOR_LLAMADA  = zommia
+// Interfaz común de cada adaptador: enviar({ canal, destino, mensaje, plantilla?, variables? }) → { id, estado }.
+// No existe un modo que finja envíos: si falta configuración se responde MENSAJERIA_SIN_CONFIGURAR.
+import { ErrorHttp } from '../api/http.js';
+import { baseZommia, consultarZommia, enviarZommia, LLAVE_ZOMMIA } from './proveedores/zommia.js';
+import { enviarSendblue } from './proveedores/sendblue.js';
+import { configuracionTwilio, enviarTwilio } from './proveedores/twilio.js';
 
-const simulado = {
-  id: 'simulado', nombre: 'Simulado',
-  // No hay envío real posible: siempre simula.
-  async enviarReal() { throw new Error('El proveedor "simulado" no envía mensajes reales'); },
-};
+export const E164 = /^\+[1-9]\d{1,14}$/;
+export const NOMBRES_PROVEEDOR = { zommia: 'ZommIA', sendblue: 'Sendblue', twilio: 'Twilio' };
+export const CANALES_AVISO = ['whatsapp', 'sms', 'llamada'];
+export const PROVEEDORES_POR_CANAL = { whatsapp: ['zommia'], sms: ['zommia', 'sendblue', 'twilio'], llamada: ['zommia'] };
+export const PLANTILLA_WHATSAPP = 'Falta una plantilla de WhatsApp aprobada por Meta';
+// Las llamadas de ZommIA las hace un agente de voz conversacional con IA en la nube de terceros. El reto prohíbe
+// dependencias de IA en la nube, así que quedan apagadas (NOTIF_LLAMADAS_ZOMMIA=0) hasta después del hackathon.
+export const LLAMADAS_DESACTIVADAS = 'Llamadas de voz: desactivadas durante la competencia porque el proveedor usa un agente de voz con IA externa';
+export const VARIABLES_MENSAJERIA = [
+  'NOTIF_MODO', 'NOTIF_NUMEROS_PRUEBA', 'NOTIF_TOPE_DIARIO', 'NOTIF_REAL_CONFIRMADO',
+  'NOTIF_PROVEEDOR_WHATSAPP', 'NOTIF_PROVEEDOR_SMS', 'NOTIF_PROVEEDOR_LLAMADA', 'NOTIF_WHATSAPP_PLANTILLA', 'NOTIF_LLAMADAS_ZOMMIA',
+  'ZOMMIA_API_URL', 'ZOMMIA_API_KEY', 'ZOMMIA_AGENT_ID',
+  'SENDBLUE_API_KEY_ID', 'SENDBLUE_API_SECRET',
+  'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_SMS',
+  'NOTIF_ENTRANTES', 'NOTIF_ENTRANTE_URL', 'NOTIF_DB',
+];
+// Plantilla aprobada por Meta con el formato de ZommIA: «nombre:idioma» (p. ej. alerta_lluvia:es).
+const PLANTILLA = /^[a-z0-9_]+:[a-z]{2,3}(?:_[A-Z]{2})?$/;
 
-const zommia = {
-  id: 'zommia', nombre: 'ZommIA',
-  /**
-   * TODO(ZommIA): integración real pendiente (después del hackathon).
-   * Aquí iría la llamada HTTP a `${process.env.ZOMMIA_API_URL}` con `process.env.ZOMMIA_API_KEY`,
-   * un lote por canal y solo para hogares con acepta_notificaciones = True.
-   * Hoy no se hace ninguna llamada de red.
-   */
-  async enviarReal() { throw new Error('ZommIA: integración real pendiente'); },
-};
-
-export const PROVEEDORES = { simulado, zommia };
-
-/** Proveedor activo según el entorno. `modo` es 'real' solo con NOTIF_PROVEEDOR=zommia y NOTIF_MODO=real. */
-export function proveedorActivo(env = process.env) {
-  const p = PROVEEDORES[String(env.NOTIF_PROVEEDOR || '').trim().toLowerCase()] ?? simulado;
-  const modo = p.id !== 'simulado' && String(env.NOTIF_MODO || '').trim().toLowerCase() === 'real' ? 'real' : 'simulado';
-  return { ...p, modo };
+export function configurarNotificaciones(env = process.env) {
+  const leer = (nombre) => env[nombre]?.trim() || '';
+  const zommia = { base: baseZommia(env), llave: leer('ZOMMIA_API_KEY'), agente: leer('ZOMMIA_AGENT_ID') };
+  const sendblue = { id: leer('SENDBLUE_API_KEY_ID'), secreto: leer('SENDBLUE_API_SECRET') };
+  const twilio = configuracionTwilio(env);
+  const plantilla = leer('NOTIF_WHATSAPP_PLANTILLA');
+  const modo = leer('NOTIF_MODO').toLowerCase() === 'real' ? 'real' : 'prueba';
+  const numeros = new Set(leer('NOTIF_NUMEROS_PRUEBA').split(',').map((n) => n.replace(/[\s()-]/g, '')).filter((n) => E164.test(n)));
+  const proveedores = Object.fromEntries(CANALES_AVISO.map((c) => [c, leer(`NOTIF_PROVEEDOR_${c.toUpperCase()}`).toLowerCase() || 'zommia']));
+  const faltantesZommia = [!zommia.base && 'ZOMMIA_API_URL', !LLAVE_ZOMMIA.test(zommia.llave) && 'ZOMMIA_API_KEY'];
+  const faltantes = {};
+  for (const canal of CANALES_AVISO) {
+    const proveedor = proveedores[canal];
+    let lista;
+    if (!PROVEEDORES_POR_CANAL[canal].includes(proveedor)) lista = [`NOTIF_PROVEEDOR_${canal.toUpperCase()}`];
+    else if (canal === 'llamada' && env.NOTIF_LLAMADAS_ZOMMIA?.trim() !== '1') lista = ['NOTIF_LLAMADAS_ZOMMIA'];
+    else if (proveedor === 'zommia') {
+      lista = [
+        ...faltantesZommia,
+        canal === 'whatsapp' && !PLANTILLA.test(plantilla) && 'NOTIF_WHATSAPP_PLANTILLA',
+        canal === 'llamada' && !zommia.agente && 'ZOMMIA_AGENT_ID',
+      ];
+    } else if (proveedor === 'sendblue') {
+      lista = [!sendblue.id && 'SENDBLUE_API_KEY_ID', !sendblue.secreto && 'SENDBLUE_API_SECRET'];
+    } else {
+      lista = [
+        !/^AC[0-9a-f]{32}$/i.test(twilio.sid ?? '') && 'TWILIO_ACCOUNT_SID',
+        !twilio.token && 'TWILIO_AUTH_TOKEN', !E164.test(twilio.remitente ?? '') && 'TWILIO_FROM_SMS',
+      ];
+    }
+    // En modo prueba los únicos destinos posibles son los números autorizados.
+    if (modo === 'prueba' && !numeros.size && lista[0] !== 'NOTIF_LLAMADAS_ZOMMIA') lista.push('NOTIF_NUMEROS_PRUEBA');
+    faltantes[canal] = lista.filter(Boolean);
+  }
+  const tope = Number(leer('NOTIF_TOPE_DIARIO'));
+  return {
+    modo, numeros,
+    confirmado: env.NOTIF_REAL_CONFIRMADO === '1', limite: Number.isSafeInteger(tope) && tope > 0 ? tope : 20,
+    proveedores, faltantes, plantilla, zommia, sendblue, twilio,
+  };
 }
 
-/**
- * Envía un lote por canal. En modo simulado no sale nada: solo devuelve el conteo.
- * @param {{canal: string, hogares: number, mensaje_formateado: string}[]} lotes
- */
-export async function enviar(lotes, env = process.env) {
-  const p = proveedorActivo(env);
-  if (p.modo !== 'real') return { proveedor: p.id, modo: 'simulado', enviados: lotes.reduce((s, l) => s + l.hogares, 0) };
-  return p.enviarReal(lotes, env);
+/** Error 503 con código MENSAJERIA_SIN_CONFIGURAR y la lista de variables que faltan (solo nombres). */
+export function errorConfiguracion(config, canales) {
+  let faltantes = [...new Set(canales.flatMap((c) => config.faltantes[c]))];
+  // Las llamadas apagadas por la regla del reto no son un pendiente de configuración si hay otros faltantes.
+  if (faltantes.length > 1) faltantes = faltantes.filter((v) => v !== 'NOTIF_LLAMADAS_ZOMMIA');
+  const proveedores = [...new Set(canales.map((c) => config.proveedores[c]))];
+  const deProveedor = faltantes.filter((v) => !['NOTIF_NUMEROS_PRUEBA', 'NOTIF_WHATSAPP_PLANTILLA', 'NOTIF_LLAMADAS_ZOMMIA'].includes(v));
+  let mensaje;
+  if (!deProveedor.length && faltantes.length === 1 && faltantes[0] === 'NOTIF_LLAMADAS_ZOMMIA') mensaje = LLAMADAS_DESACTIVADAS;
+  else if (!deProveedor.length && faltantes.includes('NOTIF_NUMEROS_PRUEBA')) mensaje = 'Faltan los números autorizados para el modo de prueba';
+  else if (!deProveedor.length && faltantes.includes('NOTIF_WHATSAPP_PLANTILLA')) mensaje = PLANTILLA_WHATSAPP;
+  else {
+    const nombres = proveedores.map((p) => NOMBRES_PROVEEDOR[p]).filter(Boolean);
+    mensaje = `Falta configurar ${nombres.length ? nombres.join(' y ') : 'el proveedor de mensajería'}`;
+  }
+  return new ErrorHttp(503, mensaje, { codigo: 'MENSAJERIA_SIN_CONFIGURAR', faltantes });
+}
+
+/** Resumen para Configuración → Servicios: sin valores, solo estado y nombres de variables. */
+export function estadoMensajeria(env = process.env) {
+  const config = configurarNotificaciones(env);
+  const canales = CANALES_AVISO.map((canal) => ({
+    id: canal, proveedor: config.proveedores[canal], nombre_proveedor: NOMBRES_PROVEEDOR[config.proveedores[canal]] ?? 'Sin proveedor',
+    configurado: !config.faltantes[canal].length, faltantes: config.faltantes[canal],
+    aviso: config.faltantes[canal].length ? errorConfiguracion(config, [canal]).message : null,
+  }));
+  return { modo: config.modo, confirmado: config.confirmado, numeros_prueba: config.numeros.size, tope_diario: config.limite, canales };
+}
+
+const adaptadores = { zommia: enviarZommia, sendblue: enviarSendblue, twilio: enviarTwilio };
+
+export async function enviar({ canal, destino, mensaje, plantilla, variables },
+  { config = configurarNotificaciones(), fetchImpl = globalThis.fetch } = {}) {
+  if (!CANALES_AVISO.includes(canal)) throw new Error('El canal no está habilitado.');
+  if (!E164.test(destino) || (config.modo === 'prueba' && !config.numeros.has(destino))) {
+    throw new Error('El número no está autorizado para este envío.');
+  }
+  if (config.modo === 'real' && !config.confirmado) throw new Error('El modo real requiere habilitación en el servidor.');
+  if (config.faltantes[canal].length) throw errorConfiguracion(config, [canal]);
+  const proveedor = config.proveedores[canal];
+  const plantillaActiva = plantilla ?? config.plantilla;
+  if (canal === 'whatsapp' && plantillaActiva !== config.plantilla) throw new Error(PLANTILLA_WHATSAPP);
+  return adaptadores[proveedor]({ canal, destino, mensaje, plantilla: plantillaActiva, variables }, config[proveedor], fetchImpl);
+}
+
+/** Estado de una campaña de ZommIA (no hay webhooks: se consulta por polling). */
+export function consultarEstado({ proveedor, id, canal }, config, fetchImpl = globalThis.fetch) {
+  if (proveedor !== 'zommia' || !config.zommia.base || !LLAVE_ZOMMIA.test(config.zommia.llave)) {
+    throw new Error('Falta configurar el seguimiento de ZommIA.');
+  }
+  return consultarZommia({ id, canal }, config.zommia, fetchImpl);
 }

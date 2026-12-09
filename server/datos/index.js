@@ -88,6 +88,20 @@ export async function cargarTodo() {
   if (terr.modelo?.supuestos_costeo) Object.assign(SUPUESTOS, terr.modelo.supuestos_costeo);
   const [inm, hogaresCrudos, eventosCrudos, estacionesCrudas, lluviaCruda, costosCrudos] = await Promise.all(
     [A.inmuebles, A.hogares, A.eventos, A.estaciones, A.lluvia, A.costos].map(leerCsv));
+  const muestra = path.join(ROOT, 'data/sample').toLowerCase() + path.sep;
+  const archivoHogares = path.resolve(dir, A.hogares);
+  const contactosSinteticos = archivoHogares.toLowerCase().startsWith(muestra)
+    || (await fs.realpath(archivoHogares)).toLowerCase().startsWith(muestra);
+  const telefonosNotificacion = new Map();
+  const contactosHabilitados = !contactosSinteticos && terr.datos.contactos_reales === true;
+  // Se retira la columna privada antes de validar, generar registros o construir el corpus.
+  for (const h of hogaresCrudos) {
+    if (contactosHabilitados) {
+      const repetido = telefonosNotificacion.has(h.id_hogar);
+      telefonosNotificacion.set(h.id_hogar, repetido ? null : h.telefono?.trim() || null);
+    }
+    delete h.telefono;
+  }
   const zonas = JSON.parse(await fs.readFile(path.join(dir, A.zonas), 'utf8'));
   const crudos = { inmuebles: inm, hogares: hogaresCrudos, eventos: eventosCrudos, estaciones: estacionesCrudas, lluvia: lluviaCruda, costos: costosCrudos };
 
@@ -199,5 +213,9 @@ export async function cargarTodo() {
   };
   // 5. Propagación en cascada (no cambia puntaje ni meta). Usa el material de cálculo (imputado si falta).
   cache.propagacion = calcularPropagacion(cache, { materialCalculo: new Map(items.map((i) => [i.x.id_inmueble, i.x.material_calculo])) });
+  Object.defineProperties(cache, {
+    telefonosNotificacion: { value: telefonosNotificacion },
+    contactosSinteticos: { value: contactosSinteticos },
+  });
   return cache;
 }

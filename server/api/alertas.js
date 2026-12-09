@@ -62,7 +62,8 @@ function normalizarFecha(s) {
 const CANAL_SIN_DATO = 'Sin canal registrado';
 
 /**
- * Simula el envío de mensajes a los hogares de una zona.
+ * Conteo previo de los mensajes a los hogares de una zona. No envía nada: el envío real pasa por
+ * POST /api/notificaciones/borrador y la aprobación de Prevención.
  * - Mensajes individuales: solo a hogares con acepta_notificaciones = True.
  * - Alerta general por zona (perifoneo, emisora, redes): sin restricción, no usa datos personales.
  */
@@ -108,6 +109,6 @@ export function simularNotificaciones(datos, idZona, { niveles } = {}) {
       barrios: zona.barrios,
       mensaje: `Alerta para ${zona.barrios.join(', ')}: ${zona.tipo_amenaza === 'incendio_forestal' ? 'riesgo de incendio de cobertura vegetal; no queme basuras ni vegetación' : 'lluvias fuertes; aléjese de cauces y laderas y siga las indicaciones de los organismos de socorro'}. Línea 123.`,
     },
-    nota: 'Simulación: no se envió ningún mensaje. Los mensajes individuales solo van a hogares que aceptaron notificaciones (Ley 1581 de 2012). Los que no tienen canal digital se cuentan aparte: se les avisa por visita o por la alerta general de la zona.',
+    nota: 'Conteo previo: todavía no se envió ningún mensaje. Para enviar, prepare el aviso en Alerta por lluvia y apruébelo. Los mensajes individuales solo van a hogares que aceptaron notificaciones (Ley 1581 de 2012). Los que no tienen canal digital se cuentan aparte: se les avisa por visita o por la alerta general de la zona.',
   };
 }

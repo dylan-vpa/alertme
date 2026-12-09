@@ -178,7 +178,7 @@ export function inscribirAlertas(datos, body) {
   const digitos = String(telefono ?? '').replace(/\D/g, '');
   if (!/^3\d{9}$/.test(digitos)) errores.push('Escriba un celular colombiano de 10 dígitos que empiece por 3.');
   if (errores.length) throw new ErrorHttp(400, errores.join(' '));
-  const proveedor = infoProveedor(); // NOTIF_PROVEEDOR; aquí siempre en modo simulado
+  const proveedor = infoProveedor(); // La inscripción no guarda el número ni envía nada; solo informa el proveedor de SMS.
   const via = proveedor.id === 'zommia' ? ' vía ZommIA' : '';
   return {
     simulado: true,

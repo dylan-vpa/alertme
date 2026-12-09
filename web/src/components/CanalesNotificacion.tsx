@@ -7,7 +7,7 @@ const ICONO: Record<CanalNotificacion, LucideIcon> = {
   whatsapp: MessageCircle, telegram: Send, sms: MessageSquareText, llamada: Phone, app: Smartphone, sin_canal: CircleOff,
 };
 
-/** Hogares por canal (simulado) con su icono, y la línea «Simulado · vía ZommIA». */
+/** Hogares por canal (conteo previo, sin envío) con su icono, y la línea «Conteo previo · vía ZommIA». */
 export function CanalesNotificacion({ r, className }: { r: ResultadoNotificacion; className?: string }) {
   const filas = r.por_canal ?? Object.entries(r.canales).map(([nombre, hogares]) => ({ canal: 'sin_canal' as const, nombre, hogares, mensaje_formateado: null }));
   return (
@@ -28,7 +28,7 @@ export function CanalesNotificacion({ r, className }: { r: ResultadoNotificacion
         <p className="inline-flex items-center gap-1"><CircleOff className="size-3.5 shrink-0" aria-hidden />
           <span className="font-medium tabular-nums">{n(r.no_notificables_sin_canal)}</span> sin canal digital: no notificables por mensaje (visita o alerta general)</p>
       )}
-      <p className="text-[0.6875rem] opacity-70">{r.via ? `Simulado · vía ${r.via}` : 'Simulado'}</p>
+      <p className="text-[0.6875rem] opacity-70">{r.via ? `Conteo previo, sin envío · vía ${r.via}` : 'Conteo previo, sin envío'}</p>
     </div>
   );
 }

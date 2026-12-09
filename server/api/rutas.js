@@ -12,6 +12,7 @@ import { estadoServicios } from './servicios.js';
 import { elegirProveedor } from '../ia/fabric.js';
 import { rutasVoz } from './voz.js';
 import { registrarPublico } from './publico.js';
+import { rutasNotificaciones } from './notificaciones.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -25,8 +26,9 @@ const conInmuebles = (ctx) => {
 const sinHogares = ({ hogares, ...x }) => x; // eslint-disable-line no-unused-vars
 const igual = (a, b) => normalizarTexto(a) === normalizarTexto(b);
 
-export function crearRutas(datos) {
+export function crearRutas(datos, opcionesNotificaciones) {
   const r = crearRouter();
+  rutasNotificaciones(r, datos, opcionesNotificaciones);
   const inmueble = (id) => datos.inmuebles.find((x) => x.id_inmueble.toUpperCase() === String(id).toUpperCase());
   const zonaIds = new Set(datos.plan.map((z) => z.id_zona));
 

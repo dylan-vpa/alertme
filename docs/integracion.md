@@ -42,20 +42,23 @@ Todo corre en un solo equipo con Node.js. Para crecer basta con un servidor inst
   - Puede salir por redes, emisoras comunitarias o líderes de las JAC.
   - No necesita consentimiento.
 - **Mensajes a un hogar**: solo a hogares con `acepta_notificaciones = True`, por su canal preferido (WhatsApp, SMS, llamada o visita).
-  - En el prototipo el envío es **simulado**: la API cuenta enviados y omitidos.
-  - En producción se conectaría a la API de WhatsApp Business, a un proveedor de SMS o a un sistema de llamadas automatizadas, mediante un adaptador con el mismo contrato.
+  - El envío de SMS y WhatsApp usa Twilio tras la aprobación de Prevención. La llamada conserva una vista previa de voz.
 - **Ficha para la familia**: la redacta la IA local en lenguaje sencillo y se imprime para entregarla en la visita de campo.
 
-### Notificaciones y canales
-> **Simulado.** Hoy no se envía ningún mensaje. La integración real con ZommIA va después del hackathon.
+### Avisos por SMS y WhatsApp
 
-- Código: `server/notificaciones/`. Canales: WhatsApp, Telegram, SMS, llamada (voz) y app (push). Cada uno tiene su largo máximo y su formato.
-- Proveedor por variables de entorno (ver `.env.example`; nunca claves en el código):
-  - `NOTIF_PROVEEDOR=zommia|simulado` (por defecto `simulado`).
-  - `NOTIF_MODO=real|simulado` (por defecto `simulado`). Aun con `zommia`, si no es `real` el envío se simula.
-  - `ZOMMIA_API_URL`, `ZOMMIA_API_KEY`: para el modo real, que aún no existe (el código lanza «integración real pendiente»).
-- Canal del hogar según `canal_contacto_preferido`: WhatsApp, SMS y Llamada van a su canal. «Visita presencial» o vacío queda como «sin canal» (lo atiende el equipo de campo). Telegram y App aparecen con 0 hogares: los datos no los traen.
-- La interfaz muestra los hogares por canal y la línea «Simulado · vía ZommIA» (o «Simulado»).
+1. Arranque con `NOTIF_MODO=simulado`. Inicie sesión en Prevención, abra **Alerta por lluvia**, seleccione una hora con alerta y pulse **Preparar aviso**. Elija un nivel, revise el texto por canal y apruebe o cancele. Consulte la bitácora en la misma vista.
+2. Para una prueba con entrega, use un padrón institucional de prueba fuera de `data/sample/`. En la configuración del territorio indique `datos.contactos_reales: true` y añada al CSV privado de hogares la columna `telefono` con números E.164 verificados y el consentimiento correspondiente. El cargador separa esa columna antes de construir datos de API o de IA. Mantenga ese archivo fuera de git y con acceso restringido. La muestra del reto se bloquea incluso si un número coincide con la lista de pruebas.
+3. Configure la cuenta mediante `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_SMS` y `TWILIO_FROM_WHATSAPP`. Use un remitente SMS habilitado y, en el sandbox, `whatsapp:+14155238886`. Cada contacto de prueba de WhatsApp debe unirse al sandbox y abrir la ventana de atención antes de recibir los textos libres de AlertMe. Los avisos iniciados por la entidad fuera de esa ventana requieren plantillas aprobadas por WhatsApp y una integración con Content Templates. [Sandbox de WhatsApp](https://www.twilio.com/docs/whatsapp/sandbox), [API de mensajes](https://www.twilio.com/docs/messaging/api/message-resource).
+4. Seleccione `NOTIF_MODO=prueba` y configure `NOTIF_NUMEROS_PRUEBA` con números E.164 separados por comas. Los avisos se marcan como prueba. Para operar con el padrón habilitado en producción, el entorno exige `NOTIF_MODO=real` y `NOTIF_REAL_CONFIRMADO=1`. Antes de esa activación, la entidad debe validar con su responsable de datos el uso de Twilio para transferir el teléfono y el texto del aviso.
+
+AlertMe registra la aceptación de la solicitud por Twilio. La confirmación de entrega al teléfono requeriría un callback de estado. La bitácora SQLite se guarda en `data/notificaciones/bitacora.db` por defecto y conserva teléfonos enmascarados.
+
+### SMS entrantes
+
+- El webhook permanece apagado con `NOTIF_ENTRANTES=0`. Para habilitarlo, exponga únicamente `POST /api/notificaciones/entrante` por HTTPS mediante el proxy de la entidad. Copie la URL pública completa a `NOTIF_ENTRANTE_URL` y al campo **A message comes in** del número SMS en Twilio. Seleccione POST y defina `NOTIF_ENTRANTES=1`.
+- Twilio envía un formulario y la cabecera `X-Twilio-Signature`. AlertMe valida la firma con HMAC-SHA1 y el Auth Token de la cuenta, sobre la URL pública exacta y todos los campos recibidos en orden. El proxy debe preservar la ruta y la consulta. La firma autentica al proveedor en este intercambio sin cookies. Las solicitudes de navegador con sesión siguen pasando por el control CSRF habitual. [Validación de solicitudes de Twilio](https://www.twilio.com/docs/usage/security).
+- La recepción registra fecha y remitente enmascarado, deduplica por `MessageSid` y devuelve un TwiML vacío. El texto libre del SMS se descarta tras validar la firma. Los mensajes entrantes no activan avisos.
 
 ## 5. Protección de datos personales (Ley 1581 de 2012)
 - **Minimización:** solo se guarda lo que el modelo necesita (conteos por hogar, grupo SISBÉN, tenencia). No hay nombres ni documentos, y el teléfono llega enmascarado.
@@ -66,7 +69,7 @@ Todo corre en un solo equipo con Node.js. Para crecer basta con un servidor inst
   - **Minimización por rol:** el funcionario de campo (`campo`) solo recibe datos físicos del inmueble y conteos de personas, nunca hogares, SISBÉN, tenencia ni teléfonos; el teléfono, cuando el equipo de prevención lo ve, va siempre enmascarado.
   - En producción, el rol sale del directorio de la entidad (LDAP o Azure AD); en la demo se elige con la cabecera `X-Rol`.
 - **Consentimiento:** se respeta `acepta_notificaciones` en todo mensaje dirigido a un hogar.
-- **IA local:** QVAC procesa los datos dentro del equipo. Ningún dato personal sale a servicios de IA de terceros, así que no hay transferencia internacional de datos.
+- **IA local:** QVAC procesa los datos dentro del equipo. La integración de mensajería transmite a Twilio el número de destino y el texto cuando se autoriza un envío.
 - **Trazabilidad:** cada respuesta de la IA cita las fuentes que usó, y el puntaje se explica variable por variable.
 
 ## 6. Estándares y costos
