@@ -3,7 +3,12 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, ExpressionSpecification, MapLayerMouseEvent } from 'maplibre-gl';
 import type { InmuebleRiesgo, Nivel } from '@/lib/types';
 import { AMENAZA, NIVEL, NIVELES, n, pt } from '@/lib/dominio';
-import { ACENTO, CAUCE, COLOR_AMENAZA, ESTILO_MAPA, RANGO, agregarIconosNivel, cifraGrupo, colorAmenaza, colorRango } from '@/lib/mapa-estilo';
+import { ACENTO, CAUCE, COLOR_AMENAZA, ESTILO_MAPA, RANGO, agregarIconosNivel, cifraGrupo, colorAmenaza, colorRango, estiloLocal } from '@/lib/mapa-estilo';
+import type { StyleSpecification } from 'maplibre-gl';
+
+// Si el servidor tiene el fondo de calles local (data/basemap), el mapa funciona sin internet; si no, usa OSM en línea.
+const fondoLocal: Promise<boolean> = typeof window === 'undefined' ? Promise.resolve(false)
+  : fetch('/basemap/fuente.json', { cache: 'no-store' }).then((r) => r.ok).catch(() => false);
 import { EtiquetaNivel, MarcaNivel } from './ui/nivel';
 
 // Coordenadas: la API entrega lat/lon en WGS84 (EPSG:4326), ya con las 3 filas invertidas corregidas en
@@ -65,11 +70,14 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
   // Leyenda: junto al panel flotante de «Mapa completo» (la única vista con alZona; el panel aparece desde md = 768 px).
   const izqLeyenda = rellenoIzquierdo != null ? Math.max(12, rellenoIzquierdo - 28) : alZona && ancho >= 768 ? 352 : 12;
 
-  // Crear el mapa una sola vez
+  const [estilo, setEstilo] = useState<StyleSpecification | null>(null);
+  useEffect(() => { let vivo = true; fondoLocal.then((l) => { if (vivo) setEstilo(l ? estiloLocal(window.location.origin) : ESTILO_MAPA); }); return () => { vivo = false; }; }, []);
+
+  // Crear el mapa una sola vez (cuando se sabe qué fondo usar)
   useEffect(() => {
-    if (!div.current) return;
+    if (!div.current || !estilo) return;
     const m = new maplibregl.Map({
-      container: div.current, style: ESTILO_MAPA, center: [-74.8, 10.965], zoom: 12.3,
+      container: div.current, style: estilo, center: [-74.8, 10.965], zoom: 12.3,
       attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, touchPitch: false,
     });
     m.touchZoomRotate.disableRotation();
@@ -201,7 +209,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     const ro = new ResizeObserver(() => { m.resize(); setAncho(div.current?.clientWidth ?? 0); });
     ro.observe(div.current);
     return () => { ro.disconnect(); m.remove(); mapa.current = null; };
-  }, []);
+  }, [estilo]);
 
   // Zonas
   useEffect(() => {

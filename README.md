@@ -55,6 +55,21 @@ PORT=4323 IA=off node server/index.js                       # bash
 $env:IA='off'; $env:PORT='4323'; node server/index.js       # PowerShell
 ```
 
+### Mapa sin internet (opcional)
+
+Sin internet, el mapa muestra el fondo de calles de Barranquilla desde el propio servidor (`/basemap`). Las teselas no se versionan: están en `.gitignore`. Para generarlas:
+
+```bash
+node scripts/basemap-offline.mjs            # último build de Protomaps, zoom hasta 15
+node scripts/basemap-offline.mjs 20261209 15 # build y zoom fijos
+```
+
+El script descarga del build público de Protomaps solo las teselas de la caja del municipio (`validacion.caja_municipio` en `territorios/barranquilla.json`) y las guarda en `data/basemap/{z}/{x}/{y}.mvt`. Con el build 20261209 son 889 teselas (unos 21,5 MB). En `data/basemap/fuente.json` queda la fuente y la fecha.
+
+Si `data/basemap` no existe, el mapa usa las teselas de OpenStreetMap en línea. Si tampoco hay red, queda un fondo liso y se siguen viendo zonas, cauces e inmuebles.
+
+Los datos son © OpenStreetMap contributors (ODbL), en el esquema de Protomaps. La atribución aparece en el mapa.
+
 ## Roles y privacidad (Ley 1581 de 2012)
 
 En la demo no hay login: el rol va en la cabecera `X-Rol`. Si falta, el rol es `publico`.

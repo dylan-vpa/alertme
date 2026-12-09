@@ -36,34 +36,34 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
 
   const filas = useMemo(() => (c?.registro ?? []).filter((f) => (regla === 'todas' || f.regla === regla) && (!q.trim() || f.id_registro.toLowerCase().includes(q.trim().toLowerCase()))), [c, regla, q]);
 
-  if (error) return <p className="p-6 text-sm text-muted-foreground">No se pudo cargar la calidad de datos: {error}</p>;
-  if (!c) return <div className="space-y-3 p-6"><Skeleton className="h-24 w-full" /><Skeleton className="h-64 w-full" /></div>;
+  if (error) return <p className="p-4 text-sm sm:p-6 text-muted-foreground">No se pudo cargar la calidad de datos: {error}</p>;
+  if (!c) return <div className="mx-auto max-w-6xl space-y-3 p-4 sm:p-6"><Skeleton className="h-24 w-full rounded-xl" /><Skeleton className="h-64 w-full rounded-xl" /></div>;
 
   const eo = erroresYObservaciones(c);
   const tot: [string, number][] = [['Hallazgos', c.hallazgos], ['Corregidos', c.corregidos], ['Imputados', c.imputados], ['Excluidos', c.excluidos], ['Marcados', c.marcados]];
   return (
-    <div className="absolute inset-0 overflow-y-auto">
+    <div className="scroll-fino absolute inset-0 overflow-y-auto bg-background">
       <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight"><Database className="size-5 text-acento" aria-hidden /> Calidad de datos</h2>
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight"><Database className="size-5 text-acento" aria-hidden /> Calidad de datos</h1>
           <p className="mt-1 text-sm text-muted-foreground"><strong className="text-foreground">Nada se borra en silencio.</strong> {((t) => t.charAt(0).toUpperCase() + t.slice(1))(c.nota.replace(/^.*?Nada se borra en silencio:?\s*/i, ''))}</p>
         </div>
 
-        <p className="text-base">
+        <p className="text-sm">
           La carga tenía <strong className="tabular-nums">{n(eo.errores)} errores</strong> y <strong className="tabular-nums">{n(eo.observaciones)} observaciones</strong>
           {c.confiabilidad_global_pct != null && <> · confiabilidad global <strong className="tabular-nums">{c.confiabilidad_global_pct.toLocaleString('es-CO')}&nbsp;%</strong></>}.
         </p>
 
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {tot.map(([k, v]) => (
-            <Card key={k} size="sm"><CardContent><dt className="text-xs text-muted-foreground">{k}</dt><dd className="text-2xl font-semibold tabular-nums">{n(v)}</dd></CardContent></Card>
+            <Card key={k} size="sm" className="shadow-xs"><CardContent><dt className="text-xs text-muted-foreground">{k}</dt><dd className="text-2xl font-semibold tabular-nums">{n(v)}</dd></CardContent></Card>
           ))}
         </dl>
 
         {c.impacto && <Impacto i={c.impacto} />}
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <Card size="sm">
+          <Card size="sm" className="shadow-xs">
             <CardHeader><CardTitle>Por regla</CardTitle><CardDescription>Qué se encontró y qué se hizo en cada caso.</CardDescription></CardHeader>
             <CardContent className="overflow-x-auto">
               <table className="w-full min-w-[34rem] text-sm">
@@ -88,7 +88,7 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
             </CardContent>
           </Card>
 
-          <Card size="sm">
+          <Card size="sm" className="shadow-xs">
             <CardHeader><CardTitle>Confiabilidad por zona</CardTitle><CardDescription>Porcentaje de inmuebles sin hallazgos.</CardDescription></CardHeader>
             <CardContent>
               <ul className="space-y-2">
@@ -107,7 +107,7 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
         </div>
 
         {c.registro && (
-          <Card size="sm">
+          <Card size="sm" className="shadow-xs">
             <CardHeader>
               <CardTitle>Registro de cambios</CardTitle>
               <CardDescription>{rol === 'campo' ? 'Inmuebles, eventos y lluvia (sin la tabla de hogares).' : 'Cada fila con su valor original y su corrección.'} {n(filas.length)} de {n(c.registro.length)} filas.</CardDescription>
@@ -117,7 +117,7 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
                 <div className="min-w-52 flex-1">
                   <label htmlFor="filtro-regla" className="sr-only">Filtrar por regla</label>
                   <Select value={regla} onValueChange={setRegla}>
-                    <SelectTrigger id="filtro-regla" className="h-10 w-full"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="filtro-regla" className="h-11 w-full md:h-10"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todas">Todas las reglas</SelectItem>
                       {[...new Map(c.por_regla.map((r) => [r.regla, r.nombre]))].map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
@@ -128,10 +128,10 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
                   <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                   <label htmlFor="buscar-id" className="sr-only">Buscar por id</label>
                   <input id="buscar-id" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar id (INM-00020)"
-                    className="h-10 w-full rounded-lg border bg-background pr-3 pl-9 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40" />
+                    className="h-11 w-full rounded-lg border bg-background pr-3 pl-9 text-base md:h-10 md:text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40" />
                 </div>
               </div>
-              <div className="max-h-[32rem] overflow-auto rounded-lg border">
+              <div className="scroll-fino max-h-[32rem] overflow-auto rounded-lg border">
                 <table className="w-full min-w-[44rem] text-sm">
                   <caption className="sr-only">Registro de la validación de datos</caption>
                   <thead className="sticky top-0 bg-muted text-left text-xs text-muted-foreground"><tr>
@@ -171,7 +171,7 @@ function Impacto({ i }: { i: NonNullable<Calidad['impacto']> }) {
   ];
   const signo = (v: number, f: (v: number) => string) => (v > 0 ? `+${f(v)}` : v < 0 ? `−${f(Math.abs(v))}` : 'igual');
   return (
-    <Card size="sm">
+    <Card size="sm" className="shadow-xs">
       <CardHeader><CardTitle>Sin validar → validado</CardTitle><CardDescription>Las mismas cifras del modelo, calculadas con los datos crudos y con los datos validados.</CardDescription></CardHeader>
       <CardContent className="overflow-x-auto">
         <table className="w-full min-w-[30rem] text-sm">

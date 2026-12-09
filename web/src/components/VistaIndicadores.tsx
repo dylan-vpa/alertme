@@ -9,34 +9,34 @@ import { MarcaNivel } from './ui/nivel';
 export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
   const [unidad, setUnidad] = useState<'inmuebles' | 'personas'>('inmuebles');
   const ind = d.indicadores;
-  if (!ind) return <div className="p-10 text-tinta-3">Cargando indicadores…</div>;
+  if (!ind) return <div className="p-4 text-sm text-muted-foreground sm:p-6">Cargando indicadores…</div>;
   const { meta } = ind;
   const reduccion = meta.criticos_antes ? (meta.criticos_antes - meta.criticos_despues) / meta.criticos_antes : 0;
   const personasBajan = meta.personas_que_bajan;
   const max = Math.max(...NIVELES.flatMap((k) => [ind.por_nivel[k][unidad], ind.por_nivel_post[k][unidad]]), 1);
 
   return (
-    <div className="absolute inset-0 overflow-y-auto">
-      <div className="mx-auto max-w-[1180px] px-5 py-8 lg:px-8">
-        <h1 className="titulo text-3xl font-semibold">Indicadores y meta</h1>
-        <p className="mt-1 max-w-2xl text-tinta-2">{ind.meta.descripcion ?? 'Cómo queda el territorio si se aplica el plan completo.'}</p>
+    <div className="scroll-fino absolute inset-0 overflow-y-auto bg-background">
+      <div className="mx-auto max-w-6xl p-4 sm:p-6">
+        <h1 className="text-xl font-semibold tracking-tight">Indicadores y meta</h1>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{ind.meta.descripcion ?? 'Cómo queda el territorio si se aplica el plan completo.'}</p>
 
         {/* Meta */}
-        <section className="mt-8 overflow-hidden rounded-xl border bg-card p-7 shadow-xs md:p-9">
+        <section className="mt-5 overflow-hidden rounded-xl border bg-card p-5 shadow-xs md:p-7">
           <h2 className="text-[0.9375rem] font-medium text-menta">Meta de reducción</h2>
           <div className="mt-3 flex flex-wrap items-end gap-x-10 gap-y-5">
             <div className="flex items-end gap-4">
               <div>
-                <div className="titulo num text-[5.5rem] leading-[.85] font-semibold text-critico">{meta.criticos_antes}</div>
+                <div className="titulo num text-7xl leading-[.85] font-semibold text-critico sm:text-[5.5rem]">{meta.criticos_antes}</div>
                 <div className="mt-2 text-sm text-tinta-2">inmuebles críticos hoy</div>
               </div>
               <svg viewBox="0 0 60 20" className="mb-9 w-14 text-tinta-3" aria-hidden><path d="M2 10h52m-8-7 8 7-8 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
               <div>
-                <div className="titulo num text-[5.5rem] leading-[.85] font-semibold text-menta">{meta.criticos_despues}</div>
+                <div className="titulo num text-7xl leading-[.85] font-semibold text-menta sm:text-[5.5rem]">{meta.criticos_despues}</div>
                 <div className="mt-2 text-sm text-tinta-2">después del plan</div>
               </div>
             </div>
-            <div className="mb-1 space-y-1 border-l border-foreground/10 pl-6">
+            <div className="mb-1 space-y-1">
               <div className="titulo num text-4xl font-semibold">−{Math.round(reduccion * 100)} %</div>
               <div className="text-sm text-tinta-2"><span className="num text-tinta">{n(personasBajan)}</span> personas bajan al menos un nivel de riesgo</div>
             </div>
@@ -54,15 +54,15 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
           </div>
         </section>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <div className="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
           {/* Antes / después por nivel */}
-          <section className="rounded-xl border bg-card p-6 shadow-xs">
+          <section className="rounded-xl border bg-card p-5 shadow-xs md:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-[1.0625rem] font-semibold">Por nivel, antes y después</h2>
+              <h2 className="text-base font-semibold tracking-tight">Por nivel, antes y después</h2>
               <div className="flex rounded-lg bg-muted p-1" role="radiogroup" aria-label="Unidad">
                 {(['inmuebles', 'personas'] as const).map((u) => (
                   <button key={u} role="radio" aria-checked={unidad === u} onClick={() => setUnidad(u)}
-                    className={cn('h-7 rounded-md px-3 text-xs capitalize', unidad === u ? 'bg-background text-tinta shadow-sm' : 'text-tinta-3 hover:text-tinta-2')}>{u}</button>
+                    className={cn('h-11 rounded-md px-3 text-xs capitalize outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-7', unidad === u ? 'bg-background text-tinta shadow-sm' : 'text-tinta-3 hover:text-tinta-2')}>{u}</button>
                 ))}
               </div>
             </div>
@@ -94,9 +94,9 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
             </div>
           </section>
 
-          <div className="space-y-6">
-            <section className="rounded-xl border bg-card p-6 shadow-xs">
-              <h2 className="text-[1.0625rem] font-semibold">Personas vulnerables en crítico</h2>
+          <div className="space-y-5">
+            <section className="rounded-xl border bg-card p-5 shadow-xs md:p-6">
+              <h2 className="text-base font-semibold tracking-tight">Personas vulnerables en crítico</h2>
               <p className="mt-0.5 text-xs text-tinta-3">Viven hoy en inmuebles de nivel crítico.</p>
               <ul className="mt-5 grid grid-cols-3 gap-3">
                 {([
@@ -113,9 +113,9 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
               </ul>
             </section>
 
-            <section className="rounded-xl border bg-card p-6 shadow-xs">
-              <h2 className="text-[1.0625rem] font-semibold">Limpieza de datos</h2>
-              <ul className="mt-3 divide-y divide-foreground/5">
+            <section className="rounded-xl border bg-card p-5 shadow-xs md:p-6">
+              <h2 className="text-base font-semibold tracking-tight">Limpieza de datos</h2>
+              <ul className="mt-3 divide-y">
                 {ind.calidad_datos.map((c) => (
                   <li key={c.regla} className="flex items-center gap-3 py-2 text-sm">
                     <CheckCircle2 className="size-4 shrink-0 text-menta" />

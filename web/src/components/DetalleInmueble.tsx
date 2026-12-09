@@ -71,7 +71,7 @@ export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: s
             <div ref={zonaIA} className="scroll-mt-4 px-6"><RespuestaIA ia={ia} className="mt-5" /></div>
 
             {/* Contribuciones */}
-            <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
+            <section className="mt-7 px-6">
               <h3 className="text-[0.9375rem] font-semibold">Qué sube el puntaje</h3>
               <p className="mt-0.5 text-xs text-tinta-3">Puntos que aporta cada variable, de mayor a menor.</p>
               <ul className="mt-4 space-y-3">
@@ -88,7 +88,7 @@ export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: s
             </section>
 
             {/* Medida y antes/después */}
-            <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
+            <section className="mt-7 px-6">
               <h3 className="text-[0.9375rem] font-semibold">Medida recomendada</h3>
               <div className="mt-3 rounded-xl border border-menta/20 bg-menta/[.05] p-4">
                 <div className="titulo text-xl font-semibold text-menta">{MEDIDA[x.medida].nombre}</div>
@@ -116,7 +116,7 @@ export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: s
 
             {/* Calidad de datos */}
             {(x.alertas_calidad.length > 0 || !x.material_predominante || !x.estado_estructural) && (
-              <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
+              <section className="mt-7 px-6">
                 <h3 className="text-[0.9375rem] font-semibold">Calidad de los datos</h3>
                 <ul className="mt-3 space-y-2">
                   {[...x.alertas_calidad, ...(!x.material_predominante ? ['Falta el material predominante'] : []), ...(!x.estado_estructural ? ['Falta el estado estructural'] : [])]
@@ -131,7 +131,7 @@ export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: s
             )}
 
             {/* Vivienda y hogar */}
-            <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
+            <section className="mt-7 px-6">
               <h3 className="text-[0.9375rem] font-semibold">Vivienda y hogar</h3>
               <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
                 {([
@@ -152,7 +152,7 @@ export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: s
         )}
 
         {listo && (
-          <div className="absolute inset-x-0 bottom-0 flex gap-2 border-t border-foreground/8 bg-background/95 px-6 py-4 backdrop-blur">
+          <div className="absolute inset-x-0 bottom-0 flex gap-2 bg-background/95 px-6 py-4 backdrop-blur">
             {ia.estado === 'pensando' || ia.estado === 'escribiendo' ? (
               <Boton variante="secundario" className="flex-1" onClick={ia.detener}><Square className="size-3.5" /> Detener</Boton>
             ) : (
