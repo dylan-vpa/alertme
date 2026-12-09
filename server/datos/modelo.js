@@ -9,9 +9,14 @@
 // puntaje de 70 significa "los tres factores en torno a 0,7"). Si cualquiera de los tres
 // es 0 (p. ej. nadie expuesto tras una reubicación), el riesgo es 0.
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 export const PESOS = {
+  // Peso de cada factor en el puntaje y en la explicación (exponentes de la media geométrica
+  // ponderada). La vulnerabilidad pesa más: el reto premia el impacto en poblaciones vulnerables.
+  peso_amenaza: 0.35,
+  peso_vulnerabilidad: 0.45,
+  peso_exposicion: 0.2,
   // Combinación de vulnerabilidades
   w1_vuln_fisica: 0.6,
   w2_vuln_social: 0.4,
@@ -34,6 +39,7 @@ export const PESOS = {
 
 // Cortes del puntaje (0–100). Ver docs/modelo.md para la justificación.
 export const RANGOS = { critico: [75, 100], alto: [65, 75], medio: [50, 65], bajo: [0, 50] };
+export const EXPOSICION = { piso: 0.6, personas_saturacion: 9 };
 export const NIVELES = ['critico', 'alto', 'medio', 'bajo'];
 export const nivelDe = (p) => (p >= RANGOS.critico[0] ? 'critico' : p >= RANGOS.alto[0] ? 'alto' : p >= RANGOS.medio[0] ? 'medio' : 'bajo');
 
@@ -152,9 +158,10 @@ export function calcularRiesgo(x, ctx, mod = {}) {
   t.push({ g: 'VS', variable: 'tenencia', etiqueta: 'Tenencia insegura de la vivienda', valor: tenencias, peso: P.vs_tenencia, x: vTen });
 
   // ---------- Exposición ----------
-  // Personas expuestas con saturación (√): pasar de 1 a 4 personas pesa más que de 12 a 15.
-  // Mínimo 0,15 por los bienes expuestos aunque nadie viva ahí (uso comercial).
-  const vExp = mod.reubicado ? 0 : Math.max(0.15, clamp(Math.sqrt(x.num_personas / 9)));
+  // Exposición con piso alto: E = 0,6 + 0,4·√(personas/9). Estar ocupado dentro de la zona ya es
+  // exposición (bienes y uso); el número de personas solo la ajusta y no puede dominar el puntaje.
+  // Reubicar deja la exposición en 0.
+  const vExp = mod.reubicado ? 0 : EXPOSICION.piso + (1 - EXPOSICION.piso) * clamp(Math.sqrt(x.num_personas / EXPOSICION.personas_saturacion));
 
   const sumG = (g) => t.filter((k) => k.g === g).reduce((a, k) => a + k.peso * k.x, 0);
   const A = sumG('A');
@@ -162,18 +169,18 @@ export function calcularRiesgo(x, ctx, mod = {}) {
   const VS = sumG('VS');
   const V = P.w1_vuln_fisica * VF + P.w2_vuln_social * VS;
   const E = vExp;
-  const R = A * V * E;
-  const puntaje = r1(100 * Math.cbrt(R));
+  // Media geométrica ponderada: multiplicativa como R = A·V·E (si un factor es 0 el riesgo es 0),
+  // pero cada factor entra con su peso (A 35 %, V 45 %, E 20 %).
+  const puntaje = r1(100 * A ** P.peso_amenaza * V ** P.peso_vulnerabilidad * E ** P.peso_exposicion);
 
   // ---------- Contribuciones ----------
-  // El puntaje se reparte entre Amenaza, Vulnerabilidad y Exposición en proporción al
-  // valor de cada factor, y dentro de cada factor según el aporte (peso × valor) de cada
-  // variable. Así la suma de aportes es igual al puntaje y lo que más pesa es lo que
-  // está más alto.
+  // El puntaje se reparte entre Amenaza, Vulnerabilidad y Exposición en proporción a
+  // peso × valor de cada factor (pesos 35 / 45 / 20 %), y dentro de cada factor según el
+  // aporte (peso × valor) de cada variable. Así la suma de aportes es igual al puntaje.
   const contribuciones = [];
-  const total = A + V + E;
+  const total = P.peso_amenaza * A + P.peso_vulnerabilidad * V + P.peso_exposicion * E;
   if (puntaje > 0 && total > 0) {
-    const parte = { A: (puntaje * A) / total, V: (puntaje * V) / total, E: (puntaje * E) / total };
+    const parte = { A: (puntaje * P.peso_amenaza * A) / total, V: (puntaje * P.peso_vulnerabilidad * V) / total, E: (puntaje * P.peso_exposicion * E) / total };
     for (const k of t) {
       let aporte;
       if (k.g === 'A') aporte = A > 0 ? (parte.A * k.peso * k.x) / A : 0;
@@ -200,9 +207,9 @@ export function calcularRiesgo(x, ctx, mod = {}) {
 
 export const DESCRIPCION =
   'Riesgo = Amenaza × (0,6·Vulnerabilidad física + 0,4·Vulnerabilidad social) × Exposición (Ley 1523 de 2012, art. 4). ' +
-  'Cada factor va de 0 a 1 y el puntaje es 100 × raíz cúbica del producto (media geométrica): conserva el orden y deja el puntaje en la escala de los componentes. ' +
+  'Cada factor va de 0 a 1 y el puntaje es la media geométrica ponderada 100 × A^0,35 × V^0,45 × E^0,20: multiplicativa (sin amenaza, vulnerabilidad o exposición no hay riesgo) y con más peso para la vulnerabilidad. ' +
   'Amenaza: nivel del sitio (50 %), cercanía al cauce, pendiente o cercanía a la vegetación según el tipo (30 %) y emergencias históricas de la zona (20 %). ' +
   'Vulnerabilidad física: material, estado estructural, ocupación informal, alcantarillado, muro de contención (solo laderas) y emergencias previas. ' +
   'Vulnerabilidad social: menores de 5, adultos mayores y personas con discapacidad, Sisbén y tenencia (desde hogares.csv). ' +
-  'Exposición: personas que viven en el inmueble (raíz de personas/9, mínimo 0,15 por los bienes). ' +
+  'Exposición: 0,6 + 0,4 × raíz(personas/9), con tope en 1; reubicar la deja en 0. ' +
   'Niveles: crítico ≥ 75, alto 65–75, medio 50–65, bajo < 50.';

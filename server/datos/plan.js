@@ -3,7 +3,7 @@ import { calcularRiesgo, nivelDe, NIVELES } from './modelo.js';
 import { MATERIALES_PRECARIOS } from './limpieza.js';
 
 const RANGO_NIVEL = { critico: 3, alto: 2, medio: 1, bajo: 0 };
-const fmtCop = (n) => `$${Math.round(n / 1e6).toLocaleString('es-CO')} millones`;
+const fmtCop = (n) => (Math.abs(n) < 1e6 ? `$${Math.round(n / 1e3).toLocaleString('es-CO')} mil` : `$${Math.round(n / 1e6).toLocaleString('es-CO')} millones`);
 const fmtN = (n) => n.toLocaleString('es-CO');
 
 // ------------------------------------------------------------------ costos
@@ -97,8 +97,14 @@ export function geometriaZonas(zonas) {
  *                 ladera ≥ 30 % sin muro, o ocupación informal a ≤ 30 m del cauce (ronda hídrica).
  *  R2 vigilar   – construcción nueva de 2026 (no se invierte en obra sobre una ocupación
  *                 reciente en zona de amenaza: visita técnica y control urbano).
- *  R3 mitigar   – riesgo crítico o alto: la obra reduce la amenaza y/o el mejoramiento
- *                 reduce la vulnerabilidad física.
+ *  R1L reubicar – (ladera) crítico con ocupación informal o sin muro en pendiente ≥ 30 %,
+ *                 en cualquier franja: un muro por vivienda no estabiliza una ladera ocupada
+ *                 informalmente.
+ *  R2 vigilar   – construcción nueva de 2026.
+ *  R3F vigilar  – (incendio forestal) crítico o alto: franja cortafuego de la zona + vigilancia
+ *                 en temporada seca; la vivienda no se interviene.
+ *  R3 mitigar   – (inundación, ladera) riesgo crítico o alto: la obra reduce la amenaza y/o
+ *                 el mejoramiento reduce la vulnerabilidad física.
  *  R4 vigilar   – riesgo medio en amenaza alta (seguimiento y visita técnica).
  *  R5 comunicar – riesgo medio o bajo: información, preparación y alerta temprana.
  */
@@ -110,8 +116,16 @@ export function decidirMedida(x, r) {
     const por = [precaria && `vivienda informal de ${x.material_calculo.toLowerCase()} en mal estado`, laderaSinMuro && `ladera de ${String(x.pendiente_terreno_pct).replace('.', ',')} % sin muro de contención`, rondaHidrica && `ocupación informal a ${x.distancia_cauce_m} m del cauce, dentro de la ronda hídrica de 30 m`].filter(Boolean).join('; ');
     return { medida: 'reubicar', regla: 'R1', motivo: `Riesgo crítico en amenaza alta no mitigable en el sitio (${por}): reubicar a la familia y no volver a ocupar el predio.` };
   }
+  const laderaEmpinadaSinMuro = x.tipo_amenaza === 'deslizamiento' && !x.tiene_muro_contencion && (x.pendiente_terreno_pct ?? 0) >= 30;
+  if (r.nivel === 'critico' && x.tipo_amenaza === 'deslizamiento' && (x.tipo_ocupacion === 'Informal' || laderaEmpinadaSinMuro)) {
+    const por = [x.tipo_ocupacion === 'Informal' && 'ocupación informal', laderaEmpinadaSinMuro && `pendiente de ${String(x.pendiente_terreno_pct).replace('.', ',')} % sin muro de contención`].filter(Boolean).join(' y ');
+    return { medida: 'reubicar', regla: 'R1L', motivo: `Riesgo crítico por deslizamiento en ladera (${por}): un muro por vivienda no estabiliza la ladera; reubicar a la familia y recuperar el predio.` };
+  }
   if (x.anio_construccion_aprox === 2026) {
     return { medida: 'vigilar', regla: 'R2', motivo: `Construcción nueva de 2026 en zona de amenaza ${x.nivel_amenaza}${x.fecha_ultima_visita ? '' : ' sin visita técnica'}: visita técnica y control de ocupación antes de cualquier inversión.` };
+  }
+  if ((r.nivel === 'critico' || r.nivel === 'alto') && x.tipo_amenaza === 'incendio_forestal') {
+    return { medida: 'vigilar', regla: 'R3F', motivo: `Riesgo ${r.nivel === 'critico' ? 'crítico' : 'alto'} por incendio de cobertura vegetal: franja cortafuego en el borde de la vegetación, vigilancia en temporada seca y plan de evacuación con la familia.` };
   }
   if (r.nivel === 'critico' || r.nivel === 'alto') {
     const que = { inundacion: 'limpieza y mantenimiento del cauce', deslizamiento: 'muro de contención y drenaje', incendio_forestal: 'franja cortafuego' }[x.tipo_amenaza];
@@ -135,7 +149,7 @@ const necesitaMejoramiento = (x) => x.estado_calculo !== 'Bueno' || MATERIALES_P
  */
 export function aplicarMedidas(items, ctx, geo, costos) {
   const C = tablaCostos(costos);
-  const zonasConObra = new Set(items.filter((i) => i.medida === 'mitigar' && i.x.tipo_amenaza !== 'deslizamiento').map((i) => i.x.id_zona));
+  const zonasConObra = new Set(items.filter((i) => (i.medida === 'mitigar' && i.x.tipo_amenaza === 'inundacion') || i.regla === 'R3F').map((i) => i.x.id_zona));
 
   for (const it of items) {
     const { x } = it;
@@ -207,7 +221,8 @@ export function planPorZona(items, geo, ev, obra, C) {
     const medidas = MEDIDAS.map((m) => {
       const ys = xs.filter((i) => i.medida === m);
       let costo = ys.reduce((a, i) => a + i.costo_cop, 0);
-      if (m === 'mitigar' && obra.has(id_zona)) costo += obra.get(id_zona).costo_cop;
+      // La obra colectiva se carga a la medida que la ejecuta: mitigar (cauce) o vigilar (cortafuego).
+      if (obra.has(id_zona) && m === (p.tipo_amenaza === 'incendio_forestal' ? 'vigilar' : 'mitigar')) costo += obra.get(id_zona).costo_cop;
       return { medida: m, inmuebles: ys.length, personas: per(ys), costo_cop: Math.round(costo) };
     }).filter((m) => m.inmuebles > 0);
 
@@ -215,7 +230,23 @@ export function planPorZona(items, geo, ev, obra, C) {
     const base = altosYCrit.length ? altosYCrit : xs;
     const porMedida = MEDIDAS.map((m) => ({ m, p: per(base.filter((i) => i.medida === m)), n: base.filter((i) => i.medida === m).length }));
     porMedida.sort((a, b) => b.p - a.p || b.n - a.n);
-    const medida_principal = porMedida[0]?.p || porMedida[0]?.n ? porMedida[0].m : 'comunicar';
+    let medida_principal = porMedida[0]?.p || porMedida[0]?.n ? porMedida[0].m : 'comunicar';
+    // La medida principal depende del tipo de amenaza:
+    //  - incendio forestal: vigilar (franja cortafuego + vigilancia), acompañado de comunicar;
+    //  - deslizamiento: reubicar si al menos la mitad de los críticos son informales o están
+    //    sin muro en pendiente ≥ 30 %;
+    //  - inundación: la que cubre más personas en riesgo alto o crítico (normalmente mitigar).
+    const critLadera = crit.filter((i) => i.x.tipo_ocupacion === 'Informal' || (!i.x.tiene_muro_contencion && (i.x.pendiente_terreno_pct ?? 0) >= 30)).length;
+    let motivo_principal = 'es la que cubre más personas en riesgo alto o crítico';
+    if (p.tipo_amenaza === 'incendio_forestal') {
+      medida_principal = 'vigilar';
+      motivo_principal = 'en incendio de cobertura vegetal la vivienda no se interviene: se controla la amenaza con franja cortafuego y vigilancia, y se comunica a todas las familias';
+    } else if (p.tipo_amenaza === 'deslizamiento' && crit.length && critLadera / crit.length >= 0.5) {
+      medida_principal = 'reubicar';
+      motivo_principal = `${critLadera} de ${crit.length} críticos de la ladera son informales o están sin muro en pendiente ≥ 30 %: el riesgo no se resuelve con obras por vivienda`;
+    } else if (p.tipo_amenaza === 'inundacion' && medida_principal === 'mitigar') {
+      motivo_principal = 'en inundación la limpieza del cauce baja la amenaza de toda la zona y el mejoramiento baja la vulnerabilidad de cada vivienda';
+    }
 
     // Comparación mitigar vs. reubicar para los inmuebles en riesgo alto o crítico.
     const hogaresAC = altosYCrit.reduce((a, i) => a + Math.max(1, i.x.num_hogares), 0);
@@ -274,7 +305,10 @@ export function planPorZona(items, geo, ev, obra, C) {
       _vuln: vulnCrit.menores_5 + vulnCrit.adultos_mayores + vulnCrit.discapacidad,
       _vulnAC: altosYCrit.reduce((a, i) => a + i.x.menores_5 + i.x.adultos_mayores + i.x.personas_discapacidad, 0),
       _obra: obra.get(id_zona),
-      _crit2026: xs.filter((i) => i.medida === 'vigilar' && i.nivel_post === 'critico').length,
+      _motivo: motivo_principal,
+      _critLadera: critLadera,
+      _crit2026: xs.filter((i) => i.regla === 'R2' && i.nivel_post === 'critico').length,
+      _critF: xs.filter((i) => i.regla === 'R3F' && i.nivel_post === 'critico').length,
     });
   }
 
@@ -288,20 +322,25 @@ export function planPorZona(items, geo, ev, obra, C) {
     const m = Object.fromEntries(z.medidas.map((k) => [k.medida, k]));
     const partes = [];
     partes.push(`Orden ${z.orden} de ${plan.length}: ${z.criticos} inmuebles en riesgo crítico, ${z._vuln} personas vulnerables en ellos (menores de 5, adultos mayores o con discapacidad) y ${z.eventos_historicos} emergencias registradas en la zona desde 2015.`);
-    partes.push(`Medida principal: ${nombre[z.medida_principal].toLowerCase()} (es la que cubre más personas en riesgo alto o crítico).`);
-    if (m.reubicar) partes.push(`Reubicar ${m.reubicar.inmuebles} inmuebles (${m.reubicar.personas} personas): riesgo crítico en amenaza alta que no se reduce en el sitio (vivienda informal precaria, ladera empinada sin muro u ocupación informal dentro de la ronda de 30 m del cauce).`);
+    partes.push(`Medida principal: ${nombre[z.medida_principal].toLowerCase()} (${z._motivo}).`);
+    if (m.reubicar) partes.push(z.tipo_amenaza === 'deslizamiento'
+      ? `Reubicar ${m.reubicar.inmuebles} inmuebles (${m.reubicar.personas} personas): riesgo crítico en ladera con ocupación informal o sin muro en pendiente ≥ 30 %.`
+      : `Reubicar ${m.reubicar.inmuebles} inmuebles (${m.reubicar.personas} personas): riesgo crítico en amenaza alta que no se reduce en el sitio (vivienda informal precaria u ocupación informal dentro de la ronda de 30 m del cauce).`);
     if (m.mitigar) partes.push(`Mitigar ${m.mitigar.inmuebles} inmuebles (${m.mitigar.personas} personas) en riesgo alto o crítico${z._obra ? ` con ${z._obra.descripcion}, que baja la amenaza de toda la zona,` : z.tipo_amenaza === 'deslizamiento' ? ' con muro de contención y drenaje por vivienda' : ''} y mejoramiento de las viviendas en mal estado.`);
-    if (m.vigilar) partes.push(`Vigilar ${m.vigilar.inmuebles} inmuebles: ${z.construcciones_2026 ? `${z.construcciones_2026} construcciones nuevas de 2026 (visita técnica y control de ocupación)` : ''}${z.construcciones_2026 && m.vigilar.inmuebles > z.construcciones_2026 ? ' y ' : ''}${m.vigilar.inmuebles > z.construcciones_2026 ? 'riesgo medio en amenaza alta (seguimiento)' : ''}.`);
+    if (m.vigilar && z.tipo_amenaza === 'incendio_forestal') partes.push(`Vigilar ${m.vigilar.inmuebles} inmuebles (${m.vigilar.personas} personas)${z._obra ? ` con ${z._obra.descripcion}` : ''}, vigilancia en temporada seca y visita técnica${z.construcciones_2026 ? `; incluye ${z.construcciones_2026} ${z.construcciones_2026 === 1 ? 'construcción nueva' : 'construcciones nuevas'} de 2026 (control de ocupación)` : ''}.`);
+    else if (m.vigilar) partes.push(`Vigilar ${m.vigilar.inmuebles} inmuebles: ${z.construcciones_2026 ? `${z.construcciones_2026} construcciones nuevas de 2026 (visita técnica y control de ocupación)` : ''}${z.construcciones_2026 && m.vigilar.inmuebles > z.construcciones_2026 ? ' y ' : ''}${m.vigilar.inmuebles > z.construcciones_2026 ? 'riesgo medio en amenaza alta (seguimiento)' : ''}.`);
     const crit2026 = z._crit2026;
     if (crit2026) partes.push(`Atención: ${crit2026} ${crit2026 === 1 ? 'construcción nueva sigue' : 'construcciones nuevas siguen'} en riesgo crítico mientras se vigila; la visita técnica debe definir si se reubica o se mitiga.`);
+    if (z._critF) partes.push(`Atención: ${z._critF} ${z._critF === 1 ? 'vivienda sigue' : 'viviendas siguen'} en riesgo crítico con la franja cortafuego; si la visita técnica lo confirma, pasa a reubicación.`);
     if (m.comunicar) partes.push(`Comunicar a ${m.comunicar.inmuebles} inmuebles en riesgo medio o bajo (preparación y alertas).`);
     partes.push(`Meta: críticos de ${z.criticos} a ${z.criticos_post}; puntaje medio de ${String(z.puntaje_medio).replace('.', ',')} a ${String(z.puntaje_medio_post).replace('.', ',')}. Costo estimado: ${fmtCop(z.costo_total_cop)}.`);
     if (z.costeo) {
       const c = z.costeo;
-      partes.push(`Costeo: reubicar a todos los inmuebles en riesgo alto o crítico (${c.inmuebles_alto_critico}) costaría ${fmtCop(c.reubicar_todos_cop)} (${fmtCop(c.costo_por_persona_reubicar_cop ?? 0)} por persona); mitigar cuesta ${fmtCop(c.mitigar_cop)} y beneficia a ${c.personas_beneficiadas_mitigar} personas (${fmtCop(c.costo_por_persona_mitigar_cop ?? 0)} por persona). Más eficiente por persona: ${c.mas_eficiente}.${c.alternativa_canalizacion_cop ? ` Canalizar el cauce costaría ${fmtCop(c.alternativa_canalizacion_cop)}, ${String(Math.round((c.alternativa_canalizacion_cop / Math.max(1, c.reubicar_todos_cop)) * 10) / 10).replace('.', ',')} veces lo que cuesta reubicar a todos los inmuebles en riesgo alto o crítico: con estos costos de referencia no es costo-eficiente y el plan usa limpieza del cauce + mejoramiento.` : ''}`);
+      const intervencion = z.tipo_amenaza === 'incendio_forestal' ? 'la franja cortafuego cuesta' : 'mitigar cuesta';
+      partes.push(`Costeo: reubicar a todos los inmuebles en riesgo alto o crítico (${c.inmuebles_alto_critico}) costaría ${fmtCop(c.reubicar_todos_cop)} (${fmtCop(c.costo_por_persona_reubicar_cop ?? 0)} por persona); ${intervencion} ${fmtCop(c.mitigar_cop)} y beneficia a ${c.personas_beneficiadas_mitigar} personas (${fmtCop(c.costo_por_persona_mitigar_cop ?? 0)} por persona). Más eficiente por persona: ${c.mas_eficiente === 'mitigar' && z.tipo_amenaza === 'incendio_forestal' ? 'la franja cortafuego' : c.mas_eficiente}.${z.tipo_amenaza === 'deslizamiento' && z.medida_principal === 'reubicar' ? ` Para los críticos, muro + drenaje + mejoramiento (${fmtCop(SUPUESTOS.metros_muro_por_vivienda * C.muro_m + SUPUESTOS.metros_drenaje_por_vivienda * C.drenaje_m + C.mejoramiento_vivienda)} por vivienda) es más barato que reubicar (${fmtCop(C.reubicacion_vivienda)} por hogar), pero en una ladera ocupada informalmente o empinada sin muro la obra individual no la estabiliza: por eso se reubica a los críticos y se mitiga a los altos.` : ''}${c.alternativa_canalizacion_cop ? ` Canalizar el cauce costaría ${fmtCop(c.alternativa_canalizacion_cop)}, ${String(Math.round((c.alternativa_canalizacion_cop / Math.max(1, c.reubicar_todos_cop)) * 10) / 10).replace('.', ',')} veces lo que cuesta reubicar a todos los inmuebles en riesgo alto o crítico: con estos costos de referencia no es costo-eficiente y el plan usa limpieza del cauce + mejoramiento.` : ''}`);
     }
     z.regla = partes.join(' ');
-    delete z._vuln; delete z._vulnAC; delete z._obra; delete z._crit2026;
+    delete z._vuln; delete z._vulnAC; delete z._obra; delete z._crit2026; delete z._motivo; delete z._critLadera; delete z._critF;
   }
   return plan;
 }

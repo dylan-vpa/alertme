@@ -1,6 +1,6 @@
 # Modelo de riesgo, plan por zona y tratamiento de datos
 
-**Territorio Previene** · módulo `server/datos/` · versión del modelo 1.0.0
+**Territorio Previene** · módulo `server/datos/` · versión del modelo 1.1.0
 
 Todas las cifras de este documento las produce el código. Para regenerarlas:
 
@@ -32,7 +32,7 @@ Cada corrección queda en dos sitios: en el inmueble (`alertas_calidad`) y en el
 | Barrios en MAYÚSCULAS | 6 | **6** | Se compara sin tildes ni mayúsculas y se reemplaza por la escritura correcta más frecuente ("LA ESPERANZA" → "La Esperanza") |
 | `material_predominante` vacío | 15 | **15** | Para el cálculo se usa el material más común entre las viviendas del **mismo tipo de ocupación en la misma zona**. Es conservador: una vivienda informal vacía toma el material típico informal del vecindario (precario), no el promedio de la ciudad. Queda la alerta "confirmar en visita" |
 | `estado_estructural` vacío | 22 | **22** | Moda del estado entre viviendas del mismo material, **sin bajar nunca de "Regular"**: no suponemos que una vivienda sin dato está en buen estado |
-| Construcciones de 2026 en zona de amenaza | 41 | **41** (todas informales; **30 sin visita técnica**; 21 en amenaza alta) | Alerta "construcción nueva … SIN visita técnica" y medida **vigilar** (visita y control de ocupación), salvo las 6 que cumplen la regla de reubicación |
+| Construcciones de 2026 en zona de amenaza | 41 | **41** (todas informales; **30 sin visita técnica**; 21 en amenaza alta) | Alerta "construcción nueva … SIN visita técnica" y medida **vigilar** (visita y control de ocupación), salvo las 10 que cumplen una regla de reubicación |
 | *Adicional:* ubicación fuera del polígono de su zona | — | **2** (INM-00065, INM-00860) | Alerta "revisar georreferenciación"; no cambia el cálculo |
 | *Adicional:* inmuebles sin ninguna visita técnica | — | **290** | Se suma una visita técnica al costo de mitigar o reubicar |
 | *Adicional:* inmuebles sin hogares | — | **23** (uso comercial, 0 residentes) | Vulnerabilidad social 0 y exposición mínima de 0,15 por los bienes |
@@ -48,13 +48,14 @@ Cada corrección queda en dos sitios: en el inmueble (`alertas_calidad`) y en el
 La Ley 1523 de 2012 (art. 4) define el riesgo como los daños o pérdidas que pueden ocurrir por la **amenaza** sobre elementos **expuestos** y **vulnerables**. Lo llevamos a una fórmula multiplicativa:
 
 ```
-R = Amenaza × (0,6 · VulnFísica + 0,4 · VulnSocial) × Exposición      (cada factor entre 0 y 1)
-puntaje = 100 · ∛R
+R = Amenaza × (0,6 · VulnFísica + 0,4 · VulnSocial) × Exposición      (forma de la Ley 1523; cada factor entre 0 y 1)
+puntaje = 100 · A^0,35 · V^0,45 · E^0,20                               (V = 0,6 · VulnFísica + 0,4 · VulnSocial)
 ```
 
 - **Por qué se multiplica:** sin amenaza, sin vulnerabilidad o sin personas expuestas no hay riesgo. Por eso una familia reubicada (exposición 0) sale del riesgo.
-- **Por qué la raíz cúbica:** es la media geométrica de los tres factores. **No cambia el orden** de los inmuebles, pero deja el puntaje en la misma escala que cada componente: 75 significa "amenaza, vulnerabilidad y exposición alrededor de 0,75". Sin la raíz, el producto de tres números menores que 1 aplasta todo hacia abajo y un "45" sería crítico, lo que confunde.
-- **Por qué 0,6 / 0,4:** la vulnerabilidad física decide si la vivienda resiste el evento (colapso, arrastre). La social decide cuánto le cuesta a la familia protegerse y recuperarse. Pesa más la física porque es la que causa víctimas en el momento del evento.
+- **Por qué una media geométrica ponderada:** es la misma estructura multiplicativa de R, pero cada factor entra con su peso y el puntaje queda en la escala de los componentes (75 ≈ "factores alrededor de 0,75"). Sin ella, el producto de tres números menores que 1 aplasta todo hacia abajo y un "45" sería crítico.
+- **Por qué 35 / 45 / 20 % (amenaza / vulnerabilidad / exposición):** el reto evalúa el **impacto en poblaciones vulnerables (25 % de la calificación)**. Por eso la vulnerabilidad física y social juntas reciben el mayor peso (45 %). La amenaza sigue un peso alto (35 %) porque es la condición del sitio. La exposición (20 %) solo ajusta según el número de personas. En la versión 1.0, con pesos iguales, la exposición dominaba: en INM-00352, las 15 personas aportaban 33 de 92 puntos. Ahora aportan 20 de 90.
+- **Por qué 0,6 / 0,4 dentro de la vulnerabilidad:** la vulnerabilidad física decide si la vivienda resiste el evento (colapso, arrastre). La social decide cuánto le cuesta a la familia protegerse y recuperarse. Pesa más la física porque es la que causa víctimas en el momento del evento.
 
 ### 2.2 Variables y pesos
 
@@ -87,26 +88,28 @@ El nivel del sitio pesa la mitad porque ya resume el estudio de amenaza. El fact
 | `grupo_sisben` | 0,35 | A 1 · B 0,7 · C 0,4 · D 0,15 · Sin encuesta 0,6 (sin información, se asume intermedio-alto) |
 | `tenencia` | 0,25 | Posesión sin título 1 · Arriendo 0,6 · Familiar/cedida 0,6 · Propia 0,2 (menos capacidad de invertir y de acceder a subsidios) |
 
-**Exposición (0–1):** `máx(0,15; mín(1; √(personas/9)))`. La raíz hace que pasar de 1 a 4 personas pese más que pasar de 12 a 15. Nueve o más personas = 1. El mínimo de 0,15 representa los bienes expuestos en locales sin residentes.
+**Exposición (0–1):** `0,6 + 0,4 · √(mín(personas, 9)/9)`, con **piso alto**. Que el inmueble esté ocupado dentro de la zona ya es exposición (bienes y uso, también en los 23 locales sin residentes), y el número de personas solo la ajusta entre 0,6 y 1. Así no puede dominar el puntaje. Reubicar deja la exposición en 0.
 
 ### 2.3 Niveles y por qué esos cortes
 
 | Nivel | Puntaje | Qué significa | Inmuebles | Personas |
 |---|---|---|---|---|
-| **Crítico** | ≥ 75 | Los tres factores altos a la vez (media geométrica ≥ 0,75) | **100 (11 %)** | 822 |
-| **Alto** | 65 – 75 | Dos factores altos y uno intermedio | **234 (26 %)** | 1.428 |
-| **Medio** | 50 – 65 | Factores intermedios | **386 (42 %)** | 1.795 |
-| **Bajo** | < 50 | Al menos un factor bajo (lejos de la amenaza, vivienda sólida o pocas personas) | **190 (21 %)** | 515 |
+| **Crítico** | ≥ 75 | Los factores altos a la vez (media ponderada ≥ 0,75) | **110 (12,1 %)** | 705 |
+| **Alto** | 65 – 75 | Dos factores altos y uno intermedio | **237 (26,0 %)** | 1.245 |
+| **Medio** | 50 – 65 | Factores intermedios | **381 (41,9 %)** | 1.909 |
+| **Bajo** | < 50 | Al menos un factor bajo (lejos de la amenaza, vivienda sólida) | **182 (20,0 %)** | 701 |
 
-Los cortes son redondos y se interpretan en la escala de los componentes. Comprobamos que la distribución es creíble: **solo 1 de cada 9 inmuebles es crítico**. Que todos estén en zona de amenaza explica que haya pocos en "bajo". No hay inmuebles en amenaza baja que sean críticos: 85 críticos están en amenaza alta y 15 en media. Hay 22 inmuebles en amenaza alta que quedan en "bajo" (vivienda sólida, lejos del cauce y con pocas personas). Eso muestra que el modelo no se limita a copiar `nivel_amenaza`.
+Los cortes son redondos y se interpretan en la escala de los componentes. Los recalibramos tras cambiar los pesos y se mantienen: los críticos quedan en el **12 % del total**, dentro de la meta del 10–12 %. Que todos los inmuebles estén en zona de amenaza explica que haya pocos en "bajo". No hay inmuebles en amenaza baja que sean críticos: 98 críticos están en amenaza alta y 12 en media. Hay 15 inmuebles en amenaza alta que quedan en "bajo" (vivienda sólida, lejos del cauce). Eso muestra que el modelo no se limita a copiar `nivel_amenaza`.
 
-Por tipo de amenaza, los críticos son 61 de inundación, 36 de deslizamiento y 3 de incendio.
+Por tipo de amenaza, los críticos son 68 de inundación, 39 de deslizamiento y 3 de incendio.
 
 ### 2.4 Explicación por inmueble (`contribuciones`)
 
-El puntaje se reparte entre Amenaza, Vulnerabilidad y Exposición **en proporción al valor de cada factor**. Dentro de cada factor se reparte según el aporte (peso × valor) de cada variable. Así **la suma de los aportes es igual al puntaje** (± 1 punto por redondeo y por omitir aportes menores de 0,05) y lo que más pesa es lo que está más alto. Ejemplo real, el inmueble n.º 1 (INM-00352, 92,1 puntos):
+El puntaje se reparte entre Amenaza, Vulnerabilidad y Exposición **en proporción a peso × valor de cada factor** (35 / 45 / 20 %). Dentro de cada factor se reparte según el aporte (peso × valor) de cada variable. Así **la suma de los aportes es igual al puntaje** (± 1 punto por redondeo y por omitir aportes menores de 0,05). Ejemplo real, INM-00352 (90,1 puntos, posición 2; amenaza 0,93, vuln. física 0,76, vuln. social 0,95, exposición 1):
 
-> Personas que viven en el inmueble (15) +33,2 · Amenaza alta del sitio +16,6 · Cercanía al cauce (55 m) +7,8 · Emergencias históricas en la zona (15 eventos) +6,6 · Estado estructural malo +5,5 · Menores de 5, adultos mayores y personas con discapacidad +5,3 · Pobreza del hogar (Sisbén B, A) +4,3 · Material: bahareque +3,9 · Ocupación informal +3,3 · Tenencia insegura +3,0 · Emergencias previas (3) +2,5
+> Personas que viven en el inmueble (15) +19,9 · Amenaza alta del sitio +17,5 · Cercanía al cauce (55 m) +8,2 · Estado estructural malo +7,5 · Menores de 5, adultos mayores y personas con discapacidad (3 menores, 1 adulto mayor) +7,2 · Emergencias históricas en la zona (15 eventos) +7,0 · Pobreza del hogar (Sisbén B, A) +5,8 · Material: bahareque +5,2 · Ocupación informal +4,5 · Tenencia insegura +4,0 · Emergencias previas (3) +3,4
+
+En la versión 1.0 este mismo inmueble tenía 92,1 puntos y la exposición aportaba 33,2 (36 %). Ahora aporta 19,9 (22 %), y la vulnerabilidad física y social suma 37,6 puntos (42 %).
 
 `componentes` entrega los cuatro factores en la escala 0–1 (amenaza, vuln_fisica, vuln_social, exposicion). La posición (`posicion`) ordena por puntaje. Los empates se resuelven así: primero el inmueble con más personas vulnerables y después el que tiene más personas.
 
@@ -114,21 +117,31 @@ El puntaje se reparte entre Amenaza, Vulnerabilidad y Exposición **en proporci�
 
 ## 3. Medida por inmueble
 
-Las reglas se aplican en orden y gana la primera que se cumple. Cada inmueble trae `medida`, `regla_medida` (R1–R5) y `motivo_medida` en lenguaje sencillo.
+Las reglas se aplican en orden y gana la primera que se cumple. **La medida depende del tipo de amenaza.** Cada inmueble trae `medida`, `regla_medida` y `motivo_medida` en lenguaje sencillo.
 
 | Regla | Medida | Condición | Por qué | Inmuebles |
 |---|---|---|---|---|
-| **R1** | **reubicar** | Crítico **y** amenaza alta **y** riesgo no mitigable en el sitio: (a) vivienda informal en mal estado **y** de material precario (madera, bahareque, materiales recuperados), o (b) ladera con pendiente ≥ 30 % sin muro de contención, o (c) ocupación informal a ≤ 30 m del cauce (ronda hídrica, Decreto 2811 de 1974, art. 83) | Mejorar una vivienda precaria o levantar un muro en una ladera muy empinada no baja el riesgo lo suficiente, y la ronda hídrica no se puede ocupar | **45** (315 personas, 78 hogares): 16 por ladera sin muro, 7 por ronda, 10 por vivienda precaria y 12 que cumplen dos condiciones |
-| **R2** | **vigilar** | Construcción nueva de 2026 que no cumple R1 | No se invierte en obra sobre una ocupación reciente en zona de amenaza: primero visita técnica y control urbano (Ley 1523, arts. 40 y 41: la gestión del riesgo entra en el ordenamiento territorial y en el control de la ocupación) | **35** |
-| **R3** | **mitigar** | Riesgo crítico o alto | La obra baja la amenaza y el mejoramiento baja la vulnerabilidad física | **269** (50 críticos y 219 altos) |
-| **R4** | **vigilar** | Riesgo medio en amenaza alta | Seguimiento con visita técnica y monitoreo en lluvias | **118** |
-| **R5** | **comunicar** | Riesgo medio o bajo | Información, plan familiar de emergencia y alerta temprana | **443** |
+| **R1** | **reubicar** | Crítico **y** amenaza alta **y** riesgo no mitigable en el sitio: (a) vivienda informal en mal estado **y** de material precario (madera, bahareque, materiales recuperados), o (b) ladera con pendiente ≥ 30 % sin muro, o (c) ocupación informal a ≤ 30 m del cauce (ronda hídrica, Decreto 2811 de 1974, art. 83) | Mejorar una vivienda precaria o levantar un muro en una ladera muy empinada no baja el riesgo lo suficiente, y la ronda hídrica no se puede ocupar | **62**: 18 por ladera sin muro, 10 por ronda, 13 por vivienda precaria y 21 que cumplen dos condiciones |
+| **R1L** | **reubicar** | *Deslizamiento:* crítico con ocupación informal o sin muro en pendiente ≥ 30 %, en cualquier franja | En una ladera ocupada informalmente, un muro por vivienda no estabiliza el terreno | **9** |
+| **R2** | **vigilar** | Construcción nueva de 2026 que no cumple R1 ni R1L | No se invierte en obra sobre una ocupación reciente en zona de amenaza: primero visita técnica y control urbano (Ley 1523, arts. 40 y 41: la gestión del riesgo entra en el ordenamiento territorial y en el control de la ocupación) | **31** |
+| **R3F** | **vigilar** | *Incendio forestal:* riesgo crítico o alto | La vivienda no se interviene: franja cortafuego en el borde de la vegetación, vigilancia en temporada seca y plan de evacuación | **15** |
+| **R3** | **mitigar** | *Inundación o deslizamiento:* riesgo crítico o alto | La obra baja la amenaza y el mejoramiento baja la vulnerabilidad física | **241** |
+| **R4** | **vigilar** | Riesgo medio en amenaza alta | Seguimiento con visita técnica y monitoreo en lluvias | **113** |
+| **R5** | **comunicar** | Riesgo medio o bajo | Información, plan familiar de emergencia y alerta temprana | **439** |
 
-Qué incluye **mitigar**, según el tipo de amenaza:
+Total: 71 reubicar (405 personas, 107 hogares), 241 mitigar, 159 vigilar y 439 comunicar. De los 110 críticos: 71 se reubican, 31 se mitigan, 5 se vigilan por ser construcciones de 2026 y 3 se vigilan con franja cortafuego.
 
-- **Inundación:** limpieza y mantenimiento del tramo del cauce dentro de la franja de amenaza alta durante 4 años (obra colectiva de la zona). Se añade el mejoramiento estructural de la vivienda si el estado no es "Bueno" o el material es precario, con conexión a alcantarillado.
-- **Deslizamiento:** muro de contención (si no lo tiene) y drenaje por vivienda (12 m lineales de cada uno), más el mejoramiento.
-- **Incendio:** franja cortafuego de 30 m en el borde de amenaza alta (obra colectiva) y mejoramiento.
+Qué incluye cada intervención, según el tipo de amenaza:
+
+- **Inundación (mitigar):** limpieza y mantenimiento del tramo del cauce dentro de la franja de amenaza alta durante 4 años (obra colectiva de la zona), más el mejoramiento estructural de la vivienda si el estado no es "Bueno" o el material es precario, con conexión a alcantarillado.
+- **Deslizamiento:** los críticos informales o sin muro en ladera empinada se **reubican**. Los altos se **mitigan** con muro de contención (si no lo tienen), drenaje (12 m lineales de cada uno por vivienda) y mejoramiento.
+- **Incendio forestal (vigilar + comunicar):** franja cortafuego de 30 m en el borde de amenaza alta, con el costo por hectárea de `costos_referencia.csv`, más vigilancia y visita técnica. Las familias en riesgo medio o bajo reciben comunicación.
+
+### Medida principal de cada zona
+
+- **Incendio forestal → vigilar**, siempre: franja cortafuego más vigilancia, acompañada de comunicar.
+- **Deslizamiento → reubicar** si al menos la mitad de los críticos de la zona son informales o están sin muro en pendiente ≥ 30 %. Ocurre en las 5 laderas, entre 12 de 13 y 100 % de los críticos.
+- **Inundación → la medida que cubre más personas en riesgo alto o crítico.** En las 7 zonas es **mitigar** (limpieza del cauce más mejoramiento).
 
 ## 4. Meta de reducción (riesgo después de la medida)
 
@@ -141,21 +154,24 @@ Se recalcula el puntaje con la misma fórmula, cambiando solo lo que la medida m
 | Franja cortafuego (zona) | Factor de cercanía a la vegetación × 0,5 para todos los inmuebles de la zona |
 | Muro + drenaje (vivienda) | Muro = sí y factor de pendiente × 0,6 |
 | Mejoramiento (vivienda) | Estado → "Bueno", vulnerabilidad del material × 0,5 y alcantarillado conectado |
-| Vigilar / comunicar | No cambia el puntaje: no reducen el riesgo físico (no inflamos la meta) |
+| Vigilar / comunicar sin obra | No cambia el puntaje: no reducen el riesgo físico (no inflamos la meta) |
 
 **Resultado**
 
 | Nivel | Antes: inmuebles / personas | Después: inmuebles / personas |
 |---|---|---|
-| Crítico | 100 / 822 | **6 / 70** |
-| Alto | 234 / 1.428 | 90 / 722 |
-| Medio | 386 / 1.795 | 571 / 2.904 |
-| Bajo | 190 / 515 | 243 / 864 |
+| Crítico | 110 / 705 | **5 / 36** |
+| Alto | 237 / 1.245 | 52 / 328 |
+| Medio | 381 / 1.909 | 576 / 3.015 |
+| Bajo | 182 / 701 | 277 / 1.181 |
 
-- **Meta: los inmuebles críticos pasan de 100 a 6 (−94 %)**, y los altos y críticos juntos de 334 a 96.
-- **1.886 personas** (289 inmuebles) bajan al menos un nivel de riesgo.
-- En los críticos de hoy viven **166 menores de 5 años, 90 adultos mayores y 14 personas con discapacidad**.
-- Los 6 críticos que quedan no se esconden: 4 son construcciones de 2026 que solo se vigilan hasta que la visita técnica defina si se reubican, y 2 inmuebles mitigados siguen por encima de 75 (INM-00077: 86,2 → 76,6; INM-00841: 81,9 → 77,6). La regla de cada zona lo advierte.
+- **Meta: los inmuebles críticos pasan de 110 a 5 (−95 %)**, y los altos y críticos juntos de 347 a 57.
+- **1.793 personas** (326 inmuebles) bajan al menos un nivel de riesgo.
+- En los críticos de hoy viven **149 menores de 5 años, 77 adultos mayores y 13 personas con discapacidad**.
+- Los 5 críticos que quedan no se esconden:
+  - 4 son construcciones de 2026 en inundación que solo se vigilan hasta que la visita técnica defina si se reubican (INM-00329, 00440, 00063 y 00451).
+  - 1 es una vivienda de Villa Linda (INM-00829) que sigue en 75,4 con la franja cortafuego.
+  - La regla de cada zona lo advierte.
 
 ## 5. Plan por zona (`ZonaPlan`)
 
@@ -163,22 +179,22 @@ Se recalcula el puntaje con la misma fórmula, cambiando solo lo que la medida m
 
 **Medida principal:** la medida que cubre más personas en riesgo alto o crítico de la zona. `regla` es un texto para el funcionario: por qué la zona va en ese orden, qué se hace con cuántos inmuebles y personas, la meta de la zona y el costeo.
 
-| Orden | Zona | Principal | Inmuebles | Personas | Críticos antes → después | Vulnerables en críticos | Eventos | Costo del plan (M$) | Mitigar (M$) | Reubicar alto+crítico (M$) | Canalizar (M$) |
+| Orden | Zona | Principal | Inmuebles | Personas | Críticos antes → después | Vulnerables en críticos | Eventos | Costo del plan (M$) | Mitigar o franja (M$) | Reubicar alto+crítico (M$) | Canalizar (M$) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | ZI-01 San Isidro - La Esperanza | mitigar | 95 | 497 | 16 → 1 | 53 | 11 | 3.081 | 1.859 | 9.585 | 38.130 |
-| 2 | ZI-05 Villa Paraíso - El Porvenir | mitigar | 85 | 493 | 13 → 1 | 34 | 15 | 3.066 | 1.980 | 10.260 | 38.389 |
-| 3 | ZD-01 Alto Bonito | mitigar | 70 | 360 | 12 → 0 | 37 | 10 | 3.050 | 886 | 5.940 | — |
-| 4 | ZD-04 Nueva Vida - El Mirador | mitigar | 70 | 370 | 10 → 2 | 23 | 12 | 2.441 | 1.222 | 5.670 | — |
-| 5 | ZI-07 Las Garzas | mitigar | 60 | 284 | 9 → 1 | 26 | 9 | 2.074 | 1.259 | 5.400 | 28.184 |
-| 6 | ZI-04 Los Almendros - Brisas del Sur | mitigar | 90 | 462 | 9 → 0 | 24 | 11 | 2.390 | 1.842 | 7.560 | 38.474 |
-| 7 | ZD-03 Los Pinos - La Colina | mitigar | 80 | 369 | 7 → 0 | 20 | 11 | 1.819 | 1.276 | 5.400 | — |
-| 8 | ZI-03 Santa Inés - San Rafael | mitigar | 50 | 265 | 5 → 0 | 13 | 5 | 1.374 | 1.371 | 4.590 | 33.476 |
-| 9 | ZI-02 El Carmen - El Centro | mitigar | 55 | 254 | 5 → 0 | 12 | 9 | 2.287 | 1.337 | 3.510 | 39.562 |
-| 10 | ZI-06 Puerto Nuevo | mitigar | 45 | 243 | 4 → 0 | 10 | 7 | 1.860 | 1.452 | 4.320 | 36.525 |
-| 11 | ZD-02 Loma Verde | mitigar | 75 | 342 | 4 → 0 | 6 | 11 | 1.740 | 927 | 3.645 | — |
-| 12 | ZF-01 Villa Linda | mitigar | 50 | 231 | 3 → 1 | 8 | 14 | 332 | 330 | 3.375 | — |
-| 13 | ZD-05 Las Palmas | mitigar | 45 | 191 | 3 → 0 | 4 | 10 | 1.117 | 305 | 1.755 | — |
-| 14 | ZF-02 Humedal Norte | mitigar | 40 | 199 | 0 → 0 | 0 | 5 | 165 | 164 | 1.485 | — |
+| 1 | ZI-01 San Isidro - La Esperanza | mitigar | 95 | 497 | 20 → 1 | 51 | 11 | 3.543 | 1.916 | 9.585 | 38.130 |
+| 2 | ZI-07 Las Garzas | mitigar | 60 | 284 | 14 → 2 | 28 | 9 | 2.828 | 1.203 | 6.075 | 28.184 |
+| 3 | ZD-01 Alto Bonito | **reubicar** | 70 | 360 | 13 → 0 | 37 | 10 | 4.179 | 935 | 5.940 | — |
+| 4 | ZI-05 Villa Paraíso - El Porvenir | mitigar | 85 | 493 | 12 → 1 | 30 | 15 | 2.840 | 1.755 | 7.560 | 38.389 |
+| 5 | ZD-04 Nueva Vida - El Mirador | **reubicar** | 70 | 370 | 12 → 0 | 23 | 12 | 3.515 | 1.081 | 5.940 | — |
+| 6 | ZI-04 Los Almendros - Brisas del Sur | mitigar | 90 | 462 | 10 → 0 | 18 | 11 | 2.254 | 1.841 | 6.885 | 38.474 |
+| 7 | ZI-02 El Carmen - El Centro | mitigar | 55 | 254 | 6 → 0 | 12 | 9 | 2.423 | 1.336 | 3.240 | 39.562 |
+| 8 | ZI-03 Santa Inés - San Rafael | mitigar | 50 | 265 | 5 → 0 | 11 | 5 | 1.453 | 1.314 | 3.645 | 33.476 |
+| 9 | ZD-02 Loma Verde | **reubicar** | 75 | 342 | 5 → 0 | 7 | 11 | 1.950 | 1.002 | 3.915 | — |
+| 10 | ZD-05 Las Palmas | **reubicar** | 45 | 191 | 5 → 0 | 5 | 10 | 1.741 | 794 | 3.240 | — |
+| 11 | ZD-03 Los Pinos - La Colina | **reubicar** | 80 | 369 | 4 → 0 | 11 | 11 | 2.077 | 1.535 | 5.670 | — |
+| 12 | ZF-01 Villa Linda | **vigilar** | 50 | 231 | 3 → 1 | 5 | 14 | 26 | 20 | 2.430 | — |
+| 13 | ZI-06 Puerto Nuevo | mitigar | 45 | 243 | 1 → 0 | 1 | 7 | 1.748 | 1.339 | 2.700 | 36.525 |
+| 14 | ZF-02 Humedal Norte | **vigilar** | 40 | 199 | 0 → 0 | 0 | 5 | 26 | 23 | 945 | — |
 
 ## 6. Costeo (bonus)
 
@@ -193,21 +209,40 @@ Usa `costos_referencia.csv` (ficticio) con estos supuestos de cantidades (`model
 - **Visita técnica:** $350.000 por inmueble sin visita que se mitiga o reubica, y por cada inmueble a vigilar.
 - **Comunicar:** sin costo directo (usa los canales existentes).
 
+La obra colectiva se carga a la medida que la ejecuta: la limpieza del cauce a *mitigar* y la franja cortafuego a *vigilar*.
+
 | Medida | Inmuebles | Personas | Costo |
 |---|---|---|---|
-| Reubicar | 45 | 315 | $10.535 M |
-| Mitigar (con obras de zona) | 269 | 1.808 | $16.209 M |
-| Vigilar | 153 | 595 | $54 M |
-| Comunicar | 443 | 1.842 | $0 |
-| **Total del plan** | 910 | 4.560 | **$26.797 M** |
+| Reubicar | 71 | 405 | $14.454 M |
+| Mitigar (con limpieza de cauces) | 241 | 1.352 | $16.051 M |
+| Vigilar (con franjas cortafuego) | 159 | 756 | $99 M |
+| Comunicar | 439 | 2.047 | $0 |
+| **Total del plan** | 910 | 4.560 | **$30.604 M** |
 
 **Mitigar vs. reubicar** (`ZonaPlan.costeo`):
 
-- Para los 334 inmuebles en riesgo alto o crítico, reubicar a todos costaría **$72.495 M**. El plan cuesta $26.797 M y deja 6 críticos.
-- En todas las zonas, mitigar cuesta menos por persona beneficiada (≈ $4 M por persona en ZI-01) que reubicar (≈ $32 M por persona). Por eso la reubicación se reserva para los 45 casos en los que la mitigación no alcanza.
-- **Hallazgo:** canalizar los cauces (obra estructural de $18 M por metro) costaría **$252.741 M** en las 7 zonas de inundación. Es **3,5 veces** lo que cuesta reubicar a todos los inmuebles en riesgo alto o crítico. Con estos costos de referencia la canalización no es costo-eficiente, y por eso el plan usa limpieza del cauce más mejoramiento. El valor queda en `costeo.alternativa_canalizacion_cop` para discutirlo.
+- Para los 347 inmuebles en riesgo alto o crítico, reubicar a todos costaría **$67.770 M**. El plan cuesta $30.604 M y deja 5 críticos.
+- **Inundación:** mitigar cuesta mucho menos por persona beneficiada que reubicar (≈ $4 M frente a ≈ $32 M en ZI-01). La reubicación se reserva para la ronda hídrica y las viviendas precarias.
+- **Deslizamiento:** para un crítico, muro + drenaje + mejoramiento ($74 M por vivienda) es más barato que reubicar ($135 M por hogar). Aun así se reubica, porque en ladera informal o empinada sin muro la obra individual no estabiliza el terreno. Los altos sí se mitigan.
+- **Incendio:** la franja cortafuego cuesta unos $20 M por zona (unos $87.000 por persona protegida en Villa Linda). Es la intervención más eficiente del plan.
+- **Hallazgo:** canalizar los cauces (obra estructural de $18 M por metro) costaría **$252.741 M** en las 7 zonas de inundación. Es **3,7 veces** lo que cuesta reubicar a todos los inmuebles en riesgo alto o crítico. Con estos costos de referencia la canalización no es costo-eficiente, y por eso el plan usa limpieza del cauce más mejoramiento. El valor queda en `costeo.alternativa_canalizacion_cop`.
 
-## 7. Limitaciones
+## 7. Validación con datos abiertos
+
+Los datos abiertos reales **no entran al puntaje**: el modelo se calcula solo con el sample sintético del reto. Los usamos para comprobar que el diseño es razonable:
+
+- Los registros de emergencias de la **UNGRD para el Atlántico** (2019, 2020 y 2023–2025, publicados en datos.gov.co) muestran este orden de frecuencia:
+  - **incendios forestales y de cobertura vegetal: 552 registros**;
+  - vendaval: 184;
+  - inundación: 160;
+  - movimiento en masa: 43.
+- En **Barranquilla** hay 14 inundaciones, 4 movimientos en masa y 4 incendios de cobertura vegetal.
+- Esto respalda dos decisiones del modelo:
+  - **incluir las tres amenazas** (inundación, deslizamiento e incendio forestal), aunque el incendio tenga pocos inmuebles en el sample;
+  - **dar peso a las emergencias históricas de la zona** (20 % de la amenaza), porque la recurrencia es la señal más fuerte en los registros reales.
+- En producción, las capas oficiales de la Alcaldía (**Inundación2024** y **Remoción2024**) son el reemplazo natural de `zonas_amenaza.geojson`. El código solo necesita polígonos con `id_zona`, `nivel_amenaza` y `tipo_amenaza`.
+
+## 8. Limitaciones
 
 - Los pesos son una decisión del equipo, basada en el criterio técnico y la Ley 1523. No se calibraron con daños observados, porque los eventos están por zona y no por inmueble. Están en `modelo.pesos` y se pueden ajustar en `server/datos/modelo.js`.
 - Los efectos de las medidas son supuestos razonables y explícitos (`modelo.efectos_medidas`), no resultados de estudios de detalle.

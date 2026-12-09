@@ -100,8 +100,10 @@ export async function cargarTodo() {
       efectos_medidas: EFECTOS,
       reglas_medida: {
         R1: 'reubicar: crítico en amenaza alta y no mitigable (vivienda informal precaria, ladera ≥ 30 % sin muro o a ≤ 30 m del cauce)',
+        R1L: 'reubicar: deslizamiento crítico con ocupación informal o sin muro en pendiente ≥ 30 %',
         R2: 'vigilar: construcción nueva de 2026 (visita técnica y control de ocupación)',
-        R3: 'mitigar: riesgo crítico o alto (obra que baja la amenaza y/o mejoramiento que baja la vulnerabilidad física)',
+        R3F: 'vigilar: incendio forestal crítico o alto (franja cortafuego de la zona + vigilancia en temporada seca)',
+        R3: 'mitigar: inundación o deslizamiento en riesgo crítico o alto (obra que baja la amenaza y/o mejoramiento que baja la vulnerabilidad física)',
         R4: 'vigilar: riesgo medio en amenaza alta',
         R5: 'comunicar: riesgo medio o bajo',
       },
