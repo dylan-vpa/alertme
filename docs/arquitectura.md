@@ -82,7 +82,7 @@ Medido el 9-dic-2026 con los modelos reales de QVAC, sin GPU:
 ## Red
 
 - Todo el tráfico es **HTTP dentro del equipo o de la red local** (`http://<ip-del-pc>:4321`). No hay servicios en la nube en la ruta de datos ni de inferencia.
-- Para acceder desde otra red sin abrir puertos, la opción prevista es un túnel P2P (**Holesail**, de Holepunch) hacia `:4321`. **Pendiente: no está configurado ni probado** (ver `docs/roadmap.md`).
+- Para acceder desde otra red sin abrir puertos, la opción prevista es un túnel P2P (**Holesail**, de Holepunch) hacia `:4321`. **Evaluado, no habilitado:** en este PC lo bloquea Smart App Control, el celular necesita la app Holesail Go y el túnel dejaría abierto el modo demo. Detalle y plan en `docs/roadmap.md`.
 - Inferencia delegada P2P de QVAC (el PC sirve los modelos y otro equipo infiere contra él): **en evaluación**, ver `docs/roadmap.md`.
 
 ## Datos y licencias
