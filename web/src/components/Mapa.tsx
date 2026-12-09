@@ -368,7 +368,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-muted">
-      <div ref={div} className="!absolute inset-0" role="region" aria-label="Mapa de zonas de amenaza e inmuebles" />
+      <div ref={div} className="!absolute inset-0" role="region" data-inmuebles={inmuebles?.length ?? 0} aria-label={conPuntos ? 'Mapa de zonas de amenaza e inmuebles' : 'Mapa de zonas de amenaza'} />
       {hover && (
         <div className="pointer-events-none absolute z-20 max-w-64 -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-md border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-md"
           style={{ left: hover.x, top: hover.y }}>

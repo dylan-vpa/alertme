@@ -169,6 +169,11 @@ export function Landing() {
     <MotionConfig reducedMotion="user">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-background focus:px-3 focus:py-2 focus:shadow">Saltar al contenido</a>
 
+      {/* Aviso de demo: no es un sitio oficial */}
+      <p className="bg-foreground px-4 py-2 text-center text-xs text-background">
+        Demo con datos sintéticos. Propuesta para la Alcaldía de Barranquilla; no es un sitio oficial.
+      </p>
+
       {/* Barra superior */}
       <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -204,7 +209,7 @@ export function Landing() {
           <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-10 pb-14 sm:px-6 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-12 lg:pb-20">
             <div>
               <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
-                <span className="size-1.5 rounded-full bg-acento" aria-hidden />Servicio ciudadano de gestión del riesgo · Barranquilla (demo con datos del reto)
+                <span className="size-1.5 rounded-full bg-acento" aria-hidden />Servicio ciudadano de gestión del riesgo · Barranquilla
               </motion.p>
               <motion.h1 id="hero-t" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
                 className="titulo mt-5 text-[2.5rem] leading-[1.05] font-semibold text-balance sm:text-6xl lg:text-[3.5rem]">
@@ -467,6 +472,7 @@ export function Landing() {
               <li>Ley 1523 de 2012 (gestión del riesgo)</li>
               <li>Ley 1581 de 2012 (protección de datos)</li>
               <li>Datos sintéticos del reto (mentores), no oficiales</li>
+              <li>Propuesta para la Alcaldía de Barranquilla. No es un sitio oficial ni usa su marca.</li>
             </ul>
           </div>
           <div>
