@@ -40,11 +40,27 @@ En la demo no hay login: el rol se envía en la cabecera **`X-Rol: funcionario |
 | `GET /api/inmuebles/:id` | funcionario | `InmuebleRiesgo & { hogares: HogarSinTelefono[] }` |
 | `GET /api/alertas/lluvia?fecha_hora=2026-09-20 13:00` | ambos | `{ id_zona, nombre_zona, tipo_amenaza, estacion, nombre_estacion, fecha_hora, lluvia_mm_h, umbral, en_alerta, pct_umbral }[]`. Sin `fecha_hora` usa la hora más lluviosa de septiembre de 2026 (demo). Las zonas de incendio no tienen umbral (`umbral: null`, `en_alerta: false`) |
 | `GET /api/propagacion?zona=` | ambos | Propagación en cascada por zona (ver abajo). Sin `zona`, todas; con `zona=ZI-01`, una sola (404 si no existe). El rol público recibe solo agregados |
+| `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | ambos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Ver abajo |
 | `POST /api/notificaciones/simular` `{ id_zona, niveles? }` | funcionario | `{ simulado, enviados, omitidos_sin_consentimiento, omitidos_por_nivel, canales, mensaje_individual, alerta_general, nota }`. No envía nada |
 | `POST /api/ia/explicar` `{ id_inmueble }` | funcionario | NDJSON: por qué el inmueble tiene ese puntaje (solo con sus contribuciones, componentes y medida) |
 | `POST /api/ia/plan-zona` `{ id_zona }` | funcionario | NDJSON: justificación del orden, la medida, la meta y el costo de la zona |
 | `POST /api/ia/ficha-familia` `{ id_inmueble }` | funcionario | NDJSON: ficha en lenguaje sencillo (nivel, por qué, qué hacer antes y durante), sin datos personales |
 | `POST /api/ia/preguntar` `{ pregunta }` | ambos | NDJSON: respuesta con búsqueda semántica (RAG) y citas `[n]` |
+
+## Alerta en CAP 1.2 (`GET /api/alertas/lluvia/cap`)
+
+Exporta la alerta por lluvia en el formato **OASIS Common Alerting Protocol 1.2** (http://docs.oasis-open.org/emergency/cap/v1.2/CAP-v1.2-os.html), el que usan los sistemas de alerta nacionales y la OMM. Es agregada por zona y no tiene datos personales, así que la pueden pedir los dos roles. Código: `server/api/cap.js`.
+
+- Parámetros opcionales: `fecha_hora` (igual que `/api/alertas/lluvia`; sin ella, la hora más lluviosa de septiembre de 2026) y `zona` (una sola zona; 404 si no existe).
+- Respuesta: `Content-Type: application/xml; charset=utf-8` y cabecera `X-CAP-Zonas-En-Alerta` con el número de bloques `<info>`.
+- `<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">`: `identifier` (`territorio-previene-lluvia-<fecha>-<zona|todas>`), `sender` = `territorio-previene@local` (supuesto nuestro: no hay remitente institucional), `sent` (hora de generación con desfase `-05:00`; CAP no admite `Z`), `status` = `Exercise` (los datos son sintéticos), `msgType` = `Alert`, `scope` = `Public`.
+- Un `<info>` por zona en alerta (si varias estaciones cubren la zona, la de mayor % del umbral), en el orden del estándar: `language` = `es-CO`, `category` = `Met`, `event` («Lluvia sobre el umbral: riesgo de inundación» o «… de deslizamiento»), `urgency` = `Expected`, `severity` = `Severe` si `pct_umbral` ≥ 150 y `Moderate` si no, `certainty` = `Likely`, `effective` (hora de la lectura), `senderName`, `headline`, `description` (mm/h frente al umbral), `instruction` (de `ZonaPlan.alerta_temprana.accion`) y `area` con `areaDesc` y `polygon` (anillo de amenaza alta en pares `lat,lon` separados por espacios y cerrado).
+- **Sin zonas en alerta**: se responde **200 con un `<alert>` válido sin `<info>`** (el estándar lo permite: `info` tiene `minOccurs=0`) y una `<note>` que lo explica. Elegimos esto en vez de un 204 para que el consumidor siempre reciba un XML que pueda validar y registrar.
+
+```bash
+curl -s 'localhost:4321/api/alertas/lluvia/cap?fecha_hora=2026-09-20%2013:00'
+curl -s 'localhost:4321/api/alertas/lluvia/cap?zona=ZI-06'
+```
 
 ## Propagación en cascada (`GET /api/propagacion`)
 

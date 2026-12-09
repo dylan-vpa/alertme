@@ -2,6 +2,7 @@
 import { crearRouter, json, leerBody, ErrorHttp } from './http.js';
 import { agregar, hogarSinTelefono, normalizarTexto, NIVELES } from './privacidad.js';
 import { alertasLluvia, simularNotificaciones } from './alertas.js';
+import { alertaCap } from './cap.js';
 import { propagacionPublica, propagacionFuncionario } from '../datos/propagacion.js';
 import { estadoIA, MODELOS, tareas, responder } from '../ia/index.js';
 
@@ -61,6 +62,14 @@ export function crearRutas(datos) {
   });
 
   r.get('/api/alertas/lluvia', ({ url }) => alertasLluvia(datos, url.searchParams.get('fecha_hora')));
+
+  // CAP 1.2 (OASIS): alerta agregada por zona, sin datos personales → ambos roles.
+  r.get('/api/alertas/lluvia/cap', ({ url, res }) => {
+    const out = alertaCap(datos, { fechaHora: url.searchParams.get('fecha_hora'), zona: url.searchParams.get('zona') });
+    if (!out) throw new ErrorHttp(404, `No existe la zona ${url.searchParams.get('zona')}`);
+    res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'X-CAP-Zonas-En-Alerta': String(out.zonas) });
+    res.end(out.xml);
+  });
 
   r.post('/api/notificaciones/simular', async (ctx) => {
     soloFuncionario(ctx);

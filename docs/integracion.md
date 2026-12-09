@@ -59,6 +59,7 @@ Todo corre en un solo equipo con Node.js. Para crecer basta con un servidor inst
 
 ## 6. Estándares y costos
 - **Estándares abiertos:** GeoJSON (RFC 7946), WGS84 (EPSG:4326), CSV UTF-8, API REST con JSON y NDJSON para el streaming.
+- **Alertas en CAP 1.2** (OASIS): `GET /api/alertas/lluvia/cap` exporta la alerta por lluvia en el formato interoperable con la UNGRD y la OMM (ver CAP Composer, https://github.com/wmo-raf/cap-composer).
 - **Software libre:**
   - Node.js.
   - React y MapLibre o Leaflet.
