@@ -10,6 +10,18 @@ import type { Amenaza, NivelPublico, ResumenPublico } from '@/lib/publico';
 import { AMENAZAS } from './contenido';
 
 // Variantes oscuras (AA sobre fondo oscuro) de los colores de nivel, solo para la landing.
+const MOMENTOS = ['antes', 'durante', 'despues'] as const;
+
+/** Flechas, Inicio y Fin para pestañas y radios: mueve la selección y el foco. */
+function flechas(e: React.KeyboardEvent<HTMLElement>, n: number, actual: number, elegir: (i: number) => void) {
+  const k = e.key;
+  const j = k === 'ArrowRight' || k === 'ArrowDown' ? (actual + 1) % n : k === 'ArrowLeft' || k === 'ArrowUp' ? (actual - 1 + n) % n : k === 'Home' ? 0 : k === 'End' ? n - 1 : -1;
+  if (j < 0) return;
+  e.preventDefault(); elegir(j);
+  const hijos = e.currentTarget.querySelectorAll<HTMLElement>('[role=tab],[role=radio]');
+  requestAnimationFrame(() => hijos[j]?.focus());
+}
+
 const FONDO_OSC: Record<Nivel, string> = { critico: 'dark:bg-red-950/40', alto: 'dark:bg-orange-950/40', medio: 'dark:bg-yellow-950/30', bajo: 'dark:bg-blue-950/40' };
 const TEXTO_OSC: Record<Nivel, string> = { critico: 'dark:text-red-300', alto: 'dark:text-orange-300', medio: 'dark:text-yellow-200', bajo: 'dark:text-blue-300' };
 
@@ -148,18 +160,19 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h3 id="que-hacer" className="titulo text-xl font-semibold">Qué hacer</h3>
           {r.consejos.length > 1 && (
-            <div role="group" aria-label="Amenaza" className="flex flex-wrap gap-1">
+            <div role="radiogroup" aria-label="Amenaza" className="flex flex-wrap gap-1" onKeyDown={(e) => flechas(e, r.consejos.length, amenaza, setAmenaza)}>
               {r.consejos.map((x, i) => (
-                <Button key={x.tipo_amenaza} variant={i === amenaza ? 'secondary' : 'ghost'} size="sm" aria-pressed={i === amenaza} onClick={() => setAmenaza(i)}>
+                <Button key={x.tipo_amenaza} variant={i === amenaza ? 'secondary' : 'ghost'} size="sm" role="radio" aria-checked={i === amenaza} tabIndex={i === amenaza ? 0 : -1} onClick={() => setAmenaza(i)}>
                   {AMENAZAS[x.tipo_amenaza].nombre}
                 </Button>
               ))}
             </div>
           )}
         </div>
-        <div role="tablist" aria-label="Momento" className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
-          {(['antes', 'durante', 'despues'] as const).map((k) => (
-            <button key={k} role="tab" id={`tab-${k}`} aria-selected={momento === k} aria-controls="panel-momento" type="button" onClick={() => setMomento(k)}
+        <div role="tablist" aria-label="Momento" className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1"
+          onKeyDown={(e) => flechas(e, MOMENTOS.length, MOMENTOS.indexOf(momento), (i) => setMomento(MOMENTOS[i]))}>
+          {MOMENTOS.map((k) => (
+            <button key={k} role="tab" id={`tab-${k}`} aria-selected={momento === k} tabIndex={momento === k ? 0 : -1} aria-controls="panel-momento" type="button" onClick={() => setMomento(k)}
               className={cn('min-h-10 rounded-lg text-sm font-medium transition-colors', momento === k ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
               {k === 'antes' ? 'Antes' : k === 'durante' ? 'Durante' : 'Después'}
             </button>

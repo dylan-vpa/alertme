@@ -178,7 +178,7 @@ function Seccion({ id, eyebrow, titulo, texto, children, className }: { id: stri
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <motion.div {...aparece} className="max-w-2xl">
           <p className="text-sm font-medium text-acento">{eyebrow}</p>
-          <h2 id={`${id}-t`} className="titulo mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-[2.75rem] sm:leading-[1.05]"><TituloGota texto={titulo} /></h2>
+          <h2 id={`${id}-t`} tabIndex={-1} className="outline-none titulo mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-[2.75rem] sm:leading-[1.05]"><TituloGota texto={titulo} /></h2>
           {texto && <p className="mt-3 text-lg text-pretty text-muted-foreground">{texto}</p>}
         </motion.div>
         <div className="mt-10">{children}</div>
@@ -191,6 +191,7 @@ export function Landing() {
   const [barrios, setBarrios] = useState<BarrioLista[]>([]);
   const [zonas, setZonas] = useState<GeoJSON.FeatureCollection | null>(null);
   const [colores, setColores] = useState<Record<string, string> | undefined>(undefined);
+  const [nivelZona, setNivelZona] = useState<Record<string, NivelPublico>>({});
   const [res, setRes] = useState<ResumenPublico | null>(null);
   const [consulta, setConsulta] = useState<{ tipo: 'barrio' | 'zona'; clave: string } | null>(null);
   const [pico, setPico] = useState(false);
@@ -215,7 +216,7 @@ export function Landing() {
     publico.barrios().then(setBarrios).catch(() => setError('No pudimos cargar los barrios. Intente de nuevo en un momento.'));
     publico.zonas().then(setZonas).catch(() => {});
     publico.estado().then(setEstado).catch(() => {});
-    publico.nivelesZona().then((l) => setColores(Object.fromEntries(l.map((z) => [z.id_zona, NIVEL[A_NIVEL[z.nivel]].color])))).catch(() => {});
+    publico.nivelesZona().then((l) => { setColores(Object.fromEntries(l.map((z) => [z.id_zona, NIVEL[A_NIVEL[z.nivel]].color]))); setNivelZona(Object.fromEntries(l.map((z) => [z.id_zona, z.nivel]))); }).catch(() => {});
   }, []);
 
   // Consulta (barrio o zona) y la opción de simular la hora de más lluvia del mes.
@@ -246,7 +247,8 @@ export function Landing() {
 
   const irAlertas = () => {
     setBarrioAlertas(res?.barrio ?? res?.barrios?.[0] ?? null);
-    document.getElementById('alertas')?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('alertas')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    document.getElementById('alertas-t')?.focus({ preventScroll: true });
   };
 
   const irMapa = () => {
@@ -264,8 +266,8 @@ export function Landing() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {/* En oscuro el acento se aclara para pasar AA sobre fondo oscuro (solo en la landing). */}
-      <div className="dark:[--acento:#2dd4bf] dark:[--color-acento:#2dd4bf] dark:[--acento-foreground:#042f2e] dark:[--color-acento-foreground:#042f2e]">
+      {/* En oscuro el acento se aclara para pasar AA sobre fondo oscuro; bordes de campos y anillo de foco a 3:1 o más (solo en la landing). */}
+      <div className="[--input:oklch(0.58_0_0)] [--ring:oklch(0.5_0_0)] dark:[--input:oklch(1_0_0/45%)] dark:[--ring:oklch(0.78_0_0)] dark:[--acento:#2dd4bf] dark:[--color-acento:#2dd4bf] dark:[--acento-foreground:#042f2e] dark:[--color-acento-foreground:#042f2e]">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-background focus:px-3 focus:py-2 focus:shadow">Saltar al contenido</a>
 
       {/* Aviso de demo: no es un sitio oficial */}
@@ -397,6 +399,30 @@ export function Landing() {
           </div>
         </section>
 
+        {/* Alternativa al mapa para teclado y lector de pantalla: la misma ficha que tocar una zona. */}
+        {zonas && (
+          <div className="mx-auto -mt-2 max-w-7xl px-4 pb-8 sm:px-6">
+            <label htmlFor="zona-lista" className="text-sm font-medium">¿Prefiere una lista? Elija una zona de amenaza</label>
+            <select id="zona-lista" value={consulta?.tipo === 'zona' ? consulta.clave : ''}
+              onChange={(e) => { if (e.target.value) { setPico(verPico); setAmenaza(null); setConsulta({ tipo: 'zona', clave: e.target.value }); } }}
+              className="mt-1.5 block h-12 w-full max-w-xl rounded-xl border border-input bg-background px-3 text-base">
+              <option value="">Elija una zona…</option>
+              {(['inundacion', 'deslizamiento', 'incendio'] as Amenaza[]).map((t) => {
+                const fs = zonas.features.filter((f, i, todas) => f.properties?.elemento === 'zona' && f.properties?.tipo_amenaza === t && todas.findIndex((g) => g.properties?.id_zona === f.properties?.id_zona && g.properties?.elemento === 'zona') === i);
+                return fs.length ? (
+                  <optgroup key={t} label={AMENAZAS[t].nombre}>
+                    {fs.map((f) => {
+                      const p = f.properties as { id_zona: string; nombre_zona: string };
+                      const n = nivelZona[p.id_zona];
+                      return <option key={p.id_zona} value={p.id_zona}>{p.nombre_zona}{n ? ` · nivel ${NOMBRE_NIVEL[n].toLowerCase()}` : ''}</option>;
+                    })}
+                  </optgroup>
+                ) : null;
+              })}
+            </select>
+          </div>
+        )}
+
         {/* Resultado */}
         <div id="resultado" className="scroll-mt-20" aria-live="polite">
           {res && (
@@ -527,9 +553,9 @@ export function Landing() {
           texto="Las oficinas de gestión del riesgo ven el detalle por vivienda para decidir qué atender primero, con qué medida y por qué.">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {[
-              { i: Building2, t: 'Prevención', d: 'Riesgo explicable de 0 a 100 por vivienda, plan por zona (reubicar, mitigar, vigilar o comunicar) con meta y costo, alerta CAP por lluvia y notificaciones a los hogares que aceptaron.' },
+              { i: Building2, t: 'Prevención', d: 'Ven el riesgo de cada vivienda explicado en palabras simples, un plan por zona (reubicar, reforzar, vigilar o avisar) con meta y costo, y envían avisos por lluvias fuertes a los hogares que aceptaron.' },
               { i: HardHat, t: 'Campo', d: 'Visitas técnicas pendientes por prioridad, lista de verificación por amenaza y registro de la visita, sin ver datos sensibles de los hogares.' },
-              { i: Globe2, t: 'Sirve en cualquier municipio', d: 'Se adapta a los barrios, zonas y estaciones de lluvia de cada municipio, sin volver a construir la herramienta.' },
+              { i: Globe2, t: 'Sirve en cualquier municipio', d: 'Otros municipios pueden usarla con sus propios mapas y datos, sin volver a construir la herramienta.' },
               { i: RadioTower, t: 'Sigue funcionando si se cae la red', d: 'Corre en los equipos de la oficina: en plena emergencia, el equipo puede seguir consultando y avisando.' },
             ].map(({ i: Icono, t, d }, k) => (
               <motion.article key={t} {...aparece} transition={{ ...aparece.transition, delay: k * 0.08 }} className="rounded-2xl border bg-card p-6">

@@ -148,3 +148,24 @@ test('landing: AlertMe, tema claro/oscuro compartido (localStorage «tema») y f
   await pie.getByRole('button', { name: /Modo oscuro/ }).click();
   await expect(html).not.toHaveClass(/dark/);
 });
+
+test('landing: accesible sin mouse (lista de zonas, flechas en pestañas, foco en alertas, sin robo de foco)', async ({ page }) => {
+  await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
+  await page.goto('/');
+  // Al cargar, el foco no salta al asistente.
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BODY');
+  // Lista de zonas: abre la misma ficha que tocar el mapa.
+  const lista = page.getByLabel('¿Prefiere una lista? Elija una zona de amenaza');
+  const valor = await lista.locator('option').nth(1).getAttribute('value');
+  await lista.selectOption(valor!);
+  await expect(page.locator('#resultado-titulo')).toBeVisible();
+  // Pestañas Antes/Durante/Después con flechas.
+  await page.getByRole('tab', { name: 'Antes' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Durante' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Durante' })).toBeFocused();
+  // Recibir alertas lleva el foco al encabezado de la sección.
+  await page.getByRole('button', { name: /Recibir alertas de est/ }).click();
+  await expect(page.locator('#alertas-t')).toBeFocused();
+});

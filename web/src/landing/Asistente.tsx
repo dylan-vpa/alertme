@@ -23,7 +23,9 @@ export function Asistente() {
   const [ayuda, setAyuda] = useState<boolean | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => { publico.consejos().then((r) => setConsejos(r.consejos)).catch(() => {}); }, []);
-  useEffect(() => { titulo.current?.focus({ preventScroll: true }); }, [paso]);
+  // Solo se enfoca al cambiar de paso, nunca al cargar la página.
+  const primero = useRef(true);
+  useEffect(() => { if (primero.current) { primero.current = false; return; } titulo.current?.focus({ preventScroll: true }); }, [paso]);
 
   const c = consejos.find((x) => x.tipo_amenaza === amenaza);
   const atras = () => setPaso((p) => (p === 'fin' ? 3 : p === 3 ? 2 : 1));

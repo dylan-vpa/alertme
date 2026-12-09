@@ -158,7 +158,7 @@ export function BuscadorServicio({ barrios, localidad, cargando, alBuscar, alMap
                       'aria-activedescendant': mostrarLista ? `${id}-op-${activo}` : undefined,
                     } : {})}
                     aria-describedby={`${id}-aviso`}
-                    className="w-full truncate bg-transparent text-lg font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/80" />
+                    className="w-full truncate bg-transparent text-lg font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground" />
                 </div>
               </div>
               {mostrarLista && (
@@ -181,7 +181,7 @@ export function BuscadorServicio({ barrios, localidad, cargando, alBuscar, alMap
               <Building2 className="size-5 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0">
                 <p id={`${id}-loc`} className="text-xs text-muted-foreground">Localidad</p>
-                <output aria-labelledby={`${id}-loc`} className={cn('block truncate text-lg font-medium', !localidadVista && 'font-normal text-muted-foreground/80')}>
+                <output aria-labelledby={`${id}-loc`} className={cn('block truncate text-lg font-medium', !localidadVista && 'font-normal text-muted-foreground')}>
                   {localidadVista ? localidadVista.replace(/^Localidad /, '') : 'Se llena sola'}
                 </output>
               </div>
@@ -189,10 +189,11 @@ export function BuscadorServicio({ barrios, localidad, cargando, alBuscar, alMap
 
             {/* Amenaza */}
             <fieldset className={cn(CAJA, 'py-2.5')}>
+              <legend className="sr-only">Amenaza</legend>
               <TriangleAlert className="size-5 shrink-0 text-muted-foreground md:hidden" aria-hidden />
               <div className="min-w-0 flex-1">
-                <legend className="float-left w-full text-xs text-muted-foreground">Amenaza</legend>
-                <div className="clear-left flex flex-wrap gap-1.5 pt-1">
+                <p aria-hidden className="text-xs text-muted-foreground">Amenaza</p>
+                <div className="flex flex-wrap gap-1.5 pt-1">
                   {FILTROS.map((f) => (
                     <label key={f.k} className={cn('inline-flex h-8 cursor-pointer items-center rounded-full border px-2.5 text-[0.8125rem] font-medium transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40',
                       amenaza === f.k ? 'border-foreground bg-foreground text-background' : 'bg-background hover:bg-muted')}>
