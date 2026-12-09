@@ -2,9 +2,9 @@
 import { construirCorpus } from './corpus.js';
 import * as qvac from './qvac.js';
 import * as tareas from './tareas.js';
-import { responder, ejecutar } from './respuestas.js';
+import { responder, ejecutar, transmitir } from './respuestas.js';
 
-export { tareas, responder };
+export { tareas, responder, transmitir };
 
 export function estadoIA() {
   const e = qvac.estado;

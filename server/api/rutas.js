@@ -5,6 +5,7 @@ import { alertasLluvia, simularNotificaciones } from './alertas.js';
 import { alertaCap } from './cap.js';
 import { propagacionPublica, propagacionFuncionario } from '../datos/propagacion.js';
 import { estadoIA, MODELOS, tareas, responder } from '../ia/index.js';
+import { crearChat } from './chat.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -111,6 +112,9 @@ export function crearRutas(datos) {
     const t = await tareas.preguntar(datos, String(pregunta).slice(0, 500), ctx.rol);
     await responder(ctx.res, t, { regenerar, extra: { rol: ctx.rol, busqueda: t.busqueda } });
   });
+
+  // ---- Chat que maneja el mapa (protocolo de stream UI del AI SDK; ver docs/chat.md) ----
+  r.post('/api/chat', crearChat(datos));
 
   return async function manejar(req, res, url, rol) {
     const m = r.buscar(req.method, url.pathname);

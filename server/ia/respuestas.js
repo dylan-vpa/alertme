@@ -38,6 +38,40 @@ export async function ejecutar(tarea) {
   return { texto, origen: 'qvac', ms: Date.now() - t0 };
 }
 
+/**
+ * Ejecuta la tarea y entrega el texto por fragmentos con `onTexto(t)` (caché → QVAC → plantilla).
+ * Lo usan el NDJSON de /api/ia/* y el chat (/api/chat). Devuelve { origen, ms_ia, texto }.
+ */
+export async function transmitir(tarea, onTexto, { regenerar = false } = {}) {
+  await cargarCache();
+  const k = claveDe(tarea);
+  let origen, msIa = null, texto = '';
+  const emitir = (t) => { texto += t; onTexto(t); };
+  try {
+    if (!regenerar && cache[k]) {
+      origen = 'cache';
+      const txt = cache[k].texto;
+      for (let i = 0; i < txt.length; i += 48) emitir(txt.slice(i, i + 48));
+      msIa = cache[k].ms;
+    } else if (!qvac.llmListo()) {
+      origen = 'plantilla';
+      emitir(tarea.plantilla());
+    } else {
+      origen = 'qvac';
+      const t1 = Date.now();
+      const generado = await qvac.generar({ sistema: tarea.sistema, usuario: tarea.usuario, predict: tarea.predict, onToken: emitir });
+      msIa = Date.now() - t1;
+      if (generado.trim()) { cache[k] = { texto: generado, ms: msIa, fecha: new Date().toISOString() }; guardarCache(); }
+      else { origen = 'plantilla'; emitir(tarea.plantilla()); }
+    }
+  } catch (e) {
+    console.error('[ia]', tarea.tipo, e);
+    origen = 'plantilla';
+    emitir(`${texto ? '\n\n' : ''}(La IA local no pudo responder: ${e.message}. Resumen con los datos del modelo:)\n${tarea.plantilla()}`);
+  }
+  return { origen, ms_ia: msIa, texto, modelo: origen === 'plantilla' ? null : qvac.MODELOS.llm };
+}
+
 /** Responde la tarea en streaming NDJSON. `regenerar` ignora la caché. */
 export async function responder(res, tarea, { regenerar = false, extra = {} } = {}) {
   const t0 = Date.now();
@@ -45,31 +79,7 @@ export async function responder(res, tarea, { regenerar = false, extra = {} } = 
   const linea = (o) => { if (vivo()) res.write(JSON.stringify(o) + '\n'); };
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
   linea({ tipo: 'fuentes', fuentes: tarea.fuentes, ...extra });
-
-  await cargarCache();
-  const k = claveDe(tarea);
-  let origen, msIa = null;
-  try {
-    if (!regenerar && cache[k]) {
-      origen = 'cache';
-      const txt = cache[k].texto;
-      for (let i = 0; i < txt.length; i += 48) linea({ tipo: 'texto', t: txt.slice(i, i + 48) });
-      msIa = cache[k].ms;
-    } else if (!qvac.llmListo()) {
-      origen = 'plantilla';
-      linea({ tipo: 'texto', t: tarea.plantilla() });
-    } else {
-      origen = 'qvac';
-      const t1 = Date.now();
-      const texto = await qvac.generar({ sistema: tarea.sistema, usuario: tarea.usuario, predict: tarea.predict, onToken: (t) => linea({ tipo: 'texto', t }) });
-      msIa = Date.now() - t1;
-      if (texto.trim()) { cache[k] = { texto, ms: msIa, fecha: new Date().toISOString() }; guardarCache(); }
-    }
-  } catch (e) {
-    console.error('[ia]', tarea.tipo, e);
-    origen = 'plantilla';
-    linea({ tipo: 'texto', t: `\n\n(La IA local no pudo responder: ${e.message}. Resumen con los datos del modelo:)\n${tarea.plantilla()}` });
-  }
-  if (vivo()) res.end(JSON.stringify({ tipo: 'fin', ms: Date.now() - t0, origen, ms_ia: msIa, modelo: origen === 'plantilla' ? null : qvac.MODELOS.llm }) + '\n');
+  const { origen, ms_ia: msIa, modelo } = await transmitir(tarea, (t) => linea({ tipo: 'texto', t }), { regenerar });
+  if (vivo()) res.end(JSON.stringify({ tipo: 'fin', ms: Date.now() - t0, origen, ms_ia: msIa, modelo }) + '\n');
   console.log(`[ia] ${tarea.tipo} ${tarea.id} → ${origen} en ${Date.now() - t0} ms`);
 }
