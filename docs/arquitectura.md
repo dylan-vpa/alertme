@@ -112,6 +112,7 @@ EasyOCR conserva todas las tildes, pero es entre 17 y 39 veces más lento en est
 
 ## Red
 
+- **Cookie de sesión y HTTP.** La demo corre por HTTP en loopback, así que la cookie `tp_sesion` va sin `Secure` (`HttpOnly; SameSite=Lax`). Sobre loopback no viaja por la red. Si el servidor se abre a la LAN o a internet, debe ir detrás de HTTPS (proxy inverso con certificado) y con `COOKIE_SEGURA=1`; sin eso, la cookie viajaría en claro. `COOKIE_SEGURA=1` sobre HTTP simple rompe el login, porque el navegador no devuelve una cookie `Secure` por HTTP.
 - `HOST=127.0.0.1` restringe el servidor al equipo. `127.0.0.1`, `::1` y `localhost` son los valores de loopback admitidos con `DEMO` o `AUTH_DEMO`. Para acceder desde la LAN, configura `HOST=0.0.0.0`, desactiva ambos modos demo y entra con sesión en `http://<ip-del-pc>:4321/app/`. Los clientes remotos necesitan HTTPS para el micrófono y el service worker.
 - Para acceder desde otra red sin abrir puertos, la opción prevista es un túnel P2P (**Holesail**, de Holepunch) hacia `:4321`. **Evaluado, no habilitado:** en este PC lo bloquea Smart App Control, el celular necesita la app Holesail Go y el túnel dejaría abierto el modo demo. Detalle y plan en `docs/roadmap.md`.
 - Inferencia delegada P2P de QVAC (el PC sirve los modelos y otro equipo infiere contra él): **en evaluación**, ver `docs/roadmap.md`.
