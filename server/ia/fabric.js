@@ -55,6 +55,7 @@ export function elegirProveedor(p) {
   if (p === 'fabric') {
     const d = destinoFabric();
     if (!d.ok) throw Object.assign(new Error(`QVAC Fabric no está listo: ${d.motivo}`), { status: 409 });
+    if (!String(process.env.QVAC_FABRIC_TOKEN || '').trim()) throw Object.assign(new Error('QVAC Fabric no está listo: falta QVAC_FABRIC_TOKEN en .env'), { status: 409 });
   }
   proveedorElegido = p;
   return proveedor();
