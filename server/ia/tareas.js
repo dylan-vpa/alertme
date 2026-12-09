@@ -27,10 +27,10 @@ export function explicar(datos, x) {
     `Inmueble ${x.id_inmueble}, barrio ${x.barrio}, zona ${x.id_zona}. Amenaza por ${amenazaTexto(x.tipo_amenaza)}, nivel de amenaza del sitio: ${x.nivel_amenaza}.`,
     `Puntaje de riesgo: ${x.puntaje}/100, nivel ${nivelTexto(x.nivel)}, posición ${x.posicion} de ${total}.`,
     `Componentes (de 0 a 1): ${Object.entries(x.componentes).map(([k, v]) => `${COMPONENTES[k] || k} ${n2(v)}`).join(', ')}.`,
-    `Fórmula: Riesgo = Amenaza × (w1·VulnFísica + w2·VulnSocial) × Exposición${Object.keys(datos.modelo.pesos || {}).length ? `, pesos ${Object.entries(datos.modelo.pesos).map(([k, v]) => `${k}=${v}`).join(', ')}` : ''}.`,
+    `El modelo combina amenaza, vulnerabilidad (física y social) y exposición; los puntos de cada factor ya están calculados abajo.`,
     `Factores que más aportan (en puntos del puntaje):`,
     ...contrib.map((c, i) => `${i + 1}. ${c.etiqueta} = ${c.valor ?? 'sin dato'}: ${pts(c.aporte)} puntos`),
-    `Medida recomendada: ${x.medida}. Puntaje después de la medida: ${x.puntaje_post}/100 (nivel ${nivelTexto(x.nivel_post)}).`,
+    `Medida recomendada: ${x.medida}. Con esa medida el puntaje PASA DE ${x.puntaje} A ${x.puntaje_post} (nivel ${nivelTexto(x.nivel)} → ${nivelTexto(x.nivel_post)}).`,
     x.alertas_calidad?.length ? `Alertas de calidad del dato: ${x.alertas_calidad.join('; ')}.` : '',
   ].filter(Boolean).join('\n');
   const [cMax, vMax] = componenteMayor(x.componentes) || [];
@@ -39,7 +39,7 @@ export function explicar(datos, x) {
     fuentes: [{ n: 1, fuente: `Modelo de riesgo, inmueble ${x.id_inmueble}` }, { n: 2, fuente: `Modelo ${datos.modelo.version}` }],
     sistema: `Eres analista de gestión del riesgo de desastres. Explicas en español, en 4 a 6 líneas de texto corrido (sin títulos ni viñetas), por qué un inmueble tiene su puntaje de riesgo.
 Usa SOLO las cifras del CONTEXTO, tal como aparecen. No inventes cifras, nombres ni causas.
-Menciona: el puntaje y el nivel, los 2 o 3 factores que más aportan con sus puntos, el componente más alto, la medida recomendada y cuánto baja el puntaje con ella.`,
+Menciona: el puntaje y el nivel, los 2 o 3 factores que más aportan con sus puntos, el componente más alto, la medida recomendada y su efecto con la frase "con esa medida el puntaje pasa de X a Y" usando los dos valores del CONTEXTO. No digas "reduce en". No menciones pesos ni exponentes.`,
     usuario: `CONTEXTO:\n${ctx}\n\nExplica el puntaje de este inmueble.`,
     predict: 300,
     plantilla: () => `El inmueble ${x.id_inmueble} (${x.barrio}) tiene ${x.puntaje}/100 puntos, nivel ${nivelTexto(x.nivel)}, y ocupa la posición ${x.posicion} de ${total}. ` +
