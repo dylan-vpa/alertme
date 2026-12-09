@@ -18,9 +18,10 @@ TERRITORIO=barranquilla node server/index.js
 1. Copie `_plantilla.json` a `territorios/<municipio>.json`. Use un `id` en minúsculas, sin tildes ni espacios.
 2. Llene `municipio`, `departamento` y `divipola`: 5 dígitos, 2 del departamento y 3 del municipio. Por ejemplo, Barranquilla es `08001`. El código sale de la codificación DIVIPOLA del DANE.
 3. Deje los datos en `data/<municipio>/` con las mismas columnas que el sample (`data/sample/diccionario_de_datos.csv`) y escriba los nombres en `datos.archivos`. El modelo no cambia: solo cambian los datos de entrada.
-4. Revise `modelo.rangos` y `modelo.supuestos_costeo`. Son supuestos nuestros; ajústelos con la Oficina de Gestión del Riesgo del municipio.
-5. Registre en `capas_abiertas` las capas oficiales del municipio. Si no verificó un endpoint, escriba `"url": "por verificar"`.
-6. Compruebe:
+4. Revise `validacion`: `caja_municipio` (o el polígono del MGN; sin ella se usa la caja de las zonas), `fecha_corte` y, si los datos del municipio lo piden, `tablas.<tabla>` para cambiar catálogos, rangos, campos clave o qué hacer con coordenadas fuera del municipio. Las reglas por defecto están en `server/datos/validacion.js` (`TABLAS_POR_DEFECTO`) y corren en cada carga; el resultado se ve en `GET /api/calidad`.
+5. Revise `modelo.rangos` y `modelo.supuestos_costeo`. Son supuestos nuestros; ajústelos con la Oficina de Gestión del Riesgo del municipio.
+6. Registre en `capas_abiertas` las capas oficiales del municipio. Si no verificó un endpoint, escriba `"url": "por verificar"`.
+7. Compruebe:
 
    ```bash
    TERRITORIO=<municipio> node scripts/verificar-contrato.js

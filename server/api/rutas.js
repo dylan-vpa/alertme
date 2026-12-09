@@ -29,15 +29,19 @@ export function crearRutas(datos) {
   r.get('/api/modelo', () => datos.modelo);
 
   // Calidad de datos (validación en cada carga). Funcionario: resumen + registro completo
-  // (?regla=&tabla=&id= para filtrar). Público: solo el resumen, sin ids de registros.
+  // (?regla=&tabla=&accion=&id=&zona= para filtrar el registro). Público: solo agregados, sin ids ni ejemplos.
+  const zonaDeInmueble = new Map(datos.inmuebles.map((x) => [x.id_inmueble, x.id_zona]));
   r.get('/api/calidad', ({ url, rol }) => {
     const { registro, por_regla, ...resumen } = datos.calidad;
     if (rol !== 'funcionario') {
-      return { ...resumen, por_regla: por_regla.map(({ ejemplo, ...x }) => x) };
+      return { ...resumen, por_regla: por_regla.map(({ ejemplo, ...x }) => x) }; // eslint-disable-line no-unused-vars
     }
     const f = (k) => url.searchParams.get(k);
-    const filas = registro.filter((x) => (!f('regla') || x.regla === f('regla')) && (!f('tabla') || x.tabla === f('tabla')) && (!f('id') || x.id_registro === f('id')));
-    return { ...resumen, por_regla, registro: filas };
+    const zona = f('zona') && f('zona').toUpperCase();
+    const filas = registro.filter((x) => (!f('regla') || x.regla === f('regla')) && (!f('tabla') || x.tabla === f('tabla')) &&
+      (!f('accion') || x.accion === f('accion')) && (!f('id') || x.id_registro === f('id')) &&
+      (!zona || (x.tabla === 'inmuebles' && zonaDeInmueble.get(x.id_registro) === zona)));
+    return { ...resumen, por_regla, total_registro: registro.length, registro: filas };
   });
 
   r.get('/api/agregados', ({ url }) => {

@@ -10,6 +10,7 @@ import { normalizarTexto } from './privacidad.js';
 import { alertasLluvia } from './alertas.js';
 import { tareas, transmitir } from '../ia/index.js';
 import { resumenZonas, resumenIndicadores, tareaPropagacion } from '../ia/tareas-chat.js';
+import { explicarCalidad } from '../datos/validacion.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
 const MAX_PREGUNTA = 500;
@@ -65,6 +66,8 @@ const AMENAZA_VERBO = [
   { amenaza: 'incendio_forestal', re: /\b(incendia\w*|quema\w*)\b/ },
   { amenaza: 'deslizamiento', re: /\b(derrumba\w*|viene abajo|se cae la loma)\b/ },
 ];
+// Calidad de datos: «¿qué errores tenía la data?», «qué tan confiables son los datos», «qué se corrigió».
+const RE_CALIDAD = /\b(errores|error en (la|los) (data|datos)|errad[oa]s?|calidad (de (los )?datos?|del dato|de la data)|la data|datos (sucios|malos|corregidos|validados|excluidos)|limpieza de (los )?datos|validac\w*|correccion(es)?|que se corrigio|duplicad\w*|confiab\w*|inconsistenc\w*)\b/;
 const RE_INDICADORES =/\b(indicador\w*|como vamos|metas?|resumen|panorama|en general|balance|estadistic\w*|cifras generales)\b/;
 
 const escaparRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -118,7 +121,10 @@ export function detectarIntencion(texto, idx) {
   const zonaNombrada = mz ? `Z${mz[1].toUpperCase()}-${mz[2].padStart(2, '0')}`
     : hits.length ? ((amenaza && hits.find((h) => h.tipo === amenaza)) || hits[0]).id_zona : null;
 
-  // 2. Propagación (efecto cascada): zona nombrada, o la más prioritaria de la amenaza, o la primera del plan
+  // 2. Calidad de los datos (validación en cada carga); acepta una zona nombrada
+  if (RE_CALIDAD.test(q)) return { intencion: 'calidad', id_zona: zonaNombrada };
+
+  // 3. Propagación (efecto cascada): zona nombrada, o la más prioritaria de la amenaza, o la primera del plan
   if (RE_PROPAGACION.test(q)) {
     const tipo = amenaza || AMENAZA_VERBO.find((a) => a.re.test(q))?.amenaza || null;
     const id = zonaNombrada || (tipo && idx.primeraDe.get(tipo)) || idx.primeraDe.get('*');
@@ -318,6 +324,27 @@ export function crearChat(datos) {
             const t = resumenIndicadores(datos);
             data('fuentes', t.fuentes);
             await ia(t);
+            break;
+          }
+
+          case 'calidad': {
+            const c = datos.calidad;
+            if (!c) { textoFijo('La validación de datos no está disponible en este servidor.'); origen = 'sin_datos'; break; }
+            const z = int.id_zona && idx.porId.get(int.id_zona);
+            const { registro, ...resumen } = c;
+            const tarjeta = { ...resumen, por_regla: resumen.por_regla.map(({ ejemplo, ...x }) => x), id_zona: z ? z.id_zona : null }; // eslint-disable-line no-unused-vars
+            let delZona = null;
+            if (z) {
+              const ids = new Set(datos.inmuebles.filter((x) => x.id_zona === z.id_zona).map((x) => x.id_inmueble));
+              delZona = registro.filter((r) => r.tabla === 'inmuebles' && ids.has(r.id_registro));
+              data('accion', { tipo: 'zona', id_zona: z.id_zona, bbox: bboxDe([z.id_zona]) });
+            } else data('accion', { tipo: 'general' });
+            // Funcionario: además los casos concretos (con id del registro). Público: solo agregados (Ley 1581).
+            if (rol === 'funcionario') tarjeta.registro = (delZona ?? registro).filter((r) => r.regla !== 'construccion_2026').slice(0, 50);
+            data('tarjeta', { tipo: 'calidad', datos: tarjeta });
+            data('fuentes', [{ n: 1, fuente: 'Validación de datos en cada carga (GET /api/calidad)' }]);
+            textoFijo(explicarCalidad(c, z ? z.id_zona : null, delZona));
+            origen = 'reglas';
             break;
           }
 

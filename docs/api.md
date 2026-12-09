@@ -35,6 +35,7 @@ En la demo no hay login: el rol se envía en la cabecera **`X-Rol: funcionario |
 | `GET /api/indicadores` | ambos | `Indicadores` |
 | `GET /api/plan` | ambos | `ZonaPlan[]` ordenado por `orden` |
 | `GET /api/modelo` | ambos | versión, pesos, rangos y descripción del modelo |
+| `GET /api/calidad?regla=&tabla=&accion=&id=&zona=` | ambos* | Validación de datos de la última carga (ver «Calidad de datos»). *Público: solo agregados, sin `registro` ni ejemplos |
 | `GET /api/agregados?por=zona\|barrio` | ambos | `{ clave, inmuebles, personas, por_nivel, personas_por_nivel, puntaje_promedio, vulnerables_criticos, localidad, … }[]` |
 | `GET /api/inmuebles?zona=&barrio=&localidad=&tipo=&nivel=` | funcionario | `InmuebleRiesgo[]` (sin hogares). Filtros opcionales; barrio, zona y localidad no distinguen mayúsculas ni tildes |
 | `GET /api/inmuebles/:id` | funcionario | `InmuebleRiesgo & { hogares: HogarSinTelefono[] }` |
@@ -60,6 +61,35 @@ Exporta la alerta por lluvia en el formato **OASIS Common Alerting Protocol 1.2*
 ```bash
 curl -s 'localhost:4321/api/alertas/lluvia/cap?fecha_hora=2026-09-20%2013:00'
 curl -s 'localhost:4321/api/alertas/lluvia/cap?zona=ZI-06'
+```
+
+## Calidad de datos (`GET /api/calidad`)
+
+La validación corre en cada carga (`server/datos/validacion.js`, reglas en `territorios/<id>.json` → `validacion`). Nada se borra en silencio.
+
+```ts
+interface Calidad {
+  territorio: string; fecha_corte: string;              // fechas posteriores = futuras
+  caja_municipio: [minLon, minLat, maxLon, maxLat];
+  filas_leidas: Record<'inmuebles'|'hogares'|'eventos'|'estaciones'|'lluvia'|'costos', number>;
+  hallazgos: number; corregidos: number; imputados: number; excluidos: number; marcados: number;
+  inmuebles_con_hallazgos: number; confiabilidad_global_pct: number;
+  por_tipo: Record<'duplicados'|'coordenadas'|'ids_huerfanos'|'valores_imposibles'|'categorias_mal_escritas'
+    |'nulos_campos_clave'|'fechas'|'fuera_de_su_zona'|'observaciones', { registros, corregidos, imputados, excluidos, marcados }>;
+  por_regla: { tabla, regla, tipo, nombre, registros, corregidos, imputados, excluidos, marcados, ejemplo? }[]; // ejemplo: solo funcionario
+  confiabilidad_por_zona: { id_zona, nombre_zona, inmuebles, con_hallazgos, excluidos, confiable_pct, nivel: 'alta'|'media'|'baja' }[]; // de menor a mayor
+  impacto: { sin_validar: Cifras; validado: Cifras; diferencia: Partial<Cifras> };   // mismo modelo con y sin las reglas
+  reglas: Record<string, string>;                       // id de regla → nombre legible
+  // Solo funcionario:
+  total_registro: number;
+  registro: { tabla, id_registro, regla, campo, valor_original, valor_corregido, accion: 'corregido'|'imputado'|'excluido'|'marcado', motivo }[];
+}
+interface Cifras { inmuebles, personas, criticos, criticos_despues_del_plan, personas_criticas, altos_y_criticos, reubicar, mitigar, personas_que_bajan, costo_total_cop, primera_zona }
+```
+
+```bash
+curl -s localhost:4321/api/calidad                                                    # público: agregados
+curl -s -H 'X-Rol: funcionario' 'localhost:4321/api/calidad?zona=ZI-06&accion=imputado' # casos de una zona
 ```
 
 ## Propagación en cascada (`GET /api/propagacion`)
