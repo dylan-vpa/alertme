@@ -146,7 +146,7 @@ Detalle de las rutas: `docs/api.md`.
 ```
 contrato/CONTRATO.md      forma de los datos y de la API (base común del equipo)
 data/sample/              datos sintéticos del reto (solo lectura)
-data/derivados/           salidas de scripts/modelo.js (se regeneran; ignorado por git)
+data/derivados/           salidas de scripts/modelo.js. Los entregables (resultados_riesgo.csv, plan_por_zona.csv, indicadores.json, registro_calidad.csv) van en el repositorio; el resto está ignorado
 docs/                     modelo, API, integración y pitch
 scripts/                  modelo.js, verificar-contrato.js, generar-mocks.js
 server/
