@@ -43,13 +43,16 @@ const plan = d.plan.map((z) => {
     menores_5_criticos: z.personas_vulnerables_criticas.menores_5,
     adultos_mayores_criticos: z.personas_vulnerables_criticas.adultos_mayores,
     discapacidad_criticos: z.personas_vulnerables_criticas.discapacidad,
+    menores_5_criticos_post: z.personas_vulnerables_criticas_post.menores_5,
+    adultos_mayores_criticos_post: z.personas_vulnerables_criticas_post.adultos_mayores,
+    discapacidad_criticos_post: z.personas_vulnerables_criticas_post.discapacidad,
     costo_reubicar_todos_cop: z.costeo?.reubicar_todos_cop ?? '', costo_mitigar_cop: z.costeo?.mitigar_cop ?? '',
     mas_eficiente: z.costeo?.mas_eficiente ?? '',
   };
 });
 await fs.writeFile(path.join(OUT, 'plan_por_zona.csv'), csv(plan, [
   'orden', 'id_zona', 'nombre_zona', 'tipo_amenaza', 'localidad', 'barrios', 'medida_principal', 'inmuebles', 'personas',
-  'criticos', 'criticos_post', 'altos', 'altos_post', 'menores_5_criticos', 'adultos_mayores_criticos', 'discapacidad_criticos',
+  'criticos', 'criticos_post', 'altos', 'altos_post', 'menores_5_criticos', 'adultos_mayores_criticos', 'discapacidad_criticos', 'menores_5_criticos_post', 'adultos_mayores_criticos_post', 'discapacidad_criticos_post',
   'eventos_historicos', 'construcciones_2026', 'reubicar_inmuebles', 'mitigar_inmuebles', 'vigilar_inmuebles', 'comunicar_inmuebles',
   'costo_total_cop', 'costo_reubicar_todos_cop', 'costo_mitigar_cop', 'mas_eficiente', 'umbral_lluvia_mm_h', 'regla',
 ]));

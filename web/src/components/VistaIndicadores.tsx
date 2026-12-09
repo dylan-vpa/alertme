@@ -97,17 +97,21 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
           <div className="space-y-5">
             <section className="rounded-xl border bg-card p-5 shadow-xs md:p-6">
               <h2 className="text-base font-semibold tracking-tight">Personas vulnerables en crítico</h2>
-              <p className="mt-0.5 text-xs text-tinta-3">Viven hoy en inmuebles de nivel crítico.</p>
+              <p className="mt-0.5 text-xs text-tinta-3">Viven en inmuebles de nivel crítico: hoy → después del plan.</p>
               <ul className="mt-5 grid grid-cols-3 gap-3">
                 {([
-                  [Baby, ind.criticos_vulnerables.menores_5, 'menores de 5 años'],
-                  [PersonStanding, ind.criticos_vulnerables.adultos_mayores, 'adultos mayores'],
-                  [Accessibility, ind.criticos_vulnerables.discapacidad, 'con discapacidad'],
-                ] as const).map(([Icono, v, t]) => (
+                  [Baby, ind.criticos_vulnerables.menores_5, ind.criticos_vulnerables_post?.menores_5, 'menores de 5 años'],
+                  [PersonStanding, ind.criticos_vulnerables.adultos_mayores, ind.criticos_vulnerables_post?.adultos_mayores, 'adultos mayores'],
+                  [Accessibility, ind.criticos_vulnerables.discapacidad, ind.criticos_vulnerables_post?.discapacidad, 'con discapacidad'],
+                ] as const).map(([Icono, v, post, t]) => (
                   <li key={t}>
                     <Icono className="size-5 text-critico" />
-                    <div className="titulo num mt-2 text-4xl font-semibold">{n(v)}</div>
+                    <div className="mt-2 flex items-baseline gap-1.5">
+                      <span className={cn('titulo num font-semibold', post === undefined ? 'text-4xl' : 'text-2xl text-tinta-3 line-through decoration-1')}>{n(v)}</span>
+                      {post !== undefined && <><span className="text-tinta-3" aria-hidden>→</span><span className="titulo num text-4xl font-semibold">{n(post)}</span><span className="sr-only">después del plan</span></>}
+                    </div>
                     <div className="text-xs leading-snug text-tinta-2">{t}</div>
+                    {post !== undefined && v > 0 && <div className={cn('num mt-0.5 text-xs', post < v ? 'text-menta' : 'text-tinta-3')}>−{Math.round(((v - post) / v) * 100)} %</div>}
                   </li>
                 ))}
               </ul>
