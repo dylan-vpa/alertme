@@ -11,7 +11,7 @@ import { Cancelado, conReintento, esCancelacion } from './errores.js';
 import { proveedor, estadoFabric, generarFabric } from './fabric.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-export const DERIVADOS = path.join(ROOT, 'data/derivados');
+export const DERIVADOS = process.env.IA_CACHE_DIR || path.join(ROOT, 'data/derivados');
 const CACHE_EMB = path.join(DERIVADOS, 'embeddings_cache.json');
 
 // En este equipo la GPU integrada (Radeon 780M, Vulkan) hace caer el worker: se fuerza la CPU.

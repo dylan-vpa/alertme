@@ -11,6 +11,7 @@ import { crearRutas } from './api/rutas.js';
 import { cors, json } from './api/http.js';
 import { crearAuth } from './auth/index.js';
 import { iniciarIA } from './ia/index.js';
+import { close as cerrarQVAC } from '@qvac/sdk';
 
 const PORT = Number(process.env.PORT || 4321);
 // Solo este equipo por defecto. HOST=0.0.0.0 abre la red local (con login; el modo demo se niega fuera de loopback).
@@ -89,11 +90,23 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`AlertMe API en http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (docs/api.md)${LOOPBACK.has(HOST) ? ' · solo este equipo' : ` · abierto en la red (${HOST})`}`);
+  const { port } = server.address();
+  process.send?.({ tipo: 'escuchando', puerto: port });
+  console.log(`AlertMe API en http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${port}  (docs/api.md)${LOOPBACK.has(HOST) ? ' · solo este equipo' : ` · abierto en la red (${HOST})`}`);
   // La IA carga en segundo plano: el servidor responde desde ya y /api/estado muestra el progreso.
   iniciarIA(datos).catch((e) => console.error('[ia] no se pudo iniciar', e));
 });
 
-const cerrar = () => { server.close(); process.exit(0); };
+let cerrando = false;
+const cerrar = async () => {
+  if (cerrando) return;
+  cerrando = true;
+  server.close();
+  server.closeAllConnections();
+  setTimeout(() => process.exit(0), 3500).unref();
+  try { await cerrarQVAC(); } catch { /* El worker puede haberse cerrado antes. */ }
+  process.exit(0);
+};
 process.on('SIGINT', cerrar);
 process.on('SIGTERM', cerrar);
+process.on('disconnect', cerrar);

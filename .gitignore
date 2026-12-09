@@ -6,6 +6,9 @@ data/derivados/*
 !data/derivados/plan_por_zona.csv
 !data/derivados/indicadores.json
 web/dist/
+apps/escritorio/dist/
+apps/escritorio/.empaque/
+apps/movil/dist/
 !data/derivados/registro_calidad.csv
 data/visitas/
 data/reportes/
