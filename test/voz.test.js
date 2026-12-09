@@ -192,8 +192,8 @@ test('api: /api/voz/estado responde a todos los roles con la misma forma', async
       assert.equal(typeof j[k].motivo, 'string');
       assert.equal(typeof j[k].modelo, 'string');
     }
-    assert.match(j.nota_llamadas, /ZommIA/);
-    assert.match(j.nota_llamadas, /[Ss]imulado/);
+    assert.match(j.nota_llamadas, /no llama ni envía nada/);
+    assert.doesNotMatch(j.nota_llamadas, /simulad/i, 'la interfaz no habla de «simulado»');
   }
 });
 

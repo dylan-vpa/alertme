@@ -126,7 +126,7 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
             )}
           </div>
           {conLluvia.length === 0 ? (
-            <p className="mt-3 text-sm">{r.consejos.every((x) => x.tipo_amenaza === 'incendio_forestal') ? 'Esta amenaza no depende de la lluvia: el riesgo sube en temporada seca.' : 'No hay estación de lluvia que cubra esta zona.'}</p>
+            <p className="mt-3 text-sm">{r.consejos.every((x) => x.tipo_amenaza === 'incendio_forestal') ? 'Esta amenaza no depende de la lluvia: el riesgo sube en temporada seca.' : r.lluvia_codigo === 'CLIMA_SIN_DATOS' ? 'Sin conexión al servicio de clima: por ahora no hay datos de lluvia para esta zona.' : 'No hay datos de lluvia para esta zona.'}</p>
           ) : (
             <ul className="mt-3 space-y-2.5" aria-live="polite">
               {conLluvia.map((z) => {
@@ -141,7 +141,7 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {l.lluvia_mm_h == null ? 'Sin lectura' : `${l.lluvia_mm_h} mm/h`} de {l.umbral_mm_h} mm/h que activan la alerta · {l.estacion}
+                      {l.lluvia_mm_h == null ? 'Sin lectura' : `${l.lluvia_mm_h} mm/h`}{l.max_24h_mm_h != null ? ` ahora, hasta ${l.max_24h_mm_h} mm/h en 24 h,` : ''} de {l.umbral_mm_h} mm/h que activan la alerta · {l.estacion}
                     </p>
                     {l.en_alerta && l.accion && <p className="mt-1.5 text-sm font-medium text-red-900 dark:text-red-300">{l.accion}</p>}
                   </li>
@@ -150,7 +150,10 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
             </ul>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            {simulandoPico ? 'Simulación con la hora de más lluvia del mes' : 'Última lectura de las estaciones'}: {fecha(r.lluvia_fecha_hora).replace(/\.$/, '')}.
+            {simulandoPico || r.lluvia_fuente === 'historico_reto'
+              ? `Simulación con la hora de más lluvia del mes: ${fecha(r.lluvia_fecha_hora).replace(/\.$/, '')}.`
+              : r.lluvia_codigo === 'CLIMA_SIN_DATOS' ? 'Sin datos del servicio de clima.'
+                : `Pronóstico de Open-Meteo (ahora y próximas 24 horas), actualizado ${fecha(r.lluvia_fecha_hora).replace(/\.$/, '')}${r.lluvia_desactualizada ? ' · desactualizado: sin conexión' : ''}.`}
           </p>
         </section>
       </div>

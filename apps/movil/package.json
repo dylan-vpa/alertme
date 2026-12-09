@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node preparar.js",
     "sync": "npm run build && cap sync android",
-    "android:apk": "npm run sync && node apk.js"
+    "android:apk": "npm run sync && cd android && gradlew assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

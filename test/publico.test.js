@@ -2,10 +2,23 @@
 // Usa los datos reales del sample (cargarTodo) y recorre TODAS las respuestas públicas.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+// La lluvia vigente sale de Open-Meteo: en estas pruebas no hay red ni descarga guardada (CLIMA_SIN_DATOS),
+// y los flujos del agente viven en un directorio temporal.
+import _os from 'node:os';
+import _path from 'node:path';
+import _fs from 'node:fs';
+{
+  const dir = _fs.mkdtempSync(_path.join(_os.tmpdir(), 'publico-'));
+  process.env.CLIMA_ARCHIVO = _path.join(dir, 'sin-clima.json');
+  process.env.AGENTE_ARCHIVO = _path.join(dir, 'flujos.json');
+  globalThis.fetch = async () => { throw new Error('Sin red en las pruebas'); };
+}
+
 import { cargarTodo } from '../server/datos/index.js';
 import { crearRutas } from '../server/api/rutas.js';
 import { listaBarrios, nivelesZona, resumenBarrio, resumenZona, inscribirAlertas, MINIMO_DESGLOSE } from '../server/api/publico.js';
 import { horaPico } from '../server/api/alertas.js';
+import { abrirBitacora } from '../server/notificaciones/almacen.js';
 
 const datos = await cargarTodo();
 
@@ -36,10 +49,10 @@ test('la lista de barrios trae solo nombre y localidad', () => {
   assert.deepEqual(prohibidos(l), []);
 });
 
-test('ningún resumen de barrio devuelve inmuebles, hogares ni coordenadas', () => {
+test('ningún resumen de barrio devuelve inmuebles, hogares ni coordenadas', async () => {
   for (const { nombre } of listaBarrios(datos)) {
     for (const fh of [null, horaPico(datos).fecha_hora]) {
-      const r = resumenBarrio(datos, nombre, fh);
+      const r = await resumenBarrio(datos, nombre, fh);
       assert.ok(r, nombre);
       assert.deepEqual(prohibidos(r), [], nombre);
       assert.ok(['muy_alto', 'alto', 'medio', 'bajo'].includes(r.nivel));
@@ -56,28 +69,29 @@ test('niveles por zona: solo id de zona y nivel', () => {
   assert.deepEqual(prohibidos(l), []);
 });
 
-test('ningún resumen de zona devuelve inmuebles, hogares ni coordenadas', () => {
-  for (const z of datos.plan) assert.deepEqual(prohibidos(resumenZona(datos, z.id_zona)), [], z.id_zona);
+test('ningún resumen de zona devuelve inmuebles, hogares ni coordenadas', async () => {
+  for (const z of datos.plan) assert.deepEqual(prohibidos(await resumenZona(datos, z.id_zona)), [], z.id_zona);
 });
 
-test('las cifras del barrio cuadran con los datos (y la búsqueda ignora tildes y mayúsculas)', () => {
-  const r = resumenBarrio(datos, 'villa paraiso');
+test('las cifras del barrio cuadran con los datos (y la búsqueda ignora tildes y mayúsculas)', async () => {
+  const r = await resumenBarrio(datos, 'villa paraiso');
   assert.equal(r.barrio, 'Villa Paraíso');
   const xs = datos.inmuebles.filter((x) => x.barrio === 'Villa Paraíso');
   assert.equal(r.viviendas, xs.length);
   assert.equal(r.personas, xs.reduce((s, x) => s + x.num_personas, 0));
   assert.equal(Object.values(r.por_nivel).reduce((a, b) => a + b, 0), xs.length);
-  assert.equal(resumenBarrio(datos, 'No Existe'), null);
+  assert.equal(await resumenBarrio(datos, 'No Existe'), null);
 });
 
-test('la hora pico pone en alerta al menos una zona', () => {
-  const algun = listaBarrios(datos).some(({ nombre }) => resumenBarrio(datos, nombre, horaPico(datos).fecha_hora).en_alerta);
+test('la hora pico pone en alerta al menos una zona', async () => {
+  const resumenes = await Promise.all(listaBarrios(datos).map(({ nombre }) => resumenBarrio(datos, nombre, horaPico(datos).fecha_hora)));
+  const algun = resumenes.some((r) => r.en_alerta);
   assert.ok(algun);
 });
 
-test('barrio con muy pocas viviendas: sin desglose', () => {
+test('barrio con muy pocas viviendas: sin desglose', async () => {
   const pocos = { ...datos, inmuebles: datos.inmuebles.filter((x) => x.barrio === 'El Carmen').slice(0, MINIMO_DESGLOSE - 1) };
-  const r = resumenBarrio(pocos, 'El Carmen');
+  const r = await resumenBarrio(pocos, 'El Carmen');
   assert.equal(r.desglose_suprimido, true);
   assert.equal(r.viviendas, null);
   assert.equal(r.por_nivel, null);
@@ -88,10 +102,16 @@ test('inscripción a alertas: exige consentimiento y no devuelve el número', ()
   assert.throws(() => inscribirAlertas(datos, { barrio: 'Las Garzas', canal: 'whatsapp', telefono: '3001234567' }), /Ley 1581/);
   assert.throws(() => inscribirAlertas(datos, { barrio: 'Las Garzas', canal: 'fax', telefono: '3001234567', consentimiento: true }), /canal/);
   assert.throws(() => inscribirAlertas(datos, { barrio: 'Las Garzas', canal: 'sms', telefono: '123', consentimiento: true }), /celular/);
-  const ok = inscribirAlertas(datos, { barrio: 'las garzas', canal: 'whatsapp', telefono: '300 123 4567', consentimiento: true });
-  assert.equal(ok.simulado, true);
+  const almacen = abrirBitacora(':memory:');
+  const ok = inscribirAlertas(datos, { barrio: 'las garzas', canal: 'whatsapp', telefono: '300 123 4567', consentimiento: true }, almacen);
+  assert.equal(ok.inscrito, true);
   assert.equal(ok.barrio, 'Las Garzas');
-  assert.doesNotMatch(JSON.stringify(ok), /3001234567/);
+  assert.doesNotMatch(JSON.stringify(ok), /3001234567|simulad/i);
+  assert.match(ok.mensaje, /WhatsApp no está habilitado/, 'sin plantilla de Meta lo dice y sugiere SMS');
+  assert.deepEqual(almacen.inscritos(['Las Garzas']).map((r) => ({ ...r })), [{ telefono: '+573001234567', barrio: 'Las Garzas', canal: 'whatsapp' }]);
+  inscribirAlertas(datos, { barrio: 'Las Garzas', canal: 'sms', telefono: '3001234567', consentimiento: true }, almacen);
+  assert.equal(almacen.inscritos(['Las Garzas']).length, 1, 'el mismo número en el mismo barrio se actualiza, no se duplica');
+  assert.deepEqual(almacen.inscritos(['Otro barrio']), []);
 });
 
 test('por HTTP: las rutas públicas responden sin X-Rol y sin datos personales', async () => {

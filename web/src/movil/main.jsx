@@ -53,14 +53,16 @@ function Resumen({ datos }) {
     {datos.en_alerta ? <div className="alerta"><strong>Alerta por lluvia</strong>
       {datos.zonas.filter((zona) => zona.lluvia?.en_alerta).map((zona) => <p key={zona.id_zona}>{zona.lluvia.accion}</p>)}
     </div> : <p>Sin alerta de lluvia en la última lectura disponible.</p>}
-    {datos.lluvia_fecha_hora && <p>Última lectura: {datos.lluvia_fecha_hora}</p>}
+    {datos.lluvia_codigo === 'CLIMA_SIN_DATOS'
+      ? <p>Sin datos de clima: el servidor no pudo consultar Open-Meteo.</p>
+      : datos.lluvia_fecha_hora && <p>Lluvia según Open-Meteo, consultada el {new Date(datos.lluvia_fecha_hora).toLocaleString('es-CO')}{datos.lluvia_desactualizada ? ' (desactualizada)' : ''}.</p>}
     {datos.consejos.map((consejo) => <details key={consejo.tipo_amenaza}>
       <summary>Qué hacer ante {CLIMA[consejo.tipo_amenaza]?.toLowerCase() ?? 'esta amenaza'}</summary>
       {Object.entries({ antes: 'Antes', durante: 'Durante', despues: 'Después' }).map(([momento, titulo]) => <div key={momento}>
         <h3>{titulo}</h3><ul>{consejo[momento].map((paso) => <li key={paso}>{paso}</li>)}</ul>
       </div>)}
     </details>)}
-    {datos.nota?.includes('demo') && <p className="nota">Datos de demostración. Los avisos corresponden a un ejercicio.</p>}
+    {datos.nota && <p className="nota">{datos.nota}</p>}
   </section>;
 }
 

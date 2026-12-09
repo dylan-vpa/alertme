@@ -2,6 +2,7 @@
 //   node scripts/modelos-qvac.js                      → tabla (no descarga nada)
 //   node scripts/modelos-qvac.js --descargar <id>...  → descarga esos modelos (requiere aprobación previa)
 // Ids: whisper_es_tiny, whisper_small, supertonic2, chatterbox_ml, rerank_bge_m3, ocr_doctr, ocr_easyocr, qwen3_4b
+// Visión opcional: visionpsy_nano (411,9 MB con proyector, Apache 2.0, IA_VISION_MODELO=visionpsy_nano).
 import { CATALOGO, enCache, DIR_MODELOS } from '../server/ia/catalogo.js';
 
 const args = process.argv.slice(2);

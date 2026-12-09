@@ -108,6 +108,17 @@ Medido el 9-dic-2026 con los modelos reales de QVAC, sin GPU:
 
 EasyOCR conserva todas las tildes, pero es entre 17 y 39 veces más lento en este CPU y en la foto desordena las palabras de algunas líneas. Por eso docTR sigue por defecto, con el aviso «puede perder tildes», y EasyOCR queda como opción experimental de precisión.
 
+**Visión: VisionPsy Nano 460M (Q4_K_M + mmproj Q8), local con `@qvac/sdk`** (medido el 9 de diciembre de 2026 en este CPU, sin GPU, con imágenes generadas en el equipo: muro de ladrillo con grieta, calle inundada dibujada y cauce con puntos de colores):
+
+| Enfoque | Resultado | Tiempo por foto |
+|---|---|---|
+| Un solo pedido con esquema JSON y enunciado largo en español | Repite el enunciado («solo JSON en español») y marca casi todos los tipos con confianza 0: inservible | 15 a 23 s |
+| Una pregunta corta en inglés: «Describe this photo in one sentence.» | Describe bien la grieta («A black, jagged crack runs vertically down the center of a brick wall»); los dibujos planos los llama «stylized illustration» o «abstract image» | 11 a 12 s |
+| **Usado:** descripción en inglés + «Is there a crack, flooding, garbage in a stream, erosion or smoke…? Answer with the words that apply.» y reglas fijas | Grieta detectada en ambas respuestas (confianza 0,8, se recomienda visita). En las imágenes sin indicios responde «No» y no se inventan hallazgos | 22 a 25 s aislado; 43 a 51 s en el servidor mientras carga el resto de la IA |
+
+`server/ia/vision.js` hace las dos preguntas y `interpretarRespuestas` pasa las respuestas a hallazgos con expresiones regulares fijas. La confianza no la da el modelo: es 0,8 si las dos respuestas coinciden, 0,5 si solo la respuesta directa lo nombra y 0,4 si solo la descripción. La descripción se muestra entre comillas como «Descripción del modelo local (en inglés)», porque en español el modelo inventa frases. Todo análisis queda «requiere verificación humana» y el equipo lo confirma o corrige en la ficha de la foto. Sin el modelo, la foto queda guardada con `analisis.estado = "sin_modelo"` y la interfaz dice: «Falta descargar el modelo de visión: `node scripts/modelos-qvac.js --descargar visionpsy_nano`».
+
+
 `node scripts/medir-rerank.js` repite la medición de búsqueda. El reranking queda en `IA_RERANK=auto`: se usa si el modelo está en disco. Whisper small, Chatterbox y Qwen3 4B figuran como sin probar. La suite con QVAC real comprueba el estado y la generación local mediante la API y el chat. [Prerrequisitos de `npm run test:qvac`](../pruebas/README.md).
 
 ## Red

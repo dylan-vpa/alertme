@@ -266,7 +266,8 @@ export function Landing() {
   const enAlerta = !!alertaZonas?.length;
   const fechaLluvia = verPico ? estado?.hora_pico : estado?.fecha_hora;
   const estadoTexto = !estado ? 'Consultando la lluvia…'
-    : `${verPico ? 'Simulación: ' : 'Lluvia: '}${fechaLluvia ? fechaCorta(fechaLluvia) : ''} · ${enAlerta ? `${alertaZonas!.length} ${alertaZonas!.length === 1 ? 'zona' : 'zonas'} en alerta` : 'sin zonas en alerta'}`;
+    : !verPico && estado.codigo === 'CLIMA_SIN_DATOS' ? 'Lluvia: sin datos del servicio de clima'
+      : `${verPico ? 'Simulación: ' : 'Lluvia (Open-Meteo): '}${fechaLluvia ? fechaCorta(fechaLluvia) : ''}${!verPico && estado.desactualizado ? ' (desactualizado)' : ''} · ${enAlerta ? `${alertaZonas!.length} ${alertaZonas!.length === 1 ? 'zona' : 'zonas'} en alerta` : 'sin zonas en alerta'}`;
 
   const zonasCount = zonas ? new Set(zonas.features.filter((f) => f.properties?.elemento === 'zona').map((f) => f.properties?.id_zona)).size : null;
 

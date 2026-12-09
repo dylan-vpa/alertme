@@ -9,7 +9,8 @@ const recursos = path.join(app, '.empaque');
 const servidor = path.join(recursos, 'servidor');
 const npm = (...argumentos) => execFileSync(process.execPath, [process.env.npm_execpath, ...argumentos], { stdio: 'inherit', cwd: app });
 
-npm('--prefix', path.join(raiz, 'web'), 'run', 'build');
+// --configLoader native: Vite lee la configuración sin empaquetarla (funciona también con node_modules enlazados).
+npm('--prefix', path.join(raiz, 'web'), 'run', 'build', '--', '--configLoader', 'native');
 await mkdir(servidor, { recursive: true });
 await Promise.all(['server', 'web/dist'].map((archivo) => cp(path.join(raiz, archivo), path.join(servidor, archivo), { recursive: true })));
 const archivos = execFileSync('git', ['ls-files', '-z', '--', 'data/sample', 'data/kb', 'territorios'], { cwd: raiz, encoding: 'utf8' }).split('\0').filter(Boolean);
