@@ -41,11 +41,13 @@ interface Props {
   pulsoCriticos?: boolean;
   seguirSeleccion?: boolean;
   rellenoIzquierdo?: number;
+  /** Propagación (chat): origen con pulso, cauce con trazo que avanza y viviendas escalonadas por salto. */
+  propagacion?: { geojson: GeoJSON.FeatureCollection; n: number } | null;
 }
 
 type Hover = { x: number; y: number; tipo: 'inmueble'; d: InmuebleRiesgo } | { x: number; y: number; tipo: 'zona'; id: string; nombre: string; amenaza: string } | null;
 
-export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona, encuadre, zonasResaltadas, colorAlerta = '#f59e0b', pulsoCriticos, seguirSeleccion = true, rellenoIzquierdo }: Props) {
+export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona, encuadre, zonasResaltadas, colorAlerta = '#f59e0b', pulsoCriticos, seguirSeleccion = true, rellenoIzquierdo, propagacion }: Props) {
   const movReducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<maplibregl.Map | null>(null);
@@ -87,6 +89,11 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#0ea5e9', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5], 'line-opacity': 0.8 } });
 
+      m.addSource('prop', { type: 'geojson', data: vacio });
+      m.addLayer({ id: 'prop-linea-fondo', type: 'line', source: 'prop', filter: ['==', ['get', '_k'], 'linea'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#dc2626', 'line-width': 6, 'line-opacity': 0.18 } });
+      m.addLayer({ id: 'prop-linea', type: 'line', source: 'prop', filter: ['==', ['get', '_k'], 'linea'],
+        layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': '#dc2626', 'line-width': 3, 'line-dasharray': [0, 4, 3] } });
       m.addLayer({ id: 'inm-halo', type: 'circle', source: 'inmuebles', filter: ['==', ['get', 'nivel'], 'critico'],
         paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 5, 16, 16], 'circle-color': NIVEL.critico.color, 'circle-opacity': 0.16, 'circle-blur': 0.4 } });
       m.addLayer({ id: 'inm', type: 'circle', source: 'inmuebles',
@@ -95,6 +102,12 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
           'circle-color': colorNivel, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 0.9,
           'circle-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.85, 15, 1],
         } });
+      m.addLayer({ id: 'prop-viv', type: 'circle', source: 'prop', filter: ['all', ['==', ['get', '_k'], 'viv'], ['<=', ['get', '_s'], 0]],
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 3.5, 16, 9], 'circle-color': '#dc2626', 'circle-opacity': 0.85, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.2 } });
+      m.addLayer({ id: 'prop-origen-pulso', type: 'circle', source: 'prop', filter: ['==', ['get', '_k'], 'origen'],
+        paint: { 'circle-radius': 14, 'circle-color': '#dc2626', 'circle-opacity': 0.25 } });
+      m.addLayer({ id: 'prop-origen', type: 'circle', source: 'prop', filter: ['==', ['get', '_k'], 'origen'],
+        paint: { 'circle-radius': 6, 'circle-color': '#dc2626', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
       m.addLayer({ id: 'inm-sel', type: 'circle', source: 'inmuebles', filter: ['==', ['get', 'id'], ''],
         paint: { 'circle-radius': 11, 'circle-color': 'transparent', 'circle-stroke-color': '#18181b', 'circle-stroke-width': 2.4 } });
 
@@ -212,6 +225,42 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     else if (encuadre.bbox) m.fitBounds([[encuadre.bbox[0], encuadre.bbox[1]], [encuadre.bbox[2], encuadre.bbox[3]]], { padding: 48, duration, maxZoom: 15.5 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [encuadre?.n, listo]);
+
+  // Propagación: normaliza el geojson (origen / línea / vivienda con su salto) y lo anima
+  useEffect(() => {
+    const m = mapa.current; if (!m || !listo) return;
+    const fuente = m.getSource('prop') as GeoJSONSource | undefined; if (!fuente) return;
+    const feats = (propagacion?.geojson?.features ?? []).map((f) => {
+      const p = (f.properties ?? {}) as Record<string, unknown>;
+      const tipo = String(p.tipo ?? p.rol ?? p.elemento ?? '').toLowerCase();
+      const linea = f.geometry?.type === 'LineString' || f.geometry?.type === 'MultiLineString';
+      const _k = linea ? 'linea' : tipo.includes('origen') || p.origen === true ? 'origen' : 'viv';
+      return { ...f, properties: { ...p, _k, _s: Number(p.salto ?? 1) || 1 } };
+    });
+    fuente.setData({ type: 'FeatureCollection', features: feats } as GeoJSON.FeatureCollection);
+    if (!feats.length) return;
+    const maxSalto = Math.max(1, ...feats.filter((f) => f.properties._k === 'viv').map((f) => f.properties._s));
+    const filtroViv = (k: number) => m.setFilter('prop-viv', ['all', ['==', ['get', '_k'], 'viv'], ['<=', ['get', '_s'], k]]);
+    if (movReducido()) { filtroViv(maxSalto); return; }
+    // Viviendas escalonadas por salto
+    const timers: number[] = [];
+    filtroViv(0);
+    for (let k = 1; k <= maxSalto; k++) timers.push(window.setTimeout(() => filtroViv(k), 700 + k * 650));
+    // Trazo que avanza (patrón de guiones desplazado) y pulso del origen
+    const pasos = [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0], [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5]];
+    let raf = 0, i = -1; const t0 = performance.now();
+    const paso = (t: number) => {
+      const j = Math.floor((t - t0) / 70) % pasos.length;
+      if (j !== i) { i = j; m.setPaintProperty('prop-linea', 'line-dasharray', pasos[j]); }
+      const k = ((t - t0) % 1600) / 1600;
+      m.setPaintProperty('prop-origen-pulso', 'circle-radius', 6 + 16 * k);
+      m.setPaintProperty('prop-origen-pulso', 'circle-opacity', 0.35 * (1 - k));
+      raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => { cancelAnimationFrame(raf); timers.forEach(clearTimeout); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propagacion?.n, listo]);
 
   // Pulso sobrio en el halo de los inmuebles críticos
   useEffect(() => {

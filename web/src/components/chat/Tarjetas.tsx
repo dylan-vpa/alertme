@@ -3,9 +3,9 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from 'rec
 import { motion } from 'motion/react';
 import {
   Accessibility, ArrowRight, Baby, BellRing, CloudRain, FileHeart, Flame, Lock, MountainSnow, PanelRightOpen,
-  PersonStanding, Send, ShieldOff, Waves,
+  PersonStanding, Scissors, Send, ShieldOff, Waves,
 } from 'lucide-react';
-import type { Accion, LluviaZona, Tarjeta, ZonaResumen } from '@/lib/chat';
+import type { Accion, LluviaZona, Propagacion, Tarjeta, ZonaResumen } from '@/lib/chat';
 import type { Indicadores, InmuebleRiesgo, PorCategoria, ResultadoNotificacion, Rol, ZonaPlan } from '@/lib/types';
 import { api } from '@/lib/api';
 import { AMENAZA, CATEGORIA, CATEGORIAS, MEDIDA, NIVEL, NIVELES, cop, n, pt } from '@/lib/dominio';
@@ -47,6 +47,7 @@ export function TarjetaChat({ t, ctx }: { t: Tarjeta; ctx: ContextoTarjeta }) {
       {t.tipo === 'plan' && <TarjetaPlan z={t.datos} ctx={ctx} />}
       {t.tipo === 'indicadores' && <TarjetaIndicadores ind={t.datos} />}
       {t.tipo === 'lluvia' && <TarjetaLluvia datos={t.datos} ctx={ctx} />}
+      {t.tipo === 'propagacion' && <TarjetaPropagacion p={t.datos} ctx={ctx} />}
       {t.tipo === 'aviso_privacidad' && (
         <Alert>
           <Lock />
@@ -360,7 +361,7 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle className="text-base">Lluvia de {n(datos?.[0]?.mm)} mm/h</CardTitle>
+        <CardTitle className="text-base">Lluvia de {n(Math.max(0, ...(datos ?? []).map((d) => d.mm ?? 0)))} mm/h</CardTitle>
         <CardDescription>{alerta.length ? `${alerta.length} de ${datos.length} zonas superan su umbral.` : 'Ninguna zona supera su umbral.'}</CardDescription>
         <CardAction>{alerta.length > 0 && <Badge className="bg-red-700 text-white"><BellRing /> {alerta.length} en alerta</Badge>}</CardAction>
       </CardHeader>
@@ -368,8 +369,8 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
         <ul className="space-y-1">
           {(datos ?? []).map((d, i) => {
             const r = notif[d.id_zona];
-            const k = d.umbral ? Math.min(1.5, d.mm / d.umbral) : 0;
-            const at = planes?.get(d.id_zona)?.alerta_temprana;
+            const k = d.umbral && d.mm != null ? Math.min(1.5, d.mm / d.umbral) : 0;
+            const at = d.accion ? { accion: d.accion, fuente: planes?.get(d.id_zona)?.alerta_temprana?.fuente ?? 'Decreto 1807 de 2014, art. 20' } : planes?.get(d.id_zona)?.alerta_temprana;
             return (
               <motion.li key={d.id_zona} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.035 * i, duration: 0.2 }}
                 className={cn('rounded-lg px-2 py-2', d.en_alerta && 'bg-red-50/70')}>
@@ -410,6 +411,108 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
         </ul>
         {ctx.rol === 'publico' && <p className="mt-2 px-2 text-xs text-muted-foreground">Las notificaciones a hogares solo las gestiona un funcionario.</p>}
       </CardContent>
+    </Card>
+  );
+}
+
+/* ---------- propagación ---------- */
+// Algunos campos llegan como `unknown` en el contrato: se muestran si son número, objeto de conteos o lista de textos.
+const total = (v: unknown): number | null => {
+  if (typeof v === 'number') return v;
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    for (const k of ['total', 'viviendas', 'personas', 'n']) if (typeof o[k] === 'number') return o[k] as number;
+    const nums = Object.values(o).filter((x): x is number => typeof x === 'number');
+    return nums.length ? nums.reduce((a, b) => a + b, 0) : null;
+  }
+  return null;
+};
+const textos = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : String((x as { texto?: string; descripcion?: string })?.texto ?? (x as { descripcion?: string })?.descripcion ?? JSON.stringify(x)))) : typeof v === 'string' ? [v] : []);
+const ETIQ: Record<string, string> = { menores_5: 'menores de 5', adultos_mayores: 'adultos mayores', discapacidad: 'con discapacidad', personas_discapacidad: 'con discapacidad' };
+
+function TarjetaPropagacion({ p, ctx }: { p: Propagacion; ctx: ContextoTarjeta }) {
+  const h = (p.historico && typeof p.historico === 'object' ? p.historico : null) as Record<string, number> | null;
+  const c = p.corta_la_cadena;
+  const vul = p.vulnerables_expuestos;
+  const supuestos = textos(p.supuestos);
+  const kpis: [string, number | null][] = [
+    ['Viviendas expuestas', p.viviendas_expuestas], ['Personas expuestas', p.personas_expuestas],
+    ['Vulnerables', total(vul)], ['Fuera de la zona', total(p.fuera_de_la_zona)],
+  ];
+  const saltos = p.expuestas_por_salto ?? [];
+  const maxS = Math.max(1, ...saltos.map((x) => x.viviendas));
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardDescription className="flex items-center gap-1.5"><Waves className="size-3.5" /> Propagación{p.distancia_max_m ? ` · hasta ${n(Math.round(p.distancia_max_m))} m` : ''}</CardDescription>
+        <CardTitle className="text-base">{p.nombre_zona ?? p.id_zona}</CardTitle>
+        {p.estimacion_local && <CardAction><Badge variant="outline" className="whitespace-nowrap font-normal">Estimación local</Badge></CardAction>}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {kpis.map(([k, v], i) => (
+            <motion.div key={k} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 * i }}>
+              <dt className="text-xs text-muted-foreground">{k}</dt>
+              <dd className="text-xl font-semibold tabular-nums" style={i === 0 ? { color: NIVEL.critico.tinta } : undefined}>{n(v)}</dd>
+            </motion.div>
+          ))}
+        </dl>
+        {vul != null && typeof vul === 'object' ? (
+          <p className="text-xs text-muted-foreground">
+            {Object.entries(vul as Record<string, unknown>).filter(([, v]) => typeof v === 'number').map(([k, v]) => `${n(v as number)} ${ETIQ[k] ?? k.replace(/_/g, ' ')}`).join(' · ')}
+          </p>
+        ) : null}
+        {saltos.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Viviendas que alcanza en cada salto</p>
+            <ul className="space-y-1">
+              {saltos.map((x, i) => (
+                <motion.li key={x.salto} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + i * 0.35 }}
+                  className="grid grid-cols-[3.5rem_1fr_2.5rem] items-center gap-2 text-xs">
+                  <span className="text-muted-foreground">Salto {x.salto}</span>
+                  <span className="h-2 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-red-600" style={{ width: `${(x.viviendas / maxS) * 100}%` }} /></span>
+                  <span className="text-right tabular-nums">{n(x.viviendas)}</span>
+                </motion.li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {p.expuestas_por_nivel && (
+          <div className="flex flex-wrap gap-1.5">
+            {NIVELES.filter((k) => (p.expuestas_por_nivel?.[k] ?? 0) > 0).map((k) => (
+              <EtiquetaNivel key={k} nivel={k} tam="sm" sufijo={n(p.expuestas_por_nivel?.[k])} />
+            ))}
+          </div>
+        )}
+        {h && (
+          <p className="text-xs text-muted-foreground">
+            Histórico: <span className="tabular-nums text-foreground">{n(h.eventos)}</span> eventos; en promedio <span className="tabular-nums text-foreground">{n(h.prom_viviendas_afectadas)}</span> viviendas afectadas, máximo <span className="tabular-nums text-foreground">{n(h.max_viviendas_afectadas)}</span>.
+          </p>
+        )}
+        {c && (
+          <div className="rounded-lg border border-acento/40 bg-acento/[.06] p-3">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-acento"><Scissors className="size-3.5" /> Qué corta la cadena</p>
+            <p className="mt-1 text-sm font-semibold">{MEDIDA[c.medida as keyof typeof MEDIDA]?.nombre ?? c.medida}</p>
+            <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{c.descripcion}</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">Fuente: {c.fuente}</p>
+          </div>
+        )}
+        {supuestos.length > 0 && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+              Supuestos <Badge variant="secondary" className="ml-1 h-4 px-1.5 text-[10px] font-normal">supuesto nuestro</Badge>
+            </summary>
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">
+              {supuestos.map((x) => <li key={x}>{x}</li>)}
+            </ul>
+          </details>
+        )}
+      </CardContent>
+      {p.id_zona && (
+        <CardFooter className="gap-2 border-t pt-3">
+          <Button variant="outline" size="sm" onClick={() => ctx.alPreguntar(`Plan para ${p.id_zona}`)}>Ver el plan de la zona</Button>
+        </CardFooter>
+      )}
     </Card>
   );
 }

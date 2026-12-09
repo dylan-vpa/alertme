@@ -3,20 +3,35 @@
 // para que la demo funcione aunque /api/chat todavía no exista o falle.
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import type { Indicadores, InmuebleRiesgo, Medida, Rol, ZonaPlan } from './types';
+
 import { api, ErrorPermiso, streamIA, type RutaIA } from './api';
 import { AMENAZA, MEDIDA, NIVEL, cop, n } from './dominio';
 
 /* ---------- partes del stream ---------- */
 export type BBox = [number, number, number, number];
 export type Accion =
-  | { tipo: 'filtrar'; amenaza?: string | null; zonas?: string[]; bbox?: BBox }
-  | { tipo: 'inmueble'; id: string; lat: number; lon: number }
-  | { tipo: 'zona'; id_zona: string; bbox?: BBox }
+  | { tipo: 'filtrar'; amenaza?: string | null; zonas?: string[]; bbox?: BBox | null }
+  | { tipo: 'inmueble'; id: string; lat: number; lon: number; id_zona?: string }
+  | { tipo: 'zona'; id_zona: string; bbox?: BBox | null }
   | { tipo: 'general' }
-  | { tipo: 'lluvia'; zonas_en_alerta: string[]; mm: number };
+  | { tipo: 'lluvia'; zonas_en_alerta: string[]; mm: number; origen?: 'usuario' | 'estaciones'; fecha_hora?: string | null }
+  | { tipo: 'propagacion'; id_zona: string; geojson: GeoJSON.FeatureCollection | null; bbox?: BBox | null };
 
 export interface ZonaResumen { id_zona: string; nombre_zona: string; criticos: number; inmuebles: number; personas: number; medida_principal: Medida; orden: number }
-export interface LluviaZona { id_zona: string; nombre_zona: string; umbral: number | null; mm: number; pct_umbral: number | null; en_alerta: boolean }
+export interface Propagacion {
+  id_zona?: string; nombre_zona?: string; tipo_amenaza?: string;
+  viviendas_expuestas: number; personas_expuestas: number;
+  // El backend los declara como `unknown`: se aceptan número u objeto de conteos.
+  vulnerables_expuestos: unknown; fuera_de_la_zona: unknown;
+  historico?: unknown;
+  corta_la_cadena?: { medida: string; descripcion: string; fuente: string } | null;
+  supuestos?: unknown;
+  expuestas_por_salto?: { salto: number; viviendas: number }[];
+  expuestas_por_nivel?: Partial<Record<'critico' | 'alto' | 'medio' | 'bajo', number>>;
+  distancia_max_m?: number;
+  estimacion_local?: boolean;
+}
+export interface LluviaZona { id_zona: string; nombre_zona: string; umbral: number | null; mm: number | null; pct_umbral: number | null; en_alerta: boolean; accion?: string | null; estacion?: string; fecha_hora?: string }
 
 export type Tarjeta =
   | { tipo: 'zonas'; datos: ZonaResumen[] }
@@ -24,10 +39,16 @@ export type Tarjeta =
   | { tipo: 'plan'; datos: ZonaPlan }
   | { tipo: 'indicadores'; datos: Indicadores }
   | { tipo: 'lluvia'; datos: LluviaZona[] }
-  | { tipo: 'aviso_privacidad'; datos: { mensaje: string } };
+  | { tipo: 'aviso_privacidad'; datos: { mensaje: string } }
+  | { tipo: 'propagacion'; datos: Propagacion };
 
-export type Fuente = { n: number; fuente: string };
-export type MensajeChat = UIMessage<never, { accion: Accion; tarjeta: Tarjeta; fuentes: Fuente[] | { fuentes: Fuente[] } }>;
+export type Fuente = { n: number; fuente: string; id?: string; extracto?: string; score?: number };
+export interface ChatMetadata {
+  intencion?: string; rol?: Rol;
+  origen?: 'qvac' | 'cache' | 'plantilla' | 'reglas' | 'privacidad' | 'sin_datos' | 'respaldo' | null;
+  modelo?: string | null; busqueda?: string; ms?: number; ms_primer_data?: number | null; ms_primer_texto?: number | null;
+}
+export type MensajeChat = UIMessage<ChatMetadata, { accion: Accion; tarjeta: Tarjeta; fuentes: Fuente[] | { fuentes: Fuente[] } }>;
 
 // La tarjeta puede venir como {tipo, datos} o {tipo, data}; se normaliza.
 export function normalizarTarjeta(t: unknown): Tarjeta | null {
@@ -74,7 +95,7 @@ function respaldo(init: RequestInit | undefined, rol: Rol): Response {
   const cuerpo = new ReadableStream<Uint8Array>({
     async start(ctl) {
       const escribir: Escribir = (p) => { try { ctl.enqueue(cod.encode(`data: ${JSON.stringify(p)}\n\n`)); } catch { /* cerrado */ } };
-      escribir({ type: 'start' });
+      escribir({ type: 'start', messageMetadata: { rol, origen: 'respaldo' } });
       escribir({ type: 'start-step' });
       try {
         await enrutar(pregunta, rol, escribir, senal);
@@ -189,6 +210,16 @@ async function enrutar(pregunta: string, rol: Rol, escribir: Escribir, senal?: A
   const zona = plan.find((z) => q.includes(sinTildes(z.id_zona)))
     ?? plan.find((z) => sinTildes(z.nombre_zona).replace(/^(inundacion|ladera|cobertura vegetal)\s*/, '').split(/\s*-\s*/).some((p) => p.length > 3 && q.includes(p)))
     ?? plan.find((z) => z.barrios.some((b) => q.includes(sinTildes(b))));
+
+  // 4a. Propagación: "¿hasta dónde llega si se desborda ZI-01?"
+  if (/desbord|propaga|hasta donde|aguas abajo|se rebosa|efecto domino|cadena/.test(q)) {
+    const z = zona ?? plan.find((p) => p.tipo_amenaza === 'inundacion') ?? plan[0];
+    const r = await obtenerPropagacion(z, rol);
+    accion({ tipo: 'propagacion', id_zona: z.id_zona, geojson: r.geojson, bbox: r.bbox ?? await bboxDe([z.id_zona], rol) });
+    tarjeta({ tipo: 'propagacion', datos: { ...r.datos, id_zona: z.id_zona, nombre_zona: z.nombre_zona } });
+    const dd = r.datos;
+    return texto(escribir, `Si se desborda ${z.nombre_zona}, el agua alcanzaría unas ${n(dd.viviendas_expuestas)} viviendas con ${n(dd.personas_expuestas)} personas${typeof dd.fuera_de_la_zona === 'number' && dd.fuera_de_la_zona ? `, ${n(dd.fuera_de_la_zona)} de ellas fuera de la zona` : ''}.${dd.corta_la_cadena ? ` Lo que corta la cadena: ${dd.corta_la_cadena.medida.toLowerCase()}.` : ''}${dd.estimacion_local ? ' Es una estimación local con supuestos nuestros, porque el cálculo de propagación del servidor no respondió.' : ''}`, senal);
+  }
   if (zona) {
     accion({ tipo: 'zona', id_zona: zona.id_zona, bbox: await bboxDe([zona.id_zona], rol) });
     tarjeta({ tipo: 'plan', datos: zona });
@@ -212,4 +243,52 @@ async function enrutar(pregunta: string, rol: Rol, escribir: Escribir, senal?: A
   // 6. Pregunta libre: IA local con su propio contexto
   accion({ tipo: 'general' });
   return textoIA(escribir, 'preguntar', { pregunta }, rol, senal);
+}
+
+/* ---------- propagación ---------- */
+// Pide GET /api/propagacion?zona=ID. Si aún no existe, arma una estimación local simple (marcada como tal):
+// origen en el inicio del cauce, el cauce como línea aguas abajo y las viviendas de la zona escalonadas por distancia.
+// En consulta pública no se incluyen viviendas individuales, solo el origen, el cauce y los totales.
+async function obtenerPropagacion(z: ZonaPlan, rol: Rol): Promise<{ geojson: GeoJSON.FeatureCollection; bbox?: BBox; datos: Propagacion }> {
+  try {
+    const r = await fetch(`/api/propagacion?zona=${encodeURIComponent(z.id_zona)}`, { headers: { 'X-Rol': rol } });
+    if (r.ok && (r.headers.get('content-type') ?? '').includes('json')) {
+      const j = await r.json() as Record<string, unknown>;
+      const datos = (j.datos ?? j) as Propagacion;
+      return { geojson: (j.geojson ?? { type: 'FeatureCollection', features: [] }) as GeoJSON.FeatureCollection, bbox: j.bbox as BBox | undefined, datos };
+    }
+  } catch { /* respaldo */ }
+
+  cacheZonas ??= api.zonas(rol);
+  const fc = await cacheZonas;
+  const cauce = fc.features.find((f) => f.properties?.elemento === 'cauce' && f.properties?.id_zona === z.id_zona && f.geometry.type === 'LineString');
+  const linea = cauce ? (cauce.geometry as GeoJSON.LineString).coordinates as [number, number][] : [];
+  const bbox = await bboxDe([z.id_zona], rol);
+  const origen: [number, number] = linea[0] ?? (bbox ? [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2] : [-74.8, 10.96]);
+  const features: GeoJSON.Feature[] = [{ type: 'Feature', properties: { tipo: 'origen' }, geometry: { type: 'Point', coordinates: origen } }];
+  if (linea.length > 1) features.push({ type: 'Feature', properties: { tipo: 'cauce' }, geometry: { type: 'LineString', coordinates: linea } });
+
+  let viviendas = z.inmuebles, personas = z.personas;
+  const vul = z.personas_vulnerables_criticas;
+  if (rol === 'funcionario') {
+    const xs = (await api.inmuebles(rol, { zona: z.id_zona })).filter((x) => x.nivel === 'critico' || x.nivel === 'alto');
+    const d = (x: { lon: number; lat: number }) => Math.hypot(x.lon - origen[0], x.lat - origen[1]);
+    const max = Math.max(1e-9, ...xs.map(d));
+    for (const x of xs) features.push({ type: 'Feature', properties: { tipo: 'expuesta', salto: Math.min(3, 1 + Math.floor((d(x) / max) * 3)), id: x.id_inmueble }, geometry: { type: 'Point', coordinates: [x.lon, x.lat] } });
+    viviendas = xs.length; personas = xs.reduce((a, x) => a + x.num_personas, 0);
+  }
+  const medida = MEDIDA[z.medida_principal];
+  return {
+    geojson: { type: 'FeatureCollection', features }, bbox,
+    datos: {
+      viviendas_expuestas: viviendas, personas_expuestas: personas, vulnerables_expuestos: vul.menores_5 + vul.adultos_mayores + vul.discapacidad,
+      fuera_de_la_zona: 0, historico: null, estimacion_local: true,
+      corta_la_cadena: { medida: medida.nombre, descripcion: z.alerta_temprana?.accion ?? medida.descripcion, fuente: z.alerta_temprana?.fuente ?? 'Plan de prevención por zona' },
+      supuestos: [
+        'El agua sale por el inicio del cauce de la zona y avanza a lo largo de él.',
+        'Se consideran expuestas las viviendas de la zona en riesgo alto o crítico; el orden de llegada se aproxima por la distancia al origen.',
+        'No se modelan caudales, pendientes ni obras existentes.',
+      ],
+    },
+  };
 }

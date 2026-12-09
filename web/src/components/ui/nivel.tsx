@@ -14,12 +14,13 @@ export function MarcaNivel({ nivel, className }: { nivel: Nivel; className?: str
   return <svg viewBox="0 0 10 10" className={cn(s, className)} aria-hidden><circle cx="5" cy="5" r="4.2" fill={c} {...borde} /></svg>;
 }
 
-export function EtiquetaNivel({ nivel, className, tam = 'md' }: { nivel: Nivel; className?: string; tam?: 'sm' | 'md' }) {
+export function EtiquetaNivel({ nivel, className, tam = 'md', sufijo }: { nivel: Nivel; className?: string; tam?: 'sm' | 'md'; sufijo?: string }) {
   return (
     <Badge variant="outline" className={cn('gap-1.5 whitespace-nowrap font-medium', NIVEL[nivel].fondo, NIVEL[nivel].texto,
       tam === 'sm' ? 'h-5 px-1.5 text-xs' : 'h-6 px-2 text-[13px]', className)}>
       <MarcaNivel nivel={nivel} />
       {NIVEL[nivel].nombre}
+      {sufijo && <span className="tabular-nums opacity-80">{sufijo}</span>}
     </Badge>
   );
 }

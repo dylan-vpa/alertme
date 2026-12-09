@@ -14,7 +14,7 @@ export type Vista = 'chat' | 'mapa' | 'prioridad' | 'plan' | 'indicadores' | 'll
 export const VISTAS: { id: Vista; nombre: string; soloFuncionario?: boolean }[] = [
   { id: 'chat', nombre: 'Asistente' },
   { id: 'mapa', nombre: 'Mapa completo' },
-  { id: 'prioridad', nombre: 'Prioridades', soloFuncionario: true },
+  { id: 'prioridad', nombre: 'Lista priorizada', soloFuncionario: true },
   { id: 'plan', nombre: 'Plan por zona' },
   { id: 'indicadores', nombre: 'Indicadores' },
   { id: 'lluvia', nombre: 'Alerta por lluvia' },

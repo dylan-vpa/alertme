@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { ArrowUp, CloudRain, FileText, Map as MapaIcono, RotateCcw, Sparkles, Square, Target, TrendingDown, Waves } from 'lucide-react';
 import type { Datos } from '@/App';
 import type { Agregado, Nivel, Rol } from '@/lib/types';
-import { crearTransporte, listaFuentes, normalizarTarjeta, type Accion, type BBox, type MensajeChat } from '@/lib/chat';
+import { crearTransporte, listaFuentes, normalizarTarjeta, type Accion, type BBox, type ChatMetadata, type MensajeChat } from '@/lib/chat';
 import { NIVEL } from '@/lib/dominio';
 import { Conversation, ConversationContent, ConversationScrollButton } from '../ai-elements/conversation';
 import { Message, MessageContent, MessageResponse } from '../ai-elements/message';
@@ -16,6 +16,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { Mapa } from '../Mapa';
 import { MarcaNivel } from '../ui/nivel';
 import { TarjetaChat, type ContextoTarjeta } from './Tarjetas';
@@ -27,6 +28,7 @@ const SUGERENCIAS = [
   { texto: '¿Cómo vamos con la meta?', Icono: TrendingDown, ayuda: 'Críticos antes y después del plan' },
 ];
 const EXTRA = '¿Qué pasa si llueve 47 mm?';
+const EXTRA2 = '¿Hasta dónde llega si se desborda San Isidro?';
 
 // Vista pública: color de la zona según la proporción de sus inmuebles en nivel crítico.
 const nivelZona = (a: Agregado): Nivel => {
@@ -53,14 +55,17 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
   const [resaltadas, setResaltadas] = useState<string[]>([]);
   const [enAlerta, setEnAlerta] = useState<string[]>([]);
   const [foco, setFoco] = useState<string | null>(null);
+  const [prop, setProp] = useState<{ geojson: GeoJSON.FeatureCollection; n: number } | null>(null);
   const contador = useRef(0);
+  const rolRef = useRef(rol); rolRef.current = rol;
   const zonasRef = useRef(d.zonas); zonasRef.current = d.zonas;
 
   const aplicar = useCallback((a: Accion) => {
     const enc = (e: Omit<NonNullable<typeof encuadre>, 'n'>) => setEncuadre({ ...e, n: ++contador.current });
+    if (a?.tipo !== 'propagacion') setProp(null);
     switch (a?.tipo) {
       case 'filtrar':
-        setAmenaza(a.amenaza ?? null); setResaltadas(a.zonas ?? []); setEnAlerta([]); setFoco(null);
+        setAmenaza(a.amenaza && a.amenaza !== 'todas' ? a.amenaza : null); setResaltadas(a.zonas ?? []); setEnAlerta([]); setFoco(null);
         enc({ bbox: a.bbox ?? bboxDe(zonasRef.current, a.zonas?.length ? a.zonas : undefined) });
         break;
       case 'inmueble':
@@ -75,6 +80,15 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
         setEnAlerta(a.zonas_en_alerta ?? []); setResaltadas([]); setFoco(null); setAmenaza(null);
         enc({ bbox: bboxDe(zonasRef.current, a.zonas_en_alerta?.length ? a.zonas_en_alerta : undefined) });
         break;
+      case 'propagacion': {
+        // En consulta pública no se pintan viviendas individuales aunque vinieran en el geojson.
+        const fc = a.geojson ?? { type: 'FeatureCollection', features: [] };
+        const geojson = rolRef.current === 'funcionario' ? fc : { ...fc, features: fc.features.filter((f) => f.geometry?.type !== 'Point' || /origen/i.test(String(f.properties?.tipo ?? '')) && !f.properties?.id_inmueble && !f.properties?.id) };
+        setProp({ geojson, n: ++contador.current });
+        setResaltadas([a.id_zona]); setEnAlerta([]); setFoco(null); setAmenaza(null);
+        enc({ bbox: a.bbox ?? bboxDe(zonasRef.current, [a.id_zona]) });
+        break;
+      }
       case 'general':
         setAmenaza(null); setResaltadas([]); setEnAlerta([]); setFoco(null);
         enc({ bbox: bboxDe(zonasRef.current) });
@@ -83,7 +97,6 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
   }, []);
 
   /* ---------- chat ---------- */
-  const rolRef = useRef(rol); rolRef.current = rol;
   const transporte = useMemo(() => crearTransporte(() => rolRef.current), []);
   const { messages, sendMessage, status, stop, error, regenerate, setMessages } = useChat<MensajeChat>({
     transport: transporte,
@@ -130,6 +143,7 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
           seguirSeleccion={false}
           encuadre={encuadre}
           pulsoCriticos={!publico}
+          propagacion={prop}
           rellenoIzquierdo={40}
           alInmueble={publico ? undefined : alInmueble}
         />
@@ -154,13 +168,19 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
                           const fs = listaFuentes(p.data);
                           return fs.length ? (
                             <div key={k} className="flex flex-wrap gap-1.5">
-                              {fs.map((f) => <Badge key={f.n} variant="secondary" className="max-w-full font-normal"><FileText /> <span className="truncate">[{f.n}] {f.fuente}</span></Badge>)}
+                              {fs.map((f) => (
+                                <Tooltip key={f.n}>
+                                  <TooltipTrigger asChild><Badge variant="secondary" tabIndex={0} className="max-w-full font-normal"><FileText /> <span className="truncate">[{f.n}] {f.fuente}</span></Badge></TooltipTrigger>
+                                  {f.extracto && <TooltipContent className="max-w-72">{f.extracto}</TooltipContent>}
+                                </Tooltip>
+                              ))}
                             </div>
                           ) : null;
                         }
                         return null;
                       })}
                       {m.role === 'assistant' && i === messages.length - 1 && esperandoTexto && <Esperando />}
+                      {m.role === 'assistant' && m.metadata?.origen && !(ocupado && i === messages.length - 1) && <ChipOrigen meta={m.metadata} />}
                     </MessageContent>
                   </Message>
                 </motion.div>
@@ -184,7 +204,7 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
         <div className="border-t bg-background p-3 sm:p-4">
           {messages.length > 0 && !ocupado && (
             <Suggestions className="mb-2.5">
-              {[EXTRA, ...SUGERENCIAS.filter((s) => !s.soloFuncionario || rol === 'funcionario').map((s) => s.texto)].map((s) => (
+              {[EXTRA, EXTRA2, ...SUGERENCIAS.filter((s) => !s.soloFuncionario || rol === 'funcionario').map((s) => s.texto)].map((s) => (
                 <Suggestion key={s} suggestion={s} onClick={enviar} className="h-7 px-3 text-xs" />
               ))}
             </Suggestions>
@@ -240,7 +260,10 @@ function Bienvenida({ rol, alElegir }: { rol: Rol; alElegir: (t: string) => void
         ))}
       </div>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
-        <Suggestion suggestion={EXTRA} onClick={alElegir} className="h-8 gap-1.5"><CloudRain className="size-3.5" /> {EXTRA}</Suggestion>
+        <div className="flex flex-wrap gap-2">
+          <Suggestion suggestion={EXTRA} onClick={alElegir} className="h-8 gap-1.5"><CloudRain className="size-3.5" /> {EXTRA}</Suggestion>
+          <Suggestion suggestion={EXTRA2} onClick={alElegir} className="h-8 gap-1.5"><Waves className="size-3.5" /> {EXTRA2}</Suggestion>
+        </div>
       </motion.div>
     </div>
   );
@@ -276,3 +299,16 @@ function LeyendaMapa({ publico, lluvia }: { publico: boolean; lluvia: boolean })
   );
 }
 
+
+const ORIGEN: Record<string, string> = { qvac: 'IA local QVAC', cache: 'Caché', plantilla: 'Plantilla', reglas: 'Reglas', privacidad: 'Privacidad', sin_datos: 'Sin datos', respaldo: 'Respaldo local' };
+
+function ChipOrigen({ meta }: { meta: ChatMetadata }) {
+  const s = meta.ms != null ? (meta.ms / 1000).toLocaleString('es-CO', { maximumFractionDigits: 1 }) : null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
+      <span className="inline-flex items-center gap-1"><span className="size-1.5 rounded-full bg-acento" />{ORIGEN[meta.origen ?? ''] ?? meta.origen}</span>
+      {meta.modelo && <span>· {meta.modelo}</span>}
+      {s && <span className="tabular-nums">· {s} s</span>}
+    </p>
+  );
+}

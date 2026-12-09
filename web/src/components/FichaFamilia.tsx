@@ -5,6 +5,7 @@ import type { InmuebleRiesgo } from '@/lib/types';
 import { AMENAZA, MEDIDA, NIVEL } from '@/lib/dominio';
 import { useIA } from '@/lib/useIA';
 import { Boton } from './ui/boton';
+import { MessageResponse } from './ai-elements/message';
 
 const PALABRAS: Record<string, string> = {
   critico: 'Muy alto. Hay que actuar pronto.',
@@ -62,7 +63,7 @@ export function FichaFamilia({ x, alCerrar }: { x: InmuebleRiesgo; alCerrar: () 
             <section className="mt-7">
               <h2 className="titulo text-xl font-semibold">Lo que debe saber</h2>
               <div className="mt-3 min-h-24 text-[17px] leading-[1.65] whitespace-pre-wrap">
-                {ia.texto || (escribiendo && <span className="text-[#7a8aa0]">Preparando el texto con la IA local…</span>)}
+                {ia.texto ? <MessageResponse className="inline text-[17px] leading-[1.65]">{ia.texto}</MessageResponse> : (escribiendo && <span className="text-[#7a8aa0]">Preparando el texto con la IA local…</span>)}
                 {escribiendo && <span className="no-imprimir ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-cursor bg-[#0f8f70]" />}
               </div>
             </section>
