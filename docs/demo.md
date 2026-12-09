@@ -27,7 +27,7 @@ Cifras: modelo 1.2.0 sobre el sample sintético, comprobadas contra la API el 9 
 | Tiempo | Pantalla | Qué se hace | Qué se dice | Qué debe pasar |
 |---|---|---|---|---|
 | 0:00–0:30 | Deck, láminas 1–2 | Avanzar con la flecha | El problema: la información está dispersa; la pregunta es dónde, con qué y en qué orden | — |
-| 0:30–0:50 | App · **Indicadores** | Bajar a «Limpieza de datos» | «El sistema detectó los errores del sample y los dejó trazados» | 5 duplicados, 3 invertidas, 6 mayúsculas, 37 vacíos, 41 construcciones de 2026 (30 sin visita) |
+| 0:30–0:50 | App · **Indicadores** | Bajar a «Limpieza de datos» | «El sistema detectó los errores del sample y los dejó trazados» | 5 duplicados, 3 invertidas, 6 mayúsculas, 37 vacíos, 41 construcciones de 2026 (39 sin visita vigente); además 27 visitas anteriores a la construcción, 5 niveles de amenaza distintos a su polígono y 1 evento con fecha futura: 142 hallazgos trazados |
 | 0:50–1:20 | Deck, lámina 4 | — | Fórmula, oficial frente a supuesto nuestro | — |
 | 1:20–2:00 | App · **Asistente** | Escribir o pulsar **«¿Por qué INM-00352 es crítico?»** | «Pregunto en español; la IA corre en este portátil» | El mapa vuela al inmueble; tarjeta con 90,1 crítico y las barras (personas +19,9, amenaza alta +17,5, cauce a 55 m +8,2…). Texto de QVAC (de caché, al instante) |
 | 2:00–2:15 | App · tarjeta del inmueble | Pulsar **«Ficha para la familia»** | «Lo mismo, en lenguaje sencillo para la familia, lista para imprimir» | Ficha con nivel, por qué, qué hacer antes y durante; sin datos personales |
