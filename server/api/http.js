@@ -1,0 +1,61 @@
+// Utilidades HTTP mínimas sobre node:http (sin dependencias).
+
+const ORIGENES = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173').split(',').map((s) => s.trim());
+
+export function cors(req, res) {
+  const o = req.headers.origin;
+  if (o && ORIGENES.includes(o)) {
+    res.setHeader('Access-Control-Allow-Origin', o);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Rol');
+    res.setHeader('Access-Control-Max-Age', '600');
+    res.setHeader('Access-Control-Expose-Headers', 'X-Rol-Efectivo');
+  }
+}
+
+export function json(res, obj, status = 200) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(obj));
+}
+
+export class ErrorHttp extends Error {
+  constructor(status, mensaje) { super(mensaje); this.status = status; }
+}
+
+export function leerBody(req, max = 64 * 1024) {
+  return new Promise((ok, mal) => {
+    let b = '';
+    req.on('data', (c) => { b += c; if (b.length > max) { mal(new ErrorHttp(413, 'Cuerpo demasiado grande')); req.destroy(); } });
+    req.on('end', () => {
+      if (!b.trim()) return ok({});
+      try { ok(JSON.parse(b)); } catch { mal(new ErrorHttp(400, 'El cuerpo debe ser JSON válido')); }
+    });
+    req.on('error', mal);
+  });
+}
+
+/** Enrutador mínimo: rutas con parámetros `:id`. */
+export function crearRouter() {
+  const rutas = [];
+  const add = (metodo, patron, fn) => {
+    const claves = [];
+    const re = new RegExp('^' + patron.replace(/:(\w+)/g, (_, k) => { claves.push(k); return '([^/]+)'; }) + '/?$');
+    rutas.push({ metodo, re, claves, fn });
+  };
+  return {
+    get: (p, fn) => add('GET', p, fn),
+    post: (p, fn) => add('POST', p, fn),
+    buscar(metodo, pathname) {
+      let existe = false;
+      for (const r of rutas) {
+        const m = pathname.match(r.re);
+        if (!m) continue;
+        existe = true;
+        if (r.metodo !== metodo) continue;
+        return { fn: r.fn, params: Object.fromEntries(r.claves.map((k, i) => [k, decodeURIComponent(m[i + 1])])) };
+      }
+      return existe ? { metodoNoPermitido: true } : null;
+    },
+  };
+}

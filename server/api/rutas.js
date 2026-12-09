@@ -1,0 +1,101 @@
+// Rutas de la API REST (ver contrato/CONTRATO.md y docs/api.md).
+import { crearRouter, json, leerBody, ErrorHttp } from './http.js';
+import { agregar, hogarSinTelefono, normalizarTexto, NIVELES } from './privacidad.js';
+import { alertasLluvia, simularNotificaciones } from './alertas.js';
+import { estadoIA, MODELOS, tareas, responder } from '../ia/index.js';
+
+const soloFuncionario = (ctx) => {
+  if (ctx.rol !== 'funcionario')
+    throw new ErrorHttp(403, 'Solo el rol funcionario puede ver datos por inmueble u hogar (Ley 1581 de 2012). Envíe la cabecera X-Rol: funcionario.');
+};
+const sinHogares = ({ hogares, ...x }) => x; // eslint-disable-line no-unused-vars
+const igual = (a, b) => normalizarTexto(a) === normalizarTexto(b);
+
+export function crearRutas(datos) {
+  const r = crearRouter();
+  const inmueble = (id) => datos.inmuebles.find((x) => x.id_inmueble.toUpperCase() === String(id).toUpperCase());
+  const zonaIds = new Set(datos.plan.map((z) => z.id_zona));
+
+  r.get('/api/estado', () => ({
+    ia: estadoIA(), modelos: MODELOS,
+    datos: { inmuebles: datos.inmuebles.length, zonas: zonaIds.size, hogares: datos.hogares.length, modelo: datos.modelo.version },
+  }));
+  r.get('/api/zonas', () => datos.zonas);
+  r.get('/api/indicadores', () => datos.indicadores);
+  r.get('/api/plan', () => datos.plan);
+  r.get('/api/modelo', () => datos.modelo);
+
+  r.get('/api/agregados', ({ url }) => {
+    const por = url.searchParams.get('por') || 'zona';
+    if (!['zona', 'barrio'].includes(por)) throw new ErrorHttp(400, 'El parámetro "por" debe ser "zona" o "barrio".');
+    return agregar(datos, por);
+  });
+
+  r.get('/api/inmuebles', (ctx) => {
+    soloFuncionario(ctx);
+    const q = ctx.url.searchParams;
+    const f = { zona: q.get('zona'), barrio: q.get('barrio'), localidad: q.get('localidad'), tipo: q.get('tipo'), nivel: q.get('nivel') };
+    if (f.nivel && !NIVELES.includes(f.nivel)) throw new ErrorHttp(400, `nivel debe ser uno de: ${NIVELES.join(', ')}`);
+    return datos.inmuebles.filter((x) =>
+      (!f.zona || igual(x.id_zona, f.zona)) && (!f.barrio || igual(x.barrio, f.barrio)) && (!f.localidad || igual(x.localidad, f.localidad)) &&
+      (!f.tipo || x.tipo_amenaza === f.tipo) && (!f.nivel || x.nivel === f.nivel)).map(sinHogares);
+  });
+
+  r.get('/api/inmuebles/:id', (ctx) => {
+    soloFuncionario(ctx);
+    const x = inmueble(ctx.params.id);
+    if (!x) throw new ErrorHttp(404, `No existe el inmueble ${ctx.params.id}`);
+    return { ...sinHogares(x), hogares: datos.hogares.filter((h) => h.id_inmueble === x.id_inmueble).map(hogarSinTelefono) };
+  });
+
+  r.get('/api/alertas/lluvia', ({ url }) => alertasLluvia(datos, url.searchParams.get('fecha_hora')));
+
+  r.post('/api/notificaciones/simular', async (ctx) => {
+    soloFuncionario(ctx);
+    const { id_zona, niveles } = await leerBody(ctx.req);
+    if (!id_zona) throw new ErrorHttp(400, 'Falta id_zona');
+    const out = simularNotificaciones(datos, id_zona, { niveles });
+    if (!out) throw new ErrorHttp(404, `No existe la zona ${id_zona}`);
+    return out;
+  });
+
+  // ---- IA local (NDJSON en streaming) ----
+  r.post('/api/ia/explicar', async (ctx) => {
+    soloFuncionario(ctx);
+    const { id_inmueble, regenerar } = await leerBody(ctx.req);
+    const x = inmueble(id_inmueble);
+    if (!x) throw new ErrorHttp(404, `No existe el inmueble ${id_inmueble}`);
+    await responder(ctx.res, tareas.explicar(datos, x), { regenerar });
+  });
+
+  r.post('/api/ia/plan-zona', async (ctx) => {
+    soloFuncionario(ctx);
+    const { id_zona, regenerar } = await leerBody(ctx.req);
+    const z = datos.plan.find((p) => p.id_zona === id_zona);
+    if (!z) throw new ErrorHttp(404, `No existe la zona ${id_zona}`);
+    await responder(ctx.res, tareas.planZona(datos, z), { regenerar });
+  });
+
+  r.post('/api/ia/ficha-familia', async (ctx) => {
+    soloFuncionario(ctx);
+    const { id_inmueble, regenerar } = await leerBody(ctx.req);
+    const x = inmueble(id_inmueble);
+    if (!x) throw new ErrorHttp(404, `No existe el inmueble ${id_inmueble}`);
+    await responder(ctx.res, tareas.fichaFamilia(datos, x), { regenerar });
+  });
+
+  r.post('/api/ia/preguntar', async (ctx) => {
+    const { pregunta, regenerar } = await leerBody(ctx.req);
+    if (!pregunta || !String(pregunta).trim()) throw new ErrorHttp(400, 'Falta la pregunta');
+    const t = await tareas.preguntar(datos, String(pregunta).slice(0, 500), ctx.rol);
+    await responder(ctx.res, t, { regenerar, extra: { rol: ctx.rol, busqueda: t.busqueda } });
+  });
+
+  return async function manejar(req, res, url, rol) {
+    const m = r.buscar(req.method, url.pathname);
+    if (!m) return json(res, { error: `Ruta no encontrada: ${req.method} ${url.pathname}` }, 404);
+    if (m.metodoNoPermitido) return json(res, { error: `Método ${req.method} no permitido en ${url.pathname}` }, 405);
+    const out = await m.fn({ req, res, url, rol, params: m.params });
+    if (out !== undefined && !res.headersSent) json(res, out);
+  };
+}
