@@ -31,10 +31,12 @@ export default function App() {
   useEffect(() => {
     let vivo = true;
     setSel(null);
+    // Al pasar a consulta pública se descartan de inmediato los inmuebles que hubiera en memoria.
+    if (rol !== 'funcionario') setD((p) => ({ ...p, inmuebles: [] }));
     if (rol === 'publico' && vista === 'prioridad') setVista('mapa');
     Promise.all([
       api.zonas(rol), api.plan(rol), api.indicadores(rol), api.agregados(rol, 'zona'), api.agregados(rol, 'barrio'),
-      rol === 'funcionario' ? api.inmuebles() : Promise.resolve([] as InmuebleRiesgo[]),
+      rol === 'funcionario' ? api.inmuebles(rol) : Promise.resolve([] as InmuebleRiesgo[]),
     ]).then(([zonas, plan, indicadores, agregadosZona, agregadosBarrio, inmuebles]) => {
       if (vivo) setD({ zonas, plan: [...plan].sort((a, b) => a.orden - b.orden), indicadores, agregadosZona, agregadosBarrio, inmuebles });
     });
@@ -53,7 +55,7 @@ export default function App() {
         {vista === 'indicadores' && <VistaIndicadores rol={rol} d={d} />}
         {vista === 'lluvia' && <VistaLluvia rol={rol} d={d} />}
       </main>
-      {rol === 'funcionario' && <DetalleInmueble id={sel} modelo={modelo} alCerrar={() => setSel(null)} />}
+      {rol === 'funcionario' && <DetalleInmueble rol={rol} id={sel} modelo={modelo} alCerrar={() => setSel(null)} />}
     </div>
   );
 }

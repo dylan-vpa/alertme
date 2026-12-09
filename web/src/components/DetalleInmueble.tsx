@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, Sparkles, FileHeart, Square } from 'lucide-react';
 import { api } from '@/lib/api';
-import type { InmuebleDetalle, Modelo } from '@/lib/types';
+import type { InmuebleDetalle, Modelo, Rol } from '@/lib/types';
 import { AMENAZA, MEDIDA, NIVEL, n, pt } from '@/lib/dominio';
 import { useIA } from '@/lib/useIA';
 import { cn } from '@/lib/utils';
@@ -19,7 +19,7 @@ const COMPONENTES = [
   ['exposicion', 'Exposición', 'Cuántas personas viven allí'],
 ] as const;
 
-export function DetalleInmueble({ id, modelo, alCerrar }: { id: string | null; modelo: Modelo | null; alCerrar: () => void }) {
+export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: string | null; modelo: Modelo | null; alCerrar: () => void }) {
   const [x, setX] = useState<InmuebleDetalle | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ficha, setFicha] = useState(false);
@@ -31,9 +31,9 @@ export function DetalleInmueble({ id, modelo, alCerrar }: { id: string | null; m
     if (!id) return;
     let vivo = true;
     setError(null); reiniciar();
-    api.inmueble(id).then((r) => vivo && setX(r)).catch((e: Error) => vivo && setError(e.message));
+    api.inmueble(rol, id).then((r) => vivo && setX(r)).catch((e: Error) => vivo && setError(e.message));
     return () => { vivo = false; };
-  }, [id, reiniciar]);
+  }, [id, rol, reiniciar]);
 
   const abierto = !!id;
   const listo = x && x.id_inmueble === id;
@@ -60,7 +60,7 @@ export function DetalleInmueble({ id, modelo, alCerrar }: { id: string | null; m
                   {COMPONENTES.map(([k, nombre, ayuda]) => (
                     <div key={k} title={ayuda}>
                       <div className="flex justify-between text-xs"><dt className="text-tinta-2">{nombre}</dt><dd className="num text-tinta">{x.componentes[k].toFixed(2).replace('.', ',')}</dd></div>
-                      <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/6"><div className="h-full rounded-full bg-tinta-2/70" style={{ width: `${x.componentes[k] * 100}%` }} /></div>
+                      <div className="mt-1 h-1 overflow-hidden rounded-full bg-foreground/6"><div className="h-full rounded-full bg-tinta-2/70" style={{ width: `${x.componentes[k] * 100}%` }} /></div>
                     </div>
                   ))}
                 </dl>
@@ -71,7 +71,7 @@ export function DetalleInmueble({ id, modelo, alCerrar }: { id: string | null; m
             <div ref={zonaIA} className="scroll-mt-4 px-6"><RespuestaIA ia={ia} className="mt-5" /></div>
 
             {/* Contribuciones */}
-            <section className="mt-6 border-t border-white/6 px-6 pt-5">
+            <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
               <h3 className="text-[15px] font-semibold">Qué sube el puntaje</h3>
               <p className="mt-0.5 text-xs text-tinta-3">Puntos que aporta cada variable, de mayor a menor.</p>
               <ul className="mt-4 space-y-3">
@@ -79,7 +79,7 @@ export function DetalleInmueble({ id, modelo, alCerrar }: { id: string | null; m
                   <li key={c.variable} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
                     <div className="min-w-0 text-[13px]"><span className="text-tinta">{c.etiqueta}</span> <span className="text-tinta-3">{String(c.valor)}</span></div>
                     <span className={cn('num text-[13px] font-medium', c.aporte >= 0 ? 'text-tinta' : 'text-bajo')}>{c.aporte >= 0 ? '+' : '−'}{Math.abs(c.aporte).toLocaleString('es-CO', { maximumFractionDigits: 1 })}</span>
-                    <div className="col-span-2 mt-1 h-2 overflow-hidden rounded-sm bg-white/[.04]">
+                    <div className="col-span-2 mt-1 h-2 overflow-hidden rounded-sm bg-foreground/[.04]">
                       <div className="h-full rounded-sm" style={{ width: `${(Math.abs(c.aporte) / maxAporte) * 100}%`, background: c.aporte >= 0 ? NIVEL[x.nivel].color : NIVEL.bajo.color, opacity: 0.85 }} />
                     </div>
                   </li>
@@ -88,7 +88,7 @@ export function DetalleInmueble({ id, modelo, alCerrar }: { id: string | null; m
             </section>
 
             {/* Medida y antes/después */}
-            <section className="mt-6 border-t border-white/6 px-6 pt-5">
+            <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
               <h3 className="text-[15px] font-semibold">Medida recomendada</h3>
               <div className="mt-3 rounded-xl border border-menta/20 bg-menta/[.05] p-4">
                 <div className="titulo text-xl font-semibold text-menta">{MEDIDA[x.medida].nombre}</div>
@@ -96,17 +96,17 @@ export function DetalleInmueble({ id, modelo, alCerrar }: { id: string | null; m
                 <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
                   <div>
                     <div className="text-xs text-tinta-3">Hoy</div>
-                    <div className="titulo num text-3xl" style={{ color: NIVEL[x.nivel].color }}>{pt(x.puntaje)}</div>
+                    <div className="titulo num text-3xl" style={{ color: NIVEL[x.nivel].tinta }}>{pt(x.puntaje)}</div>
                     <EtiquetaNivel nivel={x.nivel} tam="sm" />
                   </div>
                   <ArrowRight className="size-5 text-tinta-3" />
                   <div>
                     <div className="text-xs text-tinta-3">Después de {MEDIDA[x.medida].nombre.toLowerCase()}</div>
-                    <div className="titulo num text-3xl" style={{ color: NIVEL[x.nivel_post].color }}>{pt(x.puntaje_post)}</div>
+                    <div className="titulo num text-3xl" style={{ color: NIVEL[x.nivel_post].tinta }}>{pt(x.puntaje_post)}</div>
                     <EtiquetaNivel nivel={x.nivel_post} tam="sm" />
                   </div>
                 </div>
-                <div className="relative mt-4 h-2 rounded-full bg-white/6" aria-hidden>
+                <div className="relative mt-4 h-2 rounded-full bg-foreground/6" aria-hidden>
                   <div className="absolute inset-y-0 left-0 rounded-full opacity-35" style={{ width: `${x.puntaje}%`, background: NIVEL[x.nivel].color }} />
                   <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${x.puntaje_post}%`, background: NIVEL[x.nivel_post].color }} />
                 </div>
@@ -116,13 +116,13 @@ export function DetalleInmueble({ id, modelo, alCerrar }: { id: string | null; m
 
             {/* Calidad de datos */}
             {(x.alertas_calidad.length > 0 || !x.material_predominante || !x.estado_estructural) && (
-              <section className="mt-6 border-t border-white/6 px-6 pt-5">
+              <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
                 <h3 className="text-[15px] font-semibold">Calidad de los datos</h3>
                 <ul className="mt-3 space-y-2">
                   {[...x.alertas_calidad, ...(!x.material_predominante ? ['Falta el material predominante'] : []), ...(!x.estado_estructural ? ['Falta el estado estructural'] : [])]
                     .filter((v, i, a) => a.indexOf(v) === i)
                     .map((a) => (
-                      <li key={a} className="flex gap-2.5 rounded-lg border border-alerta/25 bg-alerta/[.07] px-3 py-2 text-sm text-[#f8dc86]">
+                      <li key={a} className="flex gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                         <AlertTriangle className="mt-0.5 size-4 shrink-0 text-alerta" />{a}
                       </li>
                     ))}
@@ -131,7 +131,7 @@ export function DetalleInmueble({ id, modelo, alCerrar }: { id: string | null; m
             )}
 
             {/* Vivienda y hogar */}
-            <section className="mt-6 border-t border-white/6 px-6 pt-5">
+            <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
               <h3 className="text-[15px] font-semibold">Vivienda y hogar</h3>
               <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
                 {([
@@ -152,7 +152,7 @@ export function DetalleInmueble({ id, modelo, alCerrar }: { id: string | null; m
         )}
 
         {listo && (
-          <div className="absolute inset-x-0 bottom-0 flex gap-2 border-t border-white/8 bg-noche-900/95 px-6 py-4 backdrop-blur">
+          <div className="absolute inset-x-0 bottom-0 flex gap-2 border-t border-foreground/8 bg-background/95 px-6 py-4 backdrop-blur">
             {ia.estado === 'pensando' || ia.estado === 'escribiendo' ? (
               <Boton variante="secundario" className="flex-1" onClick={ia.detener}><Square className="size-3.5" /> Detener</Boton>
             ) : (

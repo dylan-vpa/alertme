@@ -15,7 +15,7 @@ export function RespuestaIA({ ia, className }: { ia: EstadoIA; className?: strin
       </div>
       {ia.estado === 'pensando' && !ia.texto ? (
         <div className="space-y-2" aria-hidden>
-          {[92, 78, 60].map((w) => <div key={w} className="h-3 animate-pulso rounded bg-white/6" style={{ width: `${w}%` }} />)}
+          {[92, 78, 60].map((w) => <div key={w} className="h-3 animate-pulso rounded bg-foreground/6" style={{ width: `${w}%` }} />)}
         </div>
       ) : (
         <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-tinta">
@@ -27,7 +27,7 @@ export function RespuestaIA({ ia, className }: { ia: EstadoIA; className?: strin
       {ia.fuentes.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {ia.fuentes.map((f) => (
-            <span key={f.n} className="inline-flex items-center gap-1 rounded-md bg-white/5 px-2 py-0.5 text-xs text-tinta-2">
+            <span key={f.n} className="inline-flex items-center gap-1 rounded-md bg-foreground/5 px-2 py-0.5 text-xs text-tinta-2">
               <FileText className="size-3" /> [{f.n}] {f.fuente}
             </span>
           ))}

@@ -5,7 +5,7 @@ import type { InmuebleRiesgo } from '@/lib/types';
 import { AMENAZA, NIVEL, n, pt } from '@/lib/dominio';
 import { EtiquetaNivel } from './ui/nivel';
 
-// Fondo: teselas raster de OpenStreetMap (libres, sin clave), oscurecidas para el tema nocturno. Sin internet queda
+// Fondo: teselas raster de OpenStreetMap (libres, sin clave), desaturadas para el tema claro. Sin internet queda
 // la capa de fondo lisa y las zonas e inmuebles se siguen viendo, porque son capas vectoriales locales.
 const ESTILO: StyleSpecification = {
   version: 8,
@@ -17,8 +17,8 @@ const ESTILO: StyleSpecification = {
     },
   },
   layers: [
-    { id: 'fondo', type: 'background', paint: { 'background-color': '#0a1628' } },
-    { id: 'base', type: 'raster', source: 'base', paint: { 'raster-opacity': 0.42, 'raster-saturation': -0.85, 'raster-contrast': 0.15, 'raster-brightness-max': 0.42, 'raster-brightness-min': 0.02 } },
+    { id: 'fondo', type: 'background', paint: { 'background-color': '#f4f4f5' } },
+    { id: 'base', type: 'raster', source: 'base', paint: { 'raster-opacity': 0.75, 'raster-saturation': -0.9, 'raster-contrast': -0.1, 'raster-brightness-min': 0.1 } },
   ],
 };
 
@@ -64,29 +64,29 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
 
       const esZona: ExpressionSpecification = ['==', ['get', 'elemento'], 'zona'];
       m.addLayer({ id: 'zona-relleno', type: 'fill', source: 'zonas', filter: esZona,
-        paint: { 'fill-color': '#9a8cff', 'fill-opacity': ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 0.2, 0.09] } });
+        paint: { 'fill-color': '#52525b', 'fill-opacity': ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 0.16, 0.07] } });
       m.addLayer({ id: 'zona-borde', type: 'line', source: 'zonas', filter: esZona,
-        paint: { 'line-color': '#b4a9ff', 'line-opacity': ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 0.75, 0.4], 'line-width': ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 1.4, 1], 'line-dasharray': [1, 0] } });
+        paint: { 'line-color': '#3f3f46', 'line-opacity': ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 0.7, 0.35], 'line-width': ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 1.4, 1], 'line-dasharray': [1, 0] } });
       m.addLayer({ id: 'zona-activa', type: 'line', source: 'zonas', filter: ['==', ['get', 'id_zona'], ''],
-        paint: { 'line-color': '#5ee6c0', 'line-width': 2.2 } });
+        paint: { 'line-color': '#0d9488', 'line-width': 2.6 } });
       m.addLayer({ id: 'zona-alerta', type: 'fill', source: 'zonas', filter: ['==', ['get', 'id_zona'], ''],
-        paint: { 'fill-color': '#f6c945', 'fill-opacity': 0.28 } });
+        paint: { 'fill-color': '#f59e0b', 'fill-opacity': 0.28 } });
       m.addLayer({ id: 'zona-alerta-borde', type: 'line', source: 'zonas', filter: ['==', ['get', 'id_zona'], ''],
-        paint: { 'line-color': '#f6c945', 'line-width': 2.6 } });
+        paint: { 'line-color': '#b45309', 'line-width': 2.6 } });
       m.addLayer({ id: 'cauces', type: 'line', source: 'zonas', filter: ['==', ['get', 'elemento'], 'cauce'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#48c6ff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5], 'line-opacity': 0.9 } });
+        paint: { 'line-color': '#0ea5e9', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 16, 5], 'line-opacity': 0.8 } });
 
       m.addLayer({ id: 'inm-halo', type: 'circle', source: 'inmuebles', filter: ['==', ['get', 'nivel'], 'critico'],
-        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 5, 16, 16], 'circle-color': NIVEL.critico.color, 'circle-opacity': 0.18, 'circle-blur': 0.4 } });
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 5, 16, 16], 'circle-color': NIVEL.critico.color, 'circle-opacity': 0.16, 'circle-blur': 0.4 } });
       m.addLayer({ id: 'inm', type: 'circle', source: 'inmuebles',
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, ['+', 1.2, ['*', 0.12, ['get', 'personas']]], 13, ['+', 2, ['*', 0.2, ['get', 'personas']]], 16, ['+', 4, ['*', 0.5, ['get', 'personas']]]],
-          'circle-color': colorNivel, 'circle-stroke-color': '#06101d', 'circle-stroke-width': 0.8,
+          'circle-color': colorNivel, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 0.9,
           'circle-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.85, 15, 1],
         } });
       m.addLayer({ id: 'inm-sel', type: 'circle', source: 'inmuebles', filter: ['==', ['get', 'id'], ''],
-        paint: { 'circle-radius': 11, 'circle-color': 'transparent', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.2 } });
+        paint: { 'circle-radius': 11, 'circle-color': 'transparent', 'circle-stroke-color': '#18181b', 'circle-stroke-width': 2.4 } });
 
       m.on('mousemove', 'inm', (e) => {
         const f = e.features?.[0]; if (!f) return;
@@ -134,13 +134,13 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     const m = mapa.current; if (!m || !listo) return;
     const entradas = Object.entries(coloresZona ?? {});
     if (entradas.length) {
-      m.setPaintProperty('zona-relleno', 'fill-color', ['match', ['get', 'id_zona'], ...entradas.flat(), '#9a8cff'] as unknown as ExpressionSpecification);
-      m.setPaintProperty('zona-relleno', 'fill-opacity', ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 0.5, 0.3]);
-      m.setPaintProperty('zona-borde', 'line-color', ['match', ['get', 'id_zona'], ...entradas.flat(), '#b4a9ff'] as unknown as ExpressionSpecification);
+      m.setPaintProperty('zona-relleno', 'fill-color', ['match', ['get', 'id_zona'], ...entradas.flat(), '#a1a1aa'] as unknown as ExpressionSpecification);
+      m.setPaintProperty('zona-relleno', 'fill-opacity', ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 0.45, 0.32]);
+      m.setPaintProperty('zona-borde', 'line-color', ['match', ['get', 'id_zona'], ...entradas.flat(), '#71717a'] as unknown as ExpressionSpecification);
     } else {
-      m.setPaintProperty('zona-relleno', 'fill-color', '#9a8cff');
-      m.setPaintProperty('zona-relleno', 'fill-opacity', ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 0.2, 0.09]);
-      m.setPaintProperty('zona-borde', 'line-color', '#b4a9ff');
+      m.setPaintProperty('zona-relleno', 'fill-color', '#52525b');
+      m.setPaintProperty('zona-relleno', 'fill-opacity', ['case', ['==', ['get', 'nivel_amenaza'], 'alta'], 0.16, 0.07]);
+      m.setPaintProperty('zona-borde', 'line-color', '#3f3f46');
     }
   }, [coloresZona, listo]);
 
@@ -188,10 +188,10 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
   }, [zonasAlerta, listo]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-noche-900">
+    <div className="relative h-full w-full overflow-hidden bg-muted">
       <div ref={div} className="!absolute inset-0" role="region" aria-label="Mapa de zonas de amenaza e inmuebles" />
       {hover && (
-        <div className="pointer-events-none absolute z-10 max-w-64 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-lg border border-white/10 bg-noche-850/95 px-3 py-2 text-sm shadow-xl backdrop-blur"
+        <div className="pointer-events-none absolute z-10 max-w-64 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-lg border bg-popover/95 px-3 py-2 text-sm text-popover-foreground shadow-md backdrop-blur"
           style={{ left: hover.x, top: hover.y }}>
           {hover.tipo === 'inmueble' ? (
             <>

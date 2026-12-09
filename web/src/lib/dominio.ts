@@ -2,11 +2,14 @@ import type { Medida, Nivel } from './types';
 
 export const NIVELES: Nivel[] = ['critico', 'alto', 'medio', 'bajo'];
 
-export const NIVEL: Record<Nivel, { nombre: string; color: string; clase: string; texto: string; fondo: string }> = {
-  critico: { nombre: 'Crítico', color: '#ff5470', clase: 'bg-critico', texto: 'text-critico', fondo: 'bg-critico/12' },
-  alto: { nombre: 'Alto', color: '#ff9248', clase: 'bg-alto', texto: 'text-alto', fondo: 'bg-alto/12' },
-  medio: { nombre: 'Medio', color: '#e8cf5e', clase: 'bg-medio', texto: 'text-medio', fondo: 'bg-medio/12' },
-  bajo: { nombre: 'Bajo', color: '#52b8ec', clase: 'bg-bajo', texto: 'text-bajo', fondo: 'bg-bajo/12' },
+// Escala de riesgo accesible: la luminosidad baja de "bajo" a "crítico" (se distingue en gris y con daltonismo),
+// cada nivel tiene además una forma propia (MarcaNivel) y siempre se acompaña de su nombre en texto.
+// color: relleno en mapa y gráficos. tinta: color de texto legible sobre fondo claro.
+export const NIVEL: Record<Nivel, { nombre: string; color: string; tinta: string; clase: string; texto: string; fondo: string }> = {
+  critico: { nombre: 'Crítico', color: '#b91c1c', tinta: '#991b1b', clase: 'bg-critico', texto: 'text-red-800', fondo: 'bg-red-50 border-red-200' },
+  alto: { nombre: 'Alto', color: '#ea580c', tinta: '#9a3412', clase: 'bg-alto', texto: 'text-orange-800', fondo: 'bg-orange-50 border-orange-200' },
+  medio: { nombre: 'Medio', color: '#eab308', tinta: '#854d0e', clase: 'bg-medio', texto: 'text-yellow-900', fondo: 'bg-yellow-50 border-yellow-300' },
+  bajo: { nombre: 'Bajo', color: '#3b82f6', tinta: '#1e40af', clase: 'bg-bajo', texto: 'text-blue-800', fondo: 'bg-blue-50 border-blue-200' },
 };
 
 export const MEDIDA: Record<Medida, { nombre: string; verbo: string; descripcion: string }> = {

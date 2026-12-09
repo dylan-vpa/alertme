@@ -10,10 +10,10 @@ import { RespuestaIA } from './RespuestaIA';
 
 const ICONO = { inundacion: Waves, deslizamiento: MountainSnow, incendio_forestal: Flame } as const;
 const TONO_MEDIDA: Record<string, string> = {
-  reubicar: 'text-critico bg-critico/10 ring-critico/25',
-  mitigar: 'text-alto bg-alto/10 ring-alto/25',
-  vigilar: 'text-medio bg-medio/10 ring-medio/25',
-  comunicar: 'text-bajo bg-bajo/10 ring-bajo/25',
+  reubicar: 'text-red-800 bg-red-50 border-red-200',
+  mitigar: 'text-orange-800 bg-orange-50 border-orange-200',
+  vigilar: 'text-yellow-900 bg-yellow-50 border-yellow-300',
+  comunicar: 'text-blue-800 bg-blue-50 border-blue-200',
 };
 
 export function VistaPlan({ rol, d }: { rol: Rol; d: Datos }) {
@@ -55,7 +55,7 @@ function FilaZona({ z, rol, maxCrit, abierta, alAlternar }: { z: ZonaPlan; rol: 
   const escribiendo = ia.estado === 'pensando' || ia.estado === 'escribiendo';
 
   return (
-    <li className={cn('rounded-2xl border bg-noche-900/60 transition-colors', abierta ? 'border-white/12 bg-noche-900' : 'border-white/6 hover:border-white/10')}>
+    <li className={cn('rounded-xl border bg-card shadow-xs transition-colors', abierta ? 'border-foreground/12 bg-noche-900' : 'border-foreground/6 hover:border-foreground/10')}>
       <button onClick={alAlternar} aria-expanded={abierta} className="grid w-full grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-4 p-4 text-left md:grid-cols-[3.5rem_minmax(0,1.6fr)_7rem_minmax(0,1.3fr)_7rem_1.5rem] md:p-5">
         <span className={cn('titulo num text-4xl leading-none font-semibold', z.orden <= 3 ? 'text-tinta' : 'text-tinta-3')}>{z.orden}</span>
         <span className="min-w-0">
@@ -63,14 +63,14 @@ function FilaZona({ z, rol, maxCrit, abierta, alAlternar }: { z: ZonaPlan; rol: 
           <span className="mt-0.5 block truncate text-[17px] font-semibold">{z.nombre_zona}</span>
           <span className="block truncate text-xs text-tinta-3">{z.barrios.join(', ')}</span>
         </span>
-        <span className={cn('justify-self-start rounded-full px-2.5 py-1 text-[13px] font-medium ring-1 max-md:hidden', TONO_MEDIDA[z.medida_principal])}>{MEDIDA[z.medida_principal]?.nombre ?? z.medida_principal}</span>
+        <span className={cn('justify-self-start whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium max-md:hidden', TONO_MEDIDA[z.medida_principal])}>{MEDIDA[z.medida_principal]?.nombre ?? z.medida_principal}</span>
         <span className="max-md:hidden">
           <span className="flex items-baseline gap-2 text-sm num">
             <span className="text-critico">{z.criticos}</span><span className="text-tinta-3">→</span><span className="text-menta">{z.criticos_post}</span>
             <span className="text-xs text-tinta-3">críticos</span>
             <span className="ml-auto text-xs text-tinta-3">{n(z.inmuebles)} inm., {n(z.personas)} pers.</span>
           </span>
-          <span className="relative mt-1.5 block h-1.5 rounded-full bg-white/5">
+          <span className="relative mt-1.5 block h-1.5 rounded-full bg-foreground/5">
             <span className="absolute inset-y-0 left-0 rounded-full bg-critico/35" style={{ width: `${(z.criticos / maxCrit) * 100}%` }} />
             <span className="absolute inset-y-0 left-0 rounded-full bg-menta" style={{ width: `${(z.criticos_post / maxCrit) * 100}%` }} />
           </span>
@@ -80,7 +80,7 @@ function FilaZona({ z, rol, maxCrit, abierta, alAlternar }: { z: ZonaPlan; rol: 
       </button>
 
       {abierta && (
-        <div className="animate-aparece border-t border-white/6 px-5 pt-4 pb-5 md:pl-[5.75rem]">
+        <div className="animate-aparece border-t border-foreground/6 px-5 pt-4 pb-5 md:pl-[5.75rem]">
           <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
             <div>
               <h3 className="text-xs text-tinta-3">Regla que justifica la medida y el orden</h3>
@@ -102,7 +102,7 @@ function FilaZona({ z, rol, maxCrit, abierta, alAlternar }: { z: ZonaPlan; rol: 
                   <thead><tr className="text-left text-xs text-tinta-3"><th className="py-1.5 font-normal">Medida</th><th className="py-1.5 text-right font-normal">Inmuebles</th><th className="py-1.5 text-right font-normal">Personas</th><th className="py-1.5 text-right font-normal">Costo</th></tr></thead>
                   <tbody>
                     {z.medidas.map((m) => (
-                      <tr key={m.medida} className="border-t border-white/5">
+                      <tr key={m.medida} className="border-t border-foreground/5">
                         <td className="py-1.5">{MEDIDA[m.medida]?.nombre ?? m.medida}</td>
                         <td className="py-1.5 text-right num">{n(m.inmuebles)}</td>
                         <td className="py-1.5 text-right num">{n(m.personas)}</td>

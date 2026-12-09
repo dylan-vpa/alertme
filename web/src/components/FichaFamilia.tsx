@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import * as Dialog from '@radix-ui/react-dialog';
+import { Dialog } from 'radix-ui';
 import { Printer, X, Phone } from 'lucide-react';
 import type { InmuebleRiesgo } from '@/lib/types';
 import { AMENAZA, MEDIDA, NIVEL } from '@/lib/dominio';
