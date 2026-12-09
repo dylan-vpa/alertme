@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Territorio Previene · Pitch</title>
+<!-- Deck sin dependencias externas: abre sin internet. Flechas / espacio para avanzar, F pantalla completa, N notas del orador. -->
+<style>
+:root{
+  --bg:#ffffff; --fg:#09090b; --muted:#71717a; --muted-bg:#f4f4f5; --border:#e4e4e7;
+  --card:#ffffff; --primary:#18181b; --primary-fg:#fafafa;
+  --critico:#dc2626; --alto:#ea580c; --medio:#ca8a04; --bajo:#16a34a; --azul:#2563eb;
+  --radius:10px;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#e4e4e7;font-family:var(--font);color:var(--fg);-webkit-font-smoothing:antialiased}
+body{overflow:hidden}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+.slide{
+  position:absolute;width:1280px;height:720px;background:var(--bg);
+  padding:56px 72px 64px;display:none;flex-direction:column;gap:24px;
+  transform-origin:center center;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.08)
+}
+.slide.on{display:flex}
+.kicker{font-size:14px;font-weight:500;color:var(--muted);letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+.kicker .dot{width:8px;height:8px;border-radius:50%;background:var(--fg)}
+h1{font-size:56px;line-height:1.05;letter-spacing:-.03em;font-weight:700}
+h2{font-size:38px;line-height:1.1;letter-spacing:-.025em;font-weight:650}
+h3{font-size:18px;font-weight:600;letter-spacing:-.01em}
+p,li{font-size:19px;line-height:1.45;color:#27272a}
+.muted{color:var(--muted)}
+.small{font-size:14px;line-height:1.45}
+.xs{font-size:12.5px;line-height:1.4}
+ul.clean{list-style:none;display:flex;flex-direction:column;gap:10px}
+ul.clean li{padding-left:20px;position:relative}
+ul.clean li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.card{border:1px solid var(--border);border-radius:var(--radius);background:var(--card);padding:18px 20px;display:flex;flex-direction:column;gap:8px}
+.card.soft{background:var(--muted-bg);border-color:transparent}
+.stat{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.stat.sm{font-size:32px}
+.badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:500;color:#3f3f46;background:#fff;white-space:nowrap}
+.badge.dark{background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
+.badge.sup{border-style:dashed;color:#a16207;border-color:#eab308;background:#fefce8}
+.badge.ofi{color:#1d4ed8;border-color:#93c5fd;background:#eff6ff}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:500;color:var(--muted);text-align:left;font-size:13px;padding:8px 10px;border-bottom:1px solid var(--border)}
+td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top;line-height:1.35}
+tr:last-child td{border-bottom:0}
+code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);padding:1px 6px;border-radius:6px}
+.formula{font-family:var(--mono);font-size:21px;background:var(--muted-bg);border-radius:var(--radius);padding:16px 20px;line-height:1.6}
+.row{display:flex;gap:16px;align-items:center}
+.spacer{flex:1}
+.foot{position:absolute;left:72px;right:72px;bottom:22px;display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.bar{height:10px;border-radius:999px;background:var(--muted-bg);overflow:hidden;display:flex}
+.bar span{display:block;height:100%}
+.arrow{font-size:28px;color:var(--muted)}
+.sep{height:1px;background:var(--border)}
+.check{color:var(--bajo);font-weight:700}
+.notes{display:none}
+#notes{position:fixed;left:0;right:0;bottom:0;max-height:34vh;overflow:auto;background:#18181b;color:#e4e4e7;font-size:15px;line-height:1.5;padding:14px 22px;display:none;z-index:5}
+#notes.on{display:block}
+#hud{position:fixed;right:14px;bottom:10px;font:12px var(--font);color:#52525b;z-index:6}
+@media print{
+  body{overflow:visible;background:#fff}
+  #stage{position:static;display:block}
+  .slide{display:flex!important;position:relative;transform:none!important;page-break-after:always;box-shadow:none;margin:0 auto}
+  #notes,#hud{display:none!important}
+  @page{size:1280px 720px;margin:0}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- 1 · Portada -->
+<section class="slide" data-t="0:00">
+  <div class="kicker"><span class="dot"></span>Hackatón Territorios Inteligentes · Reto «Territorio Previene» · Barranquilla, diciembre de 2026</div>
+  <div class="spacer"></div>
+  <h1>Territorio Previene</h1>
+  <p style="font-size:26px;max-width:900px;color:#3f3f46">¿Qué zonas atiendo primero, con qué medida y por qué? Respondido en minutos, inmueble por inmueble, con una IA que corre en el portátil y no saca ningún dato del equipo.</p>
+  <div class="row" style="flex-wrap:wrap;gap:8px">
+    <span class="badge">Riesgo explicable 0–100</span>
+    <span class="badge">Plan por zona con costo y meta</span>
+    <span class="badge">Alerta CAP por lluvia</span>
+    <span class="badge">Propagación de 3 amenazas</span>
+    <span class="badge dark">IA local QVAC · sin internet</span>
+  </div>
+  <div class="spacer"></div>
+  <p class="xs muted">Cifras del modelo 1.2.0 sobre el sample del reto (datos sintéticos de los mentores). Las genera <code>node scripts/modelo.js</code>.</p>
+  <div class="notes">Abrir con la pregunta del reto. No leer las etiquetas: el resto del pitch las demuestra.</div>
+</section>
+
+<!-- 2 · Problema -->
+<section class="slide" data-t="0:00–0:30">
+  <div class="kicker"><span class="dot"></span>El problema</div>
+  <h2>La información para prevenir existe, pero está dispersa</h2>
+  <div class="grid g4">
+    <div class="card"><h3>Fichas de visita</h3><p class="small muted">Papel y hojas de cálculo, sin georreferenciar bien.</p></div>
+    <div class="card"><h3>Predios</h3><p class="small muted">Material, estado, ocupación formal o informal.</p></div>
+    <div class="card"><h3>Eventos</h3><p class="small muted">Emergencias por zona, no por vivienda.</p></div>
+    <div class="card"><h3>Mapas de amenaza</h3><p class="small muted">Polígonos y cauces en otro formato.</p></div>
+  </div>
+  <div class="card soft" style="margin-top:8px">
+    <p style="font-size:22px">Nadie responde rápido <b>dónde intervenir, con qué medida y en qué orden</b>, ni <b>cuántos críticos bajarían</b> si se ejecuta el plan.</p>
+  </div>
+  <div class="grid g3">
+    <div class="card"><div class="stat sm">910</div><p class="small muted">inmuebles en zona de amenaza</p></div>
+    <div class="card"><div class="stat sm">4.560</div><p class="small muted">personas en 1.220 hogares</p></div>
+    <div class="card"><div class="stat sm">14</div><p class="small muted">zonas: 7 inundación, 5 deslizamiento, 2 incendio</p></div>
+  </div>
+  <div class="notes">30 segundos. La pregunta del reto, literal. Las tres cifras son del sample.</div>
+</section>
+
+<!-- 3 · Datos limpios -->
+<section class="slide" data-t="0:30–1:00">
+  <div class="kicker"><span class="dot"></span>Uso de datos y calidad técnica</div>
+  <h2>Los datos se limpian solos y cada corrección queda trazada</h2>
+  <div class="grid g2" style="align-items:start">
+    <table>
+      <tr><th>Error del sample</th><th>Encontrado</th><th>Tratamiento</th></tr>
+      <tr><td>Filas duplicadas</td><td><b>5</b></td><td>915 filas → 910 inmuebles</td></tr>
+      <tr><td>Latitud y longitud invertidas</td><td><b>3</b></td><td>Se intercambian</td></tr>
+      <tr><td>Barrios en MAYÚSCULAS</td><td><b>6</b></td><td>Nombre bien escrito más frecuente</td></tr>
+      <tr><td>Material o estado vacío</td><td><b>37</b></td><td>Imputado, marcado «(imputado)» y «confirmar en visita»</td></tr>
+      <tr><td>Construcciones 2026 en amenaza</td><td><b>41</b></td><td>30 sin visita técnica → <b>vigilar</b></td></tr>
+    </table>
+    <div class="grid" style="gap:12px">
+      <div class="card soft"><h3>No inventamos datos</h3><p class="small">Un vacío se entrega como <code>null</code>. El valor imputado solo entra al cálculo y aparece en la explicación del puntaje.</p></div>
+      <div class="card soft"><h3>Revisiones adicionales</h3><p class="small">2 inmuebles fuera del polígono de su zona · 290 sin ninguna visita técnica · 23 locales sin residentes.</p></div>
+      <div class="card soft"><h3>Contrato verificable</h3><p class="small"><code>node scripts/verificar-contrato.js</code> comprueba la forma de los datos y que no haya NaN.</p></div>
+    </div>
+  </div>
+  <div class="notes">En la demo esto es el panel de calidad de datos. Mencionar que los 5 duplicados, 3 invertidas, 6 mayúsculas, 37 vacíos y 41 construcciones coinciden con lo que el README del reto anunciaba.</div>
+</section>
+
+<!-- 4 · Modelo -->
+<section class="slide" data-t="1:00–1:30">
+  <div class="kicker"><span class="dot"></span>Modelo de riesgo explicable · versión 1.2.0</div>
+  <h2>Riesgo = Amenaza × Vulnerabilidad × Exposición</h2>
+  <div class="formula">puntaje = 100 · A<sup>0,35</sup> · V<sup>0,45</sup> · E<sup>0,20</sup> &nbsp;&nbsp;con&nbsp;&nbsp; V = 0,6 · V<sub>física</sub> + 0,4 · V<sub>social</sub></div>
+  <div class="grid g3">
+    <div class="card"><div class="row"><h3>Amenaza</h3><span class="spacer"></span><span class="badge">35 %</span></div><p class="small muted">Nivel del sitio · distancia al cauce, pendiente o vegetación · emergencias de la zona</p></div>
+    <div class="card"><div class="row"><h3>Vulnerabilidad</h3><span class="spacer"></span><span class="badge">45 %</span></div><p class="small muted">Material, estado, informalidad · menores de 5, adultos mayores, discapacidad, SISBÉN, tenencia</p></div>
+    <div class="card"><div class="row"><h3>Exposición</h3><span class="spacer"></span><span class="badge">20 %</span></div><p class="small muted">Personas en el inmueble, con piso de 0,6: ocupar la zona ya es exposición</p></div>
+  </div>
+  <div class="grid g2">
+    <div class="card" style="gap:6px">
+      <div class="row"><span class="badge ofi">Oficial</span></div>
+      <p class="small">Ley 1523 de 2012 (art. 4) · Decreto 1807 de 2014 (arts. 8–10, 18, 20, 23) · SGC 2016, fragilidad y prueba de mitigabilidad (§6.3) · matriz MinAmbiente 2014 · UNGRD 2025, poblaciones prioritarias</p>
+    </div>
+    <div class="card" style="gap:6px">
+      <div class="row"><span class="badge sup">Supuesto nuestro</span></div>
+      <p class="small">Los pesos 35/45/20 y 0,6/0,4, los pesos internos, los cortes 75/65/50 y la categoría «crítico». Ninguna norma colombiana los fija. Están versionados en <code>/api/modelo</code>.</p>
+    </div>
+  </div>
+  <div class="notes">Decir en voz alta: ninguna fuente oficial pondera A, V y E; los pesos son nuestros y lo decimos. La vulnerabilidad pesa más porque el impacto en poblaciones vulnerables es el criterio con más peso del reto.</div>
+</section>
+
+<!-- 5 · Dónde y por qué -->
+<section class="slide" data-t="1:30–2:15">
+  <div class="kicker"><span class="dot"></span>Dónde y por qué</div>
+  <h2>Cada puntaje se explica variable por variable</h2>
+  <div class="grid g2" style="align-items:start">
+    <div class="grid" style="gap:12px">
+      <table>
+        <tr><th>Nivel</th><th>Puntaje</th><th>Inmuebles</th><th>Personas</th></tr>
+        <tr><td><span class="sw" style="background:var(--critico)"></span> Crítico</td><td>≥ 75</td><td><b>110</b> (12 %)</td><td>705</td></tr>
+        <tr><td><span class="sw" style="background:var(--alto)"></span> Alto</td><td>65–75</td><td>237</td><td>1.245</td></tr>
+        <tr><td><span class="sw" style="background:var(--medio)"></span> Medio</td><td>50–65</td><td>381</td><td>1.909</td></tr>
+        <tr><td><span class="sw" style="background:var(--bajo)"></span> Bajo</td><td>&lt; 50</td><td>182</td><td>701</td></tr>
+      </table>
+      <div class="card soft"><p class="small"><b>Capa oficial al lado</b> (matriz MinAmbiente × fragilidad SGC): 418 en riesgo alto, de ellos <b>90 no mitigables</b>. La norma no dice por cuál empezar: <b>nuestro puntaje ordena dentro de cada categoría</b>.</p></div>
+    </div>
+    <div class="card">
+      <div class="row"><h3>INM-00352 · El Porvenir</h3><span class="spacer"></span><span class="badge" style="color:var(--critico);border-color:#fecaca;background:#fef2f2">90,1 · crítico</span></div>
+      <p class="xs muted">Posición 2 de 910. Lo que sube el puntaje:</p>
+      <div class="grid" style="gap:7px;margin-top:4px" id="contrib"></div>
+      <p class="xs muted" style="margin-top:6px">Los aportes suman el puntaje (± 1 por redondeo). En la app: «Explicar con IA local» y «Ficha para la familia».</p>
+    </div>
+  </div>
+  <div class="notes">En la demo se abre INM-00352. Mostrar las barras y pulsar «Explicar con IA local».</div>
+</section>
+
+<!-- 6 · Plan y meta -->
+<section class="slide" data-t="2:15–3:00">
+  <div class="kicker"><span class="dot"></span>Plan por zona y meta</div>
+  <h2>Críticos de 110 a 5 (−95 %) por $34.626 millones</h2>
+  <div class="grid g4">
+    <div class="card"><div class="row"><div class="stat">110</div><span class="arrow">→</span><div class="stat" style="color:var(--bajo)">5</div></div><p class="small muted">inmuebles críticos</p></div>
+    <div class="card"><div class="stat">1.793</div><p class="small muted">personas bajan al menos un nivel</p></div>
+    <div class="card"><div class="stat">347 → 37</div><p class="small muted">altos y críticos juntos</p></div>
+    <div class="card"><div class="stat">91</div><p class="small muted">reubicaciones (555 personas)</p></div>
+  </div>
+  <div class="grid g2" style="align-items:start">
+    <table>
+      <tr><th>Amenaza</th><th>Medida principal</th><th>Regla</th></tr>
+      <tr><td>Ladera</td><td><b>Reubicar</b></td><td>Ladera informal o empinada sin muro: la obra individual no estabiliza</td></tr>
+      <tr><td>Cauce</td><td><b>Mitigar</b></td><td>Limpieza del cauce + mejoramiento de vivienda</td></tr>
+      <tr><td>Incendio</td><td><b>Vigilar</b></td><td>Franja cortafuego de 30 m + comunicar</td></tr>
+      <tr><td colspan="3" class="small">Prueba oficial de mitigabilidad (SGC §6.3; Decreto 1807 art. 18): si mitigar no saca del alto, se reubica → 20 de las 91.</td></tr>
+    </table>
+    <div class="grid" style="gap:10px">
+      <div class="card soft" style="gap:10px">
+        <h3>Comparación de costos</h3>
+        <div><div class="row small"><span>Canalizar todos los cauces</span><span class="spacer"></span><b>$252.741 M</b></div><div class="bar"><span style="width:100%;background:#a1a1aa"></span></div></div>
+        <div><div class="row small"><span>Reubicar todo lo alto y crítico</span><span class="spacer"></span><b>$67.770 M</b></div><div class="bar"><span style="width:26.8%;background:#71717a"></span></div></div>
+        <div><div class="row small"><span>El plan</span><span class="spacer"></span><b>$34.626 M</b></div><div class="bar"><span style="width:13.7%;background:var(--fg)"></span></div></div>
+      </div>
+      <p class="xs muted">Hoy en riesgo crítico viven 149 menores de 5 años, 77 adultos mayores y 13 personas con discapacidad. Orden de zonas: críticos → vulnerables en críticos → vulnerables en altos → emergencias. Zona 1: ZI-01 San Isidro – La Esperanza, críticos de 20 a 1. Costos de referencia del reto (ficticios).</p>
+    </div>
+  </div>
+  <div class="notes">Los 5 críticos que quedan no se esconden: 4 construcciones de 2026 en vigilancia hasta la visita técnica y 1 vivienda de Villa Linda en 75,4. Vigilar y comunicar no bajan el puntaje: no inflamos la meta.</div>
+</section>
+
+<!-- 7 · Alerta y propagación -->
+<section class="slide" data-t="3:00–3:30">
+  <div class="kicker"><span class="dot"></span>Alerta temprana y propagación</div>
+  <h2>Dónde empieza el riesgo y hasta dónde llega</h2>
+  <div class="grid g2" style="align-items:start">
+    <div class="card">
+      <div class="row"><h3>Alerta por umbral de lluvia</h3><span class="spacer"></span><span class="badge">CAP 1.2</span></div>
+      <p class="small">20 de septiembre de 2026, 1 p. m.: <b>47 mm/h</b> en la Estación Norte.</p>
+      <div><div class="row small"><span>ZI-06 Puerto Nuevo (umbral 25)</span><span class="spacer"></span><b style="color:var(--critico)">188 %</b></div><div class="bar"><span style="width:100%;background:var(--critico)"></span></div></div>
+      <div><div class="row small"><span>ZI-07 Las Garzas (umbral 40)</span><span class="spacer"></span><b style="color:var(--alto)">118 %</b></div><div class="bar"><span style="width:62.8%;background:var(--alto)"></span></div></div>
+      <div class="sep"></div>
+      <p class="small"><b>Notificación simulada en ZI-01:</b> 106 hogares reciben el mensaje; <b>25 se omiten</b> porque no aceptaron (Ley 1581).</p>
+    </div>
+    <div class="card">
+      <div class="row"><h3>Propagación en cascada</h3><span class="spacer"></span><span class="badge">3 amenazas</span></div>
+      <table class="small" style="font-size:14px">
+        <tr><th>Amenaza</th><th>Se propaga</th><th>Corta la cadena</th></tr>
+        <tr><td>Cauce</td><td>Aguas abajo, ronda de 30 m</td><td>Limpieza del cauce</td></tr>
+        <tr><td>Ladera</td><td>Ladera abajo, radio por pendiente</td><td>Muro y drenaje o reubicar</td></tr>
+        <tr><td>Incendio</td><td>Saltos entre viviendas vecinas</td><td>Franja cortafuego</td></tr>
+      </table>
+      <p class="small">ZI-01: si se desborda, <b>22 inmuebles, 118 personas, 39 vulnerables</b> en 2,1 km aguas abajo.</p>
+      <p class="xs muted"><span class="badge sup">Supuesto</span> sentido del flujo, radio por pendiente y distancias de salto (sin norma). Ronda de 30 m: Decreto 2811 de 1974, art. 83.</p>
+    </div>
+  </div>
+  <div class="notes">La propagación es una capa de lectura: no cambia el puntaje ni la meta. En la demo se pregunta al chat «¿hasta dónde llega si se desborda ZI-01?».</div>
+</section>
+
+<!-- 8 · Roles -->
+<section class="slide" data-t="3:30–3:50">
+  <div class="kicker"><span class="dot"></span>Tres roles · Ley 1581 de 2012</div>
+  <h2>Cada usuario ve solo lo que necesita</h2>
+  <div class="grid g3">
+    <div class="card"><span class="badge dark" style="align-self:flex-start">Prevención</span><h3>Equipo de gestión del riesgo</h3><ul class="clean small"><li>Inmuebles, puntaje y explicación</li><li>Plan, costo y meta</li><li>Hogares sin teléfono visible</li><li>Simular notificaciones</li></ul></div>
+    <div class="card"><span class="badge" style="align-self:flex-start">Campo</span><h3>Funcionario de campo</h3><ul class="clean small"><li>Datos físicos del inmueble</li><li>Checklist de la visita técnica</li><li>Solo conteos de personas</li><li>Nunca hogares, SISBÉN ni teléfonos</li></ul></div>
+    <div class="card"><span class="badge" style="align-self:flex-start">Ciudadanía</span><h3>Consulta pública</h3><ul class="clean small"><li>Agregados por zona o barrio</li><li>Nivel del barrio y qué hacer</li><li>Sin inmuebles ni hogares</li><li>Rutas individuales → 403</li></ul></div>
+  </div>
+  <div class="card soft"><p class="small">Minimización por rol en la API, no solo en la interfaz. El mapa público no lleva puntos de vivienda. Los mensajes dirigidos solo van a hogares con <code>acepta_notificaciones = True</code>.</p></div>
+  <div class="notes">En la demo: cambiar a Consulta pública y pedir INM-00352 en el chat → aviso de privacidad.</div>
+</section>
+
+<!-- 9 · QVAC -->
+<section class="slide" data-t="3:50–4:10">
+  <div class="kicker"><span class="dot"></span>IA local con QVAC (Tether)</div>
+  <h2>La IA corre en este portátil. Sin internet, sin costo por consulta</h2>
+  <div class="grid g2" style="align-items:start">
+    <div class="grid" style="gap:12px">
+      <div class="card"><h3>Qué hace</h3><ul class="clean small"><li>Chat que maneja el mapa: «zonas de inundación», «ZI-01», «hasta dónde llega si se desborda»</li><li>Explica el puntaje de cada inmueble y justifica el plan de cada zona</li><li>Ficha para la familia en lenguaje sencillo</li><li>Responde con búsqueda semántica (RAG) y cita sus fuentes</li></ul></div>
+      <div class="card soft"><p class="small"><b>La IA no decide.</b> Puntaje, medida y meta son reglas auditables. La IA solo redacta sobre esos datos y cada texto pide validar con un técnico.</p></div>
+    </div>
+    <div class="grid" style="gap:12px">
+      <div class="card"><div class="row"><span class="mono">Qwen3 1.7B</span><span class="spacer"></span><span class="badge">LLM</span></div><div class="row"><span class="mono">GTE-Large</span><span class="spacer"></span><span class="badge">embeddings</span></div><p class="xs muted">≈ 1,5 GB de modelos, en CPU, unos 8 GB de RAM. Se descargan una vez; después todo funciona sin conexión.</p></div>
+      <div class="grid g3" style="gap:10px">
+        <div class="card"><div class="stat sm">$0</div><p class="xs muted">por consulta</p></div>
+        <div class="card"><div class="stat sm">0</div><p class="xs muted">datos que salen del equipo</p></div>
+        <div class="card"><div class="stat sm">CPU</div><p class="xs muted">sin GPU</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">Por qué local: datos sensibles de hogares (Ley 1581), funciona durante la emergencia cuando cae la conexión y no hay factura por consulta.</div>
+</section>
+
+<!-- 10 · Qué existe -->
+<section class="slide" data-t="4:10–4:30">
+  <div class="kicker"><span class="dot"></span>Qué existe y qué hacemos distinto</div>
+  <h2>Las piezas existen sueltas. Nadie las junta</h2>
+  <table style="font-size:14.5px">
+    <tr><th style="width:24%">Pieza que ya existe</th><th style="width:36%">Qué hace</th><th>Qué sumamos nosotros</th></tr>
+    <tr><td><b>CLIMADA</b> <span class="xs muted">ETH Zürich · GPL-3.0</span></td><td>R = A × E × V, medidas con costo y beneficio</td><td>El mismo marco, por vivienda y hogar, con medidas del Decreto 1807 y meta medible</td></tr>
+    <tr><td><b>Delft-FIAT</b> <span class="xs muted">Deltares · MIT</span></td><td>Daño de inundación por edificio</td><td>Vulnerabilidad social por hogar: menores, mayores, discapacidad, SISBÉN</td></tr>
+    <tr><td><b>Flow-R</b> <span class="xs muted">UNIL</span></td><td>Alcance de flujos ladera abajo</td><td>Propagación de 3 amenazas con la medida que corta la cadena</td></tr>
+    <tr><td><b>CAP Composer</b> <span class="xs muted">OMM · MIT</span></td><td>Formato estándar de alertas</td><td>Alerta por umbral de lluvia por zona, exportable en CAP</td></tr>
+    <tr><td><b>ThinkHazard!</b> <span class="xs muted">GFDRR · GPL-3.0</span></td><td>Qué hacer según la amenaza</td><td>Ficha para la familia en lenguaje sencillo</td></tr>
+  </table>
+  <div class="card soft"><p class="small"><b>Nuestra combinación, que no encontramos junta en ningún proyecto abierto:</b> riesgo por vivienda y hogar + plan normativo colombiano con costo y meta + alerta por umbral + propagación en cascada + chat con IA local sin internet sobre el mapa. En Colombia, lo más cercano es SIAGRD-Meta (solo leímos su descripción).</p></div>
+  <div class="notes">Revisión hecha el 9 de diciembre de 2026 con la API de GitHub y la web. No decir «no existe nada»: decir «no lo encontramos junto».</div>
+</section>
+
+<!-- 11 · Réplica -->
+<section class="slide" data-t="4:30–4:45">
+  <div class="kicker"><span class="dot"></span>Viabilidad e interoperabilidad</div>
+  <h2>Se replica en cualquier municipio de Colombia con un archivo</h2>
+  <div class="grid g2" style="align-items:start">
+    <div class="card">
+      <h3>Un municipio = un JSON</h3>
+      <div class="formula" style="font-size:15px">TERRITORIO=&lt;municipio&gt; node scripts/modelo.js</div>
+      <ul class="clean small"><li><code>territorios/&lt;id&gt;.json</code> con DIVIPOLA, archivos de datos, rangos y supuestos de costeo</li><li>El modelo no cambia: solo los datos de entrada</li><li>Fuentes nacionales por DIVIPOLA: DANE (MGN, CNPV 2018), IDEAM, SGC SIMMA, UNGRD</li><li>Capas reales de Barranquilla ya probadas: Inundación2024 y Remoción2024 (ArcGIS público de la Alcaldía)</li></ul>
+    </div>
+    <div class="grid" style="gap:12px">
+      <div class="card"><h3>Estándares abiertos</h3><p class="small">GeoJSON · API REST documentada · CAP 1.2 (OASIS) · CSV de entregables. Integración con catastro, SISBÉN, POT y atención de emergencias en <code>docs/integracion.md</code>.</p></div>
+      <div class="card"><h3>Costo de operación</h3><p class="small">Software libre, un servidor Node y un portátil con 8 GB de RAM. Sin licencias ni nube obligatoria. Cálculo lineal en el número de inmuebles.</p></div>
+    </div>
+  </div>
+  <div class="notes">Los adaptadores de fuentes nacionales están documentados pero aún no construidos: decirlo si preguntan.</div>
+</section>
+
+<!-- 12 · Futuro -->
+<section class="slide" data-t="4:45–4:55">
+  <div class="kicker"><span class="dot"></span>Trabajo futuro</div>
+  <h2>Lo que sigue, con su efecto ya medido</h2>
+  <div class="grid g3">
+    <div class="card"><h3>Fragilidad SGC en el puntaje</h3><p class="small">SGC 2016, Tablas 4-10 a 4-12. Los críticos pasarían de 110 a <b>97</b>. Hoy solo alimenta la capa oficial.</p></div>
+    <div class="card"><h3>Ronda hídrica como motivo de reubicación</h3><p class="small">Decreto 2811 de 1974, art. 83. <b>+10 reubicaciones</b> (40 personas). El ancho real lo fija la autoridad ambiental.</p></div>
+    <div class="card"><h3>Amenaza oficial por predio</h3><p class="small">Profundidad, velocidad y periodo de retorno (IDEAM 2017), factor de seguridad de ladera, estudios AFD/POT de Barranquilla.</p></div>
+  </div>
+  <div class="grid g3">
+    <div class="card soft"><h3>Adaptadores DIVIPOLA</h3><p class="small">Lectores de DANE, IDEAM, SGC y UNGRD hacia el contrato de datos.</p></div>
+    <div class="card soft"><h3>Calibrar pesos</h3><p class="small">Con daños observados por vivienda, cuando existan.</p></div>
+    <div class="card soft"><h3>Canales reales</h3><p class="small">SMS o WhatsApp con números de prueba, y visitas de campo desde el celular.</p></div>
+  </div>
+</section>
+
+<!-- 13 · Cierre -->
+<section class="slide" data-t="4:55–5:00">
+  <div class="kicker"><span class="dot"></span>Cierre</div>
+  <div class="spacer"></div>
+  <h1 style="max-width:1000px">Prevenir es decidir antes.</h1>
+  <p style="font-size:24px;max-width:960px;color:#3f3f46">Con Territorio Previene, el equipo de gestión del riesgo sabe dónde, con qué y en qué orden, y lo explica inmueble por inmueble.</p>
+  <div class="grid g4" style="margin-top:12px">
+    <div class="card"><div class="stat sm">110 → 5</div><p class="xs muted">críticos</p></div>
+    <div class="card"><div class="stat sm">1.793</div><p class="xs muted">personas bajan de nivel</p></div>
+    <div class="card"><div class="stat sm">$34.626 M</div><p class="xs muted">costo del plan</p></div>
+    <div class="card"><div class="stat sm">0</div><p class="xs muted">datos fuera del equipo</p></div>
+  </div>
+  <div class="spacer"></div>
+  <p class="xs muted">Datos sintéticos del reto. Costos de referencia ficticios. Pesos: supuesto del equipo, versionados y ajustables.</p>
+</section>
+
+</div>
+<div id="notes"></div>
+<div id="hud"></div>
+<script>
+// Aportes de INM-00352 (docs/modelo.md §2.4, modelo 1.2.0).
+const contrib=[["Personas que viven en el inmueble (15)",19.9,"#71717a"],["Amenaza alta del sitio",17.5,"#dc2626"],["Cercanía al cauce (55 m)",8.2,"#dc2626"],["Estado estructural malo",7.5,"#ea580c"],["3 menores de 5 y 1 adulto mayor",7.2,"#2563eb"],["Emergencias en la zona (15)",7.0,"#dc2626"]];
+const c=document.getElementById('contrib');
+contrib.forEach(([t,v,col])=>{c.insertAdjacentHTML('beforeend',`<div><div class="row xs"><span>${t}</span><span class="spacer"></span><b>+${v.toFixed(1).replace('.',',')}</b></div><div class="bar" style="height:8px"><span style="width:${v/20*100}%;background:${col}"></span></div></div>`)});
+
+const S=[...document.querySelectorAll('.slide')];let i=0;
+const N=document.getElementById('notes'),H=document.getElementById('hud');
+try{const h=parseInt(location.hash.slice(1));if(h>0&&h<=S.length)i=h-1}catch(e){}
+function fit(){const k=Math.min(innerWidth/1280,innerHeight/720)*0.98;S.forEach(s=>s.style.transform=`scale(${k})`)}
+function show(){S.forEach((s,j)=>s.classList.toggle('on',j===i));const n=S[i].querySelector('.notes');N.innerHTML=`<b>${S[i].dataset.t||''}</b> · `+(n?n.innerHTML:'');H.textContent=`${i+1} / ${S.length}  ·  ${S[i].dataset.t||''}`;history.replaceState(null,'','#'+(i+1))}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){i=Math.min(i+1,S.length-1);show();e.preventDefault()}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){i=Math.max(i-1,0);show();e.preventDefault()}
+  else if(e.key==='Home'){i=0;show()}else if(e.key==='End'){i=S.length-1;show()}
+  else if(e.key==='n'||e.key==='N'){N.classList.toggle('on')}
+  else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}
+});
+addEventListener('click',e=>{if(e.target.closest('#notes'))return;i=e.clientX>innerWidth/3?Math.min(i+1,S.length-1):Math.max(i-1,0);show()});
+addEventListener('hashchange',()=>{const h=parseInt(location.hash.slice(1));if(h>0&&h<=S.length&&h-1!==i){i=h-1;show()}});
+addEventListener('resize',fit);fit();show();
+</script>
+</body>
+</html>
