@@ -11,6 +11,7 @@ import { crearTransporte, listaFuentes, normalizarTarjeta, type Accion, type BBo
 import { NIVEL } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { Conversation, ConversationContent, ConversationScrollButton } from '../ai-elements/conversation';
+import { DivisorPanel, useAnchoPanel } from '../ui/divisor-panel';
 import { Message, MessageContent, MessageResponse } from '../ai-elements/message';
 import { Shimmer } from '../ai-elements/shimmer';
 import { Suggestion, Suggestions } from '../ai-elements/suggestion';
@@ -278,12 +279,14 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
   const ultimo = messages[messages.length - 1];
   const esperandoTexto = ocupado && (ultimo?.role === 'user' || !ultimo?.parts.some((p) => p.type === 'text' && p.text));
   const sugerencias = SUGERENCIAS[rol];
+  const anchoPanel = useAnchoPanel('asistente');
 
   return (
     <Conversation className="scroll-fino absolute inset-0 overflow-y-hidden">
-      <ConversationContent className="grid min-h-full gap-0 p-0 md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]">
+      <ConversationContent style={anchoPanel.estilo} className={cn('grid min-h-full gap-0 p-0', anchoPanel.columnas ?? 'md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]')}>
       {/* Mapa: arriba en móvil y a la derecha en tablet y escritorio; queda fijo mientras el chat se desplaza. */}
       <div className="sticky top-0 z-20 h-[34dvh] bg-background md:order-last md:h-[calc(100dvh-3.5rem)] md:self-start md:p-3 md:pt-0 md:pl-1">
+        <DivisorPanel panel={anchoPanel} etiqueta="Ancho del chat" />
         <div className="relative size-full overflow-hidden md:rounded-xl md:border md:shadow-xs">{mapa}</div>
       </div>
     <section className="flex min-h-[calc(100dvh-3.5rem-34dvh)] min-w-0 flex-col bg-background md:min-h-[calc(100dvh-3.5rem)]" aria-label="Asistente">
@@ -401,7 +404,7 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
       </div>
     </section>
       </ConversationContent>
-      <ConversationScrollButton aria-label="Ir al final" className="bottom-36 md:left-[22.5%] lg:left-[210px] xl:left-[240px]" />
+      <ConversationScrollButton aria-label="Ir al final" style={anchoPanel.ancho != null ? { left: anchoPanel.ancho / 2 } : undefined} className="bottom-36 md:left-[22.5%] lg:left-[210px] xl:left-[240px]" />
       {ficha && <FichaFamilia x={ficha} alCerrar={() => setFicha(null)} />}
     </Conversation>
   );
