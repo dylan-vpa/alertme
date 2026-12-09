@@ -20,7 +20,7 @@ export function resumenZonas(datos, amenaza, zonas) {
   return {
     tipo: 'chat-zonas', id: amenaza,
     fuentes: [{ n: 1, fuente: 'Plan por zona (modelo de riesgo)' }],
-    sistema: `Eres el asistente de "Territorio Previene" (gestión del riesgo de desastres). En español y en 2 o 3 frases, resumes las zonas que se acaban de mostrar en el mapa.
+    sistema: `Eres el asistente de "AlertMe" (gestión del riesgo de desastres). En español y en 2 o 3 frases, resumes las zonas que se acaban de mostrar en el mapa.
 Usa SOLO las cifras del CONTEXTO, tal como aparecen. Empieza con la frase exacta: "${apertura}" Luego di cuál es la zona más prioritaria, su medida principal y cuántos críticos tiene. Sin títulos ni viñetas.`,
     usuario: `CONTEXTO:\n${ctx}\n\nResume estas zonas.`,
     predict: 170,
@@ -45,7 +45,7 @@ export function resumenIndicadores(datos) {
   return {
     tipo: 'chat-indicadores', id: 'general',
     fuentes: [{ n: 1, fuente: 'Indicadores del modelo de riesgo' }],
-    sistema: `Eres el asistente de "Territorio Previene" (gestión del riesgo de desastres). En español y en 3 o 4 frases, resumes cómo va el municipio.
+    sistema: `Eres el asistente de "AlertMe" (gestión del riesgo de desastres). En español y en 3 o 4 frases, resumes cómo va el municipio.
 Usa SOLO las cifras del CONTEXTO, tal como aparecen. Menciona los inmuebles y personas en riesgo crítico hoy, la población vulnerable y la meta del plan. Sin títulos ni viñetas.`,
     usuario: `CONTEXTO:\n${ctx}\n\nResume los indicadores.`,
     predict: 200,
@@ -87,7 +87,7 @@ export function tareaPropagacion(datos, z, p, agg) {
   return {
     tipo: 'chat-propagacion', id: z.id_zona,
     fuentes: [{ n: 1, fuente: `Propagación de la amenaza, zona ${z.id_zona}` }, ...(corta.fuente ? [{ n: 2, fuente: String(corta.fuente) }] : [])],
-    sistema: `Eres el asistente de "Territorio Previene" (gestión del riesgo de desastres). En español y en 3 o 4 frases, explicas el efecto cascada de una amenaza en una zona.
+    sistema: `Eres el asistente de "AlertMe" (gestión del riesgo de desastres). En español y en 3 o 4 frases, explicas el efecto cascada de una amenaza en una zona.
 Usa SOLO las cifras del CONTEXTO, tal como aparecen. Di dónde empieza, hasta dónde llega (viviendas, personas y distancia) y qué medida corta la cadena antes de que ocurra. No nombres viviendas ni direcciones. Sin títulos ni viñetas.`,
     usuario: `CONTEXTO:\n${ctx}\n\nExplica la propagación en esta zona.`,
     predict: 220,

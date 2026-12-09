@@ -41,7 +41,7 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 **El plan: $34.705 millones con los costos de referencia del reto. La tecnología: $0 en licencias y $0 por consulta.**
 
 - Plan: reubicar $19.048 M, mitigar con limpieza de cauces $15.558 M, vigilar con franjas cortafuego $99 M, comunicar $0.
-- Comparación: reubicar todo lo alto y crítico costaría $67.770 M; canalizar todos los cauces, $252.741 M. El plan cuesta la mitad de reubicar todo y deja 5 críticos de 110.
+- Comparación: reubicar todo lo alto y crítico costaría $67.905 M; canalizar todos los cauces, $252.741 M. El plan cuesta la mitad de reubicar todo y deja 5 críticos de 110.
 - Tecnología: software libre (Node, React, MapLibre, QVAC), un servidor y un portátil con unos 8 GB de RAM, sin GPU ni nube obligatoria.
 - Mantenimiento: un técnico actualiza los CSV o conecta los lectores y vuelve a correr `node scripts/modelo.js`.
 - No damos cifras de hardware ni de personal: no las calculamos.
@@ -85,6 +85,6 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 
 - **¿Y si la IA se equivoca?** El puntaje y el plan no dependen de ella. Si la IA no está, sale una plantilla con los mismos datos.
 - **¿Por qué quedan 5 críticos?** Cuatro son construcciones de 2026 que se vigilan hasta que la visita técnica decida si se reubican, y una vivienda de Villa Linda queda en 75,4 con la franja cortafuego. No inflamos la meta: vigilar y comunicar no bajan el puntaje.
-- **¿Por qué reubicar en ladera si mitigar es más barato?** En ladera informal o empinada sin muro, una obra por vivienda no estabiliza el terreno. Además aplicamos la prueba oficial de mitigabilidad (SGC 2016 §6.3, Decreto 1807 art. 18): 20 de las 91 reubicaciones salen de ahí.
+- **¿Por qué reubicar en ladera si mitigar es más barato?** En ladera informal o empinada sin muro, una obra por vivienda no estabiliza el terreno. Además aplicamos una aproximación de la prueba de mitigabilidad (SGC 2016 §6.3, Decreto 1807 art. 18): si con la obra simulada el puntaje sigue alto, se propone reubicar. 20 de las 91 reubicaciones salen de ahí. No reemplaza la evaluación técnica, financiera y urbanística que pide el art. 18.
 - **¿La propagación es una predicción?** No. Es la exposición potencial si el evento recorre todo el tramo; no cambia el puntaje ni la meta. Los supuestos (sentido del flujo, radio por pendiente, distancias de salto del fuego) están marcados.
 - **¿Qué existe ya?** CLIMADA, Delft-FIAT, Flow-R, CAP Composer y ThinkHazard! son piezas sueltas. No encontramos un proyecto abierto que junte riesgo por hogar, plan normativo con costo y meta, alerta, propagación e IA local.

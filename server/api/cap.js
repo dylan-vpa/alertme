@@ -70,7 +70,7 @@ export function alertaCap(datos, { fechaHora, zona } = {}) {
     <severity>${r.pct_umbral >= 150 ? 'Severe' : 'Moderate'}</severity>
     <certainty>Likely</certainty>
     <effective>${fechaLocal(r.fecha_hora)}</effective>
-    <senderName>Territorio Previene (simulación con datos sintéticos)</senderName>
+    <senderName>AlertMe (simulación con datos sintéticos)</senderName>
     <headline>${esc(`${r.nombre_zona}: lluvia de ${fmt(r.lluvia_mm_h)} mm/h, ${r.pct_umbral} % del umbral`)}</headline>
     <description>${esc(`${/^estaci/i.test(r.nombre_estacion ?? "") ? "La" : "La estación"} ${r.nombre_estacion} (${r.estacion}) registró ${fmt(r.lluvia_mm_h)} mm/h el ${r.fecha_hora}, frente a un umbral de ${fmt(r.umbral)} mm/h para la zona ${r.id_zona} (${r.pct_umbral} % del umbral). Alerta temprana por umbral de lluvia: Decreto 1807 de 2014, art. 20.`)}</description>
     <instruction>${esc(accion)}</instruction>

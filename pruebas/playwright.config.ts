@@ -1,6 +1,6 @@
 // Pruebas de Territorio Previene (API del contrato + recorrido de la demo en el navegador).
 //
-// Por defecto levanta su propia instancia en el puerto 4330 con IA=off: las respuestas de IA salen de la
+// Por defecto levanta su propia instancia en un puerto libre al azar (TP_PORT para fijarlo) con IA=off: las respuestas de IA salen de la
 // plantilla del servidor (origen "plantilla"), así que la suite no depende de que QVAC responda rápido.
 // Arranca con DEMO=1: las pruebas cambian de rol con la cabecera X-Rol, sin login (ver server/auth).
 // Nunca toca el servidor del integrador en :4321, salvo el proyecto `qvac-real`, que solo le hace lecturas.
@@ -8,11 +8,19 @@
 //   npm run test:e2e            (desde la raíz)  → API + navegador a 1440 y 800 px
 //   npm --prefix pruebas run test:qvac          → prueba aparte con QVAC real (TP_QVAC_URL, por defecto :4321)
 import { defineConfig } from '@playwright/test';
+import { execSync } from 'node:child_process';
+import { FABRIC_TOKEN } from './utiles';
 import os from 'node:os';
 import path from 'node:path';
 
-const PORT = Number(process.env.TP_PORT || 4330);
-export const BASE = process.env.TP_URL || `http://localhost:${PORT}`;
+// Puerto libre elegido una vez por corrida (los workers heredan TP_PORT). Un puerto fijo chocaba cuando dos sesiones
+// corrían la suite a la vez: una reutilizaba el servidor de la otra y se quedaba sin él al terminar la primera.
+process.env.TP_PORT ||= execSync(`node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"`).toString().trim();
+const PORT = Number(process.env.TP_PORT);
+// Base de usuarios propia de cada corrida (los workers heredan la variable del proceso principal). El servidor crea
+// el admin inicial de prueba desde ADMIN_USUARIO/ADMIN_CLAVE (valores ficticios, ver utiles.ts → ADMIN).
+process.env.TP_AUTH_DB ||= path.join(os.tmpdir(), `tp-e2e-auth-${PORT}-${Date.now()}.db`);
+export const BASE = process.env.TP_URL || `http://127.0.0.1:${PORT}`; // el servidor escucha solo en 127.0.0.1
 const QVAC = process.env.TP_QVAC_URL || 'http://localhost:4321';
 const navegador = { channel: process.env.TP_CANAL || 'chrome', locale: 'es-CO' };
 
@@ -38,9 +46,12 @@ export default defineConfig({
   webServer: process.env.TP_URL || process.argv.some((a) => a.includes('qvac-real')) ? undefined : {
     command: 'node server/index.js',
     cwd: '..',
-    env: { PORT: String(PORT), IA: 'off', DEMO: '1', AUTH_DB: path.join(os.tmpdir(), `tp-e2e-auth-${PORT}.db`), NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'simulado', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // nunca envío real
+    env: { PORT: String(PORT), IA: 'off', DEMO: '1', AUTH_DB: process.env.TP_AUTH_DB, ADMIN_USUARIO: 'qa-admin', ADMIN_NOMBRE: 'Admin de pruebas', ADMIN_CLAVE: 'clave-temporal-e2e-0001',
+      REPORTES_ARCHIVO: path.join(os.tmpdir(), `tp-e2e-reportes-${PORT}-${Date.now()}.json`), // reportes ciudadanos fuera de data/
+      QVAC_FABRIC_URL: 'https://64.226.114.64', QVAC_FABRIC_TOKEN: FABRIC_TOKEN, // proveedor sigue local: solo para ver que el token no se expone
+      NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'simulado', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // nunca envío real
     url: `${BASE}/api/estado`,
-    reuseExistingServer: true,
+    reuseExistingServer: false, // nunca compartir servidor con otra corrida
     timeout: 60_000,
   },
 });

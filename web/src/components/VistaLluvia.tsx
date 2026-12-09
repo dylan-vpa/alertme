@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { BellRing, CloudRain, ShieldOff, Send } from 'lucide-react';
 import type { Datos } from '@/App';
 import type { AlertaLluvia, ResultadoNotificacion, Rol } from '@/lib/types';
@@ -13,6 +14,8 @@ import { Card } from './ui/card';
 
 type Serie = Awaited<ReturnType<typeof api.lluviaSerie>>;
 
+const columnasLluvia = 'grid grid-cols-[2rem_repeat(24,minmax(24px,1fr))] gap-[2px]';
+
 function colorLluvia(mm: number) {
   if (mm <= 0.2) return '#f4f4f5';
   if (mm < 5) return 'rgb(72 198 255 / .22)';
@@ -26,6 +29,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
   const anchoPanel = useAnchoPanel('lluvia');
   const [serie, setSerie] = useState<Serie | null>(null);
   const [hora, setHora] = useState<string | null>(null);
+  const [horaEnFoco, setHoraEnFoco] = useState<string | null>(null);
   const [alertas, setAlertas] = useState<AlertaLluvia[]>([]);
   const [notif, setNotif] = useState<Record<string, ResultadoNotificacion | 'enviando'>>({});
 
@@ -62,7 +66,31 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
   const nombre = useMemo(() => new Map(d.plan.map((z) => [z.id_zona, z.nombre_zona])), [d.plan]);
   const enAlerta = alertas.filter((a) => a.en_alerta);
   const dias = resumen ? Array.from({ length: Math.ceil(resumen.length / 24) }, (_, i) => resumen.slice(i * 24, i * 24 + 24)) : [];
+  const horaTabulable = horaEnFoco ?? hora ?? dias[0]?.[0].h;
   const fechaLarga = hora ? new Date(hora.replace(' ', 'T')).toLocaleString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : '';
+
+  function navegarLluvia(evento: KeyboardEvent<HTMLButtonElement>, dia: number, columna: number) {
+    switch (evento.key) {
+      case 'ArrowLeft': columna--; break;
+      case 'ArrowRight': columna++; break;
+      case 'ArrowUp': dia--; break;
+      case 'ArrowDown': dia++; break;
+      case 'Home':
+        if (evento.ctrlKey) dia = 0;
+        columna = 0;
+        break;
+      case 'End':
+        if (evento.ctrlKey) dia = dias.length - 1;
+        columna = dias[dia].length - 1;
+        break;
+      default: return;
+    }
+
+    evento.preventDefault();
+    if (!dias[dia]?.[columna]) return;
+    evento.currentTarget.closest('[role="grid"]')
+      ?.querySelector<HTMLButtonElement>(`[data-celda-lluvia="${dia}-${columna}"]`)?.focus();
+  }
 
   const simular = async (id: string) => {
     setNotif((s) => ({ ...s, [id]: 'enviando' }));
@@ -80,23 +108,37 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
 
         {/* Calendario hora a hora */}
         <Card size="sm" className="mt-5 gap-0 px-3 shadow-xs">
-          <div className="mb-1 grid grid-cols-[2rem_repeat(24,minmax(0,1fr))] gap-[2px] text-[0.5625rem] text-tinta-3">
-            <span />
-            {Array.from({ length: 24 }, (_, h) => <span key={h} className="text-center num">{h % 6 === 0 ? h : ''}</span>)}
-          </div>
-          <div className="space-y-[2px]" role="grid" aria-label="Lluvia máxima por hora">
-            {dias.map((fila) => (
-              <div key={fila[0].h} role="row" className="grid grid-cols-[2rem_repeat(24,minmax(0,1fr))] gap-[2px]">
-                <span className="pr-1 text-right text-[0.625rem] leading-[10px] text-tinta-3 num">{Number(fila[0].h.slice(8, 10))}</span>
-                {fila.map((c) => (
-                  <button key={c.h} role="gridcell" onClick={() => setHora(c.h)} aria-label={`${c.h}: ${c.max} mm`} aria-selected={hora === c.h}
-                    title={`${c.h}, ${c.max.toLocaleString('es-CO')} mm/h${c.enAlerta ? `, ${c.enAlerta} zonas en alerta` : ''}`}
-                    className={cn('h-[10px] rounded-[2px] transition-transform hover:scale-150 hover:z-10', hora === c.h && 'ring-2 ring-menta ring-offset-1 ring-offset-background z-10')}
-                    style={{ background: colorLluvia(c.max) }} />
+          {dias.length > 0 && (
+            <div className="max-h-96 overflow-auto scroll-pt-6 scroll-ps-8" tabIndex={-1}>
+              <div className="w-max min-w-full space-y-[2px]" role="grid" aria-label="Lluvia máxima por hora">
+                <div role="row" className={cn(columnasLluvia, 'sticky top-0 z-10 h-6 items-center bg-card text-[0.5625rem] text-tinta-3')}>
+                  <span role="columnheader" className="sticky left-0 bg-card pr-1 text-right">Día</span>
+                  {Array.from({ length: 24 }, (_, h) => (
+                    <span key={h} role="columnheader" aria-label={`${h}:00`} className="text-center num">{h % 6 === 0 ? h : ''}</span>
+                  ))}
+                </div>
+                {dias.map((fila, dia) => (
+                  <div key={fila[0].h} role="row" className={columnasLluvia}>
+                    <span role="rowheader" className="sticky left-0 z-1 flex items-center justify-end bg-card pr-1 text-[0.625rem] text-tinta-3 num">{Number(fila[0].h.slice(8, 10))}</span>
+                    {fila.map((c, columna) => {
+                      const etiqueta = `${c.h}, ${c.max.toLocaleString('es-CO')} mm/h${c.enAlerta ? `, ${c.enAlerta} zonas en alerta` : ''}`;
+                      return (
+                        <div key={c.h} role="gridcell" aria-selected={hora === c.h}>
+                          <button type="button" data-celda-lluvia={`${dia}-${columna}`} tabIndex={horaTabulable === c.h ? 0 : -1}
+                            aria-label={etiqueta} title={etiqueta}
+                            onFocus={() => setHoraEnFoco(c.h)}
+                            onKeyDown={(evento) => navegarLluvia(evento, dia, columna)}
+                            onClick={() => { setHoraEnFoco(c.h); setHora(c.h); }}
+                            className={cn('block h-[24px] w-full rounded-[2px] hover:brightness-95 focus-visible:-outline-offset-4', hora === c.h && 'ring-2 ring-menta ring-inset')}
+                            style={{ background: colorLluvia(c.max) }} />
+                        </div>
+                      );
+                    })}
+                  </div>
                 ))}
               </div>
-            ))}
-          </div>
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-3 text-[0.6875rem] text-tinta-3">
             {[[0.1, 'Seco'], [3, '< 5'], [10, '5 a 12'], [15, '12 a 20'], [25, '20 a 30'], [35, '30 o más']].map(([v, t]) => (
               <span key={t as string} className="flex items-center gap-1"><span className="size-2.5 rounded-[2px]" style={{ background: colorLluvia(v as number) }} />{t}</span>

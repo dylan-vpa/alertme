@@ -55,6 +55,7 @@ export function elegirProveedor(p) {
   if (p === 'fabric') {
     const d = destinoFabric();
     if (!d.ok) throw Object.assign(new Error(`QVAC Fabric no está listo: ${d.motivo}`), { status: 409 });
+    if (!String(process.env.QVAC_FABRIC_TOKEN || '').trim()) throw Object.assign(new Error('QVAC Fabric no está listo: falta QVAC_FABRIC_TOKEN en .env'), { status: 409 });
   }
   proveedorElegido = p;
   return proveedor();
@@ -106,6 +107,10 @@ const endpoint = () => destinoFabric().url + '/v1/chat/completions';
  * Misma forma que qvac.generar: { history, predict, signal, onDelta(texto) } → texto completo.
  * Lanza un Error con name 'FabricError' (mensaje sin el token) si el servidor responde mal.
  */
+// Modelo que reportó el servidor en la última respuesta (para atribuir cada respuesta del chat).
+let ultimoModelo = null;
+export const modeloFabric = () => ultimoModelo;
+
 export async function generarFabric({ history, predict = 320, signal, onDelta = () => {} }) {
   const d = destinoFabric();
   if (proveedor() !== 'fabric' || !d.ok) throw Object.assign(new Error(`QVAC Fabric no disponible: ${d.motivo || 'QVAC_PROVEEDOR no es fabric'}`), { name: 'FabricError' });
@@ -122,7 +127,13 @@ export async function generarFabric({ history, predict = 320, signal, onDelta = 
   const r = agente
     ? await postFijado(endpoint(), { headers, body, signal }, agente)
     : await fetch(endpoint(), { method: 'POST', signal, redirect: 'error', headers, body });
-  if (!r.ok || !r.body) throw Object.assign(new Error(`QVAC Fabric respondió HTTP ${r.status}`), { name: 'FabricError' });
+  if (!r.ok || !r.body) {
+    // El motivo del servidor (p. ej. «sin capacidad») ayuda a diagnosticar; se recorta y nunca incluye el token.
+    let detalle = '';
+    try { for await (const t of r.body ?? []) { detalle += Buffer.from(t).toString('utf8'); if (detalle.length > 300) break; } } catch { /* sin cuerpo */ }
+    detalle = detalle.replace(/\s+/g, ' ').slice(0, 200).trim();
+    throw Object.assign(new Error(`QVAC Fabric respondió HTTP ${r.status}${detalle ? `: ${detalle}` : ''}`), { name: 'FabricError', status: r.status });
+  }
   const dec = new TextDecoder();
   let resto = '', texto = '';
   for await (const trozo of r.body) {
@@ -133,7 +144,9 @@ export async function generarFabric({ history, predict = 320, signal, onDelta = 
       const m = l.match(/^data:\s*(.*)$/);
       if (!m || m[1] === '[DONE]') continue;
       try {
-        const d = JSON.parse(m[1]).choices?.[0]?.delta?.content;
+        const j = JSON.parse(m[1]);
+        if (j.model) ultimoModelo = String(j.model);
+        const d = j.choices?.[0]?.delta?.content;
         if (d) { texto += d; onDelta(d); }
       } catch { /* línea parcial o de control */ }
     }

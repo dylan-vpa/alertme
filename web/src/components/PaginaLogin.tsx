@@ -29,7 +29,8 @@ function useTemaOscuro() {
     const cambio = () => setOscuro(leer());
     mq.addEventListener('change', cambio);
     window.addEventListener('storage', cambio);
-    return () => { mq.removeEventListener('change', cambio); window.removeEventListener('storage', cambio); };
+    window.addEventListener('tema', cambio); // la landing lo emite al cambiar el toggle
+    return () => { mq.removeEventListener('change', cambio); window.removeEventListener('storage', cambio); window.removeEventListener('tema', cambio); };
   }, []);
   useEffect(() => { document.documentElement.classList.toggle('dark', oscuro); }, [oscuro]);
   return oscuro;

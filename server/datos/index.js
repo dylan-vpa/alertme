@@ -121,7 +121,14 @@ export async function cargarTodo() {
     impacto = { error: `No se pudo correr el modelo sin validar: ${e.message}` };
   }
 
-  for (const it of items) it.oficial = categoriaOficial(it.x, it.medida);
+  for (const it of items) {
+    it.oficial = categoriaOficial(it.x, it.medida);
+    // Coherencia de la ficha: la reubicación la decide el modelo (puntaje y reglas R1/R1L/R1M); la capa
+    // oficial cruza amenaza × fragilidad SGC y puede quedar por debajo de alto. Se explica la diferencia.
+    if (it.medida === 'reubicar' && it.oficial.categoria !== 'alto_no_mitigable') {
+      it.motivo += ` En la capa oficial (amenaza ${it.x.nivel_amenaza} × fragilidad SGC ${String(it.oficial.fragilidad).replace('.', ',')}, vulnerabilidad ${it.oficial.vulnerabilidad_oficial}) queda en riesgo ${it.oficial.categoria.replace(/_/g, ' ')}, no en alto no mitigable: la matriz oficial no ve la vulnerabilidad social ni la exposición que sí pesan en el puntaje. La reubicación es una propuesta del modelo que debe confirmar el estudio detallado.`;
+    }
+  }
   const inmuebles = items.map((it, i) => {
     const { x } = it;
     return {
@@ -180,7 +187,7 @@ export async function cargarTodo() {
       efectos_medidas: EFECTOS,
       reglas_medida: {
         R1: 'reubicar: crítico en amenaza alta y no mitigable (vivienda informal precaria, ladera ≥ 30 % sin muro o a ≤ 30 m del cauce)',
-        R1M: 'reubicar: crítico que con obra y mejoramiento seguiría en riesgo alto o crítico (riesgo alto no mitigable; SGC 2016 §6.3, Decreto 1807 art. 18)',
+        R1M: 'reubicar: crítico que con obra y mejoramiento seguiría en riesgo alto o crítico según el puntaje (aproximación de la prueba de mitigabilidad del Decreto 1807 art. 18 y SGC 2016 §6.3; no evalúa la viabilidad técnica, financiera y urbanística que exige la norma)',
         R1L: 'reubicar: deslizamiento crítico con ocupación informal o sin muro en pendiente ≥ 30 %',
         R2: 'vigilar: construcción nueva de 2026 (visita técnica y control de ocupación)',
         R3F: 'vigilar: incendio forestal crítico o alto (franja cortafuego de la zona + vigilancia en temporada seca)',

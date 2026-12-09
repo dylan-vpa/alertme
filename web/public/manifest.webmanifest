@@ -1,6 +1,6 @@
 {
-  "name": "Territorio Previene",
-  "short_name": "Previene",
+  "name": "AlertMe",
+  "short_name": "AlertMe",
   "description": "Riesgo por vivienda y alertas tempranas para Gestión del Riesgo.",
   "lang": "es",
   "start_url": "/app/",

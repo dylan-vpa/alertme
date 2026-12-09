@@ -1,6 +1,6 @@
 # Arquitectura
 
-Territorio Previene corre completo en **un equipo local** (PC de la Oficina de Gestión del Riesgo, solo CPU). Un único proceso Node sirve la landing ciudadana, la app interna, la API, el fondo del mapa y la IA. **Ninguna inferencia sale del equipo**: toda pasa por QVAC (`@qvac/sdk`) con modelos descargados en `~/.qvac/models`. La prueba `test/sin-nube.test.js` falla si aparece un proveedor de IA en la nube en las dependencias o en el código.
+AlertMe corre completo en **un equipo local** (PC de la Oficina de Gestión del Riesgo, solo CPU). Un único proceso Node sirve la landing ciudadana, la app interna, la API, el fondo del mapa y la IA. **Ninguna inferencia sale del equipo**: toda pasa por QVAC (`@qvac/sdk`) con modelos descargados en `~/.qvac/models`. La prueba `test/sin-nube.test.js` falla si aparece un proveedor de IA en la nube en las dependencias o en el código.
 
 ## Diagrama: ruta de datos e inferencia
 

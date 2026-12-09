@@ -81,7 +81,7 @@ export function FichaFamilia({ x, alCerrar }: { x: InmuebleRiesgo; alCerrar: () 
 
             <footer className="mt-8 flex justify-between border-t border-[#d5dde8] pt-3 text-xs text-[#6a7b93]">
               <span>Entregada el {hoy}</span>
-              <span>Territorio Previene. Texto generado con IA local y revisado por el funcionario.</span>
+              <span>AlertMe. Texto generado con IA local y revisado por el funcionario.</span>
             </footer>
           </article>
         </Dialog.Content>

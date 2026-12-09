@@ -1,6 +1,6 @@
 # Modelo de riesgo, plan por zona y tratamiento de datos
 
-**Territorio Previene** · módulo `server/datos/` · versión del modelo 1.2.0
+**AlertMe** · módulo `server/datos/` · versión del modelo 1.2.0
 
 Todas las cifras de este documento las produce el código. Para regenerarlas:
 
@@ -35,7 +35,7 @@ Cada corrección queda en dos sitios: en el inmueble (`alertas_calidad`) y en el
 | Construcciones de 2026 en zona de amenaza | 41 | **41** (todas informales; **30 sin visita técnica**; 21 en amenaza alta) | Alerta "construcción nueva … SIN visita técnica" y medida **vigilar** (visita y control de ocupación), salvo las 10 que cumplen una regla de reubicación |
 | *Adicional:* ubicación fuera del polígono de su zona | — | **2** (INM-00065, INM-00860) | Alerta "revisar georreferenciación"; no cambia el cálculo |
 | *Adicional:* inmuebles sin ninguna visita técnica | — | **290** | Se suma una visita técnica al costo de mitigar o reubicar |
-| *Adicional:* inmuebles sin hogares | — | **23** (uso comercial, 0 residentes) | Vulnerabilidad social 0 y exposición mínima de 0,15 por los bienes |
+| *Adicional:* inmuebles sin hogares | — | **23** (uso comercial, 0 residentes) | Vulnerabilidad social 0 y exposición de 0,60 por los bienes (el piso de la exposición; ver 2.2) |
 
 `hogares.csv` no tiene duplicados (1.220 filas, 1.220 `id_hogar`) y la suma de personas por inmueble coincide con `num_personas` en todos los casos.
 
@@ -134,7 +134,20 @@ El nivel del sitio pesa la mitad porque ya resume el estudio de amenaza. El fact
 
 **Exposición (0–1):** `0,6 + 0,4 · √(mín(personas, 9)/9)`, con **piso alto**. Que el inmueble esté ocupado dentro de la zona ya es exposición (bienes y uso, también en los 23 locales sin residentes), y el número de personas solo la ajusta entre 0,6 y 1. Así no puede dominar el puntaje. Reubicar deja la exposición en 0.
 
+**Datos faltantes (cómo los trata el código, `server/datos/modelo.js`).** No todos empujan el riesgo en la misma dirección, y conviene saberlo al leer una ficha:
+
+| Dato faltante | Valor que toma | Efecto |
+|---|---|---|
+| Distancia al cauce, pendiente o distancia a la vegetación | 0,5 en el factor específico de amenaza | Intermedio |
+| Muro de contención o alcantarillado | Se toma como **ausente** (1 en la variable) | Sube el riesgo (conservador) |
+| Material o estado estructural | Imputados en la limpieza (sección 1b), con alerta «confirmar en visita» | Conservador |
+| Hogares de un inmueble con residentes | Sisbén y tenencia aportan 0, con el hallazgo `sin_hogares` | Baja la vulnerabilidad social: revisar en visita |
+| Residentes (0 personas, p. ej. locales) | Exposición 0,60 (el piso) | Los bienes siguen expuestos |
+| Grupo Sisbén o tenencia con un valor desconocido | 0,6 | Intermedio-alto |
+
 ### 2.3 Niveles y por qué esos cortes
+
+Se clasifica con el puntaje redondeado a 1 decimal, el mismo que ve el usuario (49,95 se muestra 50,0 y queda en medio). Decisión de diciembre de 2026: clasificar sin redondear no cambia 110 → 5, 91 ni el costo, pero mostraría «50,0» con nivel bajo.
 
 | Nivel | Puntaje | Qué significa | Inmuebles | Personas |
 |---|---|---|---|---|
@@ -166,7 +179,7 @@ Las reglas se aplican en orden y gana la primera que se cumple. **La medida depe
 | Regla | Medida | Condición | Por qué | Inmuebles |
 |---|---|---|---|---|
 | **R1** | **reubicar** | Crítico **y** amenaza alta **y** riesgo no mitigable en el sitio: (a) vivienda informal en mal estado **y** de material precario (madera, bahareque, materiales recuperados), o (b) ladera con pendiente ≥ 30 % sin muro, o (c) ocupación informal a ≤ 30 m del cauce (ronda hídrica, Decreto 2811 de 1974, art. 83) | Mejorar una vivienda precaria o levantar un muro en una ladera muy empinada no baja el riesgo lo suficiente, y la ronda hídrica no se puede ocupar | **62**: 18 por ladera sin muro, 10 por ronda, 13 por vivienda precaria y 21 que cumplen dos condiciones |
-| **R1M** | **reubicar** | Crítico al que mitigar (obra + mejoramiento) lo deja todavía en riesgo alto o crítico | **Prueba oficial de mitigabilidad**: una medida en el sitio solo cuenta como mitigación si baja el riesgo de alto a medio (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18). Si no, es *riesgo alto no mitigable* y se reasienta | **20** (casi todos por inundación) |
+| **R1M** | **reubicar** | Crítico al que mitigar (obra + mejoramiento) lo deja todavía en riesgo alto o crítico | **Aproximación de la prueba de mitigabilidad** (inspirada en SGC 2016 §6.3 y el Decreto 1807 de 2014, art. 18): si con la obra y el mejoramiento simulados el puntaje sigue en alto o crítico, se propone reubicar. **No es la prueba oficial completa**: el art. 18 exige evaluar la viabilidad técnica, financiera y urbanística de las alternativas, y aquí solo decide el puntaje simulado de una intervención. Se aplica solo a críticos asignados a mitigar; los 8 altos que siguen altos después de mitigar conservan «mitigar». La reubicación debe confirmarla el estudio detallado | **20** (casi todos por inundación) |
 | **R1L** | **reubicar** | *Deslizamiento:* crítico con ocupación informal o sin muro en pendiente ≥ 30 %, en cualquier franja | En una ladera ocupada informalmente, un muro por vivienda no estabiliza el terreno | **9** |
 | **R2** | **vigilar** | Construcción nueva de 2026 que no cumple R1 ni R1L | No se invierte en obra sobre una ocupación reciente en zona de amenaza: primero visita técnica y control urbano (Ley 1523, arts. 40 y 41: la gestión del riesgo entra en el ordenamiento territorial y en el control de la ocupación) | **31** |
 | **R3F** | **vigilar** | *Incendio forestal:* riesgo crítico o alto | La vivienda no se interviene: franja cortafuego en el borde de la vegetación, vigilancia en temporada seca y plan de evacuación | **15** |
@@ -210,7 +223,7 @@ Se recalcula el puntaje con la misma fórmula, cambiando solo lo que la medida m
 | Medio | 381 / 1.909 | 576 / 3.001 |
 | Bajo | 182 / 701 | 298 / 1.346 |
 
-- **Meta: los inmuebles críticos pasan de 110 a 5 (−95 %)**, y los altos y críticos juntos de 347 a 36.
+- **Meta: los inmuebles críticos pasan de 110 a 5 (−95 %)**, y los altos y críticos juntos de 348 a 36.
 - **1.791 personas** (327 inmuebles) bajan al menos un nivel de riesgo.
 - En los críticos de hoy viven **149 menores de 5 años, 77 adultos mayores y 13 personas con discapacidad**.
 - Los 5 críticos que quedan no se esconden:
@@ -266,7 +279,7 @@ La obra colectiva se carga a la medida que la ejecuta: la limpieza del cauce a *
 
 **Mitigar vs. reubicar** (`ZonaPlan.costeo`):
 
-- Para los 347 inmuebles en riesgo alto o crítico, reubicar a todos costaría **$67.770 M**. El plan cuesta $34.705 M y deja 5 críticos.
+- Para los 348 inmuebles en riesgo alto o crítico, reubicar a todos costaría **$67.905 M**. El plan cuesta $34.705 M y deja 5 críticos.
 - **Inundación:** mitigar cuesta mucho menos por persona beneficiada que reubicar (≈ $4 M frente a ≈ $32 M en ZI-01). La reubicación se reserva para la ronda hídrica y las viviendas precarias.
 - **Deslizamiento:** para un crítico, muro + drenaje + mejoramiento ($74 M por vivienda) es más barato que reubicar ($135 M por hogar). Aun así se reubica, porque en ladera informal o empinada sin muro la obra individual no estabiliza el terreno. Los altos sí se mitigan.
 - **Incendio:** la franja cortafuego cuesta unos $20 M por zona (unos $87.000 por persona protegida en Villa Linda). Es la intervención más eficiente del plan.
@@ -288,9 +301,9 @@ No pudimos abrir el PMGRD 2024, el estudio AFD ni el POT de Barranquilla (barran
 
 **Tres ajustes aplicados**
 
-1. **Prueba de mitigabilidad (regla R1M).** Un crítico al que mitigar deja en alto o crítico pasa a *alto no mitigable* y se reubica: 20 inmuebles (150 personas). Las reubicaciones pasan de 71 a 91, los altos después del plan de 52 a 32 y el costo de $30.604 M a $34.626 M (con la validación de datos de la sección 1b, $34.705 M).
-2. **Capa oficial junto al puntaje** (`categoria_oficial`, `fragilidad_sgc` en cada inmueble; `indicadores.capa_oficial`). Matriz MinAmbiente × fragilidad SGC: **90 alto no mitigable (545 personas), 328 alto mitigable, 305 medio y 187 bajo**. 109 de los 110 críticos quedan en riesgo alto oficial. La matriz oficial deja 418 inmuebles en alto y no dice por cuál empezar: **el puntaje 0–100 ordena dentro de cada categoría**.
-3. **Alerta temprana por zona** (`ZonaPlan.alerta_temprana`, Decreto 1807 art. 20): si la lluvia llega al `umbral_lluvia_mm_h` de la zona, se activa vigilar y comunicar. No cambia el puntaje ni la meta.
+1. **Aproximación de la prueba de mitigabilidad (regla R1M).** Un crítico al que mitigar deja en alto o crítico según el puntaje se propone para reubicar (es una aproximación del art. 18, no la prueba oficial; ver la tabla de reglas): 20 inmuebles (150 personas). Las reubicaciones pasan de 71 a 91, los altos después del plan de 52 a 32 y el costo de $30.604 M a $34.626 M (con la validación de datos de la sección 1b, $34.705 M).
+2. **Capa oficial junto al puntaje** (`categoria_oficial`, `fragilidad_sgc` en cada inmueble; `indicadores.capa_oficial`). Matriz MinAmbiente × fragilidad SGC: **90 alto no mitigable (545 personas), 329 alto mitigable, 305 medio y 186 bajo**. 109 de los 110 críticos quedan en riesgo alto oficial. El que no (INM-00010, reubicado por R1M) queda en riesgo medio oficial: su fragilidad SGC es 0,5 y la matriz no ve la vulnerabilidad social ni la exposición; la ficha lo explica. La matriz oficial deja 419 inmuebles en alto y no dice por cuál empezar: **el puntaje 0–100 ordena dentro de cada categoría**.
+3. **Alerta temprana por zona** (`ZonaPlan.alerta_temprana`, Decreto 1807 art. 20): cada zona trae su `umbral_lluvia_mm_h` y una acción recomendada para el equipo (recorrer y visitar los inmuebles en riesgo alto o crítico, y comunicar la alerta a las familias que aceptaron notificaciones). Cuando la lluvia llega al umbral, `GET /api/alertas/lluvia` marca la zona con `en_alerta` (y el CAP la incluye). **Eso no activa nada por sí solo**: no cambia las medidas del plan ni envía mensajes. La notificación es una acción aparte que hace un funcionario (`POST /api/notificaciones/simular`, simulada). No cambia el puntaje ni la meta.
 
 **Supuestos nuestros** (no están en ninguna fuente oficial):
 - los exponentes 0,35 / 0,45 / 0,20, la mezcla 0,6 VF + 0,4 VS y todos los pesos internos;

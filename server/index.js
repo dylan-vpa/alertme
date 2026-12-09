@@ -1,6 +1,7 @@
-// Servidor local de Territorio Previene. Uso: npm start  →  http://localhost:4321
+// Servidor local de AlertMe (reto Territorio Previene). Uso: npm start  →  http://localhost:4321
 // Variables: PORT (4321), IA=off (sin QVAC), IA_PRECALENTAR=n, CORS_ORIGINS, DEMO=1 (X-Rol sin login), AUTH_DB, SESION_HORAS.
-// Lee .env si existe (ver .env.example).
+// Lee .env si existe (ver .env.example), antes de importar el resto: ver server/env.js.
+import './env.js';
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -11,7 +12,6 @@ import { cors, json } from './api/http.js';
 import { crearAuth } from './auth/index.js';
 import { iniciarIA } from './ia/index.js';
 
-try { process.loadEnvFile(); } catch {} // .env opcional
 const PORT = Number(process.env.PORT || 4321);
 // Solo este equipo por defecto. HOST=0.0.0.0 abre la red local (con login; el modo demo se niega fuera de loopback).
 const HOST = process.env.HOST || '127.0.0.1';
@@ -89,7 +89,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Territorio Previene API en http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (docs/api.md)${LOOPBACK.has(HOST) ? ' · solo este equipo' : ` · abierto en la red (${HOST})`}`);
+  console.log(`AlertMe API en http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (docs/api.md)${LOOPBACK.has(HOST) ? ' · solo este equipo' : ` · abierto en la red (${HOST})`}`);
   // La IA carga en segundo plano: el servidor responde desde ya y /api/estado muestra el progreso.
   iniciarIA(datos).catch((e) => console.error('[ia] no se pudo iniciar', e));
 });

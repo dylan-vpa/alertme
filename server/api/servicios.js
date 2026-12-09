@@ -88,7 +88,7 @@ export function estadoServicios(datos) {
       inferencia: (({ proveedor, url_configurada, url_valida, motivo, token_configurado }) => ({
         proveedor, texto: proveedor === 'fabric' ? 'QVAC Fabric del evento' : '100 % QVAC local', url_configurada, token_configurado,
         // ¿Se puede elegir Fabric? Solo con https://64.226.114.64 configurado (el token lo pone Dylan en .env).
-        fabric_disponible: url_valida, motivo_fabric: url_valida ? (token_configurado ? null : 'Falta QVAC_FABRIC_TOKEN en .env') : (motivo ?? 'Falta QVAC_FABRIC_URL en .env'),
+        fabric_disponible: url_valida && token_configurado, motivo_fabric: url_valida ? (token_configurado ? null : 'Falta QVAC_FABRIC_TOKEN en .env') : (motivo ?? 'Falta QVAC_FABRIC_URL en .env'),
         local_disponible: ia.llm_id !== 'fabric',
       }))(estadoFabric()),
       // P2P (startRpcServer / discoverRpcServers) no está activo: ver docs/roadmap.md.

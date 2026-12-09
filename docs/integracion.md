@@ -1,9 +1,9 @@
-# Documento de integración: Territorio Previene
+# Documento de integración: AlertMe
 
 *Entregable 4 del reto. Ocupa como máximo 3 páginas.*
 
 ## 1. Arquitectura
-Territorio Previene es una aplicación web que se instala **dentro de la entidad**. Tiene tres capas:
+AlertMe es una aplicación web que se instala **dentro de la entidad**. Tiene tres capas:
 
 1. **Datos y modelo** (`server/datos`): carga, limpieza trazable, modelo de riesgo explicable y plan por zona. Son reglas en JavaScript que se pueden auditar línea por línea.
 2. **API REST local** (`server/index.js`, documentada en `docs/api.md`): JSON y GeoJSON, con control de acceso por rol.
