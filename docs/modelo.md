@@ -147,6 +147,8 @@ El nivel del sitio pesa la mitad porque ya resume el estudio de amenaza. El fact
 
 ### 2.3 Niveles y por qué esos cortes
 
+Se clasifica con el puntaje redondeado a 1 decimal, el mismo que ve el usuario (49,95 se muestra 50,0 y queda en medio). Decisión de diciembre de 2026: clasificar sin redondear no cambia 110 → 5, 91 ni el costo, pero mostraría «50,0» con nivel bajo.
+
 | Nivel | Puntaje | Qué significa | Inmuebles | Personas |
 |---|---|---|---|---|
 | **Crítico** | ≥ 75 | Los factores altos a la vez (media ponderada ≥ 0,75) | **110 (12,1 %)** | 705 |
