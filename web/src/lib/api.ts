@@ -1,0 +1,200 @@
+// Capa de acceso a la API local (/api, proxy de Vite a :4321).
+// Si la API no responde, cae a los mocks de src/mocks para que la demo nunca quede en blanco.
+import { useSyncExternalStore } from 'react';
+import type {
+  Agregado, AlertaLluvia, Estado, EventoIA, Filtros, Indicadores, InmuebleDetalle, InmuebleRiesgo,
+  Modelo, Nivel, ResultadoNotificacion, Rol, ZonaPlan,
+} from './types';
+import { AMENAZA, MEDIDA, NIVEL, NIVELES, n } from './dominio';
+
+/* ---------- estado de la conexión (API real o respaldo) ---------- */
+type Fuente = 'desconocida' | 'api' | 'respaldo';
+let fuente: Fuente = 'desconocida';
+const oyentes = new Set<() => void>();
+function marcar(f: Fuente) { if (f !== fuente) { fuente = f; oyentes.forEach((o) => o()); } }
+export function useFuente() {
+  return useSyncExternalStore((cb) => { oyentes.add(cb); return () => oyentes.delete(cb); }, () => fuente);
+}
+
+/* ---------- mocks (se cargan bajo demanda, en su propio chunk) ---------- */
+const mocks = {
+  inmuebles: () => import('../mocks/inmuebles.json').then((m) => m.default as unknown as InmuebleRiesgo[]),
+  plan: () => import('../mocks/plan.json').then((m) => m.default as unknown as ZonaPlan[]),
+  indicadores: () => import('../mocks/indicadores.json').then((m) => m.default as unknown as Indicadores),
+  zonas: () => import('../mocks/zonas.json').then((m) => m.default as unknown as GeoJSON.FeatureCollection),
+  modelo: () => import('../mocks/modelo.json').then((m) => m.default as unknown as Modelo),
+  lluvia: () => import('../mocks/lluvia.json').then((m) => m.default as unknown as { estaciones: { id: string; nombre: string; zonas: string[] }[]; horas: string[]; serie: Record<string, number[]> }),
+  notificaciones: () => import('../mocks/notificaciones.json').then((m) => m.default as unknown as Record<string, ResultadoNotificacion>),
+};
+
+const TIEMPO_MAX = 4000;
+
+async function pedir<T>(ruta: string, rol: Rol, respaldo: () => Promise<T>, init?: RequestInit): Promise<T> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), TIEMPO_MAX);
+  try {
+    const r = await fetch(ruta, {
+      ...init,
+      signal: ctl.signal,
+      headers: { 'X-Rol': rol, ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...init?.headers },
+    });
+    if (r.status === 403) throw new ErrorPermiso();
+    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error(`HTTP ${r.status}`);
+    const datos = (await r.json()) as T;
+    marcar('api');
+    return datos;
+  } catch (e) {
+    if (e instanceof ErrorPermiso) throw e;
+    marcar('respaldo');
+    return respaldo();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+export class ErrorPermiso extends Error { constructor() { super('Este rol no tiene permiso para ver ese dato.'); } }
+
+/* ---------- endpoints ---------- */
+export const api = {
+  estado: (rol: Rol) =>
+    pedir<Estado>('/api/estado', rol, async () => ({ ia: { llm: false, embeddings: false }, datos: { inmuebles: (await mocks.inmuebles()).length, zonas: 14 } })),
+
+  zonas: (rol: Rol) => pedir('/api/zonas', rol, mocks.zonas),
+  indicadores: (rol: Rol) => pedir('/api/indicadores', rol, mocks.indicadores),
+  plan: (rol: Rol) => pedir('/api/plan', rol, mocks.plan),
+  modelo: (rol: Rol) => pedir('/api/modelo', rol, mocks.modelo),
+
+  agregados: (rol: Rol, por: 'barrio' | 'zona') =>
+    pedir<unknown[]>(`/api/agregados?por=${por}`, rol, async () => agregar(await mocks.inmuebles(), por)).then((xs) => xs.map(normalizarAgregado)),
+
+  inmuebles: (f: Partial<Filtros> = {}) => {
+    const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]);
+    return pedir<InmuebleRiesgo[]>(`/api/inmuebles${q.size ? `?${q}` : ''}`, 'funcionario', async () => filtrar(await mocks.inmuebles(), f));
+  },
+
+  inmueble: (id: string) =>
+    pedir<InmuebleDetalle>(`/api/inmuebles/${encodeURIComponent(id)}`, 'funcionario', async () => {
+      const x = (await mocks.inmuebles()).find((i) => i.id_inmueble === id);
+      if (!x) throw new Error('No existe el inmueble');
+      return x;
+    }),
+
+  alertasLluvia: (rol: Rol, fechaHora: string) =>
+    pedir<AlertaLluvia[]>(`/api/alertas/lluvia?fecha_hora=${encodeURIComponent(fechaHora)}`, rol, () => alertasDeRespaldo(fechaHora)),
+
+  lluviaSerie: () => mocks.lluvia(),
+
+  simularNotificacion: (id_zona: string) =>
+    pedir<ResultadoNotificacion>('/api/notificaciones/simular', 'funcionario', async () => (await mocks.notificaciones())[id_zona] ?? { enviados: 0, omitidos_sin_consentimiento: 0, canales: {} },
+      { method: 'POST', body: JSON.stringify({ id_zona }) }),
+};
+
+/* ---------- streaming NDJSON de la IA local ---------- */
+export type RutaIA = 'explicar' | 'plan-zona' | 'ficha-familia' | 'preguntar';
+
+export async function streamIA(
+  ruta: RutaIA, cuerpo: Record<string, string>, rol: Rol,
+  alEvento: (e: EventoIA) => void, senal?: AbortSignal,
+): Promise<'api' | 'respaldo'> {
+  let recibioAlgo = false;
+  try {
+    const ctl = new AbortController();
+    senal?.addEventListener('abort', () => ctl.abort());
+    const espera = setTimeout(() => !recibioAlgo && ctl.abort(), 15000);
+    const r = await fetch(`/api/ia/${ruta}`, {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', 'X-Rol': rol },
+      body: JSON.stringify(cuerpo),
+    });
+    if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+    const lector = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let resto = '';
+    for (;;) {
+      const { value, done } = await lector.read();
+      if (done) break;
+      resto += value;
+      const lineas = resto.split('\n');
+      resto = lineas.pop() ?? '';
+      for (const l of lineas) {
+        if (!l.trim()) continue;
+        try { const ev = JSON.parse(l) as EventoIA; recibioAlgo = true; clearTimeout(espera); alEvento(ev); } catch { /* línea parcial */ }
+      }
+    }
+    if (resto.trim()) { try { alEvento(JSON.parse(resto) as EventoIA); } catch { /* nada */ } }
+    clearTimeout(espera);
+    if (!recibioAlgo) throw new Error('Respuesta vacía');
+    marcar('api');
+    return 'api';
+  } catch (e) {
+    if (senal?.aborted) return 'respaldo';
+    if (recibioAlgo) { alEvento({ tipo: 'error', mensaje: 'Se cortó la conexión con la IA local.' }); return 'api'; }
+    await textoDeRespaldo(ruta, cuerpo, alEvento, senal);
+    return 'respaldo';
+  }
+}
+
+/* ---------- respaldo local (sin API) ---------- */
+function filtrar(xs: InmuebleRiesgo[], f: Partial<Filtros>) {
+  return xs.filter((x) =>
+    (!f.localidad || x.localidad === f.localidad) && (!f.barrio || x.barrio === f.barrio) &&
+    (!f.zona || x.id_zona === f.zona) && (!f.tipo || x.tipo_amenaza === f.tipo) && (!f.nivel || x.nivel === f.nivel));
+}
+
+function agregar(xs: InmuebleRiesgo[], por: 'barrio' | 'zona'): Agregado[] {
+  const m = new Map<string, Agregado>();
+  for (const x of xs) {
+    const k = por === 'barrio' ? x.barrio : x.id_zona;
+    const a = m.get(k) ?? { clave: k, inmuebles: 0, personas: 0, por_nivel: { critico: 0, alto: 0, medio: 0, bajo: 0 } };
+    a.inmuebles++; a.personas += x.num_personas; a.por_nivel[x.nivel]++;
+    m.set(k, a);
+  }
+  return [...m.values()];
+}
+
+// La API puede devolver por_nivel como números o como {inmuebles, personas}; se aceptan ambas formas.
+function normalizarAgregado(a: unknown): Agregado {
+  const o = a as Record<string, unknown>;
+  const pn = (o.por_nivel ?? {}) as Record<string, unknown>;
+  const por_nivel = Object.fromEntries(NIVELES.map((k) => {
+    const v = pn[k];
+    return [k, typeof v === 'number' ? v : Number((v as { inmuebles?: number } | undefined)?.inmuebles ?? 0)];
+  })) as Record<Nivel, number>;
+  return { clave: String(o.clave ?? ''), inmuebles: Number(o.inmuebles ?? 0), personas: Number(o.personas ?? 0), por_nivel };
+}
+
+async function alertasDeRespaldo(fechaHora: string): Promise<AlertaLluvia[]> {
+  const [ll, plan] = await Promise.all([mocks.lluvia(), mocks.plan()]);
+  const i = ll.horas.indexOf(fechaHora);
+  return plan.map((z) => {
+    const est = ll.estaciones.find((e) => e.zonas.includes(z.id_zona));
+    const mm = est && i >= 0 ? ll.serie[est.id][i] : 0;
+    return { id_zona: z.id_zona, estacion: est?.nombre ?? '—', lluvia_mm_h: mm, umbral: z.umbral_lluvia_mm_h, en_alerta: z.umbral_lluvia_mm_h != null && mm >= z.umbral_lluvia_mm_h };
+  });
+}
+
+async function textoDeRespaldo(ruta: RutaIA, cuerpo: Record<string, string>, alEvento: (e: EventoIA) => void, senal?: AbortSignal) {
+  const t0 = performance.now();
+  let texto = ruta === 'ficha-familia' ? '' : 'La IA local no está disponible en este momento. Este texto se arma con reglas a partir de los mismos datos del modelo.\n\n';
+  if (ruta === 'explicar' || ruta === 'ficha-familia') {
+    const x = (await mocks.inmuebles()).find((i) => i.id_inmueble === cuerpo.id_inmueble);
+    if (x) {
+      const top = x.contribuciones.slice(0, 3).map((c) => `${c.etiqueta.toLowerCase()} (${c.valor})`).join(', ');
+      texto += ruta === 'explicar'
+        ? `El inmueble ${x.id_inmueble} en ${x.barrio} obtiene ${x.puntaje} de 100 puntos y queda en nivel ${NIVEL[x.nivel].nombre.toLowerCase()} (puesto ${x.posicion}). Lo que más sube el puntaje: ${top}. La amenaza es de ${AMENAZA[x.tipo_amenaza]?.toLowerCase()} con nivel ${x.nivel_amenaza}. Viven ${x.num_personas} personas, ${x.menores_5} menores de 5 años y ${x.adultos_mayores} adultos mayores. La medida recomendada es ${MEDIDA[x.medida].nombre.toLowerCase()}: con ella el puntaje bajaría a ${x.puntaje_post} (nivel ${NIVEL[x.nivel_post].nombre.toLowerCase()}).`
+        : `Su casa está en una zona donde puede haber ${AMENAZA[x.tipo_amenaza]?.toLowerCase()}. Según la revisión de la alcaldía, el riesgo de su vivienda es ${NIVEL[x.nivel].nombre.toLowerCase()}.\n\nQué vamos a hacer: ${MEDIDA[x.medida].descripcion}\n\nQué puede hacer su familia hoy:\n• Tener a mano documentos, linterna, agua y medicamentos en una bolsa cerrada.\n• Acordar un punto de encuentro fuera de la zona.\n• Si llueve fuerte o ve grietas nuevas, salga hacia un lugar alto y seguro y llame a la línea de emergencias 123.${x.menores_5 + x.adultos_mayores + x.personas_discapacidad > 0 ? '\n• En su hogar hay personas que necesitan ayuda para salir: decidan desde ya quién las acompaña.' : ''}`;
+    }
+  } else if (ruta === 'plan-zona') {
+    const z = (await mocks.plan()).find((p) => p.id_zona === cuerpo.id_zona);
+    if (z) texto += `La zona ${z.nombre_zona} va en el puesto ${z.orden} del plan porque tiene ${n(z.criticos)} inmuebles en nivel crítico y ${n(z.personas)} personas expuestas, entre ellas ${n(z.personas_vulnerables_criticas.menores_5)} menores de 5 años en viviendas críticas. La medida principal es ${MEDIDA[z.medida_principal].nombre.toLowerCase()}; con ella los críticos pasan de ${z.criticos} a ${z.criticos_post}. Regla aplicada: ${z.regla}.`;
+  } else {
+    texto += 'Pregunte por una zona o un barrio concreto para obtener una respuesta con cifras.';
+  }
+  alEvento({ tipo: 'fuentes', fuentes: [{ n: 1, fuente: 'Modelo de riesgo (datos locales)' }] });
+  const partes = texto.match(/\S+\s*/g) ?? [];
+  for (const p of partes) {
+    if (senal?.aborted) return;
+    alEvento({ tipo: 'texto', t: p });
+    await new Promise((r) => setTimeout(r, 14));
+  }
+  alEvento({ tipo: 'fin', ms: Math.round(performance.now() - t0) });
+}

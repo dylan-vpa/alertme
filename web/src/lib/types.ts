@@ -1,0 +1,72 @@
+// Tipos del contrato común (contrato/CONTRATO.md). No inventar campos aquí sin pedirlos al integrador.
+export type Nivel = 'critico' | 'alto' | 'medio' | 'bajo';
+export type Medida = 'reubicar' | 'mitigar' | 'vigilar' | 'comunicar';
+export type TipoAmenaza = 'inundacion' | 'deslizamiento' | 'incendio_forestal';
+export type Rol = 'funcionario' | 'publico';
+
+export interface Contribucion { variable: string; etiqueta: string; valor: string | number; aporte: number }
+
+export interface InmuebleRiesgo {
+  id_inmueble: string; barrio: string; localidad: string; id_zona: string;
+  tipo_amenaza: TipoAmenaza; nivel_amenaza: 'alta' | 'media' | 'baja';
+  lat: number; lon: number;
+  num_personas: number; menores_5: number; adultos_mayores: number; personas_discapacidad: number;
+  tipo_ocupacion: string; material_predominante: string | null; estado_estructural: string | null;
+  anio_construccion_aprox: number; fecha_ultima_visita: string | null;
+  puntaje: number; nivel: Nivel; posicion: number;
+  componentes: { amenaza: number; vuln_fisica: number; vuln_social: number; exposicion: number };
+  contribuciones: Contribucion[];
+  medida: Medida;
+  puntaje_post: number; nivel_post: Nivel;
+  alertas_calidad: string[];
+}
+
+export interface HogarSinTelefono {
+  id_hogar: string; num_personas: number | string; menores_5: number | string; adultos_mayores: number | string;
+  personas_discapacidad: number | string; grupo_sisben?: string; tenencia?: string;
+  canal_contacto_preferido?: string; acepta_notificaciones?: boolean | string;
+  [k: string]: unknown;
+}
+export type InmuebleDetalle = InmuebleRiesgo & { hogares?: HogarSinTelefono[] };
+
+export interface ZonaPlan {
+  id_zona: string; nombre_zona: string; tipo_amenaza: string; localidad: string; barrios: string[];
+  orden: number; medida_principal: Medida;
+  medidas: { medida: Medida; inmuebles: number; personas: number; costo_cop: number }[];
+  inmuebles: number; personas: number; criticos: number; criticos_post: number;
+  personas_vulnerables_criticas: { menores_5: number; adultos_mayores: number; discapacidad: number };
+  regla: string; costo_total_cop: number; umbral_lluvia_mm_h: number | null;
+}
+
+export interface Indicadores {
+  por_nivel: Record<Nivel, { inmuebles: number; personas: number }>;
+  por_nivel_post: Record<Nivel, { inmuebles: number; personas: number }>;
+  criticos_vulnerables: { menores_5: number; adultos_mayores: number; discapacidad: number };
+  meta: { criticos_antes: number; criticos_despues: number; personas_que_bajan: number; descripcion?: string; costo_total_cop?: number };
+  calidad_datos: { regla: string; filas: number }[];
+}
+
+export interface Modelo { version: string; pesos: Record<string, number>; rangos: Record<Nivel, [number, number]>; descripcion: string }
+
+export interface Agregado { clave: string; inmuebles: number; personas: number; por_nivel: Record<Nivel, number> }
+
+export interface AlertaLluvia { id_zona: string; estacion: string; nombre_estacion?: string; lluvia_mm_h: number; umbral: number | null; en_alerta: boolean }
+
+export interface ResultadoNotificacion {
+  enviados: number; omitidos_sin_consentimiento: number; canales: Record<string, number>;
+  mensaje_individual?: string; nota?: string; alerta_general?: { alcance: string; mensaje: string };
+}
+
+export interface Estado {
+  ia: { llm: unknown; embeddings: unknown };
+  modelos?: unknown;
+  datos?: { inmuebles: number; zonas: number };
+}
+
+export type EventoIA =
+  | { tipo: 'fuentes'; fuentes: { n: number; fuente: string }[] }
+  | { tipo: 'texto'; t: string }
+  | { tipo: 'fin'; ms: number }
+  | { tipo: 'error'; mensaje: string };
+
+export interface Filtros { localidad: string; barrio: string; zona: string; tipo: string; nivel: string }
