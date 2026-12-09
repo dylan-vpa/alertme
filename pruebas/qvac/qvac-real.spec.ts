@@ -25,7 +25,7 @@ test('pregunta libre: genera con QVAC (sin caché), sin <think> y con citas', as
   test.info().annotations.push({ type: 'tiempo', description: `${Date.now() - t0} ms (fin.ms=${fin.ms}, origen=${fin.origen})` });
   expect(fin.tipo).toBe('fin');
   expect(fin.origen).toBe('qvac');
-  expect(ev[0].busqueda).toBe('embeddings');
+  expect(ev[0].busqueda).toMatch(/^embeddings(\+rerank)?$/); // con reranking activo: embeddings+rerank
   expect(texto.length).toBeGreaterThan(40);
   expect(texto).not.toMatch(/<\/?think>/);
   expect(Date.now() - t0, 'una respuesta no debería pasar de 60 s en CPU').toBeLessThan(60_000);
@@ -46,4 +46,32 @@ test('interfaz: la respuesta llega con el chip de IA local', async ({ page }) =>
   await page.keyboard.press('Enter');
   await expect(page.getByText('Meta de reducción')).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('region', { name: 'Asistente' }).getByText(/^(IA local QVAC|Caché)$/)).toBeVisible({ timeout: 180_000 });
+});
+
+test('«Detener» corta la generación en QVAC y la siguiente pregunta responde', async ({ page, request }) => {
+  const cancel0 = (await (await request.get('/api/estado')).json()).ia.cancelaciones ?? 0;
+  await page.goto('/app/');
+  const region = page.getByRole('region', { name: 'Asistente' });
+  const caja = page.getByRole('textbox', { name: 'Mensaje para el asistente' });
+  // Pregunta libre, sin zona ni intención y con texto nuevo: la genera QVAC (no sale de la caché).
+  await caja.fill(`Explique en tres párrafos qué es la gestión del riesgo de desastres y por qué la prevención cuesta menos que la atención (prueba ${Date.now()})`);
+  await caja.press('Enter');
+  const detener = region.getByRole('button', { name: 'Detener la respuesta', exact: true });
+  await expect(detener).toBeVisible({ timeout: 30_000 });
+  // Se detiene con QVAC ya generando (primer texto visible). Si se detiene antes, la generación ni arranca y el
+  // servidor no la cuenta como cancelación (server/ia/qvac.js: solo cuenta las que interrumpe).
+  const ultima = region.locator('.is-assistant').last();
+  await expect.poll(async () => ((await ultima.innerText().catch(() => '')) || '').length, { timeout: 120_000 }).toBeGreaterThan(60);
+  await detener.click({ timeout: 5_000 });
+  await expect(detener).toHaveCount(0, { timeout: 10_000 });
+  await expect.poll(async () => (await (await request.get('/api/estado')).json()).ia.cancelaciones ?? 0,
+    { timeout: 20_000, message: 'el servidor contó la cancelación' }).toBeGreaterThan(cancel0);
+
+  const antes = await region.locator('.is-assistant').count();
+  await caja.fill(PREGUNTAS.meta);
+  await caja.press('Enter');
+  await expect(region.locator('.is-assistant')).toHaveCount(antes + 1);
+  await expect(region.getByText('Meta de reducción').last()).toBeVisible({ timeout: 10_000 });
+  await expect(region.getByText(/^(IA local QVAC|Caché|Respaldo local)$/).last()).toBeVisible({ timeout: 180_000 });
+  await expect(region.getByRole('alert')).toHaveCount(0);
 });
