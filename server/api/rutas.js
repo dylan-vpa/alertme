@@ -1,6 +1,7 @@
 // Rutas de la API REST (ver contrato/CONTRATO.md y docs/api.md).
 import { crearRouter, json, leerBody, ErrorHttp } from './http.js';
-import { agregar, hogarSinTelefono, normalizarTexto, NIVELES } from './privacidad.js';
+import { agregar, hogarSinTelefono, hogarFuncionario, inmuebleCampo, normalizarTexto, NIVELES } from './privacidad.js';
+import { visitasPendientes, leerVisitas, validarVisita, guardarVisita } from './visitas.js';
 import { alertasLluvia, simularNotificaciones } from './alertas.js';
 import { alertaCap } from './cap.js';
 import { propagacionPublica, propagacionFuncionario } from '../datos/propagacion.js';
@@ -10,6 +11,11 @@ import { crearChat } from './chat.js';
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
     throw new ErrorHttp(403, 'Solo el rol funcionario puede ver datos por inmueble u hogar (Ley 1581 de 2012). Envíe la cabecera X-Rol: funcionario.');
+};
+// Funcionario de campo o equipo de prevención: datos físicos de los inmuebles y visitas técnicas.
+const conInmuebles = (ctx) => {
+  if (ctx.rol !== 'funcionario' && ctx.rol !== 'campo')
+    throw new ErrorHttp(403, 'El rol público solo ve cifras por zona o barrio (Ley 1581 de 2012). Envíe la cabecera X-Rol: funcionario o X-Rol: campo.');
 };
 const sinHogares = ({ hogares, ...x }) => x; // eslint-disable-line no-unused-vars
 const igual = (a, b) => normalizarTexto(a) === normalizarTexto(b);
@@ -35,20 +41,50 @@ export function crearRutas(datos) {
   });
 
   r.get('/api/inmuebles', (ctx) => {
-    soloFuncionario(ctx);
+    conInmuebles(ctx);
     const q = ctx.url.searchParams;
     const f = { zona: q.get('zona'), barrio: q.get('barrio'), localidad: q.get('localidad'), tipo: q.get('tipo'), nivel: q.get('nivel') };
     if (f.nivel && !NIVELES.includes(f.nivel)) throw new ErrorHttp(400, `nivel debe ser uno de: ${NIVELES.join(', ')}`);
     return datos.inmuebles.filter((x) =>
       (!f.zona || igual(x.id_zona, f.zona)) && (!f.barrio || igual(x.barrio, f.barrio)) && (!f.localidad || igual(x.localidad, f.localidad)) &&
-      (!f.tipo || x.tipo_amenaza === f.tipo) && (!f.nivel || x.nivel === f.nivel)).map(sinHogares);
+      (!f.tipo || x.tipo_amenaza === f.tipo) && (!f.nivel || x.nivel === f.nivel)).map(ctx.rol === 'campo' ? inmuebleCampo : sinHogares);
   });
 
   r.get('/api/inmuebles/:id', (ctx) => {
-    soloFuncionario(ctx);
+    conInmuebles(ctx);
     const x = inmueble(ctx.params.id);
     if (!x) throw new ErrorHttp(404, `No existe el inmueble ${ctx.params.id}`);
+    if (ctx.rol === 'campo') return inmuebleCampo(x); // sin hogares, SISBÉN, tenencia ni teléfonos
     return { ...sinHogares(x), hogares: datos.hogares.filter((h) => h.id_inmueble === x.id_inmueble).map(hogarSinTelefono) };
+  });
+
+  // Hogares (datos sensibles): solo el equipo de prevención, con el teléfono enmascarado.
+  r.get('/api/hogares', (ctx) => {
+    if (ctx.rol !== 'funcionario')
+      throw new ErrorHttp(403, 'Solo el equipo de prevención (X-Rol: funcionario) puede ver los hogares (Ley 1581 de 2012).');
+    const q = ctx.url.searchParams;
+    const id = q.get('inmueble'), zona = q.get('zona');
+    const ids = zona ? new Set(datos.inmuebles.filter((x) => igual(x.id_zona, zona)).map((x) => x.id_inmueble)) : null;
+    return datos.hogares.filter((h) => (!id || igual(h.id_inmueble, id)) && (!ids || ids.has(h.id_inmueble))).map(hogarFuncionario);
+  });
+
+  // Visitas técnicas (funcionario de campo y equipo de prevención).
+  r.get('/api/visitas/pendientes', async (ctx) => {
+    conInmuebles(ctx);
+    const zona = ctx.url.searchParams.get('zona');
+    if (zona && !zonaIds.has(zona.toUpperCase())) throw new ErrorHttp(404, `No existe la zona ${zona}`);
+    return visitasPendientes(datos, { zona, registradas: await leerVisitas() });
+  });
+  r.get('/api/visitas', async (ctx) => {
+    conInmuebles(ctx);
+    return leerVisitas();
+  });
+  r.post('/api/visitas', async (ctx) => {
+    conInmuebles(ctx);
+    const v = validarVisita(await leerBody(ctx.req), datos);
+    const guardada = await guardarVisita(v, ctx.rol);
+    ctx.res.statusCode = 201;
+    return guardada;
   });
 
   // Propagación en cascada. Funcionario: completo. Público: solo agregados por zona y el tramo de
@@ -121,6 +157,6 @@ export function crearRutas(datos) {
     if (!m) return json(res, { error: `Ruta no encontrada: ${req.method} ${url.pathname}` }, 404);
     if (m.metodoNoPermitido) return json(res, { error: `Método ${req.method} no permitido en ${url.pathname}` }, 405);
     const out = await m.fn({ req, res, url, rol, params: m.params });
-    if (out !== undefined && !res.headersSent) json(res, out);
+    if (out !== undefined && !res.headersSent) json(res, out, res.statusCode || 200);
   };
 }

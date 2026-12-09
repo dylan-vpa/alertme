@@ -3,16 +3,20 @@
 //
 // La intención se decide con palabras clave y regex (sin el LLM), sobre el último mensaje del usuario.
 // Orden de cada respuesta: start → data-accion → data-tarjeta → data-fuentes → texto (streaming) → finish.
-// Privacidad (Ley 1581): el rol `publico` nunca recibe InmuebleRiesgo, hogares ni coordenadas de inmuebles.
+// Privacidad (Ley 1581): el rol `publico` nunca recibe InmuebleRiesgo, hogares ni coordenadas de inmuebles;
+// el rol `campo` solo recibe datos físicos y conteos de personas (inmuebleCampo), nunca hogares.
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from 'ai';
 import { leerBody, ErrorHttp } from './http.js';
-import { normalizarTexto } from './privacidad.js';
+import { normalizarTexto, agregar, inmuebleCampo } from './privacidad.js';
+import { visitasPendientes, leerVisitas, motivosPendiente } from './visitas.js';
+import { checklistVisita, consejosAmenaza, nivelBarrio, NIVEL_SIMPLE } from './campo-ciudadania.js';
 import { alertasLluvia } from './alertas.js';
 import { tareas, transmitir } from '../ia/index.js';
 import { resumenZonas, resumenIndicadores, tareaPropagacion } from '../ia/tareas-chat.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
 const MAX_PREGUNTA = 500;
+const LIMITE_IA_MS = Number(process.env.CHAT_LIMITE_IA_MS || 45000); // espera máxima por el primer token de QVAC
 
 // ---------------- Lectura del mensaje ----------------
 
@@ -65,6 +69,10 @@ const AMENAZA_VERBO = [
   { amenaza: 'incendio_forestal', re: /\b(incendia\w*|quema\w*)\b/ },
   { amenaza: 'deslizamiento', re: /\b(derrumba\w*|viene abajo|se cae la loma)\b/ },
 ];
+const RE_VISITAS = /\b(visit\w*|que (inspecciono|reviso hoy))\b/;
+const RE_REVISO = /\b(que|q) (reviso|revisar|reviso alli|miro|mirar|verifico|verificar|inspecciono|inspeccionar|chequeo|chequear)\b|\b(checklist|lista de (chequeo|verificacion))\b/;
+const RE_MI_BARRIO = /\bmi (barrio|sector|casa|vivienda|cuadra)\b/;
+const RE_QUE_HAGO = /\bque (hago|hacer|debo hacer|hacemos)\b|\bcomo me (preparo|protejo)\b/;
 const RE_INDICADORES =/\b(indicador\w*|como vamos|metas?|resumen|panorama|en general|balance|estadistic\w*|cifras generales)\b/;
 
 const escaparRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -99,24 +107,92 @@ export function crearIndices(datos) {
   // Zona más prioritaria por amenaza (el plan viene ordenado por `orden`); '*' = la primera del plan.
   const primeraDe = new Map([['*', datos.plan[0]?.id_zona]]);
   for (const z of datos.plan) if (!primeraDe.has(z.tipo_amenaza)) primeraDe.set(z.tipo_amenaza, z.id_zona);
-  return { porId, bboxZona, alias, primeraDe };
+  // Barrios (mismos nombres que GET /api/agregados?por=barrio), del más largo al más corto.
+  const barrios = [...new Set(datos.inmuebles.map((x) => x.barrio).filter(Boolean))]
+    .map((b) => ({ barrio: b, alias: normalizarTexto(b).replace(/\s+/g, ' ') }))
+    .sort((a, b) => b.alias.length - a.alias.length);
+  return { porId, bboxZona, alias, primeraDe, barrios };
 }
 
 // ---------------- Enrutador de intenciones (determinista) ----------------
 
-export function detectarIntencion(texto, idx) {
+// Comandos con «/» (se evalúan antes que las palabras clave). `roles`: quién puede usarlos.
+export const COMANDOS = [
+  { cmd: 'zona', arg: 'ZI-01 o nombre', descripcion: 'Plan, medidas y costo de una zona', roles: ['funcionario', 'campo', 'publico'] },
+  { cmd: 'inmueble', arg: 'INM-00352', descripcion: 'Explicación del puntaje de un inmueble (en campo: qué revisar)', roles: ['funcionario', 'campo'] },
+  { cmd: 'plan', arg: 'zona (opcional)', descripcion: 'Plan por zona: todas en orden o una sola', roles: ['funcionario', 'campo', 'publico'] },
+  { cmd: 'indicadores', arg: null, descripcion: 'Críticos hoy, después del plan y meta', roles: ['funcionario', 'campo', 'publico'] },
+  { cmd: 'lluvia', arg: 'mm (opcional)', descripcion: 'Zonas en alerta con la lluvia indicada o la de las estaciones', roles: ['funcionario', 'campo', 'publico'] },
+  { cmd: 'propagacion', arg: 'zona (opcional)', descripcion: 'Hasta dónde llega la amenaza (efecto cascada)', roles: ['funcionario', 'campo', 'publico'] },
+  { cmd: 'ficha', arg: 'INM-00352', descripcion: 'Ficha imprimible para la familia', roles: ['funcionario'] },
+  { cmd: 'alerta-cap', arg: null, descripcion: 'Descarga la alerta por lluvia en CAP 1.2 (XML)', roles: ['funcionario', 'campo', 'publico'] },
+  { cmd: 'visitas', arg: 'zona (opcional)', descripcion: 'Inmuebles pendientes de visita técnica', roles: ['funcionario', 'campo'] },
+  { cmd: 'reviso', arg: 'INM-00352', descripcion: 'Checklist de la visita a un inmueble', roles: ['funcionario', 'campo'] },
+  { cmd: 'barrio', arg: 'nombre', descripcion: 'Nivel de riesgo de un barrio y qué hacer', roles: ['funcionario', 'campo', 'publico'] },
+];
+
+/** Zona a partir de un texto (id, nombre de zona o barrio). */
+function zonaDeTexto(q, idx) {
+  const mz = q.match(RE_ZONA_ID);
+  if (mz) return `Z${mz[1].toUpperCase()}-${mz[2].padStart(2, '0')}`;
+  return idx.alias.find((a) => contienePalabra(q, a.alias))?.id_zona ?? null;
+}
+
+/** «/comando argumento» → intención. Devuelve null si el texto no empieza con «/». */
+export function detectarComando(texto, idx, rol) {
+  const m = String(texto).trim().match(/^\/([a-z\-]+)\s*(.*)$/i);
+  if (!m) return null;
+  const cmd = normalizarTexto(m[1]);
+  const arg = m[2].trim();
+  const q = normalizarTexto(arg).replace(/\s+/g, ' ');
+  const def = COMANDOS.find((c) => c.cmd === cmd);
+  if (!def) return { intencion: 'comando', error: `No conozco el comando /${m[1]}.` };
+  if (!def.roles.includes(rol)) return { intencion: 'comando', error: `El comando /${cmd} no está disponible en este rol.` };
+  const idInm = () => { const n = q.match(/(\d{1,5})/); return n ? `INM-${n[1].padStart(5, '0')}` : null; };
+  switch (cmd) {
+    case 'zona': case 'plan': {
+      if (!q) return cmd === 'plan' ? { intencion: 'filtrar', amenaza: 'todas' } : { intencion: 'comando', error: 'Escriba la zona: por ejemplo, «/zona ZI-01» o «/zona San Isidro».' };
+      return { intencion: 'zona', id_zona: zonaDeTexto(q, idx) ?? arg.toUpperCase() };
+    }
+    case 'inmueble': case 'reviso': case 'ficha': {
+      const id = idInm();
+      if (!id) return { intencion: 'comando', error: `Escriba el código del inmueble: por ejemplo, «/${cmd} INM-00352».` };
+      if (cmd === 'ficha') return { intencion: 'ficha', id };
+      return { intencion: cmd === 'reviso' || rol === 'campo' ? 'que_reviso' : 'inmueble', id };
+    }
+    case 'indicadores': return { intencion: 'indicadores' };
+    case 'lluvia': {
+      const v = q ? Number((q.match(/(\d+(?:[.,]\d+)?)/)?.[1] ?? '').replace(',', '.')) : NaN;
+      return { intencion: 'lluvia', mm: Number.isFinite(v) && q ? v : null, que_hacer: rol === 'publico' };
+    }
+    case 'propagacion': return { intencion: 'propagacion', id_zona: (q && zonaDeTexto(q, idx)) || idx.primeraDe.get('*') };
+    case 'alerta-cap': return { intencion: 'alerta_cap', id_zona: q ? zonaDeTexto(q, idx) : null };
+    case 'visitas': return { intencion: 'visitas', id_zona: q ? zonaDeTexto(q, idx) : null, barrio: null };
+    case 'barrio': return { intencion: 'mi_barrio', barrio: idx.barrios?.find((b) => contienePalabra(q, b.alias))?.barrio ?? null };
+  }
+  return null;
+}
+
+export function detectarIntencion(texto, idx, rol = 'funcionario') {
+  const cmd = detectarComando(texto, idx, rol);
+  if (cmd) return cmd;
   const q = normalizarTexto(texto).replace(/\s+/g, ' ');
   const amenaza = AMENAZAS.find((a) => a.re.test(q))?.amenaza || null;
 
-  // 1. Inmueble concreto
+  // 1. Inmueble concreto. «¿Qué reviso en INM-…?» (o cualquier inmueble en el rol campo) → checklist de visita.
   const mi = q.match(RE_INMUEBLE);
-  if (mi) return { intencion: 'inmueble', id: `INM-${(mi[1] || mi[2]).padStart(5, '0')}` };
+  if (mi) {
+    const id = `INM-${(mi[1] || mi[2]).padStart(5, '0')}`;
+    if (RE_REVISO.test(q) || rol === 'campo') return { intencion: 'que_reviso', id };
+    return { intencion: 'inmueble', id };
+  }
 
   // Zona nombrada: por id (ZI-01, zi 1, ZD-03…) o por nombre de zona o barrio
   const mz = q.match(RE_ZONA_ID);
   const hits = mz ? [] : idx.alias.filter((a) => contienePalabra(q, a.alias));
   const zonaNombrada = mz ? `Z${mz[1].toUpperCase()}-${mz[2].padStart(2, '0')}`
     : hits.length ? ((amenaza && hits.find((h) => h.tipo === amenaza)) || hits[0]).id_zona : null;
+  const barrio = idx.barrios?.find((b) => contienePalabra(q, b.alias))?.barrio ?? null;
 
   // 2. Propagación (efecto cascada): zona nombrada, o la más prioritaria de la amenaza, o la primera del plan
   if (RE_PROPAGACION.test(q)) {
@@ -125,11 +201,17 @@ export function detectarIntencion(texto, idx) {
     return { intencion: 'propagacion', id_zona: id };
   }
 
+  // 2b. Visitas técnicas pendientes («¿qué visito hoy en ZD-01?», «visitas pendientes»)
+  if (RE_VISITAS.test(q)) return { intencion: 'visitas', id_zona: mz ? zonaNombrada : null, barrio };
+
+  // 2c. Mi barrio: en el rol público, cualquier barrio nombrado; en los demás, solo con «mi barrio».
+  if (RE_MI_BARRIO.test(q) || (rol === 'publico' && barrio && !mz)) return { intencion: 'mi_barrio', barrio };
+
   // 3. Lluvia / alerta temprana
   if (RE_LLUVIA.test(q)) {
     const mm = q.match(RE_MM);
     const v = mm ? Number((mm[1] || mm[2]).replace(',', '.')) : null;
-    return { intencion: 'lluvia', mm: Number.isFinite(v) ? v : null };
+    return { intencion: 'lluvia', mm: Number.isFinite(v) ? v : null, que_hacer: RE_QUE_HAGO.test(q) };
   }
 
   // 4. Plan de una zona
@@ -141,6 +223,9 @@ export function detectarIntencion(texto, idx) {
 
   // 6. Indicadores
   if (RE_INDICADORES.test(q)) return { intencion: 'indicadores' };
+
+  // 6b. «¿Qué hago…?» en el rol público: consejos de antes y durante
+  if (rol === 'publico' && RE_QUE_HAGO.test(q)) return { intencion: 'lluvia', mm: null, que_hacer: true };
 
   // 7. Pregunta libre (RAG)
   return { intencion: 'preguntar' };
@@ -236,7 +321,8 @@ export function crearChat(datos) {
     const texto = ultimoTextoUsuario(body.messages).slice(0, MAX_PREGUNTA);
     if (!texto) throw new ErrorHttp(400, 'Falta el mensaje del usuario: se espera { messages: UIMessage[] } con un mensaje role "user" y partes de texto.');
     const rol = ctx.rol;
-    const int = detectarIntencion(texto, idx);
+    const publico = rol === 'publico';
+    const int = detectarIntencion(texto, idx, rol);
     const meta = { intencion: int.intencion, rol };
     let origen = null, msPrimerData = null, msPrimerTexto = null;
 
@@ -258,10 +344,25 @@ export function crearChat(datos) {
         const cerrar = () => { writer.write({ type: 'text-end', id: textoId() }); nTexto++; };
         const textoFijo = (t) => { abrir(); delta(t); cerrar(); };
         // `extra(texto)` puede devolver una frase obligatoria que se agrega si el modelo no la dijo.
+        // Si QVAC no da el primer token en LIMITE_IA_MS (cola ocupada, modelo caído…), se responde con la
+        // plantilla armada con los mismos datos; lo que QVAC genere después se ignora aquí (queda en caché).
         const ia = async (tarea, extra) => {
           abrir();
-          const r = await transmitir(tarea, delta);
-          const falta = extra?.(r.texto);
+          let cortado = false, recibio = false;
+          const r = await Promise.race([
+            transmitir(tarea, (t) => { if (cortado) return; recibio = true; delta(t); }),
+            new Promise((ok) => {
+              const espera = () => { if (recibio) return; cortado = true; ok({ origen: 'plantilla', modelo: null, texto: null, tarde: true }); };
+              setTimeout(espera, LIMITE_IA_MS).unref?.();
+            }),
+          ]);
+          if (r.tarde) {
+            if (!recibio) delta(`La IA local está tardando más de ${LIMITE_IA_MS / 1000} s. Resumen con los datos del modelo:
+
+${tarea.plantilla()}`);
+            else { cortado = false; }
+          }
+          const falta = r.texto != null ? extra?.(r.texto) : null;
           if (falta) delta(falta);
           cerrar();
           origen = r.origen;
@@ -306,6 +407,14 @@ export function crearChat(datos) {
             if (!z) { textoFijo(`No encontré la zona ${int.id_zona}. Las zonas del plan son: ${datos.plan.map((p) => p.id_zona).join(', ')}.`); origen = 'sin_datos'; break; }
             data('accion', { tipo: 'zona', id_zona: z.id_zona, bbox: bboxDe([z.id_zona]) });
             data('tarjeta', { tipo: 'plan', datos: z });
+            if (publico) {
+              // Ciudadanía: lenguaje simple, sin puntaje ni reglas.
+              const que = { reubicar: 'trasladar a las familias en mayor peligro a viviendas seguras', mitigar: 'hacer obras para que las viviendas estén más seguras', vigilar: 'hacer visitas y seguimiento a las viviendas', comunicar: 'informar a las familias y avisarles cuando haya alerta' }[z.medida_principal] ?? z.medida_principal;
+              textoFijo(`${z.nombre_zona}: aquí viven ${z.personas} personas en ${z.inmuebles} viviendas. ${z.criticos} viviendas tienen riesgo muy alto; con el plan quedarían ${z.criticos_post}. ` +
+                `Lo principal que planea la alcaldía es ${que}. Es la zona número ${z.orden} en el orden de atención. Barrios: ${z.barrios.join(', ')}.`);
+              origen = 'reglas';
+              break;
+            }
             const t = tareas.planZona(datos, z);
             data('fuentes', t.fuentes);
             await ia(t);
@@ -315,6 +424,13 @@ export function crearChat(datos) {
           case 'indicadores': {
             data('accion', { tipo: 'general' });
             data('tarjeta', { tipo: 'indicadores', datos: datos.indicadores });
+            if (publico) {
+              const ind = datos.indicadores, mt = ind.meta || {};
+              textoFijo(`Hoy ${ind.por_nivel.critico?.inmuebles} viviendas tienen riesgo muy alto y allí viven ${ind.por_nivel.critico?.personas} personas. ` +
+                `Si se cumple el plan de la alcaldía, quedarían ${mt.criticos_despues} viviendas con riesgo muy alto y ${mt.personas_que_bajan} personas pasarían a un nivel de riesgo menor.`);
+              origen = 'reglas';
+              break;
+            }
             const t = resumenIndicadores(datos);
             data('fuentes', t.fuentes);
             await ia(t);
@@ -329,10 +445,142 @@ export function crearChat(datos) {
             data('tarjeta', { tipo: 'lluvia', datos: filas });
             const lista = enAlerta.slice(0, 5).map((f) => `${f.nombre_zona} (umbral ${f.umbral} mm/h)`).join(', ');
             const cab = int.mm !== null ? `Con ${mmAccion} mm/h` : `En la hora de más lluvia registrada (${filas[0]?.fecha_hora ?? 's.d.'}, hasta ${mmAccion} mm/h según las estaciones)`;
-            textoFijo(enAlerta.length
-              ? `${cab}, ${enAlerta.length} de ${filas.length} zonas igualan o superan su umbral de alerta: ${lista}${enAlerta.length > 5 ? ' y otras' : ''}. ` +
-                (rol === 'funcionario' ? 'Puede simular el aviso a los hogares de cada zona desde la tarjeta; solo se envía a quienes aceptaron notificaciones.' : 'Siga las indicaciones de los organismos de socorro y aléjese de cauces y laderas. Línea de emergencias: 123.')
-              : `${cab}, ninguna de las ${filas.length} zonas llega a su umbral de alerta. La más cercana es ${filas[0]?.nombre_zona ?? 's.d.'} (${filas[0]?.pct_umbral ?? 's.d.'} % de su umbral).`);
+            if (publico) {
+              // Lenguaje simple: sin «umbral» ni porcentajes.
+              const nombres = enAlerta.slice(0, 5).map((f) => f.nombre_zona).join(', ');
+              textoFijo((int.mm !== null
+                ? (enAlerta.length ? `Con una lluvia de ${mmAccion} mm en una hora, ${enAlerta.length} zonas entrarían en alerta: ${nombres}${enAlerta.length > 5 ? ' y otras' : ''}.` : `Con una lluvia de ${mmAccion} mm en una hora, ninguna zona entraría en alerta.`)
+                : (enAlerta.length ? `Según las estaciones de lluvia (${filas[0]?.fecha_hora ?? 'última lectura'}), hay alerta en ${enAlerta.length} zonas: ${nombres}${enAlerta.length > 5 ? ' y otras' : ''}.` : 'Según las estaciones de lluvia, ninguna zona está en alerta.')) +
+                `\n\n**Si llueve fuerte:**\n${consejosAmenaza('inundacion').durante.concat(consejosAmenaza('deslizamiento').durante.slice(0, 1)).map((c) => `- ${c}`).join('\n')}\n\nLínea de emergencias: **123**.`);
+            } else {
+              textoFijo(enAlerta.length
+                ? `${cab}, ${enAlerta.length} de ${filas.length} zonas igualan o superan su umbral de alerta: ${lista}${enAlerta.length > 5 ? ' y otras' : ''}. ` +
+                  (rol === 'funcionario' ? 'Puede simular el aviso a los hogares de cada zona y descargar la alerta en CAP 1.2 desde la tarjeta; el aviso solo se envía a quienes aceptaron notificaciones.' : 'Si alguna de sus visitas queda en una zona en alerta, reprográmela y no cruce cauces crecidos.')
+                : `${cab}, ninguna de las ${filas.length} zonas llega a su umbral de alerta. La más cercana es ${filas[0]?.nombre_zona ?? 's.d.'} (${filas[0]?.pct_umbral ?? 's.d.'} % de su umbral).`);
+            }
+            origen = 'reglas';
+            break;
+          }
+
+          case 'comando': {
+            const lista = COMANDOS.filter((c) => c.roles.includes(rol)).map((c) => `/${c.cmd}`).join(', ');
+            textoFijo(`${int.error} Comandos disponibles: ${lista}.`);
+            origen = 'sin_datos';
+            break;
+          }
+
+          case 'alerta_cap': {
+            const qs = int.id_zona ? `?zona=${encodeURIComponent(int.id_zona)}` : '';
+            data('accion', { tipo: 'descargar', url: `/api/alertas/lluvia/cap${qs}`, nombre: `alerta-cap${int.id_zona ? '-' + int.id_zona : ''}.xml` });
+            textoFijo(`Descargando la alerta por lluvia en formato CAP 1.2 (OASIS)${int.id_zona ? ` para ${int.id_zona}` : ''}: un bloque por zona en alerta, sin datos personales. Si la descarga no empieza, ábrala en /api/alertas/lluvia/cap${qs}.`);
+            origen = 'reglas';
+            break;
+          }
+
+          case 'ficha': {
+            if (rol !== 'funcionario') {
+              data('tarjeta', { tipo: 'aviso_privacidad', datos: { mensaje: AVISO_PRIVACIDAD } });
+              textoFijo('La ficha para la familia solo la genera el equipo de prevención.');
+              origen = 'privacidad';
+              break;
+            }
+            const x = inmueble(int.id);
+            if (!x) { textoFijo(`No encontré el inmueble ${int.id}. Los códigos tienen la forma INM-00001.`); origen = 'sin_datos'; break; }
+            const { hogares, ...sinHogares } = x; // eslint-disable-line no-unused-vars
+            data('accion', { tipo: 'inmueble', id: x.id_inmueble, lat: x.lat, lon: x.lon, id_zona: x.id_zona });
+            data('tarjeta', { tipo: 'ficha', datos: sinHogares });
+            const t = tareas.fichaFamilia(datos, x);
+            data('fuentes', t.fuentes);
+            await ia(t);
+            break;
+          }
+
+          case 'que_reviso': {
+            if (publico) {
+              data('tarjeta', { tipo: 'aviso_privacidad', datos: { mensaje: AVISO_PRIVACIDAD } });
+              textoFijo(`${AVISO_PRIVACIDAD} Si quiere saber cómo está su barrio, escriba su nombre: por ejemplo, «San Isidro».`);
+              origen = 'privacidad';
+              break;
+            }
+            const x = inmueble(int.id);
+            if (!x) { textoFijo(`No encontré el inmueble ${int.id}. Los códigos tienen la forma INM-00001.`); origen = 'sin_datos'; break; }
+            const registradas = await leerVisitas();
+            const c = checklistVisita(x);
+            data('accion', { tipo: 'inmueble', id: x.id_inmueble, lat: x.lat, lon: x.lon, id_zona: x.id_zona });
+            data('tarjeta', { tipo: 'checklist', datos: { inmueble: { ...inmuebleCampo(x), motivos: motivosPendiente(x) }, ...c, visita_registrada: registradas.filter((v) => v.id_inmueble === x.id_inmueble).at(-1) ?? null } });
+            textoFijo(`En ${x.id_inmueble} (${x.barrio}, amenaza por ${c.amenaza}) revise ${c.items.length} puntos: ${c.items.map((i) => i.tema.toLowerCase()).join(', ')}. ` +
+              `Lo que más importa aquí: ${c.items[0].pregunta.charAt(0).toLowerCase()}${c.items[0].pregunta.slice(1)} ${c.nota}`);
+            origen = 'reglas';
+            break;
+          }
+
+          case 'visitas': {
+            if (publico) {
+              textoFijo('Las visitas técnicas las programa la alcaldía con el equipo de campo. Si nota grietas nuevas, agua que se filtra o el terreno que se mueve, llame a la línea 123. Para saber cómo está su barrio, escriba su nombre.');
+              origen = 'privacidad';
+              break;
+            }
+            // La zona sale del id (ZD-01) o del barrio nombrado (la zona del barrio con más pendientes).
+            let zona = int.id_zona;
+            if (!zona && int.barrio) {
+              const cuenta = new Map();
+              for (const x of datos.inmuebles) if (x.barrio === int.barrio && motivosPendiente(x).length) cuenta.set(x.id_zona, (cuenta.get(x.id_zona) || 0) + 1);
+              zona = [...cuenta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+            }
+            if (zona && !idx.porId.get(zona)) { textoFijo(`No encontré la zona ${zona}. Las zonas del plan son: ${datos.plan.map((p) => p.id_zona).join(', ')}.`); origen = 'sin_datos'; break; }
+            const todas = visitasPendientes(datos, { zona, registradas: await leerVisitas() });
+            const lista = todas.slice(0, 10);
+            const z = zona ? idx.porId.get(zona) : null;
+            const ids = z ? [z.id_zona] : datos.plan.map((p) => p.id_zona).filter((id) => lista.some((x) => x.id_zona === id));
+            data('accion', { tipo: 'filtrar', amenaza: z ? z.tipo_amenaza : 'todas', zonas: ids, bbox: bboxDe(ids) });
+            data('tarjeta', { tipo: 'visitas', datos: lista, total: todas.length, id_zona: z?.id_zona ?? null, nombre_zona: z?.nombre_zona ?? null });
+            const p1 = lista[0];
+            textoFijo(!p1
+              ? `No hay inmuebles pendientes de visita${z ? ` en ${z.nombre_zona} (${z.id_zona})` : ''}.`
+              : `${z ? `En ${z.nombre_zona} (${z.id_zona})` : 'En todo el territorio'} hay ${todas.length} ${todas.length === 1 ? 'inmueble pendiente' : 'inmuebles pendientes'} de visita técnica (sin visita o construidos en 2026). ` +
+                `Empiece por **${p1.id_inmueble}** en ${p1.barrio}: nivel ${NIVEL_SIMPLE[p1.nivel]}, ${p1.material_predominante ?? 'material sin dato'}, estado ${p1.estado_estructural ?? 'sin dato'}, ${p1.num_personas} personas. ` +
+                'Al terminar cada visita, toque «Registrar visita». Lo registrado queda pendiente de revisión por el equipo de prevención; no cambia el puntaje.');
+            origen = 'reglas';
+            break;
+          }
+
+          case 'mi_barrio': {
+            const ag = int.barrio ? agregar(datos, 'barrio').find((a) => a.clave === int.barrio) : null;
+            if (!ag) {
+              const ejemplos = agregar(datos, 'barrio').slice(0, 4).map((a) => a.clave).join(', ');
+              textoFijo(`Escriba el nombre de su barrio y le digo su nivel de riesgo y qué hacer. Por ejemplo: ${ejemplos}.`);
+              origen = 'sin_datos';
+              break;
+            }
+            const xs = datos.inmuebles.filter((x) => x.barrio === int.barrio);
+            const cuenta = new Map();
+            for (const x of xs) cuenta.set(x.id_zona, (cuenta.get(x.id_zona) || 0) + 1);
+            const zonas = datos.plan.filter((z) => cuenta.has(z.id_zona)).sort((a, b) => cuenta.get(b.id_zona) - cuenta.get(a.id_zona));
+            const lluvia = filasLluvia(datos, null);
+            const altas = (ag.por_nivel.critico || 0) + (ag.por_nivel.alto || 0);
+            const nivel = nivelBarrio(ag);
+            const ids = zonas.map((z) => z.id_zona);
+            data('accion', ids.length === 1 ? { tipo: 'zona', id_zona: ids[0], bbox: bboxDe(ids) } : { tipo: 'filtrar', amenaza: 'todas', zonas: ids, bbox: bboxDe(ids) });
+            const zonasT = zonas.map((z) => {
+              const f = lluvia.find((l) => l.id_zona === z.id_zona);
+              return { id_zona: z.id_zona, nombre_zona: z.nombre_zona, tipo_amenaza: z.tipo_amenaza, viviendas: cuenta.get(z.id_zona), alerta_lluvia: f ? f.en_alerta : null, accion_alerta: f?.en_alerta ? f.accion : null };
+            });
+            const tipos = [...new Set(zonas.map((z) => z.tipo_amenaza))];
+            data('tarjeta', {
+              tipo: 'mi_barrio',
+              datos: {
+                barrio: ag.clave, localidad: ag.localidad, viviendas: ag.inmuebles, personas: ag.personas, viviendas_alto_o_muy_alto: altas,
+                nivel, por_nivel: { muy_alto: ag.por_nivel.critico || 0, alto: ag.por_nivel.alto || 0, medio: ag.por_nivel.medio || 0, bajo: ag.por_nivel.bajo || 0 },
+                zonas: zonasT, fecha_lluvia: lluvia[0]?.fecha_hora ?? null,
+                que_hacer: tipos.map((t) => ({ tipo_amenaza: t, ...consejosAmenaza(t) })),
+                linea_emergencias: '123',
+              },
+            });
+            const enAlerta = zonasT.filter((z) => z.alerta_lluvia);
+            const c = consejosAmenaza(tipos[0]);
+            textoFijo(`En **${ag.clave}**, ${altas} de ${ag.inmuebles} viviendas tienen riesgo alto o muy alto. El nivel de riesgo del barrio es **${nivel}**. ` +
+              (enAlerta.length ? `Su zona tiene **alerta por lluvia** según la última lectura de las estaciones (${lluvia[0]?.fecha_hora ?? ''}). ` : tipos.some((t) => t !== 'incendio_forestal') ? 'Su zona no tiene alerta por lluvia en la última lectura de las estaciones. ' : '') +
+              `\n\n**Qué hacer antes:**\n${c.antes.slice(0, 3).map((t) => `- ${t}`).join('\n')}\n\n**Qué hacer durante:**\n${c.durante.slice(0, 3).map((t) => `- ${t}`).join('\n')}\n\nLínea de emergencias: **123**.`);
             origen = 'reglas';
             break;
           }
@@ -349,11 +597,11 @@ export function crearChat(datos) {
               break;
             }
             const agg = agregadosExpuestas(p.expuestas);
-            const publico = rol !== 'funcionario';
-            const geo = publico ? geojsonPublico(p.geojson) : (p.geojson ?? null);
+            const sinIds = rol !== 'funcionario';
+            const geo = sinIds ? geojsonPublico(p.geojson) : (p.geojson ?? null);
             const bboxGeo = geo?.features?.length ? redondear(geo.features.reduce((b, f) => bboxDeGeometria(f.geometry, b), VACIO())) : null;
             data('accion', { tipo: 'propagacion', id_zona: z.id_zona, geojson: geo, bbox: bboxGeo || bboxDe([z.id_zona]) });
-            data('tarjeta', { tipo: 'propagacion', datos: publico ? { ...sinPrivados(p), ...agg, geojson: geo } : { ...p, ...agg } });
+            data('tarjeta', { tipo: 'propagacion', datos: sinIds ? { ...sinPrivados(p), ...agg, geojson: geo } : { ...p, ...agg } });
             const t = tareaPropagacion(datos, z, p, agg);
             data('fuentes', t.fuentes);
             await ia(t);

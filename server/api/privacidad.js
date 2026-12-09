@@ -1,8 +1,11 @@
-// Reglas de privacidad (Ley 1581 de 2012) y agregados que puede ver el rol público.
-// El rol público solo recibe cifras por zona o barrio; nunca inmuebles ni hogares individuales.
+// Reglas de privacidad (Ley 1581 de 2012) y minimización por rol.
+// - funcionario (equipo de prevención): inmuebles completos y hogares con el teléfono enmascarado.
+// - campo (funcionario de campo): datos físicos del inmueble y solo conteos de personas; nunca hogares,
+//   SISBÉN, tenencia ni teléfonos.
+// - publico (ciudadanía): solo cifras por zona o barrio; nunca inmuebles ni hogares individuales.
 
 export const NIVELES = ['critico', 'alto', 'medio', 'bajo'];
-export const ROLES = ['funcionario', 'publico'];
+export const ROLES = ['funcionario', 'campo', 'publico'];
 
 /** Rol de la petición: cabecera X-Rol. Si falta o no es válida, es `publico`. */
 export function rolDe(req) {
@@ -17,6 +20,37 @@ export const aceptaNotificaciones = (h) => h.acepta_notificaciones === true || S
 export function hogarSinTelefono(h) {
   const { telefono_enmascarado, ...resto } = h; // eslint-disable-line no-unused-vars
   return resto;
+}
+
+/**
+ * Teléfono siempre enmascarado: solo quedan los 3 primeros y los 2 últimos dígitos (314*****96).
+ * El sample ya llega enmascarado; se vuelve a enmascarar por si una fuente real trae el número completo.
+ */
+export function enmascararTelefono(t) {
+  const d = String(t ?? '').replace(/\D/g, '');
+  if (d.length < 6) return d ? '*'.repeat(d.length) : null;
+  return `${d.slice(0, 3)}${'*'.repeat(d.length - 5)}${d.slice(-2)}`;
+}
+
+/** Hogar para el equipo de prevención (GET /api/hogares): todo, con el teléfono enmascarado. */
+export function hogarFuncionario(h) {
+  const { telefono_enmascarado, ...resto } = h;
+  return { ...resto, telefono_enmascarado: enmascararTelefono(telefono_enmascarado) };
+}
+
+/** Campos del inmueble que ve el funcionario de campo: datos físicos y conteos de personas. */
+export const CAMPOS_CAMPO = [
+  'id_inmueble', 'barrio', 'localidad', 'id_zona', 'tipo_amenaza', 'nivel_amenaza', 'lat', 'lon',
+  'material_predominante', 'estado_estructural', 'pendiente_terreno_pct', 'tiene_muro_contencion', 'tiene_alcantarillado',
+  'distancia_cauce_m', 'distancia_vegetacion_m', 'anio_construccion_aprox', 'fecha_ultima_visita', 'uso', 'tipo_ocupacion',
+  'nivel', 'puntaje', 'posicion', 'medida', 'motivo_medida', 'num_personas', 'alertas_calidad',
+];
+
+/** Inmueble para el rol campo: datos físicos, nivel, medida y solo conteos de personas (sin desglose por hogar). */
+export function inmuebleCampo(x) {
+  const o = Object.fromEntries(CAMPOS_CAMPO.map((k) => [k, x[k] ?? null]));
+  o.num_vulnerables = (x.menores_5 || 0) + (x.adultos_mayores || 0) + (x.personas_discapacidad || 0);
+  return o;
 }
 
 export const normalizarTexto = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
