@@ -17,9 +17,11 @@ export function estadoIA() {
 export const MODELOS = { ...qvac.MODELOS, motor: 'QVAC SDK 0.26 (Tether), 100 % local' };
 
 export async function iniciarIA(datos) {
-  if (process.env.IA === 'off') { qvac.estado.llm = qvac.estado.embeddings = 'apagado'; return; }
+  // Con IA=off igual se arma el corpus: el chat busca por palabras (incluida la base de conocimiento).
   const corpus = await construirCorpus(datos);
+  qvac.establecerDocs(corpus);
   console.log(`[ia] corpus: ${corpus.length} documentos (${corpus.filter((d) => d.publico).length} públicos)`);
+  if (process.env.IA === 'off') { qvac.estado.llm = qvac.estado.embeddings = 'apagado'; return; }
   await qvac.iniciar(corpus);
   console.log('[ia] QVAC listo', JSON.stringify(qvac.estado.ms_carga));
   await precalentar(datos);

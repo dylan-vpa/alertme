@@ -26,7 +26,8 @@ export const estado = {
 
 let llmId, embId;
 let docs = [];
-let vecs = [];
+let vecs = new WeakMap(); // documento → vector normalizado (sobrevive a reemplazos parciales del corpus)
+let cache = null;         // hash del texto → embedding (data/derivados/embeddings_cache.json)
 
 const norma = (v) => { let s = 0; for (const x of v) s += x * x; s = Math.sqrt(s) || 1; return Float32Array.from(v, (x) => x / s); };
 const coseno = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
@@ -42,9 +43,7 @@ const colaLlm = crearCola();
 
 /** Carga los modelos e indexa el corpus. No bloquea al servidor: se llama sin await. */
 export async function iniciar(corpus) {
-  docs = corpus;
-  vecs = new Array(docs.length);
-  estado.documentos = docs.length;
+  establecerDocs(corpus);
   try {
     let t0 = Date.now();
     estado.embeddings = 'cargando';
@@ -68,37 +67,78 @@ export async function iniciar(corpus) {
   }
 }
 
-async function indexar() {
-  const t0 = Date.now();
+/** Fija el corpus sin cargar modelos (IA=off): la búsqueda por palabras ya puede usarlo. */
+export function establecerDocs(corpus) {
+  docs = corpus;
+  estado.documentos = docs.length;
+  estado.indexados = docs.filter((d) => vecs.has(d)).length;
+}
+
+const clave = (d) => hash('gte-large|' + d.texto.slice(0, MAX_EMB));
+async function leerCache() {
+  if (!cache) { try { cache = JSON.parse(await fs.readFile(CACHE_EMB, 'utf8')); } catch { cache = {}; } }
+  return cache;
+}
+
+// Primero lo agregado (lo que ve el público), luego la base de conocimiento y la norma, y al final lo privado.
+const PRIO = { indicadores: 0, modelo: 0, zona: 1, barrio: 2, eventos: 3, lluvia: 3, costos: 3, kb: 4, norma: 4, inmueble: 5 };
+
+/**
+ * Embeddings incrementales por hash del texto: solo se calcula lo que no está en la caché.
+ * Devuelve { nuevos, reusados }.
+ */
+async function embeber(lista, alAvanzar = () => {}) {
   await fs.mkdir(DERIVADOS, { recursive: true });
-  let cache = {};
-  try { cache = JSON.parse(await fs.readFile(CACHE_EMB, 'utf8')); } catch {}
-  const clave = (d) => hash('gte-large|' + d.texto.slice(0, MAX_EMB));
-  docs.forEach((d, i) => { const v = cache[clave(d)]; if (v) vecs[i] = norma(v); });
-  // Primero lo agregado (lo que ve el público), luego la norma y al final lo privado.
-  const PRIO = { indicadores: 0, modelo: 0, zona: 1, barrio: 2, eventos: 3, lluvia: 3, costos: 3, norma: 4, inmueble: 5 };
-  const faltan = docs.map((d, i) => ({ i, k: clave(d) })).filter(({ k }) => !cache[k])
-    .sort((a, b) => (PRIO[docs[a.i].tipo] ?? 9) - (PRIO[docs[b.i].tipo] ?? 9));
-  estado.indexados = docs.length - faltan.length;
+  const c = await leerCache();
+  let reusados = 0;
+  for (const d of lista) { const v = c[clave(d)]; if (v) { vecs.set(d, norma(v)); reusados++; } }
+  const faltan = lista.filter((d) => !vecs.has(d)).sort((a, b) => (PRIO[a.tipo] ?? 9) - (PRIO[b.tipo] ?? 9));
   const LOTE = 8;
   for (let j = 0; j < faltan.length; j += LOTE) {
     const lote = faltan.slice(j, j + LOTE);
-    const { embedding } = await colaEmb(() => embedBatch({ modelId: embId, inputs: lote.map(({ i }) => docs[i].texto.slice(0, MAX_EMB)) }));
-    lote.forEach(({ i, k }, n) => { cache[k] = Array.from(embedding[n], (x) => +x.toFixed(5)); vecs[i] = norma(cache[k]); });
-    estado.indexados += lote.length;
-    if ((j / LOTE) % 5 === 4) await fs.writeFile(CACHE_EMB, JSON.stringify(cache));
+    const { embedding } = await colaEmb(() => embedBatch({ modelId: embId, inputs: lote.map((d) => d.texto.slice(0, MAX_EMB)) }));
+    lote.forEach((d, n) => { const k = clave(d); c[k] = Array.from(embedding[n], (x) => +x.toFixed(5)); vecs.set(d, norma(c[k])); });
+    alAvanzar(lote.length);
+    if ((j / LOTE) % 5 === 4) await fs.writeFile(CACHE_EMB, JSON.stringify(c));
   }
-  if (faltan.length) await fs.writeFile(CACHE_EMB, JSON.stringify(cache));
+  if (faltan.length) await fs.writeFile(CACHE_EMB, JSON.stringify(c));
+  return { nuevos: faltan.length, reusados };
+}
+
+async function indexar() {
+  const t0 = Date.now();
+  estado.indexados = 0;
+  const r = await embeber(docs, (n) => { estado.indexados += n; });
+  estado.indexados = docs.filter((d) => vecs.has(d)).length;
   estado.embeddings = 'listo';
   estado.ms_carga.indice = Date.now() - t0;
+  return r;
 }
+
+/**
+ * Reemplaza en el corpus todos los documentos cuyo id empieza por `prefijo` (p. ej. 'kb:') por `nuevos`
+ * y calcula solo los embeddings que faltan. Si los embeddings aún no cargan, el índice inicial los tomará.
+ */
+export async function actualizarGrupo(prefijo, nuevos) {
+  docs = docs.filter((d) => !d.id.startsWith(prefijo)).concat(nuevos);
+  estado.documentos = docs.length;
+  if (!embId || estado.embeddings !== 'listo') {
+    estado.indexados = docs.filter((d) => vecs.has(d)).length;
+    return { nuevos: 0, reusados: 0, pendiente: true };
+  }
+  const r = await embeber(nuevos);
+  estado.indexados = docs.filter((d) => vecs.has(d)).length;
+  return { ...r, pendiente: false };
+}
+
+export const indexado = (d) => vecs.has(d);
 
 /** Búsqueda semántica. Solo considera documentos ya indexados y que cumplan el filtro. */
 export async function buscar(consulta, k = 4, filtro = () => true) {
   if (!embId) return [];
   const { embedding } = await colaEmb(() => embed({ modelId: embId, input: consulta.slice(0, MAX_EMB) }));
   const q = norma(embedding);
-  return docs.map((d, i) => ({ d, s: vecs[i] ? coseno(q, vecs[i]) : -2 }))
+  return docs.map((d) => ({ d, s: vecs.has(d) ? coseno(q, vecs.get(d)) : -2 }))
     .filter(({ d, s }) => s > -2 && filtro(d)).sort((a, b) => b.s - a.s).slice(0, k)
     .map(({ d, s }) => ({ ...d, score: +s.toFixed(3) }));
 }

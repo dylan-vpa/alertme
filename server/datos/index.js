@@ -168,7 +168,7 @@ export async function cargarTodo() {
   for (const z of plan) z.categorias_oficiales = porCat(items.filter((i) => i.x.id_zona === z.id_zona));
 
   cache = {
-    territorio: { id: terr.id, municipio: terr.municipio, departamento: terr.departamento, divipola: terr.divipola, capas_abiertas: terr.capas_abiertas ?? [], fuente: terr.datos?.fuente ?? null },
+    territorio: { id: terr.id, municipio: terr.municipio, departamento: terr.departamento, divipola: terr.divipola, capas_abiertas: terr.capas_abiertas ?? [], fuente: terr.datos?.fuente ?? null, kb: terr.kb ?? null },
     inmuebles, hogares, zonas, plan, indicadores: ind, eventos, estaciones, lluvia, costos,
     calidad: { territorio: terr.id, fecha_corte: v.fecha_corte, caja_municipio: v.caja, ...resumen, impacto, reglas: NOMBRE_REGLA, registro },
     modelo: {
