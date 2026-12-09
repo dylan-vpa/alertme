@@ -14,11 +14,11 @@
 | Criterio del reto QVAC | Peso | Lámina |
 |---|---|---|
 | Problema e impacto | 25 % | Problema, modelo, dónde y por qué, plan y meta |
-| Implementación de QVAC | 25 % | IA local con QVAC (Qwen3 1.7B y GTE-Large en CPU; en camino voz a texto, texto a voz, rerank y OCR) |
+| Implementación de QVAC | 25 % | IA local con QVAC: Qwen3 1.7B y GTE-Large en CPU, LLM según la RAM, «Detener», errores con reintento; voz a texto (Whisper), texto a voz (Supertonic), rerank (BGE) y OCR (docTR) implementados, se activan al descargar unos 746 MB; búsqueda semántica top-1 en 11 de 13 preguntas (85 %) |
 | Diseño y experiencia | 15 % | Tres roles, landing `/`, app `/app`, comandos «/», PWA |
 | Creatividad y originalidad | 15 % | Alerta y propagación; qué existe y qué hacemos distinto; mapa offline, IA local y PWA |
 | Presentación | 15 % | «Todo corre en este portátil» y la demo con el wifi apagado |
-| Arquitectura técnica | 5 % | Ruta de datos e inferencia, `docs/arquitectura.md`, README; túnel Holesail como próximo paso (no implementado) |
+| Arquitectura técnica | 5 % | Ruta de datos e inferencia, `docs/arquitectura.md`, README; P2P con Holesail como próximo paso: el SDK 0.26 no trae inferencia delegada (`docs/roadmap.md`) |
 
 ## Guion
 
