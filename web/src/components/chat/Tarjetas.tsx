@@ -29,6 +29,22 @@ export interface ContextoTarjeta {
   alInmueble?: (id: string) => void;
   alPreguntar: (texto: string) => void;
   alFicha?: (x: InmuebleRiesgo) => void;
+  /** Abre la vista relacionada como panel sobre el mapa. */
+  alAbrirPanel?: (id: string, params?: Record<string, string>) => void;
+}
+
+// Qué panel abre cada tarjeta (botón «Abrir panel»).
+function panelDe(t: Tarjeta, rol: Rol): { id: string; params?: Record<string, string>; texto: string } | null {
+  switch (t.tipo) {
+    case 'plan': return t.datos?.id_zona ? { id: 'plan', params: { zona: t.datos.id_zona }, texto: 'Abrir el plan de la zona' } : null;
+    case 'propagacion': return t.datos?.id_zona ? { id: 'plan', params: { zona: t.datos.id_zona }, texto: 'Abrir el plan de la zona' } : null;
+    case 'indicadores': return { id: 'indicadores', texto: 'Abrir indicadores' };
+    case 'lluvia': return { id: 'lluvia', texto: 'Abrir alerta por lluvia' };
+    case 'calidad': return { id: 'calidad', texto: 'Abrir calidad de datos' };
+    case 'zonas': case 'mi_barrio': return { id: 'mapa', texto: 'Abrir el mapa' };
+    case 'inmueble': return rol === 'funcionario' ? { id: 'prioridad', texto: 'Abrir lista priorizada' } : null;
+    default: return null;
+  }
 }
 
 const ICONO = { inundacion: Waves, deslizamiento: MountainSnow, incendio_forestal: Flame } as const;
@@ -57,6 +73,14 @@ export function TarjetaChat({ t, ctx }: { t: Tarjeta; ctx: ContextoTarjeta }) {
       {t.tipo === 'mi_barrio' && <TarjetaMiBarrio b={t.datos} ctx={ctx} />}
       {t.tipo === 'ficha' && ctx.rol === 'funcionario' && <TarjetaFicha x={t.datos} ctx={ctx} />}
       {t.tipo === 'calidad' && <TarjetaCalidad c={t.datos} />}
+      {(() => {
+        const p = ctx.alAbrirPanel && panelDe(t, ctx.rol);
+        return p ? (
+          <Button variant="ghost" size="sm" className="mt-1.5 h-8 px-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => ctx.alAbrirPanel!(p.id, p.params)}>
+            <PanelRightOpen /> {p.texto}
+          </Button>
+        ) : null;
+      })()}
       {t.tipo === 'aviso_privacidad' && (
         <Alert>
           <Lock />
@@ -434,6 +458,7 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
                 <Download /> Descargar alerta CAP
               </a>
             </Button>
+            {!datos?.[0]?.fecha_hora && <p className="mt-1.5 text-xs text-muted-foreground">La alerta CAP usa la lluvia real de ahora (Open-Meteo), no los milímetros de esta consulta.</p>}
           </div>
         )}
       </CardContent>

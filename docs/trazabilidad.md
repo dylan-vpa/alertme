@@ -38,9 +38,9 @@ Rutas de la evidencia relativas al repo. «E2E» = Playwright en `pruebas/` (no 
 
 | Estado | Conteo |
 |---|---|
-| Cumple | 74 |
+| Cumple | 75 |
 | Parcial | 6 (R-41, R-51, R-53, R-55, R-56, R-57) |
-| En desarrollo | 1 (R-77) |
+| En desarrollo | 0 |
 | No cumple | 0 |
 | **Total** | **81** |
 
@@ -148,7 +148,7 @@ R-62 y R-64 cuentan como Cumple porque el reto acepta lo simulado; sus mejoras r
 | R-76 | La familia, que necesita «entender su nivel de riesgo y qué hacer» | Cumple | Vista pública por barrio (`publico.js`, Unit `publico.test.js`); ficha para la familia | — |
 | R-81 | Entregable 5: «5 minutos de presentación con demo en vivo» | Cumple (material) | `docs/pitch.md`, `docs/pitch-jurado.md`, `docs/pitch-entrega.md`, `docs/demo.md`, `docs/deck/index.html`; E2E `demo.spec.ts:126` (las 6 preguntas de la demo seguidas) | La ejecución en vivo no se puede verificar en el código: ensayar con cronómetro |
 | **Trabajo en curso (no entra hasta el merge)** |||||
-| R-77 | Chat como centro con paneles e historial (soporte de R-03 y R-04 en la demo) | En desarrollo | Rama `claude/chat-centro-564a5b` | Hoy el chat de `main` ya responde las 6 preguntas (E2E `demo.spec.ts:126`) |
+| R-77 | Chat como centro con paneles e historial (soporte de R-03 y R-04 en la demo) | Cumple | Paneles sobre el mapa desde tarjetas, «/» y Ctrl+K (`web/src/components/espacio/`), Esc los cierra, hoja inferior en móvil; historial en el servidor (`server/conversaciones/`, `GET/POST/PATCH/DELETE /api/conversaciones`, `test/conversaciones.test.js`) con buscar, renombrar, fijar, borrar y grupos Hoy/Ayer/7 días, migra el historial anterior del navegador; selector de capas Riesgo, Clima (Open-Meteo real) y Puntos de alerta (`SelectorCapas.tsx`), «/clima» enciende la capa; E2E `asistente.spec.ts` | — |
 | R-78 | Ajustes del agente con flujos editables (facilidad de uso, R-57) | Cumple | `server/agente/` (flujos, motor, conectores); `GET/PUT /api/agente/*` solo Prevención; bandeja con aprobación humana obligatoria (`POST /api/agente/ejecuciones/:id/aprobar` exige sesión); Unit `test/agente.test.js` (403 Campo y Ciudadanía, vista previa no envía, validación); probado con el servidor real (DEMO, puerto 4401) | Integrado en `main` (tarea 1, `docs/avance-codex.md`) |
 | R-79 | Clima con Open-Meteo (pronóstico para R-64) | Cumple | `server/clima/openmeteo.js` (14 zonas en un lote, caché 15 min, última descarga guardada); `GET /api/clima/zonas`, `/api/alertas/lluvia`, `/api/alertas/lluvia/cap` (status Actual), `/api/publico/estado`, chat `/lluvia`; umbral vigente del agente (`umbralesVigentes`); Unit `test/clima.test.js`; probado contra Open-Meteo real (puerto 4402, respuesta en 1,0 s) | Sin red: último dato con «desactualizado»; sin datos: `CLIMA_SIN_DATOS` |
 | R-80 | Fotos con visión local (apoyo a R-66 y R-67) | Cumple | `server/fotos/` (EXIF y GPS borrados, tipo real del archivo, 10 MB y 40 MP), `server/ia/vision.js`, `server/api/fotos.js`; foto en la visita (`TarjetasRoles.tsx`), en el chat (`VistaChat.tsx`) y en el reporte ciudadano (`Reportar.tsx`); `test/fotos.test.js` (7 pruebas) | Commit `19c3d10`. Servidor real: reporte con foto → 201 sin foto ni ubicación en la respuesta; análisis local «Grieta 80 %, se recomienda visita»; chat de Campo con `fotoId`; visita con `fotoId` |

@@ -1,5 +1,5 @@
 // Servidor local de AlertMe (reto Territorio Previene). Uso: npm start  →  http://localhost:4321
-// Variables: PORT (4321), IA=off (sin QVAC), IA_PRECALENTAR=n, CORS_ORIGINS, DEMO=1 (X-Rol sin login), AUTH_DB, SESION_HORAS.
+// Variables: PORT (4321), IA=off (sin QVAC), IA_PRECALENTAR=n, CORS_ORIGINS, DEMO=1 (X-Rol sin login), AUTH_DB, SESION_HORAS, CONV_DB.
 // Lee .env si existe (ver .env.example), antes de importar el resto: ver server/env.js.
 import './env.js';
 import http from 'node:http';
@@ -10,6 +10,7 @@ import { cargarTodo } from './datos/index.js';
 import { crearRutas } from './api/rutas.js';
 import { cors, json } from './api/http.js';
 import { crearAuth } from './auth/index.js';
+import { crearConversaciones } from './conversaciones/index.js';
 import { iniciarIA } from './ia/index.js';
 import { close as cerrarQVAC } from '@qvac/sdk';
 import { iniciarMotor } from './agente/motor.js';
@@ -34,6 +35,7 @@ if (auth.demo && !LOOPBACK.has(HOST)) {
   console.error(`[auth] DEMO=1 no se permite con HOST=${HOST}: cualquiera en la red entraría con cualquier rol sin login. Quite DEMO o use HOST=127.0.0.1.`);
   process.exit(1);
 }
+const conversaciones = crearConversaciones({ demo: auth.demo });
 if (auth.demo) console.log('[auth] modo demo: el rol puede venir de la cabecera X-Rol sin login (solo en este equipo)');
 
 // Si existe la interfaz compilada (web/dist), se sirve en la misma URL.
@@ -82,7 +84,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     const ctx = auth.contexto(req);
     res.setHeader('X-Rol-Efectivo', ctx.rol);
-    if (url.pathname.startsWith('/api/')) return (await auth.manejar(req, res, url, ctx)) || await manejar(req, res, url, ctx.rol);
+    if (url.pathname.startsWith('/api/')) return (await auth.manejar(req, res, url, ctx)) || (await conversaciones.manejar(req, res, url, ctx)) || await manejar(req, res, url, ctx.rol);
     if (url.pathname.startsWith('/basemap/')) return await basemap(res, url.pathname);
     return await estatico(res, url.pathname);
   } catch (e) {

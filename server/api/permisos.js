@@ -14,6 +14,7 @@ export const PERMISOS = {
   clima_zonas: ['funcionario', 'campo', 'admin'],
   clima_publico: ['funcionario', 'campo', 'publico', 'admin'],
   datos_abiertos: ['funcionario', 'admin'],
+  conversaciones: ['funcionario', 'admin', 'campo', 'publico'], // cada quien ve solo las suyas (dueño y rol en server/conversaciones)
 };
 
 export const puede = (rol, accion) => (PERMISOS[accion] || []).includes(rol);

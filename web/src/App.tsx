@@ -1,18 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import { BarraLateral, BarraSuperior, type Vista } from './components/BarraSuperior';
 import { SidebarInset, SidebarProvider } from './components/ui/sidebar';
-import { VistaMapa } from './components/VistaMapa';
-import { VistaChat } from './components/chat/VistaChat';
-import { VistaPrioridad } from './components/VistaPrioridad';
-import { VistaPlan } from './components/VistaPlan';
-import { VistaIndicadores } from './components/VistaIndicadores';
-import { VistaLluvia } from './components/VistaLluvia';
+import { VistaChat, type ControlChat } from './components/chat/VistaChat';
 import { DetalleInmueble } from './components/DetalleInmueble';
-import { VistaCalidad } from './components/VistaCalidad';
 import { VistaConfig } from './components/VistaConfig';
 import { VistaUsuarios } from './components/VistaUsuarios';
+import { PanelesFlotantes, usePanelesAbiertos, useRellenoPaneles } from './components/espacio/PanelesFlotantes';
+import { Paleta } from './components/espacio/Paleta';
+import { useConversacionActual } from './components/espacio/conversacion-actual';
+import './components/espacio/paneles-base';
 import { EVENTO_SESION_VENCIDA, RUTA_LOGIN, useSesion } from './lib/sesion';
+import { useConversaciones } from './lib/conversaciones';
+import { puedeVer, type ParamsPanel } from './lib/paneles';
 import { api } from './lib/api';
+import { useTemaOscuro } from './lib/tema';
 import type { Agregado, Indicadores, InmuebleRiesgo, Modelo, Rol, ZonaPlan } from './lib/types';
 
 export interface Datos {
@@ -27,6 +29,7 @@ export interface Datos {
 export default function App() {
   // El rol sale de la sesión. Sin sesión es Ciudadanía, salvo en modo demo, donde se elige en el sidebar.
   const { sesion } = useSesion();
+  useTemaOscuro();
   const [rolDemo, setRol] = useState<Rol>(() => {
     const r = localStorage.getItem('rol');
     return r === 'funcionario' || r === 'campo' || r === 'publico' ? r : 'funcionario';
@@ -38,7 +41,7 @@ export default function App() {
     window.addEventListener(EVENTO_SESION_VENCIDA, vencida);
     return () => window.removeEventListener(EVENTO_SESION_VENCIDA, vencida);
   }, [sesion]);
-  const [vista, setVista] = useState<Vista>('chat');
+  const [vista, setVista] = useState<Vista>('asistente');
   const [sel, setSel] = useState<string | null>(null);
   const [modelo, setModelo] = useState<Modelo | null>(null);
   useEffect(() => { api.modelo('funcionario').then(setModelo); }, []);
@@ -53,7 +56,7 @@ export default function App() {
     // Al cambiar de rol se descartan de inmediato los inmuebles en memoria: cada rol recibe solo lo que puede ver
     // (campo: datos físicos y conteos; ciudadanía: nada por inmueble).
     setD((p) => ({ ...p, inmuebles: [] }));
-    if ((rol !== 'funcionario' && (vista === 'prioridad' || vista === 'config')) || (vista === 'usuarios' && !sesion.admin)) setVista('chat');
+    if ((rol !== 'funcionario' && vista === 'config') || (vista === 'usuarios' && !sesion.admin)) setVista('asistente');
     Promise.all([
       api.zonas(rol), api.plan(rol), api.indicadores(rol), api.agregados(rol, 'zona'), api.agregados(rol, 'barrio'),
       rol !== 'publico' ? api.inmuebles(rol) : Promise.resolve([] as InmuebleRiesgo[]),
@@ -65,24 +68,65 @@ export default function App() {
 
   const abrir = rol === 'funcionario' ? setSel : undefined;
 
+  /* ---------- espacio del Asistente: conversación, paneles sobre el mapa y paleta ---------- */
+  const historial = useConversaciones(rol, sesion);
+  const paneles = usePanelesAbiertos();
+  const { conv, nueva, elegir, guardar, alBorrada } = useConversacionActual(historial, paneles, rol);
+  const control = useRef<ControlChat | null>(null);
+  const refMapa = useRef<HTMLDivElement>(null);
+  const relleno = useRellenoPaneles(paneles, rol);
+  const [paleta, setPaleta] = useState(false);
+
+  // Abrir un panel: con zona, el mapa vuela a ella. Desde Configuración vuelve al Asistente.
+  const abrirPanel = useCallback((id: string, params: ParamsPanel = {}, op?: { enfocar?: boolean }) => {
+    if (id === 'config') { if (rol === 'funcionario') setVista('config'); return; } // la herramienta abrir_panel también lleva a Configuración
+    if (id === 'chat') { setVista('asistente'); return; }
+    if (!puedeVer(rol, id)) return;
+    setVista('asistente');
+    paneles.abrir(id, params, op);
+    if (typeof params.zona === 'string') control.current?.aplicar({ tipo: 'zona', id_zona: params.zona });
+  }, [rol, paneles.abrir]); // eslint-disable-line react-hooks/exhaustive-deps
+  const irANueva = useCallback(() => { nueva(); setVista('asistente'); requestAnimationFrame(() => document.querySelector<HTMLElement>('textarea[aria-label="Mensaje para el asistente"]')?.focus()); }, [nueva]);
+  const irA = useCallback((id: string) => { setVista('asistente'); elegir(id); }, [elegir]);
+
+  // Ctrl/Cmd+K abre la paleta desde cualquier lugar.
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaleta((v) => !v); } };
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, []);
+
+  const sobreMapa = (
+    <PanelesFlotantes p={paneles} rol={rol} contenedor={refMapa}
+      base={{ rol, d, sel, alInmueble: abrir, alZona: (z) => control.current?.aplicar({ tipo: 'zona', id_zona: z }), abrirPanel, preguntar: (t) => control.current?.enviar(t) }} />
+  );
+  const titulo = vista === 'config' ? 'Configuración' : vista === 'usuarios' ? 'Usuarios' : conv.titulo;
+
   return (
+    <MotionConfig reducedMotion="user">
     <SidebarProvider defaultOpen={typeof window === 'undefined' || window.innerWidth >= 1024} className="h-full min-h-0">
-      <BarraLateral rol={rol} setRol={setRol} vista={vista} setVista={setVista} sesion={sesion} />
+      <BarraLateral rol={rol} setRol={setRol} vista={vista} setVista={setVista} sesion={sesion}
+        historial={historial} actual={conv.id} alNueva={irANueva} alElegir={irA} alBorrada={alBorrada} />
       <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
-      <BarraSuperior rol={rol} vista={vista} />
+      <BarraSuperior rol={rol} titulo={titulo} abiertos={vista === 'asistente' ? paneles.abiertos.map((x) => x.id) : []} alPanel={abrirPanel} alPaleta={() => setPaleta(true)} alNueva={irANueva} />
       <main className="relative min-h-0 flex-1">
-        {vista === 'chat' && <VistaChat rol={rol} d={d} alInmueble={abrir} />}
-        {vista === 'mapa' && <VistaMapa rol={rol} d={d} sel={sel} alInmueble={abrir} />}
-        {vista === 'prioridad' && rol === 'funcionario' && <VistaPrioridad d={d} sel={sel} alInmueble={setSel} />}
-        {vista === 'plan' && <VistaPlan rol={rol} d={d} />}
-        {vista === 'indicadores' && <VistaIndicadores rol={rol} d={d} />}
-        {vista === 'lluvia' && <VistaLluvia rol={rol} d={d} />}
-        {vista === 'calidad' && <VistaCalidad rol={rol} />}
+        {/* El Asistente queda montado (oculto) mientras se ve Configuración: no se pierde la conversación en curso. */}
+        <div className="absolute inset-0" hidden={vista !== 'asistente'}>
+          {conv.cargando ? null : (
+            <VistaChat rol={rol} d={d} alInmueble={abrir} clave={conv.clave} inicial={conv.mensajes} alGuardar={guardar}
+              alAbrirPanel={abrirPanel} sobreMapa={sobreMapa} refMapa={refMapa} rellenoDerecho={relleno} control={control} />
+          )}
+        </div>
         {vista === 'config' && rol === 'funcionario' && <VistaConfig rol={rol} />}
         {vista === 'usuarios' && sesion?.admin && sesion.usuario && <VistaUsuarios yo={sesion.usuario} />}
       </main>
       {rol === 'funcionario' && <DetalleInmueble rol={rol} id={sel} modelo={modelo} alCerrar={() => setSel(null)} />}
       </SidebarInset>
+      <Paleta abierta={paleta} setAbierta={setPaleta} rol={rol} plan={d.plan} conversaciones={historial.lista}
+        alPanel={abrirPanel} alConversacion={irA} alNueva={irANueva}
+        alConfig={rol === 'funcionario' ? () => setVista('config') : undefined}
+        alUsuarios={sesion?.admin ? () => setVista('usuarios') : undefined} />
     </SidebarProvider>
+    </MotionConfig>
   );
 }

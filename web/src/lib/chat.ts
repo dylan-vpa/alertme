@@ -17,7 +17,9 @@ export type Accion =
   | { tipo: 'general' }
   | { tipo: 'lluvia'; zonas_en_alerta: string[]; mm: number; origen?: 'usuario' | 'estaciones'; fecha_hora?: string | null }
   | { tipo: 'propagacion'; id_zona: string; geojson: GeoJSON.FeatureCollection | null; bbox?: BBox | null }
-  | { tipo: 'descargar'; url: string; nombre?: string };
+  | { tipo: 'descargar'; url: string; nombre?: string }
+  /** Herramienta abrir_panel del agente (server/ia/herramientas.js). */
+  | { tipo: 'abrir_panel'; panel: string; id_zona?: string };
 
 export interface ZonaResumen { id_zona: string; nombre_zona: string; criticos: number; inmuebles: number; personas: number; medida_principal: Medida; orden: number }
 export interface Propagacion {

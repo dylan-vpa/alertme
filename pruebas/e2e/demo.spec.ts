@@ -86,7 +86,8 @@ test.describe('preguntas sugeridas (funcionario)', () => {
     const antes = await fotoMapa(page);
     await preguntar(page, PREGUNTAS.inmueble);
     await expect(page.getByRole('button', { name: /Ficha para la familia/ })).toBeVisible();
-    await expect(page.getByText(/crític/i).first()).toBeVisible();
+    // En el chat (la barra lateral, oculta a 800 px, también lista la pregunta como título de la conversación).
+    await expect(page.getByRole('region', { name: 'Asistente' }).getByText(/crític/i).first()).toBeVisible();
     expect(await fotoMapa(page), 'el mapa debe volar al inmueble').not.toEqual(antes);
   });
 
@@ -172,7 +173,10 @@ test.describe('alerta CAP', () => {
     expect(descarga.suggestedFilename()).toMatch(/\.xml$/);
     const xml = await (await import('node:fs/promises')).readFile(await descarga.path(), 'utf8');
     expect(xml).toContain('urn:oasis:names:tc:emergency:cap:1.2');
-    expect(xml).toMatch(/<info>/);
+    // La exportación usa la lluvia real de Open-Meteo (no los 47 mm de la pregunta): con lluvia sobre el umbral trae
+    // un bloque <info> por zona; sin ninguna zona en alerta, una <note> que lo dice. Nunca un mensaje vacío sin explicar.
+    if (!/<info>/.test(xml)) expect(xml).toMatch(/<note>Ninguna zona supera su umbral de lluvia[^<]*<\/note>/);
+    await expect(page.getByText('La alerta CAP usa la lluvia real de ahora')).toBeVisible();
   });
 
   test('comando /alerta-cap', async ({ page }) => {
@@ -191,7 +195,16 @@ test.describe('roles y privacidad (Ley 1581)', () => {
     page.on('request', (r) => pedidas.push(r.url()));
     page.on('response', async (r: Response) => {
       if (!r.url().includes('/api/')) return;
-      const cuerpo = await r.text().catch(() => '');
+      let cuerpo = await r.text().catch(() => '');
+      // El historial guarda lo que escribió el propio usuario («/inmueble INM-00352»): eso no es una fuga.
+      // Se revisa todo lo demás de la conversación (respuestas del asistente, paneles, título).
+      if (new URL(r.url()).pathname.startsWith('/api/conversaciones')) {
+        try {
+          const j = JSON.parse(cuerpo);
+          const sinUsuario = (c: { titulo?: string; mensajes?: { role: string }[] }) => ({ ...c, titulo: undefined, mensajes: c.mensajes?.filter((x) => x.role !== 'user') });
+          cuerpo = JSON.stringify(Array.isArray(j) ? j.map(sinUsuario) : sinUsuario(j));
+        } catch { /* no es JSON: se revisa tal cual */ }
+      }
       const m = cuerpo.match(RE_ID);
       if (m) fugas.push(`${new URL(r.url()).pathname} → ${m[0]}`);
     });
@@ -222,8 +235,8 @@ test.describe('roles y privacidad (Ley 1581)', () => {
     await cambiarRol(page, 'Ciudadanía');
     await expect(page.getByRole('heading', { name: BIENVENIDA.publico })).toBeVisible();
     expect((await page.locator('body').innerText()).match(RE_ID)).toBeNull();
-    // La barra lateral tampoco ofrece la lista priorizada
-    await expect(page.getByRole('button', { name: 'Lista priorizada' })).toHaveCount(0);
+    // Tampoco se ofrece la lista priorizada (ni en el encabezado ni en la bienvenida)
+    await expect(page.getByRole('button', { name: /Lista priorizada/ })).toHaveCount(0);
   });
 
   test('el rol elegido se conserva al recargar', async ({ page }) => {
@@ -279,15 +292,18 @@ test.describe('voz sin modelos', () => {
 });
 
 test.describe('menú colapsado accesible', () => {
-  test('cada botón de vista tiene nombre y el riel está en español', async ({ page }) => {
+  test('cada botón del riel tiene nombre y el riel está en español', async ({ page }) => {
     await abrir(page, 'funcionario');
     const alternar = page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first();
-    if (await page.getByRole('button', { name: 'Configuración', exact: true }).filter({ visible: true }).count()) await alternar.click(); // colapsar
+    if (await page.getByRole('button', { name: 'Buscar conversaciones', exact: true }).filter({ visible: true }).count()) {
+      const ancho = await page.locator('[data-slot="sidebar-container"]').first().boundingBox();
+      if (ancho && ancho.width > 100) await alternar.click(); // colapsar
+    }
     const lista = page.locator('[data-sidebar="menu-button"]').filter({ visible: true });
-    await expect.poll(() => lista.count()).toBeGreaterThanOrEqual(7);
-    const sinNombre = await lista.evaluateAll((bs) => bs.filter((b) => !(b.getAttribute('aria-label') || b.textContent || '').trim() || (b.textContent || '').trim() === '' && !b.getAttribute('aria-label')).length);
+    await expect.poll(() => lista.count()).toBeGreaterThanOrEqual(4); // nueva, buscar, Configuración y rol
+    const sinNombre = await lista.evaluateAll((bs) => bs.filter((b) => !(b.getAttribute('aria-label') || b.textContent || '').trim()).length);
     expect(sinNombre, 'botones del menú sin nombre accesible').toBe(0);
-    for (const v of ['Asistente', 'Mapa', 'Configuración']) await expect(page.getByRole('button', { name: v, exact: true }).filter({ visible: true })).toHaveCount(1);
+    for (const v of ['Nueva conversación', 'Buscar conversaciones', 'Configuración']) await expect(page.getByRole('button', { name: v, exact: true }).filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Toggle Sidebar' })).toHaveCount(0);
   });
 });
@@ -401,7 +417,7 @@ test.describe('mapa sin red', () => {
   }
 });
 
-// ---------------- Vistas de la barra lateral ----------------
+// ---------------- Vistas: paneles sobre el mapa (paleta Ctrl/Cmd+K) y Configuración al pie de la barra ----------------
 const TITULO: Record<string, RegExp> = {
   'Mapa': /Mapa de riesgo|Riesgo por zona/, 'Plan por zona': /Plan de prevención por zona/, 'Indicadores': /Indicadores|Meta/,
   'Alerta por lluvia': /Alerta por lluvia/, 'Lista priorizada': /Lista priorizada|prioriza/i, 'Calidad de datos': /Calidad/, 'Configuración': /Configuración/,
@@ -409,9 +425,18 @@ const TITULO: Record<string, RegExp> = {
 const CON_MAPA = new Set(['Mapa', 'Alerta por lluvia']);
 
 async function irAVista(page: Page, nombre: string) {
-  const boton = page.getByRole('button', { name: nombre, exact: true }).filter({ visible: true });
-  if (!(await boton.count())) await page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first().click();
-  await boton.first().click();
+  if (nombre === 'Configuración') {
+    const boton = page.getByRole('button', { name: nombre, exact: true }).filter({ visible: true });
+    if (!(await boton.count())) await page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first().click();
+    await boton.first().click();
+    return;
+  }
+  await page.keyboard.press('ControlOrMeta+k');
+  const paleta = page.getByRole('dialog', { name: 'Buscar o abrir' });
+  await expect(paleta).toBeVisible();
+  await paleta.getByRole('combobox').fill(nombre);
+  await paleta.getByRole('option', { name: new RegExp(`^${nombre}`) }).first().click();
+  await expect(page.getByRole('tab', { name: new RegExp(`^${nombre}`), selected: true })).toBeVisible();
 }
 
 test.describe('vistas', () => {
@@ -435,7 +460,11 @@ test.describe('vistas', () => {
         if (rol === 'publico') expect((await page.locator('body').innerText()).match(RE_ID)?.[0] ?? null, `id visible en «${v}»`).toBeNull();
       }
       if (rol === 'publico') {
-        await expect(page.getByRole('button', { name: 'Lista priorizada', exact: true })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /Lista priorizada/ })).toHaveCount(0);
+        await page.keyboard.press('ControlOrMeta+k');
+        await page.getByRole('dialog', { name: 'Buscar o abrir' }).getByRole('combobox').fill('Lista priorizada');
+        await expect(page.getByRole('option', { name: /^Lista priorizada/ }), 'la paleta tampoco la ofrece').toHaveCount(0);
+        await page.keyboard.press('Escape');
         await expect(page.getByRole('button', { name: 'Configuración', exact: true }), 'Ciudadanía no ve Configuración (ni su pestaña de base de conocimiento)').toHaveCount(0);
         await expect(page.getByRole('tab', { name: /Base de conocimiento/ })).toHaveCount(0);
         expect(pedidas.filter((u) => /^\/api\/(inmuebles|hogares|servicios|kb)|\/assets\/inmuebles-/.test(u))).toEqual([]);
@@ -456,13 +485,21 @@ test.describe('divisor del panel', () => {
     test(`${c.vista}: arrastrar, persistir, teclado y restablecer`, async ({ page }) => {
       await abrir(page, 'funcionario');
       if (c.vista !== 'Asistente') await irAVista(page, c.vista);
-      const div = page.getByRole('separator', { name: /Ancho/ }).filter({ visible: true }).first();
+      // Mapa y lluvia abren en la ventana amplia (modal): su divisor es el de adentro, no el del chat que queda detrás.
+      const raiz = c.vista === 'Asistente' ? page.locator('main') : page.locator('[data-paneles]');
+      const div = raiz.getByRole('separator', { name: /Ancho/ }).filter({ visible: true }).first();
       await expect(div).toBeVisible();
-      const x = async () => { const b = (await div.boundingBox())!; return b.x + b.width / 2; };
+      // Tras recargar, el divisor puede volver a montarse entre la comprobación y la medida: se espera a tener caja.
+      const x = async () => {
+        let b = await div.boundingBox();
+        await expect.poll(async () => (b = await div.boundingBox()) !== null, { message: 'el divisor debe tener caja' }).toBe(true);
+        return b!.x + b!.width / 2;
+      };
       const guardado = () => page.evaluate((k) => localStorage.getItem(k), `tp:ancho-panel:${c.clave}`);
       const scrollPegado = async () => {
         await sinScrollHorizontal(page);
-        const bordes = await page.evaluate(() => [...document.querySelectorAll('.scroll-fino')].filter((e) => (e as HTMLElement).offsetParent).map((e) => Math.round(e.getBoundingClientRect().right)));
+        // Los paneles flotan sobre el mapa con margen: su scroll es propio (no cuenta para el borde de la pantalla).
+        const bordes = await page.evaluate(() => [...document.querySelectorAll('.scroll-fino')].filter((e) => (e as HTMLElement).offsetParent && !e.closest('[data-paneles]') && !e.closest('[data-sidebar]')).map((e) => Math.round(e.getBoundingClientRect().right)));
         if (bordes.length) expect(Math.max(...bordes), 'el scroll debe quedar pegado al borde derecho').toBeGreaterThanOrEqual(await page.evaluate(() => window.innerWidth) - 1);
       };
 

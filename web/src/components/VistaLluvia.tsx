@@ -93,8 +93,8 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
   return (
     // Un solo lienzo que se desplaza (como el Asistente): el mapa queda fijo arriba en móvil y a la derecha desde tablet.
     <div className="scroll-fino absolute inset-0 overflow-y-auto bg-background">
-    <div ref={anchoPanel.contenedor} style={anchoPanel.estilo} className={cn('grid min-h-full', anchoPanel.columnas ?? 'md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[440px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]')}>
-      <div className="min-w-0 px-4 py-5 sm:px-5">
+    <div ref={anchoPanel.contenedor} style={anchoPanel.estilo} className={cn('grid min-h-full', anchoPanel.columnas ?? '@3xl:grid-cols-[minmax(0,45%)_minmax(0,1fr)] @5xl:grid-cols-[440px_minmax(0,1fr)] @7xl:grid-cols-[480px_minmax(0,1fr)]')}>
+      <div className="min-w-0 px-4 py-5 @2xl:px-5">
         <h1 className="text-xl font-semibold tracking-tight">Alerta por lluvia</h1>
         <p className="mt-1 text-sm text-muted-foreground">Lluvia por hora en las 4 estaciones, septiembre de 2026. Elija una hora para ver qué zonas superan su umbral.</p>
 
@@ -141,7 +141,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
             <div className="mt-3 flex flex-wrap gap-1.5">
               <span className="self-center text-xs text-tinta-3">Horas con alerta:</span>
               {picos.slice(0, 8).map((p) => (
-                <button key={p.h} onClick={() => setHora(p.h)} className={cn('h-11 rounded-md px-2.5 text-xs num outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-7', hora === p.h ? 'bg-alerta text-white' : 'bg-alerta/10 text-alerta hover:bg-alerta/20')}>
+                <button key={p.h} onClick={() => setHora(p.h)} className={cn('h-11 rounded-md px-2.5 text-xs num outline-none focus-visible:ring-3 focus-visible:ring-ring/50 @3xl:h-7', hora === p.h ? 'bg-alerta text-white' : 'bg-alerta/10 text-alerta hover:bg-alerta/20')}>
                   {p.h.slice(8, 10)}/09 {p.h.slice(11)}
                 </button>
               ))}
@@ -185,7 +185,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
         {rol === 'publico' && <p className="mt-4 text-xs text-tinta-3">Las notificaciones a hogares solo las gestiona un funcionario.</p>}
       </div>
       {/* Mapa: arriba en móvil y a la derecha desde tablet, en caja redondeada con margen como en el Asistente. */}
-      <div className="sticky top-0 z-20 order-first h-[34dvh] bg-background px-3 pb-1 md:order-last md:h-[calc(100dvh-3.5rem)] md:self-start md:p-3 md:pt-0 md:pl-1">
+      <div className="sticky top-0 z-20 order-first h-[34dvh] bg-background px-3 pb-1 @3xl:order-last @3xl:h-[calc(100dvh-3.5rem)] @3xl:self-start @3xl:p-3 @3xl:pt-0 @3xl:pl-1">
         <DivisorPanel panel={anchoPanel} etiqueta="Ancho del panel de lluvia" />
         <div className="relative size-full overflow-hidden rounded-xl border shadow-xs">
           <Mapa zonas={d.zonas} rellenoIzquierdo={40} zonasAlerta={enAlerta.map((a) => a.id_zona)} />
