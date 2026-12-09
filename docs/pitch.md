@@ -1,5 +1,7 @@
 # Pitch: Territorio Previene (5 minutos con demo en vivo, más 5 de preguntas)
 
+> **Nombre del producto: AlertMe**, nuestra solución al reto Territorio Previene. Pendiente: pasar el nombre al deck y al guion cuando se retome el pitch (en pausa por decisión de Dylan, el 9 de diciembre; el pitch va de último).
+
 > Las cifras salen del modelo 1.2.0 sobre el sample de los mentores, que son datos sintéticos.
 > Si el modelo cambia, se regeneran con `node scripts/modelo.js`.
 >
