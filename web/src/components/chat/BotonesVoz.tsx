@@ -85,7 +85,7 @@ export function BotonEscuchar({ rol, texto, uso = 'chat', className }: { rol: Ro
   if (!estado || !texto.trim()) return null;
   const boton = (
     <Button type="button" size="sm" variant="ghost" className={cn('h-7 px-2 text-xs', className)} disabled={!estado.hablar.disponible || fase === 'cargando'}
-      aria-label={fase === 'sonando' ? 'Detener la lectura' : llamada ? 'Escuchar el audio de la llamada (simulado)' : 'Escuchar la respuesta'}
+      aria-label={fase === 'sonando' ? 'Detener la lectura' : llamada ? 'Escuchar el audio de la llamada (simulado, voz sintética)' : 'Escuchar la respuesta (voz sintética)'}
       onClick={async () => {
         if (fase === 'sonando') { parar.current?.(); return; }
         setError(null); setFase('cargando');
@@ -103,7 +103,9 @@ export function BotonEscuchar({ rol, texto, uso = 'chat', className }: { rol: Ro
   return (
     <span className="inline-flex flex-col items-start gap-0.5">
       {nota ? <Tooltip><TooltipTrigger asChild>{boton}</TooltipTrigger><TooltipContent className="max-w-72">{nota}</TooltipContent></Tooltip> : boton}
-      {llamada && fase !== 'libre' && nota && <span className="text-[0.6875rem] text-muted-foreground">{nota}</span>}
+      {/* Licencia del modelo de voz (OpenRAIL-M): avisar que el audio lo genera una máquina. */}
+      {fase === 'sonando' && !llamada && <span className="text-[0.6875rem] text-muted-foreground">Voz sintética generada por IA local</span>}
+      {llamada && fase !== 'libre' && nota && <span className="text-[0.6875rem] text-muted-foreground">{nota} Voz sintética generada por IA local.</span>}
       {error && <span role="status" className="text-[0.6875rem] text-red-700">{error}</span>}
     </span>
   );
