@@ -8,7 +8,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { crearAuth } from '../server/auth/index.js';
 import { crearRutas } from '../server/api/rutas.js';
 import { sanearFoto, MAX_BYTES_FOTO } from '../server/fotos/imagen.js';
-import { validarAnalisis } from '../server/ia/vision.js';
+import { interpretarRespuestas, validarAnalisis } from '../server/ia/vision.js';
 import usuarios from './fixtures/auth-prueba.json' with { type: 'json' };
 
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'alertme-fotos-test-'));
@@ -194,4 +194,24 @@ test('valida tipos de hallazgo, una confianza de 0 a 1 y el resto de la estructu
     assert.equal(validarAnalisis({ ...resultado, hallazgos: [{ tipo: 'grieta', confianza }] }), null);
   assert.equal(validarAnalisis({ ...resultado, hallazgos: [{ tipo: 'inventado', confianza: 0.8 }] }), null);
   assert.equal(validarAnalisis({ ...resultado, requiere_visita: 'sí' }), null);
+});
+
+test('las respuestas reales del modelo de visión se pasan a hallazgos con reglas fijas', () => {
+  // Respuestas tomadas de una corrida real de VisionPsy Nano sobre una foto de muro con grieta.
+  const grieta = interpretarRespuestas('A black, jagged crack runs vertically down the center of a brick wall.', 'crack');
+  assert.deepEqual(grieta.hallazgos, [{ tipo: 'grieta', confianza: 0.8 }]);
+  assert.equal(grieta.requiere_visita, true);
+  assert.match(grieta.descripcion, /en inglés/);
+  assert.ok(validarAnalisis(grieta));
+  // «No» como respuesta y una descripción sin indicios: no se inventan hallazgos.
+  const nada = interpretarRespuestas('A row of colorful houses against a blue sky.', 'No');
+  assert.deepEqual(nada.hallazgos, []);
+  assert.equal(nada.requiere_visita, false);
+  assert.ok(validarAnalisis(nada));
+  // Solo la descripción lo menciona: confianza baja y sin visita automática.
+  const basura = interpretarRespuestas('Colorful trash floating in a stream.', 'none');
+  assert.deepEqual(basura.hallazgos, [{ tipo: 'basura_en_cauce', confianza: 0.4 }]);
+  assert.equal(basura.requiere_visita, false);
+  // Respuesta vacía del modelo: descripción explícita, nunca texto inventado.
+  assert.equal(interpretarRespuestas('', '').descripcion, 'El modelo local no describió la foto.');
 });

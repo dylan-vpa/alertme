@@ -1,5 +1,6 @@
 import { avisarSesionVencida, cabecerasCsrf } from './sesion';
 import type { Rol } from './types';
+import type { Reporte } from './publico';
 
 export const HALLAZGOS = {
   grieta: 'Grieta', arroyo_obstruido: 'Arroyo obstruido', basura_en_cauce: 'Basura en el cauce',
@@ -104,8 +105,9 @@ export const guardarRevisionFoto = (id: string, rol: Rol, resultado?: ResultadoF
   `${rutaFoto(id)}/revision`, rol, { method: 'PATCH', body: JSON.stringify(resultado ? { resultado } : { confirmar: true }) },
 );
 
-export async function reportarConFoto(reporte: { barrio: string; tipo: string; descripcion: string }, foto: Blob) {
-  return pedirFoto<{ radicado: string }>('/api/publico/reportes', 'publico', {
-    method: 'POST', body: JSON.stringify({ ...reporte, foto: await fotoBase64(foto) }),
+export async function reportarConFoto(reporte: { barrio: string; tipo: string; descripcion: string }, foto: Blob, ubicacion?: UbicacionFoto) {
+  return pedirFoto<Reporte>('/api/publico/reportes', 'publico', {
+    method: 'POST',
+    body: JSON.stringify({ ...reporte, foto: await fotoBase64(foto), ...(ubicacion && { compartir_ubicacion: true, ubicacion }) }),
   });
 }

@@ -4,6 +4,8 @@ import { CheckCircle2, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { publico, type BarrioLista, type Reporte } from '@/lib/publico';
+import { obtenerUbicacionFoto, reportarConFoto } from '@/lib/fotos';
+import { AdjuntarFoto } from '@/components/fotos/AdjuntarFoto';
 
 const MAX = 400;
 const fecha = (s: string) => new Date(s).toLocaleString('es-CO', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
@@ -18,6 +20,8 @@ export function Reportar({ barrios, barrioInicial }: { barrios: BarrioLista[]; b
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<Reporte | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [foto, setFoto] = useState<Blob | null>(null);
+  const [ubicar, setUbicar] = useState(false);
   const [radicado, setRadicado] = useState('');
   const [estado, setEstado] = useState<Reporte | string | null>(null);
   useEffect(() => { publico.tiposReporte().then(setTipos).catch(() => {}); }, []);
@@ -28,7 +32,11 @@ export function Reportar({ barrios, barrioInicial }: { barrios: BarrioLista[]; b
     if (!barrio) return setError('Elija el barrio donde está pasando.');
     if (!tipo) return setError('Elija qué está pasando.');
     setEnviando(true);
-    try { const r = await publico.reportar({ barrio, tipo, descripcion: texto }); setOk(r); setRadicado(r.radicado); setTexto(''); setTipo(''); }
+    try {
+      const datos = { barrio, tipo, descripcion: texto };
+      const r = foto ? await reportarConFoto(datos, foto, ubicar ? await obtenerUbicacionFoto() : undefined) : await publico.reportar(datos);
+      setOk(r); setRadicado(r.radicado); setTexto(''); setTipo(''); setFoto(null); setUbicar(false);
+    }
     catch (err) { setError((err as Error).message); }
     finally { setEnviando(false); }
   };
@@ -82,6 +90,17 @@ export function Reportar({ barrios, barrioInicial }: { barrios: BarrioLista[]; b
                 <span>No escriba nombres, teléfonos ni direcciones exactas: el reporte es anónimo.</span>
                 <span className="tabular-nums">{texto.length}/{MAX}</span>
               </p>
+            </div>
+            <div className="grid gap-1.5">
+              <p className="text-sm font-medium">Foto <span className="font-normal text-muted-foreground">(opcional)</span></p>
+              <AdjuntarFoto foto={foto} alCambiar={setFoto} deshabilitado={enviando} />
+              {foto && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={ubicar} disabled={enviando} onChange={(e) => setUbicar(e.target.checked)} className="size-4 accent-[var(--acento)]" />
+                  Compartir mi ubicación actual para que el equipo encuentre el lugar
+                </label>
+              )}
+              <p className="text-xs text-muted-foreground">Solo el equipo de prevención ve la foto. No fotografíe personas ni placas.</p>
             </div>
             {error && <p role="alert" className="text-sm font-medium text-red-800 dark:text-red-300">{error}</p>}
             <Button type="submit" size="lg" disabled={enviando} className="h-12 rounded-xl bg-acento text-base text-acento-foreground hover:bg-acento/90">

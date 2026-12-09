@@ -7,6 +7,7 @@ export function AnalisisFoto({ foto, alRevisar }: { foto: Foto; alRevisar: (resu
   const automatico = 'descripcion' in foto.analisis ? foto.analisis : null;
   const resultado = foto.revision?.resultado ?? automatico;
   const procesando = 'estado' in foto.analisis && foto.analisis.estado === 'en_proceso';
+  const sinModelo = 'estado' in foto.analisis && foto.analisis.estado === 'sin_modelo';
   const [edicion, setEdicion] = useState<ResultadoFoto | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
@@ -43,7 +44,9 @@ export function AnalisisFoto({ foto, alRevisar }: { foto: Foto; alRevisar: (resu
             <p>{resultado.recomendacion}</p>
             {resultado.requiere_visita && <p className="font-medium">Se recomienda una visita.</p>}
           </>
-        ) : <p role="status">{procesando ? 'Analizando la foto en este equipo…' : 'Pendiente de revisión humana.'}</p>}
+        ) : <p role="status">{procesando ? 'Analizando la foto en este equipo…'
+          : sinModelo ? <>Falta descargar el modelo de visión: <code className="text-xs">node scripts/modelos-qvac.js --descargar visionpsy_nano</code>. Mientras tanto, la foto queda pendiente de revisión humana.</>
+          : 'Pendiente de revisión humana.'}</p>}
         {!edicion && !procesando && (
           <Button type="button" variant="outline" onClick={() => setEdicion(resultado ?? {
             descripcion: '', recomendacion: '', requiere_visita: false, hallazgos: [],
