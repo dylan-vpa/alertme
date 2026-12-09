@@ -5,10 +5,49 @@
 //   PPTX       → jszip: texto de cada diapositiva bajo «## Diapositiva n».
 //   HTML       → Markdown (títulos, listas, tablas, enlaces); se quitan scripts y estilos.
 //   MD / TXT   → tal cual.
+//   PDF escaneado e imágenes → OCR local de QVAC (server/ia/ocr.js → extraerTextoOCR), texto por página.
 // XLS (Excel 97-2003, formato binario) no se lee: se pide guardarlo como XLSX o CSV.
 import path from 'node:path';
 
-export const EXTENSIONES = ['.pdf', '.docx', '.xlsx', '.csv', '.pptx', '.html', '.htm', '.md', '.markdown', '.txt'];
+export const IMAGENES = ['.png', '.jpg', '.jpeg', '.webp', '.tif', '.tiff'];
+export const EXTENSIONES = ['.pdf', '.docx', '.xlsx', '.csv', '.pptx', '.html', '.htm', '.md', '.markdown', '.txt', ...IMAGENES];
+
+// ------------------------------------------------------------------ OCR (QVAC, local)
+/** Error con estado HTTP sugerido (la API lo respeta). */
+const errorCon = (status, mensaje, extra = {}) => Object.assign(new Error(mensaje), { status, ...extra });
+
+// Contrato de server/ia/ocr.js:
+//   extraerTextoOCR(buffer, { tipo: 'pdf' | 'imagen', nombre? })
+//     → { disponible: true, paginas: [{ n, texto }], motor, ms } | { disponible: false, motivo }
+//     y lanza un Error con `code` si falla de verdad.
+let ocrInyectado = null;
+/** Solo para pruebas: reemplaza el OCR (null = volver al de QVAC). */
+export function usarOCR(fn) { ocrInyectado = fn; }
+
+async function ocr(buffer, tipo, nombre) {
+  let fn = ocrInyectado;
+  if (!fn) {
+    try { fn = (await import('../ia/ocr.js')).extraerTextoOCR; } catch (e) {
+      if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e;
+    }
+  }
+  let r = { disponible: false, motivo: 'el OCR local de QVAC aún no está instalado' };
+  if (typeof fn === 'function') {
+    try { r = await fn(buffer, { tipo, nombre }); } catch (e) {
+      throw errorCon(422, `El OCR no pudo leer el archivo: ${e.message}`, { code: e.code ?? 'OCR_ERROR' });
+    }
+  }
+  if (!r?.disponible) {
+    throw errorCon(415, `${tipo === 'pdf' ? 'El PDF no tiene texto extraíble (parece escaneado)' : 'Las imágenes necesitan OCR'} y el OCR local no está disponible${r?.motivo ? ` (${r.motivo})` : ''}. Intente más tarde o súbalo como texto.`, { code: 'OCR_NO_DISPONIBLE' });
+  }
+  const paginas = [...(r.paginas ?? [])].sort((a, b) => a.n - b.n);
+  const texto = (p) => String(p.texto ?? '').trim();
+  if (!paginas.some(texto)) throw errorCon(422, 'El OCR no encontró texto en el archivo.', { code: 'OCR_VACIO' });
+  const md = paginas.length === 1 && tipo === 'imagen'
+    ? texto(paginas[0])
+    : paginas.map((p) => (texto(p) ? `## Página ${p.n}\n\n${texto(p)}` : '')).filter(Boolean).join('\n\n');
+  return { markdown: md, ocr: { motor: r.motor ?? 'QVAC', ms: r.ms ?? null, paginas: paginas.length } };
+}
 export const MAX_BYTES = 15 * 1024 * 1024;
 export const MAX_FILAS = 2000; // por hoja; el resto se anota y no se copia
 
@@ -155,16 +194,18 @@ export function pdfAMarkdown(paginas) {
 export async function aMarkdown(nombre, buffer) {
   const ext = path.extname(nombre).toLowerCase();
   if (ext === '.xls') throw new Error('Los .xls (Excel 97-2003) no se pueden leer sin internet. Guárdelo como .xlsx o .csv y súbalo de nuevo.');
-  if (!EXTENSIONES.includes(ext)) throw new Error(`Formato no admitido (${ext || 'sin extensión'}). Use PDF, Word, Excel, CSV, PowerPoint, HTML, MD o TXT.`);
+  if (!EXTENSIONES.includes(ext)) throw new Error(`Formato no admitido (${ext || 'sin extensión'}). Use PDF, Word, Excel, CSV, PowerPoint, HTML, imagen, MD o TXT.`);
   if (buffer.length > MAX_BYTES) throw new Error('El archivo pasa de 15 MB');
-  let markdown = '', titulo = null, hojas;
+  let markdown = '', titulo = null, hojas, conOcr;
   if (ext === '.pdf') {
     const { extractText, getDocumentProxy, getMeta } = await import('unpdf');
     const pdf = await getDocumentProxy(new Uint8Array(buffer));
     const { text } = await extractText(pdf, { mergePages: false });
     markdown = pdfAMarkdown(Array.isArray(text) ? text : [text]);
     try { titulo = (await getMeta(pdf)).info?.Title?.trim() || null; } catch {}
-    if (!markdown.trim()) throw new Error('El PDF no tiene texto extraíble (¿es un escaneo?). Súbalo como texto o pase OCR antes.');
+    if (!markdown.trim()) ({ markdown, ocr: conOcr } = await ocr(buffer, 'pdf', nombre)); // escaneo: OCR local
+  } else if (IMAGENES.includes(ext)) {
+    ({ markdown, ocr: conOcr } = await ocr(buffer, 'imagen', nombre));
   } else if (ext === '.docx') {
     const mammoth = (await import('mammoth')).default;
     const { value } = await mammoth.convertToHtml({ buffer });
@@ -185,5 +226,5 @@ export async function aMarkdown(nombre, buffer) {
   }
   if (!markdown.trim()) throw new Error('No se encontró texto en el archivo.');
   if (!titulo) titulo = markdown.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? null;
-  return { markdown, titulo, formato: ext.slice(1), ...(hojas !== undefined ? { hojas } : {}) };
+  return { markdown, titulo, formato: ext.slice(1), ...(hojas !== undefined ? { hojas } : {}), ...(conOcr ? { ocr: conOcr } : {}) };
 }

@@ -4,7 +4,7 @@
 //   GET    /api/kb/registro       quién cambió qué y cuándo (filtros: id, limite)
 //   GET    /api/kb/:id            documento con su texto en Markdown
 //   POST   /api/kb                crear: { titulo, tipo, fuente, url, fecha, vigencia, visibilidad, resumen, texto }
-//                                 o subir: { archivo: { nombre, base64 }, ...metadatos } (PDF, Word, Excel, CSV, PowerPoint, HTML, MD, TXT → Markdown)
+//                                 o subir: { archivo: { nombre, base64 }, ...metadatos } (PDF, Word, Excel, CSV, PowerPoint, HTML, imágenes con OCR, MD, TXT → Markdown)
 //   PUT    /api/kb/:id            editar texto y/o metadatos (incluye activo: false para desactivar)
 //   DELETE /api/kb/:id            mover a la papelera
 //   POST   /api/kb/convertir      vista previa: { archivo } → { markdown, titulo, formato, hojas?, fragmentos } sin guardar
@@ -71,7 +71,7 @@ export function rutasKb(r, datos) {
     if (!nombre || !base64) throw new ErrorHttp(400, 'archivo debe traer { nombre, base64 }');
     const buffer = Buffer.from(String(base64).replace(/^data:[^,]*,/, ''), 'base64');
     let conv;
-    try { conv = await aMarkdown(nombre, buffer); } catch (e) { throw new ErrorHttp(415, e.message); }
+    try { conv = await aMarkdown(nombre, buffer); } catch (e) { throw new ErrorHttp(e.status || 415, e.message); }
     const titulo = conv.titulo || path.basename(nombre, path.extname(nombre)).replace(/[_-]+/g, ' ');
     return { ...conv, titulo, original: { nombre: path.basename(nombre), buffer } };
   }
