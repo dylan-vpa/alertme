@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { Mapa } from './Mapa';
 import { CanalesNotificacion } from './CanalesNotificacion';
 import { Boton } from './ui/boton';
+import { Card } from './ui/card';
 
 type Serie = Awaited<ReturnType<typeof api.lluviaSerie>>;
 
@@ -68,13 +69,15 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
   };
 
   return (
-    <div className="absolute inset-0 grid lg:grid-cols-[440px_1fr]">
-      <div className="min-h-0 overflow-y-auto border-r border-foreground/6 bg-noche-900 px-6 py-7">
-        <h1 className="titulo text-2xl font-semibold">Alerta por lluvia</h1>
-        <p className="mt-1 text-sm text-tinta-2">Lluvia por hora en las 4 estaciones, septiembre de 2026. Elija una hora para ver qué zonas superan su umbral.</p>
+    // Un solo lienzo que se desplaza (como el Asistente): el mapa queda fijo arriba en móvil y a la derecha desde tablet.
+    <div className="scroll-fino absolute inset-0 overflow-y-auto bg-background">
+    <div className="grid min-h-full md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[440px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]">
+      <div className="min-w-0 px-4 py-5 sm:px-5">
+        <h1 className="text-xl font-semibold tracking-tight">Alerta por lluvia</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Lluvia por hora en las 4 estaciones, septiembre de 2026. Elija una hora para ver qué zonas superan su umbral.</p>
 
         {/* Calendario hora a hora */}
-        <div className="mt-5">
+        <Card size="sm" className="mt-5 gap-0 px-3 shadow-xs">
           <div className="mb-1 grid grid-cols-[2rem_repeat(24,minmax(0,1fr))] gap-[2px] text-[0.5625rem] text-tinta-3">
             <span />
             {Array.from({ length: 24 }, (_, h) => <span key={h} className="text-center num">{h % 6 === 0 ? h : ''}</span>)}
@@ -100,17 +103,17 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
           </div>
           {picos.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              <span className="text-xs text-tinta-3">Horas con alerta:</span>
+              <span className="self-center text-xs text-tinta-3">Horas con alerta:</span>
               {picos.slice(0, 8).map((p) => (
-                <button key={p.h} onClick={() => setHora(p.h)} className={cn('rounded-md px-2 py-0.5 text-xs num', hora === p.h ? 'bg-alerta text-white' : 'bg-alerta/10 text-alerta hover:bg-alerta/20')}>
+                <button key={p.h} onClick={() => setHora(p.h)} className={cn('h-11 rounded-md px-2.5 text-xs num outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-7', hora === p.h ? 'bg-alerta text-white' : 'bg-alerta/10 text-alerta hover:bg-alerta/20')}>
                   {p.h.slice(8, 10)}/09 {p.h.slice(11)}
                 </button>
               ))}
             </div>
           )}
-        </div>
+        </Card>
 
-        <div className="mt-7 flex items-baseline justify-between gap-3 border-t border-foreground/6 pt-5">
+        <div className="mt-6 flex items-baseline justify-between gap-3">
           <h2 className="text-[0.9375rem] font-semibold first-letter:uppercase">{fechaLarga}</h2>
           <span className={cn('shrink-0 text-sm num', enAlerta.length ? 'text-alerta' : 'text-tinta-3')}>{enAlerta.length} en alerta</span>
         </div>
@@ -120,7 +123,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
             const r = notif[a.id_zona];
             const k = a.umbral ? Math.min(1.4, a.lluvia_mm_h / a.umbral) : 0;
             return (
-              <li key={a.id_zona} className={cn('rounded-xl border p-3.5 transition-colors', a.en_alerta ? 'border-alerta/40 bg-alerta/[.07]' : 'border-foreground/6')}>
+              <li key={a.id_zona} className={cn('rounded-xl border p-3.5 shadow-xs transition-colors', a.en_alerta ? 'border-alerta/40 bg-alerta/[.07]' : 'bg-card')}>
                 <div className="flex items-start gap-2.5">
                   {a.en_alerta ? <BellRing className="mt-0.5 size-4 shrink-0 animate-pulso text-alerta" /> : <CloudRain className="mt-0.5 size-4 shrink-0 text-tinta-3" />}
                   <div className="min-w-0 flex-1">
@@ -164,14 +167,18 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
         </ul>
         {rol === 'publico' && <p className="mt-4 text-xs text-tinta-3">Las notificaciones a hogares solo las gestiona un funcionario.</p>}
       </div>
-      <div className="relative max-lg:hidden">
-        <Mapa zonas={d.zonas} zonasAlerta={enAlerta.map((a) => a.id_zona)} />
-        {enAlerta.length > 0 && (
-          <div className="absolute top-4 left-4 z-10 flex animate-aparece items-center gap-2 rounded-full border border-alerta/40 bg-noche-900/90 px-3.5 py-1.5 text-sm backdrop-blur">
-            <BellRing className="size-4 text-alerta" /> {enAlerta.length} {enAlerta.length === 1 ? 'zona supera' : 'zonas superan'} su umbral
-          </div>
-        )}
+      {/* Mapa: arriba en móvil y a la derecha desde tablet, en caja redondeada con margen como en el Asistente. */}
+      <div className="sticky top-0 z-20 order-first h-[34dvh] bg-background px-3 pb-1 md:order-last md:h-[calc(100dvh-3.5rem)] md:self-start md:p-3 md:pt-0 md:pl-1">
+        <div className="relative size-full overflow-hidden rounded-xl border shadow-xs">
+          <Mapa zonas={d.zonas} rellenoIzquierdo={40} zonasAlerta={enAlerta.map((a) => a.id_zona)} />
+          {enAlerta.length > 0 && (
+            <div className="absolute top-3 left-3 z-10 flex animate-aparece items-center gap-2 rounded-full border border-alerta/40 bg-card/95 px-3.5 py-1.5 text-sm shadow-xs backdrop-blur">
+              <BellRing className="size-4 text-alerta" /> {enAlerta.length} {enAlerta.length === 1 ? 'zona supera' : 'zonas superan'} su umbral
+            </div>
+          )}
+        </div>
       </div>
+    </div>
     </div>
   );
 }
