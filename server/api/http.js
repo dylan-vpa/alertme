@@ -7,8 +7,9 @@ export function cors(req, res) {
   if (o && ORIGENES.includes(o)) {
     res.setHeader('Access-Control-Allow-Origin', o);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Rol, X-Usuario');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Rol, X-Usuario, X-CSRF');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Max-Age', '600');
     res.setHeader('Access-Control-Expose-Headers', 'X-Rol-Efectivo');
   }
@@ -35,6 +36,17 @@ export function leerBody(req, max = 64 * 1024) {
   });
 }
 
+/** Cuerpo binario (audio, imágenes) en memoria, con tope de tamaño. Nunca se escribe en disco. */
+export function leerBinario(req, max = 4 * 1024 * 1024) {
+  return new Promise((ok, mal) => {
+    const partes = [];
+    let n = 0;
+    req.on('data', (c) => { n += c.length; if (n > max) { mal(new ErrorHttp(413, `El archivo pasa de ${Math.round(max / 1024 / 1024)} MB`)); req.destroy(); return; } partes.push(c); });
+    req.on('end', () => ok(Buffer.concat(partes)));
+    req.on('error', mal);
+  });
+}
+
 /** Enrutador mínimo: rutas con parámetros `:id`. */
 export function crearRouter() {
   const rutas = [];
@@ -46,6 +58,7 @@ export function crearRouter() {
   return {
     get: (p, fn) => add('GET', p, fn),
     post: (p, fn) => add('POST', p, fn),
+    patch: (p, fn) => add('PATCH', p, fn),
     put: (p, fn) => add('PUT', p, fn),
     delete: (p, fn) => add('DELETE', p, fn),
     buscar(metodo, pathname) {

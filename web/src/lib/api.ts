@@ -8,6 +8,7 @@ import type {
   DocKb, DocKbTexto, EstadoKb, ListaKb, RegistroKb, Modelo, Nivel, NuevaVisita, ResultadoNotificacion, Rol, Servicios, Visita, VisitaPendiente, ZonaPlan,
 } from './types';
 import { AMENAZA, MEDIDA, NIVEL, NIVELES, n } from './dominio';
+import { avisarSesionVencida, cabecerasCsrf } from './sesion';
 
 /* ---------- estado de la conexión (API real o respaldo) ---------- */
 type Fuente = 'desconocida' | 'api' | 'respaldo';
@@ -41,8 +42,9 @@ async function pedir<T>(ruta: string, rol: Rol, respaldo: () => Promise<T>, init
     const r = await fetch(ruta, {
       ...init,
       signal: ctl.signal,
-      headers: { 'X-Rol': rol, ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...init?.headers },
+      headers: { 'X-Rol': rol, ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...(init?.method ? cabecerasCsrf() : {}), ...init?.headers },
     });
+    if (r.status === 401) { avisarSesionVencida(); throw new ErrorPermiso(); } // sin respaldo: no se cargan mocks
     if (r.status === 403) throw new ErrorPermiso();
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error(`HTTP ${r.status}`);
     const datos = (await r.json()) as T;
@@ -59,7 +61,8 @@ async function pedir<T>(ruta: string, rol: Rol, respaldo: () => Promise<T>, init
 
 /** Sin respaldo: para escrituras (visitas). Lanza el mensaje del servidor si falla. */
 async function pedirEstricto<T>(ruta: string, rol: Rol, init?: RequestInit): Promise<T> {
-  const r = await fetch(ruta, { ...init, headers: { 'X-Rol': rol, ...(init?.body ? { 'Content-Type': 'application/json' } : {}) } });
+  const r = await fetch(ruta, { ...init, headers: { 'X-Rol': rol, ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...(init?.method ? cabecerasCsrf() : {}) } });
+  if (r.status === 401) { avisarSesionVencida(); throw new ErrorPermiso(); }
   if (r.status === 403) throw new ErrorPermiso();
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((j as { error?: string }).error ?? `HTTP ${r.status}`);
@@ -121,7 +124,7 @@ export const api = {
     reindexar: (rol: Rol) => pedirEstricto<EstadoKb>('/api/kb/reindexar', rol, { method: 'POST' }),
     /** Vista previa de la conversión a Markdown, sin guardar. */
     convertir: (rol: Rol, archivo: { nombre: string; base64: string }) =>
-      pedirEstricto<{ markdown: string; titulo: string; formato: string; hojas?: number; nombre: string; bytes: number; caracteres: number; fragmentos: number }>(
+      pedirEstricto<{ markdown: string; titulo: string; formato: string; hojas?: number; nombre: string; bytes: number; caracteres: number; fragmentos: number; ocr?: { motor: string; ms: number | null; paginas: number } }>(
         '/api/kb/convertir', rol, { method: 'POST', body: JSON.stringify({ archivo }) }),
   },
 
@@ -161,9 +164,10 @@ export async function streamIA(
     const espera = setTimeout(() => !recibioAlgo && ctl.abort(), 15000);
     const r = await fetch(`/api/ia/${ruta}`, {
       method: 'POST', signal: ctl.signal,
-      headers: { 'Content-Type': 'application/json', 'X-Rol': rol },
+      headers: { 'Content-Type': 'application/json', 'X-Rol': rol, ...cabecerasCsrf() },
       body: JSON.stringify(cuerpo),
     });
+    if (r.status === 401) avisarSesionVencida();
     if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
     const lector = r.body.pipeThrough(new TextDecoderStream()).getReader();
     let resto = '';

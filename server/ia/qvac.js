@@ -4,7 +4,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { loadModel, completion, embed, embedBatch, QWEN3_1_7B_INST_Q4, GTE_LARGE_FP16 } from '@qvac/sdk';
+import { loadModel, completion, embed, embedBatch, cancel, GTE_LARGE_FP16 } from '@qvac/sdk';
+import { CATALOGO } from './catalogo.js';
+import { elegirLLM, eleccion } from './recursos.js';
+import { Cancelado, conReintento, esCancelacion } from './errores.js';
+import { proveedor, estadoFabric, generarFabric } from './fabric.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const DERIVADOS = path.join(ROOT, 'data/derivados');
@@ -15,12 +19,13 @@ const CPU = { gpuLayers: 0, device: 'cpu' };
 const MAX_EMB = 700; // GTE-Large acepta 512 tokens como máximo (~700 caracteres en español)
 
 export const MODELOS = {
-  llm: 'Qwen3 1.7B Instruct Q4 (QVAC, CPU)',
+  llm: 'Qwen3 1.7B Instruct Q4 (QVAC, CPU)', // cambia si recursos.js elige Qwen3 4B
   embeddings: 'GTE-Large FP16 (QVAC, CPU)',
 };
+const CTX = 8192;
 
 export const estado = {
-  llm: 'pendiente', embeddings: 'pendiente', error: null,
+  llm: 'pendiente', embeddings: 'pendiente', error: null, llm_id: 'qwen3_1_7b', cancelaciones: 0, reintentos: 0,
   documentos: 0, indexados: 0, ms_carga: { llm: null, embeddings: null, indice: null },
 };
 
@@ -45,17 +50,15 @@ const colaLlm = crearCola();
 export async function iniciar(corpus) {
   establecerDocs(corpus);
   try {
-    let t0 = Date.now();
+    const t0 = Date.now();
     estado.embeddings = 'cargando';
     embId = await loadModel({ modelSrc: GTE_LARGE_FP16, modelType: 'embeddings', modelConfig: CPU });
     estado.embeddings = 'indexando';
     estado.ms_carga.embeddings = Date.now() - t0;
 
     // El LLM carga en paralelo con la indexación: la demo puede explicar antes de terminar el índice.
-    t0 = Date.now();
-    estado.llm = 'cargando';
-    const cargaLlm = loadModel({ modelSrc: QWEN3_1_7B_INST_Q4, modelConfig: { ...CPU, ctxSize: 8192 } })
-      .then((id) => { llmId = id; estado.llm = 'listo'; estado.ms_carga.llm = Date.now() - t0; })
+    // Qwen3 1.7B por defecto; 4B solo si ya está descargado y QVAC dice que cabe (ver recursos.js).
+    const cargaLlm = cargarLlm()
       .catch((e) => { estado.llm = 'error'; estado.error = 'LLM: ' + e.message; console.error('[ia] LLM', e); });
 
     await indexar();
@@ -65,6 +68,29 @@ export async function iniciar(corpus) {
     if (estado.embeddings !== 'listo') estado.embeddings = 'error';
     console.error('[ia] error al iniciar QVAC', e);
   }
+}
+
+/** Elige y carga el LLM (también sirve para recargarlo tras una caída del worker). */
+async function cargarLlm() {
+  const t0 = Date.now();
+  if (proveedor() === 'fabric') {
+    // QVAC Fabric del evento: el LLM corre en el servidor de los organizadores; aquí no se carga ninguno.
+    const f = estadoFabric();
+    estado.llm_id = 'fabric';
+    MODELOS.llm = 'QVAC Fabric del evento (servidor de los organizadores)';
+    estado.llm = f.listo ? 'listo' : 'error';
+    if (!f.listo) estado.error = 'QVAC_PROVEEDOR=fabric sin QVAC_FABRIC_URL';
+    return null;
+  }
+  estado.llm = 'cargando';
+  const id = await elegirLLM({ ctxSize: CTX });
+  estado.llm_id = id;
+  MODELOS.llm = `${CATALOGO[id].nombre} (QVAC, CPU)`;
+  if (id !== 'qwen3_1_7b') console.log(`[ia] LLM elegido: ${CATALOGO[id].nombre} (${eleccion.motivo})`);
+  llmId = await loadModel({ modelSrc: CATALOGO[id].archivos[0], modelConfig: { ...CPU, ctxSize: CTX } });
+  estado.llm = 'listo';
+  estado.ms_carga.llm = Date.now() - t0;
+  return llmId;
 }
 
 /** Fija el corpus sin cargar modelos (IA=off): la búsqueda por palabras ya puede usarlo. */
@@ -158,22 +184,72 @@ function limpiar(crudo, final = false) {
 /**
  * Genera texto con Qwen3 en streaming. Usa /no_think y filtra cualquier bloque <think>.
  * onToken recibe cada fragmento visible. Devuelve el texto completo.
+ * `signal` (AbortSignal): si se aborta (botón «Detener» o el cliente cerró la conexión), se cancela la
+ * generación en QVAC con cancel({ requestId }) y se lanza Cancelado con el texto parcial.
+ * Errores tipados de QVAC: ContextOverflowError → un reintento con la mitad del contexto;
+ * WorkerCrashedError / ModelHandleInvalidatedError → se recarga el modelo y se reintenta una vez.
+ * Solo se reintenta si todavía no se mostró texto al usuario.
  */
-export function generar({ sistema, usuario, onToken = () => {}, predict = 320 }) {
-  return colaLlm(async () => {
+export function generar({ sistema, usuario, onToken = () => {}, predict = 320, signal }) {
+  let emitido = 0;
+  return colaLlm(() => conReintento(async (intento, info) => {
+    if (signal?.aborted) throw new Cancelado('');
+    const contenido = info?.reintentar === 'recortar' ? recortarContexto(usuario) : usuario;
     const history = [
       { role: 'system', content: sistema },
-      { role: 'user', content: `${usuario} /no_think` },
+      { role: 'user', content: `${contenido} /no_think` },
     ];
-    const r = completion({ modelId: llmId, history, stream: true, generationParams: { temperature: 0.2, predict } });
-    let crudo = '', emitido = 0, visible = '';
-    for await (const t of r.tokenStream) {
-      crudo += t;
-      visible = limpiar(crudo);
-      if (visible.length > emitido) { onToken(visible.slice(emitido)); emitido = visible.length; }
+    if (proveedor() === 'fabric') {
+      // Servidor QVAC Fabric del evento: abortar el fetch corta la generación allá.
+      let crudoF = '';
+      try {
+        await generarFabric({ history, predict, signal, onDelta: (t) => {
+          crudoF += t;
+          const v = limpiar(crudoF);
+          if (v.length > emitido) { onToken(v.slice(emitido)); emitido = v.length; }
+        } });
+      } catch (e) {
+        if (signal?.aborted) { estado.cancelaciones++; throw new Cancelado(limpiar(crudoF, true)); }
+        throw e;
+      }
+      const v = limpiar(crudoF, true).trimEnd();
+      if (v.length > emitido) { onToken(v.slice(emitido)); emitido = v.length; }
+      return v;
     }
+    const r = completion({ modelId: llmId, history, stream: true, generationParams: { temperature: 0.2, predict } });
+    const alAbortar = () => { estado.cancelaciones++; cancel({ requestId: r.requestId }).catch(() => {}); };
+    signal?.addEventListener('abort', alAbortar, { once: true });
+    let crudo = '', visible = '';
+    try {
+      for await (const t of r.tokenStream) {
+        if (signal?.aborted) break;
+        crudo += t;
+        visible = limpiar(crudo);
+        if (visible.length > emitido) { onToken(visible.slice(emitido)); emitido = visible.length; }
+      }
+    } catch (e) {
+      if (signal?.aborted || esCancelacion(e)) throw new Cancelado(limpiar(crudo, true));
+      throw e;
+    } finally {
+      signal?.removeEventListener('abort', alAbortar);
+    }
+    if (signal?.aborted) throw new Cancelado(limpiar(crudo, true));
     visible = limpiar(crudo, true).trimEnd();
-    if (visible.length > emitido) onToken(visible.slice(emitido));
+    if (visible.length > emitido) { onToken(visible.slice(emitido)); emitido = visible.length; }
     return visible;
-  });
+  }, {
+    puedeReintentar: () => emitido === 0 && !signal?.aborted,
+    antes: async (info) => {
+      estado.reintentos++;
+      if (info.reintentar === 'recargar') { llmId = null; await cargarLlm(); }
+    },
+  }));
+}
+
+// Para ContextOverflowError: deja la pregunta y la primera mitad del CONTEXTO.
+function recortarContexto(usuario) {
+  const i = usuario.indexOf('PREGUNTA:');
+  if (i < 0) return usuario.slice(0, Math.floor(usuario.length / 2));
+  const ctx = usuario.slice(0, i);
+  return ctx.slice(0, Math.floor(ctx.length / 2)) + '\n…\n\n' + usuario.slice(i);
 }

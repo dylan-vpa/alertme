@@ -10,6 +10,7 @@ web/dist/
 data/visitas/
 data/reportes/
 data/basemap/
+data/auth/
 
 # Base de conocimiento: registro de cambios, papelera y originales subidos (locales)
 data/kb/_registro.jsonl

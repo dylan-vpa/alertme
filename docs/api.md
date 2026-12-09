@@ -20,7 +20,16 @@ Si existe `web/dist`, el mismo servidor sirve la interfaz compilada.
 
 ## Roles y privacidad (Ley 1581 de 2012)
 
-En la demo no hay login: el rol se envía en la cabecera **`X-Rol: funcionario | campo | publico`**. Si falta o tiene otro valor, el rol es **`publico`**. La respuesta trae la cabecera `X-Rol-Efectivo`.
+El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion`). Sin sesión el rol es **`publico`** (ciudadanía, sin login). La respuesta trae la cabecera `X-Rol-Efectivo`. Ver «Login, sesiones y usuarios» más abajo.
+
+| Usuario (`rol`) | Rol de datos | Además |
+|---|---|---|
+| `admin` | `funcionario` | Vista Usuarios: `/api/usuarios`, `/api/auditoria` |
+| `prevencion` | `funcionario` | — |
+| `campo` | `campo` | — |
+| sin sesión | `publico` | — |
+
+**Modo demo (`DEMO=1`, apagado por defecto):** sin sesión, el rol sale de la cabecera **`X-Rol: funcionario | campo | publico`** como antes (para el jurado y las pruebas E2E). Nunca da `admin`. Fuera del modo demo, `X-Rol` se ignora: no sube privilegios. Los ejemplos con `X-Rol` de este documento asumen `DEMO=1`.
 
 - **publico**: solo agregados por zona o barrio (indicadores, plan, agregados, alertas, zonas). Las rutas por inmueble u hogar responden **403**. En `/api/ia/preguntar`, el contexto de la IA solo contiene documentos agregados y la Ley 1523.
 - **campo** (funcionario de campo): ve los inmuebles con sus **datos físicos** (material, estado, pendiente, muro, distancia al cauce y a la vegetación, año, visita, nivel, puntaje, medida y motivo) y **solo conteos** de personas (`num_personas`, `num_vulnerables`). No ve hogares, SISBÉN, tenencia ni teléfonos: `/api/hogares` y las rutas de IA por inmueble responden 403. Programa y registra visitas técnicas.
@@ -52,6 +61,9 @@ En la demo no hay login: el rol se envía en la cabecera **`X-Rol: funcionario |
 | `POST /api/ia/plan-zona` `{ id_zona }` | funcionario | NDJSON: justificación del orden, la medida, la meta y el costo de la zona |
 | `POST /api/ia/ficha-familia` `{ id_inmueble }` | funcionario | NDJSON: ficha en lenguaje sencillo (nivel, por qué, qué hacer antes y durante), sin datos personales |
 | `POST /api/ia/preguntar` `{ pregunta }` | todos | NDJSON: respuesta con búsqueda semántica (RAG) y citas `[n]` |
+| `GET /api/voz/estado` | todos | `{ transcribir: {disponible, motivo, modelo, experimental, estado}, hablar: {…}, nota_llamadas, privacidad }`. La web lo usa para mostrar o deshabilitar el micrófono y «Escuchar» |
+| `POST /api/voz/transcribir` (cuerpo: WAV, `Content-Type: audio/wav`, máx. 4 MB / 60 s) | todos | `{ texto, segundos, ms, modelo }`. 503 `{ disponible: false, motivo }` si el modelo no está descargado o `IA=off`. 415 si no es WAV PCM |
+| `POST /api/voz/hablar` `{ texto, uso?: 'chat'\|'alerta'\|'notificacion' }` | todos | `audio/wav` (PCM 16 bits mono). Cabeceras `X-Voz-Modelo`, `X-Voz-Ms`; con `uso` alerta o notificación, además `X-Voz-Uso: llamada-simulada` y `X-Voz-Nota` (URL-encoded). 503 `{ disponible: false, motivo }` sin modelo; 400 sin texto |
 
 ## Alerta en CAP 1.2 (`GET /api/alertas/lluvia/cap`)
 
@@ -105,8 +117,8 @@ Normas, guías, planes y protocolos con los que responde el chat. Cada documento
 |---|---|
 | `GET /api/kb` | Lista con metadatos, `hash`, `fragmentos`, `indexado` y el estado del índice. Filtros: `tipo`, `visibilidad`, `activo`, `q` |
 | `GET /api/kb/:id` | Documento con su `texto` en Markdown |
-| `POST /api/kb` | Crea. JSON con `titulo`, `tipo` (norma, guia, plan, protocolo, metodologia, otro), `fuente`, `url`, `fecha`, `vigencia` (vigente, derogada, en_revision), `visibilidad` (publica, interna; por defecto **interna**), `resumen` y `texto`; o `archivo: { nombre, base64 }` (PDF, Word .docx, Excel .xlsx, CSV, PowerPoint .pptx, HTML, MD o TXT, hasta 15 MB) que se convierte a Markdown en el servidor, sin internet; si además llega `texto`, se guarda ese texto (la vista previa ya revisada) y el archivo queda como original. Excel y CSV: una tabla Markdown por hoja con su título (hasta 2000 filas por hoja). Los .xls antiguos se rechazan con 415 y se pide guardarlos como .xlsx o .csv. 201 |
-| `POST /api/kb/convertir` | Vista previa: `{ archivo }` → `{ markdown, titulo, formato, hojas?, caracteres, fragmentos }`. No guarda nada |
+| `POST /api/kb` | Crea. JSON con `titulo`, `tipo` (norma, guia, plan, protocolo, metodologia, otro), `fuente`, `url`, `fecha`, `vigencia` (vigente, derogada, en_revision), `visibilidad` (publica, interna; por defecto **interna**), `resumen` y `texto`; o `archivo: { nombre, base64 }` (PDF, Word .docx, Excel .xlsx, CSV, PowerPoint .pptx, HTML, MD o TXT, hasta 15 MB) que se convierte a Markdown en el servidor, sin internet; si además llega `texto`, se guarda ese texto (la vista previa ya revisada) y el archivo queda como original. Excel y CSV: una tabla Markdown por hoja con su título (hasta 2000 filas por hoja). Los .xls antiguos se rechazan con 415 y se pide guardarlos como .xlsx o .csv. PDF escaneados (sin texto) e imágenes (PNG, JPG, WEBP, TIFF) pasan por el OCR local de QVAC (`extraerTextoOCR` en `server/ia/ocr.js`), con texto por página; si el OCR no está disponible responde 415 con el motivo, y si el OCR falla, 422. 201 |
+| `POST /api/kb/convertir` | Vista previa: `{ archivo }` → `{ markdown, titulo, formato, hojas?, ocr?: { motor, ms, paginas }, caracteres, fragmentos }`. No guarda nada |
 | `PUT /api/kb/:id` | Edita texto y/o metadatos; `activo: false` desactiva (el chat deja de usarlo) |
 | `DELETE /api/kb/:id` | Mueve el archivo a `data/kb/_papelera/` (no borra) |
 | `GET /api/kb/registro` | Quién, cuándo y qué: `{ fecha, accion: crear|editar|desactivar|activar|eliminar, id, usuario, rol, campos? }`. Filtros: `id`, `limite` |
@@ -247,6 +259,26 @@ Tiempos medidos en este equipo (CPU, Ryzen con Radeon 780M):
 | Ficha familiar | 19 s | ~0 s |
 | Pregunta (RAG) | 4–9 s | ~0 s |
 
+## Voz, reranking, OCR y robustez (QVAC, CPU)
+
+**Ningún modelo nuevo se descarga solo.** `loadModel()` de QVAC descarga lo que falte, así que `server/ia/catalogo.js` comprueba antes que el archivo esté en `~/.qvac/models` (mismo nombre que arma el SDK: `sha256(registryPath)[0:16]_archivo`). Si no está, la función responde 503 `{ disponible: false, motivo }` y la web deshabilita el botón con un tooltip. Para permitir la descarga: `IA_PERMITIR_DESCARGA=1` o `node scripts/modelos-qvac.js --descargar <id>`. Cada modelo nuevo se carga la primera vez que se usa (no alarga el arranque; `IA_PRECALENTAR` no cambia). `node scripts/modelos-qvac.js` lista tamaños y qué hay en disco.
+
+| Función | Archivo | Modelo por defecto | Alternativa (env) | Estado |
+|---|---|---|---|---|
+| Voz a texto | `server/ia/voz.js` → `transcribir(wav)` | Whisper tiny español Q8_0 (43,5 MB) | `IA_STT_MODELO=small` (264,5 MB) | Sin probar con modelo real |
+| Texto a voz | `server/ia/voz.js` → `hablar(texto)` | Supertonic 2 Q8_0, `language: 'es'`, voz `F1` (251,8 MB) | `IA_TTS_MODELO=chatterbox` (T3 + S3Gen Q4_0, 1.133,4 MB) | Experimental, sin probar |
+| Reranking | `server/ia/rerank.js` → `reordenar(q, candidatos)` | BGE reranker v2 m3 Q4_K_M (438,4 MB, HF) | `IA_RERANK=auto\|on\|off`, `IA_RERANK_K=12`, `IA_RERANK_UMBRAL=` | Experimental |
+| OCR | `server/ia/ocr.js` → `extraerTextoOCR(buffer, { tipo, nombre })` | docTR (12,6 MB) | `IA_OCR_MODELO=easyocr` (98,5 MB) | Experimental, sin probar |
+| LLM | `server/ia/recursos.js` → `elegirLLM()` | Qwen3 1.7B | `IA_LLM=auto\|1.7b\|4b`; auto usa 4B solo si está en disco y `assessModelFit` dice que cabe | 4B sin descargar (2.497,3 MB) |
+
+- **Audio:** el navegador graba con `MediaRecorder`, decodifica y remuestrea a WAV PCM 16 kHz mono (`web/src/lib/voz.ts`). El servidor lo lee en memoria (`server/ia/audio.js`), lo pasa a Whisper como PCM `s16le` y lo descarta. No se guarda el audio ni se registra el texto.
+- **Llamadas (simulado):** «Escuchar» en la alerta de lluvia y en la notificación simulada usa `uso: 'alerta' | 'notificacion'`; la respuesta indica que es el audio que ZommIA usaría en las llamadas. No se llama ni se envía nada.
+- **Detener:** `stop()` de `useChat` cierra la conexión; `/api/chat` y `/api/ia/*` lo detectan (`res.on('close')`) y llaman a `cancel({ requestId })` de QVAC. Lo generado a medias no entra en la caché.
+- **Errores tipados:** `server/ia/errores.js` traduce `ContextOverflowError` (reintento con la mitad del contexto), `WorkerCrashedError` / `ModelHandleInvalidatedError` / `WorkerShutdownError` (recarga del modelo y un reintento), `RequestRejectedByPolicyError` (espera y reintento) y otros a un mensaje en español. Solo se reintenta si todavía no se mostró texto.
+- **Card QVAC** (`GET /api/servicios` → `ia`): `modelos[]` con `estado` (`no_descargado | no_cargado | cargando | listo | error | apagado`) y `experimental`, `recursos` (RAM total y libre por `getSystemResources`; con `IA=off`, `node:os`), `llm_elegido`, `rerank`, `cancelaciones`, `reintentos`. Sin rutas de disco ni secretos.
+- **Proveedor del LLM:** `QVAC_PROVEEDOR=local` (por defecto) o `fabric`: el texto lo genera el servidor QVAC Fabric de los organizadores (`server/ia/fabric.js`, `fetch` a `QVAC_FABRIC_URL` + `/v1/chat/completions` en SSE, token en `Authorization`). Protocolo supuesto (llama-server de qvac-fabric), **sin probar contra el servidor real**. La card muestra «Inferencia: 100 % QVAC local» o «QVAC Fabric del evento» y, del token, solo si está configurado.
+- **Medir el reranker:** `node scripts/medir-rerank.js` (top-1 con y sin rerank sobre la base de conocimiento).
+
 ## Visitas técnicas (rol campo)
 
 - `estado_estructural`: `Bueno`, `Regular` o `Malo`. `material`: `Bloque/concreto`, `Mixto`, `Bahareque`, `Madera` o `Materiales recuperados`. `tiene_muro` y `requiere_reubicacion`: booleanos. `observaciones`: texto opcional de hasta 1000 caracteres (sin datos personales).
@@ -270,3 +302,35 @@ Estado de servicios e integraciones para la vista **Configuración**. Nunca devu
 - `notificaciones`: proveedor (ZommIA o simulado), modo y canales.
 - `cap`: versión CAP 1.2, `status=Exercise` y endpoint de exportación.
 - `pwa`: manifest y service worker.
+
+## Login, sesiones y usuarios (`server/auth/`)
+
+Todo local: usuarios, sesiones y auditoría en SQLite (`node:sqlite`, archivo `AUTH_DB`, por defecto `data/auth/auth.db`, fuera de git). Contraseñas con scrypt y sal por usuario. Sin proveedor externo.
+
+- **Cookie** `tp_sesion`: `HttpOnly; SameSite=Lax; Path=/; Max-Age` = `SESION_HORAS` (8 h por defecto). En la base solo queda el sha256 del token. `COOKIE_SEGURA=1` agrega `Secure` (detrás de HTTPS).
+- **CSRF:** con sesión, toda petición `POST`/`PATCH` lleva la cabecera **`X-CSRF`** con el valor de la cookie `tp_csrf` (legible por JS); si falta o no coincide → **403**. Si llega `Origin` de otro sitio → **403**.
+- **Sesión vencida, cerrada, de un usuario desactivado o al que le cambiaron el rol** → **401** `{ error, sesion_vencida: true }` en cualquier ruta `/api` y se borran las cookies. Sin cookie se sigue como público.
+- **Límite de intentos:** 5 fallos por usuario e IP (o 30 por IP) en 15 min → **429** con `Retry-After`.
+- **Clave temporal:** el usuario creado o reseteado por el admin entra con `debe_cambiar: true` y rol de datos `publico` hasta cambiarla.
+- **Primer admin:** `node scripts/crear-admin.js` (la contraseña se escribe en la terminal, sin eco). Opcional: `ADMIN_USUARIO`/`ADMIN_CLAVE` en `.env` (solo si no hay ningún admin; debe cambiarla al entrar).
+
+| Método y ruta | Quién | Cuerpo → respuesta |
+|---|---|---|
+| `GET /api/auth/yo` | todos | `{ autenticado, usuario, rol, demo, admin, debe_cambiar }` |
+| `POST /api/auth/login` | todos | `{ usuario, clave }` → lo mismo que `yo` + `csrf`, `expira_en`. 401 si falla, 429 si está bloqueado |
+| `POST /api/auth/logout` | todos | `{ ok: true }`; invalida la sesión en el servidor |
+| `POST /api/auth/clave` | con sesión | `{ actual, nueva }` (mínimo 10 caracteres) → `yo` |
+| `GET /api/usuarios` | admin | `Usuario[]` (nunca el hash) |
+| `POST /api/usuarios` | admin | `{ usuario, nombre, rol }` → 201 `{ usuario, clave_temporal }` (la clave se muestra una sola vez). 409 si existe |
+| `PATCH /api/usuarios/:id` | admin | `{ nombre?, rol?, activo? }` → `Usuario`. No puede quitarse su propio admin ni dejar el sistema sin admin activo |
+| `POST /api/usuarios/:id/reset` | admin | → `{ usuario, clave_temporal }`; cierra sus sesiones |
+| `GET /api/auditoria?n=200` | admin | `[{ fecha, actor, accion, objetivo, detalle, ip }]`: login, login_fallido, login_bloqueado, logout, clave_cambiada, usuario_creado/editado/desactivado/activado, clave_reseteada, admin_inicial |
+
+`Usuario = { id, usuario, nombre, rol: 'admin'|'prevencion'|'campo', activo, debe_cambiar, creado_en, actualizado_en, ultimo_ingreso }`. Sin sesión, `/api/usuarios` y `/api/auditoria` → 401; con sesión que no es admin → 403.
+
+```bash
+B=http://localhost:4321
+curl -c c.txt -H 'Content-Type: application/json' -d '{"usuario":"ana.perez","clave":"…"}' $B/api/auth/login
+curl -b c.txt $B/api/inmuebles                                  # rol desde la sesión
+curl -b c.txt -X POST -H "X-CSRF: $(awk '/tp_csrf/{print $7}' c.txt)" $B/api/auth/logout
+```

@@ -139,6 +139,9 @@ export interface Adaptador {
   id: string; nombre: string; entidad: string; alimenta: string;
   estado: 'conectado' | 'disponible' | 'convenio'; licencia: string; url: string | null; nota?: string;
 }
+export type EstadoModeloIA = 'no_descargado' | 'no_cargado' | 'cargando' | 'listo' | 'error' | 'apagado';
+export interface ModeloIA { id: string; nombre: string; uso: string; estado: EstadoModeloIA; experimental: boolean; en_disco: boolean; tamano_mb: number; licencia: string; error: string | null }
+
 export interface Servicios {
   generado: string;
   servidor: { estado: string; activo_desde: string; segundos_activo: number; node: string; variables: VariableEntorno[] };
@@ -148,6 +151,13 @@ export interface Servicios {
     indice: { documentos: number; indexados: number; pct: number };
     ms_carga: { llm: number | null; embeddings: number | null; indice: number | null };
     latencia: { respuestas: number; ms_media: number | null; ms_media_ia: number | null; ms_media_primer_texto: number | null; por_origen: Record<string, number> };
+    modelos?: ModeloIA[];
+    llm_elegido?: { id: string; nombre: string; motivo: string; ajuste_4b: string | null };
+    recursos?: { fuente: 'qvac' | 'os'; ram_total_gb: number | null; ram_libre_gb: number | null; cpu: string | null; nucleos: number | null; actualizado: string | null; error: string | null };
+    rerank?: { modo: string; k: number; umbral: number | null; activo: boolean };
+    cancelaciones?: number; reintentos?: number;
+    inferencia?: { proveedor: 'local' | 'fabric'; texto: string; url_configurada: boolean; token_configurado: boolean };
+    nodo?: { equipo: string; p2p: string; pares: number | null };
     variables: VariableEntorno[];
   };
   territorio: {

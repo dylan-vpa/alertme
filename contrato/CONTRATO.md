@@ -83,7 +83,7 @@ interface Datos {
 ```
 
 ## API REST local (`server/index.js`, puerto **4321**)
-Para elegir el rol se envía la cabecera `X-Rol: funcionario | campo | publico`. Si no se envía, el rol es `publico`. En la demo no hay login real; así se documenta.
+El rol sale de la sesión (login en `/app/login`; usuarios `admin` y `prevencion` → `funcionario`, `campo` → `campo`). Sin sesión el rol es `publico`. Con `DEMO=1` (apagado por defecto), sin sesión también se acepta la cabecera `X-Rol: funcionario | campo | publico`. Detalle en `docs/api.md` («Login, sesiones y usuarios»).
 
 | Método y ruta | Rol | Respuesta |
 |---|---|---|

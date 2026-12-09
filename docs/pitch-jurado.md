@@ -68,6 +68,19 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 - Corre en CPU: Qwen3 1.7B y GTE-Large, unos 1,5 GB de modelos que se descargan una vez.
 - La IA no decide: puntaje, medida y meta son reglas auditables. La IA redacta sobre esos datos, cita sus fuentes y pide validar con un técnico.
 
+## 7. Jurado de Tether: ¿cómo sé que no hay nube?
+
+**Cero llamadas a IA en la nube: toda la inferencia corre con el SDK de QVAC en este portátil, en CPU.**
+
+- Modelos: `QWEN3_1_7B_INST_Q4` (LLM) y `GTE_LARGE_FP16` (embeddings), cargados con `loadModel` de `@qvac/sdk` (`server/ia/qvac.js`).
+- `test/sin-nube.test.js` falla si aparece un proveedor de IA en la nube en las dependencias o en el código, o si se llama un modelo con otra librería.
+- La demo se hace con el wifi apagado.
+- No usamos el servidor de inferencia compartido del evento: el modelo cabe en un PC de oficina. Hay una opción configurable para QVAC Fabric del evento, apagada por defecto.
+- La app elige el LLM según la RAM del equipo (`getSystemResources` y `assessModelFit`) y lo muestra: «Inferencia: 100 % QVAC local».
+- **Topología:** un solo equipo, sin puertos abiertos hacia internet; otro equipo de la red usa la IA abriendo la app que sirve este PC. **P2P con Holesail no está implementado:** el SDK 0.26 no trae inferencia delegada (su RPC de GGML presta cómputo, pero el cliente necesita los pesos). Detalle en `docs/roadmap.md`.
+- **Implementados, se activan al descargar el modelo (unos 746 MB):** voz a texto (Whisper), texto a voz (Supertonic, el mismo audio que usarían las llamadas vía ZommIA), rerank (BGE) y OCR (docTR). Decir «implementado, se activa al descargar el modelo» si no están descargados.
+- **Calidad de la búsqueda:** con solo GTE, la respuesta correcta sale primera en 11 de 13 preguntas de prueba (85 %).
+
 ## Otras que pueden salir
 
 - **¿Y si la IA se equivoca?** El puntaje y el plan no dependen de ella. Si la IA no está, sale una plantilla con los mismos datos.

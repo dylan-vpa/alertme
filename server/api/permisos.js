@@ -1,9 +1,9 @@
-// Permisos en un solo lugar. Hoy el rol llega en la cabecera X-Rol (ver privacidad.js → rolDe);
-// cuando exista el inicio de sesión, solo cambia rolDe/usuarioDe y estas reglas siguen igual.
+// Permisos en un solo lugar. El rol de datos y el usuario salen de la sesión (server/auth: admin y
+// prevencion → funcionario, campo → campo; sin sesión, publico). X-Rol solo cuenta con DEMO=1.
 //   funcionario = equipo de Prevención · campo = funcionario de campo · publico = Ciudadanía
 import { ErrorHttp } from './http.js';
 
-/** Qué rol puede hacer cada acción. `admin` queda reservado para cuando exista el login. */
+/** Qué rol de datos puede hacer cada acción (el usuario admin entra como `funcionario`). */
 export const PERMISOS = {
   kb_ver: ['funcionario', 'admin'],     // listar y leer la base de conocimiento completa (con internos)
   kb_editar: ['funcionario', 'admin'],  // subir, editar, desactivar, eliminar y reindexar
@@ -14,11 +14,15 @@ export const puede = (rol, accion) => (PERMISOS[accion] || []).includes(rol);
 /** Lanza 403 si el rol de la petición no puede hacer la acción. */
 export function exigir(ctx, accion) {
   if (!puede(ctx.rol, accion))
-    throw new ErrorHttp(403, `Solo el equipo de Prevención puede ${accion === 'kb_ver' ? 'ver' : 'editar'} la base de conocimiento. Envíe la cabecera X-Rol: funcionario.`);
+    throw new ErrorHttp(403, `Solo el equipo de Prevención puede ${accion === 'kb_ver' ? 'ver' : 'editar'} la base de conocimiento. Inicie sesión con un usuario de Prevención o admin.`);
 }
 
-/** Quién hace el cambio (para el registro). Cabecera X-Usuario; sin login, se anota el rol. */
+/**
+ * Quién hace el cambio (para el registro). Con sesión, el usuario de la sesión (server/auth lo deja en
+ * `req.usuario`); la cabecera X-Usuario no puede suplantarlo. Sin sesión (solo modo demo), X-Usuario o el rol.
+ */
 export function usuarioDe(req, rol) {
+  if (req.usuario) return { usuario: req.usuario.usuario, rol };
   const u = String(req.headers['x-usuario'] || '').replace(/[^\p{L}\p{N} ._@-]/gu, '').trim().slice(0, 60);
   return { usuario: u || rol, rol };
 }

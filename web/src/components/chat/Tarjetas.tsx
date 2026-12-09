@@ -21,6 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { EtiquetaNivel } from '../ui/nivel';
 import { Medidor } from '../Medidor';
 import { FichaFamilia } from '../FichaFamilia';
+import { BotonEscuchar } from './BotonesVoz';
 
 export interface ContextoTarjeta {
   rol: Rol;
@@ -373,6 +374,11 @@ function TarjetaIndicadores({ ind, rol }: { ind: Indicadores; rol: Rol }) {
 }
 
 /* ---------- lluvia ---------- */
+// Texto de la alerta (agregado por zona, sin datos personales) para leerla en voz alta.
+const textoAlerta = (alerta: LluviaZona[]) =>
+  `Alerta por lluvia. ${alerta.length === 1 ? 'Una zona supera' : `${alerta.length} zonas superan`} su umbral: ${alerta.map((d) => d.nombre_zona).join(', ')}. ` +
+  (alerta.find((d) => d.accion)?.accion ?? 'Siga las indicaciones de los organismos de socorro.');
+
 function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarjeta }) {
   const [notif, setNotif] = useState<Record<string, ResultadoNotificacion | 'enviando'>>({});
   const [planes, setPlanes] = useState<Map<string, ZonaPlan> | null>(null);
@@ -425,6 +431,7 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
                         </div>
                         <CanalesNotificacion r={r} className="text-muted-foreground" />
                         {r.mensaje_individual && <blockquote className="border-l-2 border-acento/60 pl-2 text-muted-foreground">{r.mensaje_individual}</blockquote>}
+                        {r.mensaje_individual && <BotonEscuchar rol={ctx.rol} texto={r.mensaje_individual} uso="notificacion" className="-ml-2" />}
                         <p className="text-muted-foreground">{r.nota ?? 'Simulación: no se envió ningún mensaje. Solo se notifica a hogares que aceptaron (Ley 1581 de 2012).'}</p>
                       </motion.div>
                     )}
@@ -434,6 +441,12 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
             );
           })}
         </ul>
+        {alerta.length > 0 && (
+          <div className="mt-2 px-1">
+            {/* Lectura de la alerta (CAP) con TTS local: es el audio que ZommIA usaría en las llamadas (simulado). */}
+            <BotonEscuchar rol={ctx.rol} uso="alerta" texto={textoAlerta(alerta)} />
+          </div>
+        )}
         {ctx.rol === 'publico' && <p className="mt-2 px-2 text-xs text-muted-foreground">Las notificaciones a hogares solo las gestiona un funcionario.</p>}
         {ctx.rol === 'funcionario' && (
           <div className="mt-3 px-2">

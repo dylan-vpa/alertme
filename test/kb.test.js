@@ -301,3 +301,74 @@ test('reindexado: al editar el Markdown, el chat usa el texto nuevo y olvida el 
   assert.ok(nuevas.some((f) => f.extracto.includes('| CORAL-22 | 150 |')), 'la tabla editada llega al chat');
   assert.ok(!(await fuentes('¿Cuándo abre el albergue TURQUESA-11?')).some((f) => f.extracto.includes('TURQUESA-11')), 'el texto viejo salió del índice');
 });
+
+// ------------------------------------------------------------------ OCR (QVAC) para escaneos e imágenes
+/** PDF de una página sin texto (como un escaneo). */
+function pdfSinTexto() {
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R >>', '<< /Length 0 >>\nstream\n\nendstream'];
+  let s = '%PDF-1.4\n'; const off = [];
+  objs.forEach((o, i) => { off.push(s.length); s += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = s.length;
+  s += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${off.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  return Buffer.from(s, 'latin1');
+}
+const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
+
+test('ocr: PDF escaneado e imágenes pasan por el OCR local y quedan por página', async (t) => {
+  const { usarOCR } = await import('../server/kb/convertir.js');
+  t.after(() => usarOCR(null));
+  const llamadas = [];
+  usarOCR(async (buffer, opciones) => {
+    llamadas.push(opciones);
+    return opciones.tipo === 'pdf'
+      ? { disponible: true, motor: 'QVAC OCR', ms: 12, paginas: [{ n: 2, texto: 'Ruta de evacuación B' }, { n: 1, texto: 'Acta del comité' }] }
+      : { disponible: true, motor: 'QVAC OCR', ms: 5, paginas: [{ n: 1, texto: 'Aviso: albergue en el colegio' }] };
+  });
+  const pdf = await aMarkdown('acta.pdf', pdfSinTexto());
+  assert.equal(pdf.markdown, '## Página 1\n\nActa del comité\n\n## Página 2\n\nRuta de evacuación B');
+  assert.deepEqual(pdf.ocr, { motor: 'QVAC OCR', ms: 12, paginas: 2 });
+  const img = await aMarkdown('aviso.JPG', PNG);
+  assert.equal(img.markdown, 'Aviso: albergue en el colegio');
+  assert.deepEqual(llamadas, [{ tipo: 'pdf', nombre: 'acta.pdf' }, { tipo: 'imagen', nombre: 'aviso.JPG' }]);
+
+  // El OCR solo se usa cuando el PDF no trae texto.
+  llamadas.length = 0;
+  const { markdown } = await aMarkdown('nota.md', Buffer.from('# Nota'));
+  assert.equal(markdown, '# Nota');
+  assert.equal(llamadas.length, 0);
+});
+
+test('ocr: sin modelo responde 415 con mensaje claro; un fallo real es 422', async (t) => {
+  const { usarOCR } = await import('../server/kb/convertir.js');
+  t.after(() => usarOCR(null));
+  const subir = (nombre, buf) => pedir('/api/kb/convertir', 'funcionario', { method: 'POST', body: JSON.stringify({ archivo: { nombre, base64: buf.toString('base64') } }) });
+
+  usarOCR(async () => ({ disponible: false, motivo: 'el modelo de OCR aún se está descargando' }));
+  let r = await subir('escaneo.pdf', pdfSinTexto());
+  assert.equal(r.status, 415);
+  assert.match((await r.json()).error, /parece escaneado.*OCR local no está disponible \(el modelo de OCR aún se está descargando\)/);
+  r = await subir('foto.png', PNG);
+  assert.equal(r.status, 415);
+  assert.match((await r.json()).error, /imágenes necesitan OCR/);
+
+  usarOCR(async () => { throw Object.assign(new Error('imagen corrupta'), { code: 'OCR_ERROR' }); });
+  r = await subir('foto.png', PNG);
+  assert.equal(r.status, 422);
+  assert.match((await r.json()).error, /El OCR no pudo leer el archivo: imagen corrupta/);
+
+  usarOCR(async () => ({ disponible: true, paginas: [{ n: 1, texto: '  ' }] }));
+  assert.equal((await subir('foto.png', PNG)).status, 422);
+
+  usarOCR(async () => ({ disponible: true, motor: 'QVAC OCR', paginas: [{ n: 1, texto: 'Plan de evacuación' }] }));
+  r = await subir('plan.png', PNG);
+  assert.equal(r.status, 200);
+  const p = await r.json();
+  assert.equal(p.markdown, 'Plan de evacuación');
+  assert.equal(p.ocr.motor, 'QVAC OCR');
+  assert.equal(p.titulo, 'plan');
+});
+
+test('ocr: mientras no exista server/ia/ocr.js, el conversor dice que no está instalado', { skip: fs.existsSync(path.join(ROOT, 'server/ia/ocr.js')) && 'ya existe ocr.js' }, async () => {
+  await assert.rejects(aMarkdown('foto.png', PNG), (e) => e.status === 415 && /no está instalado/.test(e.message));
+});
