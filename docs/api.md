@@ -1,0 +1,114 @@
+# API de Territorio Previene
+
+API REST local (Node.js, sin framework) en `http://localhost:4321`. La IA es 100 % local con **QVAC** (Tether): ningún dato sale del equipo.
+
+```bash
+npm install          # instala @qvac/sdk 0.26
+npm start            # node server/index.js
+```
+
+El servidor responde de inmediato; los modelos de QVAC cargan en segundo plano y `GET /api/estado` muestra el progreso. Mientras el LLM carga, las rutas de IA responden con un texto armado con los mismos datos del modelo (`"origen":"plantilla"`).
+
+| Variable | Por defecto | Uso |
+|---|---|---|
+| `PORT` | `4321` | Puerto |
+| `IA` | (encendida) | `IA=off` arranca sin QVAC (para pruebas rápidas) |
+| `IA_PRECALENTAR` | `0` | `n`: genera al arrancar las respuestas de los `n` inmuebles y zonas más urgentes |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Orígenes permitidos |
+
+Si existe `web/dist`, el mismo servidor sirve la interfaz compilada.
+
+## Roles y privacidad (Ley 1581 de 2012)
+
+En la demo no hay login: el rol se envía en la cabecera **`X-Rol: funcionario | publico`**. Si falta o tiene otro valor, el rol es **`publico`**. La respuesta trae la cabecera `X-Rol-Efectivo`.
+
+- **publico**: solo agregados por zona o barrio (indicadores, plan, agregados, alertas, zonas). Las rutas por inmueble u hogar responden **403**. En `/api/ia/preguntar`, el contexto de la IA solo contiene documentos agregados y la Ley 1523.
+- **funcionario**: además ve inmuebles y la composición de sus hogares, **sin `telefono_enmascarado`**.
+- Notificaciones: los mensajes individuales solo van (simulados) a hogares con `acepta_notificaciones = True`; los demás se cuentan como omitidos. La alerta general por zona no usa datos personales y no requiere consentimiento.
+
+## Rutas
+
+| Método y ruta | Rol | Respuesta |
+|---|---|---|
+| `GET /api/estado` | ambos | `{ ia: {llm, embeddings, error, indice: {documentos, indexados, pct}, ms_carga}, modelos, datos: {inmuebles, zonas, hogares, modelo} }` |
+| `GET /api/zonas` | ambos | GeoJSON de zonas (polígonos alta/media) y cauces |
+| `GET /api/indicadores` | ambos | `Indicadores` |
+| `GET /api/plan` | ambos | `ZonaPlan[]` ordenado por `orden` |
+| `GET /api/modelo` | ambos | versión, pesos, rangos y descripción del modelo |
+| `GET /api/agregados?por=zona\|barrio` | ambos | `{ clave, inmuebles, personas, por_nivel, personas_por_nivel, puntaje_promedio, vulnerables_criticos, localidad, … }[]` |
+| `GET /api/inmuebles?zona=&barrio=&localidad=&tipo=&nivel=` | funcionario | `InmuebleRiesgo[]` (sin hogares). Filtros opcionales; barrio, zona y localidad no distinguen mayúsculas ni tildes |
+| `GET /api/inmuebles/:id` | funcionario | `InmuebleRiesgo & { hogares: HogarSinTelefono[] }` |
+| `GET /api/alertas/lluvia?fecha_hora=2026-09-20 13:00` | ambos | `{ id_zona, nombre_zona, tipo_amenaza, estacion, nombre_estacion, fecha_hora, lluvia_mm_h, umbral, en_alerta, pct_umbral }[]`. Sin `fecha_hora` usa la hora más lluviosa de septiembre de 2026 (demo). Las zonas de incendio no tienen umbral (`umbral: null`, `en_alerta: false`) |
+| `POST /api/notificaciones/simular` `{ id_zona, niveles? }` | funcionario | `{ simulado, enviados, omitidos_sin_consentimiento, omitidos_por_nivel, canales, mensaje_individual, alerta_general, nota }`. No envía nada |
+| `POST /api/ia/explicar` `{ id_inmueble }` | funcionario | NDJSON: por qué el inmueble tiene ese puntaje (solo con sus contribuciones, componentes y medida) |
+| `POST /api/ia/plan-zona` `{ id_zona }` | funcionario | NDJSON: justificación del orden, la medida, la meta y el costo de la zona |
+| `POST /api/ia/ficha-familia` `{ id_inmueble }` | funcionario | NDJSON: ficha en lenguaje sencillo (nivel, por qué, qué hacer antes y durante), sin datos personales |
+| `POST /api/ia/preguntar` `{ pregunta }` | ambos | NDJSON: respuesta con búsqueda semántica (RAG) y citas `[n]` |
+
+Las rutas de IA aceptan `"regenerar": true` en el cuerpo para ignorar la caché.
+
+Errores: `400` (parámetros o JSON inválidos), `403` (rol insuficiente), `404` (no existe), `405` (método). Cuerpo: `{ "error": "mensaje" }`.
+
+### Streaming NDJSON
+
+Una línea JSON por evento (`Content-Type: application/x-ndjson`):
+
+```
+{"tipo":"fuentes","fuentes":[{"n":1,"fuente":"Plan por zona ZI-01"}]}
+{"tipo":"texto","t":"El plan de la zona "}
+{"tipo":"texto","t":"ZI-01 …"}
+{"tipo":"fin","ms":12358,"origen":"qvac","ms_ia":12358,"modelo":"Qwen3 1.7B Instruct Q4 (QVAC, CPU)"}
+```
+
+`origen` en el evento `fin`: `qvac` (generado ahora), `cache` (respuesta guardada, instantánea) o `plantilla` (la IA aún carga). En `/api/ia/preguntar` las fuentes traen también `id`, `extracto` y `score`, y el primer evento trae `rol` y `busqueda` (`embeddings` o `palabras` mientras se construye el índice).
+
+En el navegador:
+
+```js
+const r = await fetch('/api/ia/explicar', { method: 'POST', headers: { 'X-Rol': 'funcionario', 'Content-Type': 'application/json' }, body: JSON.stringify({ id_inmueble: 'INM-00062' }) });
+const lector = r.body.pipeThrough(new TextDecoderStream()).getReader();
+let resto = '';
+for (;;) {
+  const { value, done } = await lector.read(); if (done) break;
+  const lineas = (resto + value).split('\n'); resto = lineas.pop();
+  for (const l of lineas) if (l) { const e = JSON.parse(l); if (e.tipo === 'texto') pintar(e.t); }
+}
+```
+
+## Ejemplos con curl
+
+```bash
+B=http://localhost:4321
+curl $B/api/estado
+curl "$B/api/agregados?por=barrio"
+curl "$B/api/alertas/lluvia?fecha_hora=2026-09-20%2013:00"
+curl -H "X-Rol: funcionario" "$B/api/inmuebles?zona=ZI-01&nivel=critico"
+curl -H "X-Rol: funcionario" $B/api/inmuebles/INM-00062
+curl $B/api/inmuebles/INM-00062                     # 403 para el rol público
+curl -X POST -H "X-Rol: funcionario" -H "Content-Type: application/json" -d '{"id_zona":"ZI-01"}' $B/api/notificaciones/simular
+curl -N -X POST -H "X-Rol: funcionario" -d '{"id_inmueble":"INM-00062"}' $B/api/ia/explicar
+curl -N -X POST -H "X-Rol: funcionario" -d '{"id_zona":"ZI-01"}' $B/api/ia/plan-zona
+curl -N -X POST -H "X-Rol: funcionario" -d '{"id_inmueble":"INM-00062"}' $B/api/ia/ficha-familia
+curl -N -X POST -d '{"pregunta":"¿Cuántas personas están en riesgo crítico en Las Garzas?"}' $B/api/ia/preguntar
+```
+
+## IA local con QVAC
+
+- Motor: `@qvac/sdk` 0.26, forzado a CPU (`gpuLayers: 0, device: 'cpu'`; la GPU Radeon 780M hace caer el worker).
+- Texto: `QWEN3_1_7B_INST_Q4` (ctx 8192) con `/no_think`; se filtran los bloques `<think>`. Contexto corto (menos de ~1.500 tokens) y `predict` ≤ 350.
+- Embeddings: `GTE_LARGE_FP16`, máximo ~700 caracteres por documento. QVAC acepta una petición a la vez por modelo, así que embeddings y LLM van en colas separadas.
+- Corpus del RAG (`server/ia/corpus.js`): indicadores, modelo, fichas de las 14 zonas (plan + agregados + eventos), barrios, eventos agregados por tipo y año, lluvia, costos y la Ley 1523 de 2012 por artículo (`server/ia/docs/ley1523.txt`). Solo para funcionarios: fichas de los inmuebles críticos (sin hogares ni teléfonos).
+- Las explicaciones usan solo los datos del modelo (contribuciones, componentes, medida) y piden al LLM no inventar cifras. La ficha familiar se apoya en una guía fija de preparación por tipo de amenaza.
+- Cachés en disco (ignoradas por git): `data/derivados/embeddings_cache.json` y `data/derivados/respuestas_ia.json`. La clave de cada respuesta incluye un hash del prompt: si cambian los datos, se regenera sola.
+
+Tiempos medidos en este equipo (CPU, Ryzen con Radeon 780M):
+
+| Paso | Primera vez | Con caché |
+|---|---|---|
+| Carga del LLM | 4,0–4,5 s | — |
+| Carga de embeddings | 4–11 s | — |
+| Índice (257 documentos) | 120 s | 7,8 s |
+| Explicar inmueble | 8,5–17 s | ~0 s |
+| Plan de zona | 12–21 s | ~0 s |
+| Ficha familiar | 19 s | ~0 s |
+| Pregunta (RAG) | 4–9 s | ~0 s |
