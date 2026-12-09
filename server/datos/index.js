@@ -1,8 +1,12 @@
-// STUB del módulo de datos. Respeta la forma del contrato (contrato/CONTRATO.md) con un cálculo ingenuo.
-// El worktree datos-modelo lo reemplaza por la limpieza y el modelo reales. No depender de sus cifras.
+// Módulo de datos real: limpieza trazable + modelo de riesgo explicable + plan por zona.
+// Forma de salida: contrato/CONTRATO.md (cargarTodo(): Promise<Datos>).
+// Documentación del modelo: docs/modelo.md
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { limpiarInmuebles } from './limpieza.js';
+import { VERSION, PESOS, RANGOS, DESCRIPCION, agregarHogares, indiceEventos, calcularRiesgo } from './modelo.js';
+import { decidirMedida, aplicarMedidas, geometriaZonas, planPorZona, indicadores, SUPUESTOS, EFECTOS } from './plan.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SAMPLE = path.join(ROOT, 'data/sample');
@@ -10,6 +14,7 @@ const SAMPLE = path.join(ROOT, 'data/sample');
 export function parseCsv(txt) {
   const filas = [];
   let campo = '', fila = [], q = false;
+  if (txt.charCodeAt(0) === 0xfeff) txt = txt.slice(1); // BOM
   for (let i = 0; i < txt.length; i++) {
     const c = txt[i];
     if (q) { if (c === '"' && txt[i + 1] === '"') { campo += '"'; i++; } else if (c === '"') q = false; else campo += c; }
@@ -23,8 +28,6 @@ export function parseCsv(txt) {
   return resto.map((f) => Object.fromEntries(cab.map((k, i) => [k.trim(), f[i] ?? ''])));
 }
 const leerCsv = async (f) => parseCsv(await fs.readFile(path.join(SAMPLE, f), 'utf8'));
-const num = (v) => (v === '' || v == null ? 0 : Number(v));
-const nivelDe = (p) => (p >= 75 ? 'critico' : p >= 50 ? 'alto' : p >= 25 ? 'medio' : 'bajo');
 
 let cache;
 export async function cargarTodo() {
@@ -32,58 +35,77 @@ export async function cargarTodo() {
   const [inm, hogares, eventos, estaciones, lluvia, costos] = await Promise.all(
     ['inmuebles.csv', 'hogares.csv', 'eventos_historicos.csv', 'estaciones_lluvia.csv', 'lluvia_horaria_sep2026.csv', 'costos_referencia.csv'].map(leerCsv));
   const zonas = JSON.parse(await fs.readFile(path.join(SAMPLE, 'zonas_amenaza.geojson'), 'utf8'));
-  const vistos = new Set();
-  const inmuebles = inm.filter((r) => !vistos.has(r.id_inmueble) && vistos.add(r.id_inmueble)).map((r) => {
-    let lat = num(r.latitud), lon = num(r.longitud);
-    if (lat < 0) [lat, lon] = [lon, lat];
-    const am = { alta: 1, media: 0.6, baja: 0.3 }[r.nivel_amenaza] ?? 0.5;
-    const vf = r.estado_estructural === 'Malo' ? 1 : r.estado_estructural === 'Regular' ? 0.6 : 0.3;
-    const vs = Math.min(1, (num(r.menores_5) + num(r.adultos_mayores) + num(r.personas_discapacidad)) / 3);
-    const ex = Math.min(1, num(r.num_personas) / 8);
-    const puntaje = Math.round(100 * am * (0.6 * vf + 0.4 * vs) * (0.5 + 0.5 * ex));
-    return {
-      id_inmueble: r.id_inmueble, barrio: r.barrio, localidad: r.localidad, id_zona: r.id_zona,
-      tipo_amenaza: r.tipo_amenaza, nivel_amenaza: r.nivel_amenaza, lat, lon,
-      num_personas: num(r.num_personas), menores_5: num(r.menores_5), adultos_mayores: num(r.adultos_mayores), personas_discapacidad: num(r.personas_discapacidad),
-      tipo_ocupacion: r.tipo_ocupacion, material_predominante: r.material_predominante || null, estado_estructural: r.estado_estructural || null,
-      anio_construccion_aprox: num(r.anio_construccion_aprox), fecha_ultima_visita: r.fecha_ultima_visita || null,
-      puntaje, nivel: nivelDe(puntaje), posicion: 0,
-      componentes: { amenaza: am, vuln_fisica: vf, vuln_social: vs, exposicion: ex },
-      contribuciones: [{ variable: 'nivel_amenaza', etiqueta: 'Nivel de amenaza (STUB)', valor: r.nivel_amenaza, aporte: puntaje }],
-      medida: puntaje >= 75 ? 'reubicar' : puntaje >= 50 ? 'mitigar' : puntaje >= 25 ? 'vigilar' : 'comunicar',
-      puntaje_post: Math.round(puntaje * 0.6), nivel_post: nivelDe(Math.round(puntaje * 0.6)), alertas_calidad: [],
-    };
-  }).sort((a, b) => b.puntaje - a.puntaje);
-  inmuebles.forEach((x, i) => (x.posicion = i + 1));
 
-  const zonaProps = new Map(zonas.features.filter((f) => f.properties.elemento === 'zona').map((f) => [f.properties.id_zona, f.properties]));
-  const plan = [...zonaProps.values()].map((z) => {
-    const xs = inmuebles.filter((x) => x.id_zona === z.id_zona);
-    const crit = xs.filter((x) => x.nivel === 'critico');
-    return {
-      id_zona: z.id_zona, nombre_zona: z.nombre_zona, tipo_amenaza: z.tipo_amenaza, localidad: z.localidad,
-      barrios: (z.barrios || '').split(',').map((s) => s.trim()), orden: 0,
-      medida_principal: crit.length ? 'mitigar' : 'vigilar', medidas: [],
-      inmuebles: xs.length, personas: xs.reduce((a, x) => a + x.num_personas, 0), criticos: crit.length,
-      criticos_post: xs.filter((x) => x.nivel_post === 'critico').length,
-      personas_vulnerables_criticas: { menores_5: crit.reduce((a, x) => a + x.menores_5, 0), adultos_mayores: crit.reduce((a, x) => a + x.adultos_mayores, 0), discapacidad: crit.reduce((a, x) => a + x.personas_discapacidad, 0) },
-      regla: 'STUB', costo_total_cop: 0, umbral_lluvia_mm_h: z.umbral_lluvia_mm_h ?? null,
-    };
-  }).sort((a, b) => b.criticos - a.criticos);
-  plan.forEach((z, i) => (z.orden = i + 1));
+  // 1. Limpieza
+  const { inmuebles: limpios, calidad } = limpiarInmuebles(inm, zonas);
+  const conHogares = new Set(hogares.map((h) => h.id_inmueble));
+  const sinHogaresConPersonas = limpios.filter((x) => x.num_personas > 0 && !conHogares.has(x.id_inmueble)).length;
+  if (sinHogaresConPersonas) calidad.push({ regla: 'Inmuebles con personas pero sin filas en hogares.csv (vulnerabilidad social parcial)', filas: sinHogaresConPersonas });
 
-  const niveles = ['critico', 'alto', 'medio', 'bajo'];
-  const conteo = (k) => Object.fromEntries(niveles.map((n) => [n, { inmuebles: inmuebles.filter((x) => x[k] === n).length, personas: inmuebles.filter((x) => x[k] === n).reduce((a, x) => a + x.num_personas, 0) }]));
-  const crit = inmuebles.filter((x) => x.nivel === 'critico');
-  const indicadores = {
-    por_nivel: conteo('nivel'), por_nivel_post: conteo('nivel_post'),
-    criticos_vulnerables: { menores_5: crit.reduce((a, x) => a + x.menores_5, 0), adultos_mayores: crit.reduce((a, x) => a + x.adultos_mayores, 0), discapacidad: crit.reduce((a, x) => a + x.personas_discapacidad, 0) },
-    meta: { criticos_antes: crit.length, criticos_despues: inmuebles.filter((x) => x.nivel_post === 'critico').length, personas_que_bajan: 0 },
-    calidad_datos: [{ regla: 'duplicados eliminados (STUB)', filas: inm.length - inmuebles.length }],
-  };
+  // 2. Riesgo
+  const ctx = { hog: agregarHogares(hogares), ev: indiceEventos(eventos) };
+  const items = limpios.map((x) => ({ x, ...calcularRiesgo(x, ctx) }));
+
+  // 3. Medida, efecto (post) y costeo
+  for (const it of items) Object.assign(it, decidirMedida(it.x, it));
+  const geo = geometriaZonas(zonas);
+  const { obra, C } = aplicarMedidas(items, ctx, geo, costos);
+
+  // Prioridad: puntaje; empates → más personas vulnerables, más personas.
+  const vul = (x) => x.menores_5 + x.adultos_mayores + x.personas_discapacidad;
+  items.sort((a, b) => b.puntaje - a.puntaje || vul(b.x) - vul(a.x) || b.x.num_personas - a.x.num_personas || a.x.id_inmueble.localeCompare(b.x.id_inmueble));
+
+  const inmuebles = items.map((it, i) => {
+    const { x } = it;
+    return {
+      id_inmueble: x.id_inmueble, barrio: x.barrio, localidad: x.localidad, id_zona: x.id_zona,
+      tipo_amenaza: x.tipo_amenaza, nivel_amenaza: x.nivel_amenaza, lat: x.lat, lon: x.lon,
+      num_personas: x.num_personas, menores_5: x.menores_5, adultos_mayores: x.adultos_mayores, personas_discapacidad: x.personas_discapacidad,
+      tipo_ocupacion: x.tipo_ocupacion, material_predominante: x.material_predominante, estado_estructural: x.estado_estructural,
+      anio_construccion_aprox: x.anio_construccion_aprox, fecha_ultima_visita: x.fecha_ultima_visita,
+      puntaje: it.puntaje, nivel: it.nivel, posicion: i + 1,
+      componentes: it.componentes,
+      contribuciones: it.contribuciones,
+      medida: it.medida,
+      puntaje_post: it.puntaje_post, nivel_post: it.nivel_post,
+      alertas_calidad: x.alertas_calidad,
+      // Campos adicionales (no rompen el contrato)
+      regla_medida: it.regla,
+      motivo_medida: it.motivo,
+      costo_medida_cop: Math.round(it.costo_cop),
+      num_hogares: x.num_hogares,
+      uso: x.uso,
+      distancia_cauce_m: x.distancia_cauce_m,
+      distancia_vegetacion_m: x.distancia_vegetacion_m,
+      pendiente_terreno_pct: x.pendiente_terreno_pct,
+      eventos_previos: x.eventos_previos,
+      tiene_alcantarillado: x.tiene_alcantarillado,
+      tiene_muro_contencion: x.tiene_muro_contencion,
+    };
+  });
+
+  // 4. Plan por zona e indicadores
+  const plan = planPorZona(items, geo, ctx.ev, obra, C);
+  const ind = indicadores(items, calidad);
+  ind.meta.costo_total_cop = plan.reduce((a, z) => a + z.costo_total_cop, 0);
+
   cache = {
-    inmuebles, hogares, zonas, plan, indicadores, eventos, estaciones, lluvia, costos,
-    modelo: { version: 'stub-0', pesos: {}, rangos: { critico: [75, 100], alto: [50, 75], medio: [25, 50], bajo: [0, 25] }, descripcion: 'STUB' },
+    inmuebles, hogares, zonas, plan, indicadores: ind, eventos, estaciones, lluvia, costos,
+    modelo: {
+      version: VERSION,
+      pesos: PESOS,
+      rangos: RANGOS,
+      descripcion: DESCRIPCION,
+      supuestos_costeo: SUPUESTOS,
+      efectos_medidas: EFECTOS,
+      reglas_medida: {
+        R1: 'reubicar: crítico en amenaza alta y no mitigable (vivienda informal precaria, ladera ≥ 30 % sin muro o a ≤ 30 m del cauce)',
+        R2: 'vigilar: construcción nueva de 2026 (visita técnica y control de ocupación)',
+        R3: 'mitigar: riesgo crítico o alto (obra que baja la amenaza y/o mejoramiento que baja la vulnerabilidad física)',
+        R4: 'vigilar: riesgo medio en amenaza alta',
+        R5: 'comunicar: riesgo medio o bajo',
+      },
+    },
   };
   return cache;
 }
