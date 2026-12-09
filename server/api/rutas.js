@@ -7,6 +7,7 @@ import { alertaCap } from './cap.js';
 import { propagacionPublica, propagacionFuncionario } from '../datos/propagacion.js';
 import { estadoIA, MODELOS, tareas, responder } from '../ia/index.js';
 import { crearChat } from './chat.js';
+import { estadoServicios } from './servicios.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -29,6 +30,8 @@ export function crearRutas(datos) {
     ia: estadoIA(), modelos: MODELOS,
     datos: { inmuebles: datos.inmuebles.length, zonas: zonaIds.size, hogares: datos.hogares.length, modelo: datos.modelo.version },
   }));
+  // Servicios e integraciones (vista Configuración): solo funcionario y sin secretos.
+  r.get('/api/servicios', (ctx) => { soloFuncionario(ctx); return estadoServicios(datos); });
   r.get('/api/zonas', () => datos.zonas);
   r.get('/api/indicadores', () => datos.indicadores);
   r.get('/api/plan', () => datos.plan);

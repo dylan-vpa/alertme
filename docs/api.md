@@ -236,3 +236,15 @@ curl -s -X POST -H "X-Rol: campo" -H "Content-Type: application/json" \
   -d '{"id_inmueble":"INM-00532","estado_estructural":"Malo","material":"Madera","tiene_muro":false,"observaciones":"Grieta en muro posterior","requiere_reubicacion":true}' $B/api/visitas
 curl -s -H "X-Rol: campo" $B/api/hogares          # 403
 ```
+
+## GET /api/servicios (solo funcionario)
+
+Estado de servicios e integraciones para la vista **Configuración**. Nunca devuelve el valor de una variable de entorno: solo `{nombre, configurada}`. Campo y público reciben 403.
+
+- `servidor`: estado, activo desde, versión de Node.
+- `ia`: motor QVAC, modelos, estado del LLM y de los embeddings, índice, tiempos de carga y `latencia` (media en memoria de las respuestas del chat desde el arranque; `ms_media_ia` solo cuenta las que generó el modelo).
+- `territorio`: id, DIVIPOLA, fuente, última carga, registros, resumen de calidad y capas abiertas del POT declaradas en `territorios/<id>.json`.
+- `adaptadores`: fuentes de la plantilla con `estado` = `conectado` | `disponible` (no conectado) | `convenio`. Hoy ninguna externa está conectada.
+- `notificaciones`: proveedor (ZommIA o simulado), modo y canales.
+- `cap`: versión CAP 1.2, `status=Exercise` y endpoint de exportación.
+- `pwa`: manifest y service worker.

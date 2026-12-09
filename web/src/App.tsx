@@ -9,6 +9,7 @@ import { VistaIndicadores } from './components/VistaIndicadores';
 import { VistaLluvia } from './components/VistaLluvia';
 import { DetalleInmueble } from './components/DetalleInmueble';
 import { VistaCalidad } from './components/VistaCalidad';
+import { VistaConfig } from './components/VistaConfig';
 import { api } from './lib/api';
 import type { Agregado, Indicadores, InmuebleRiesgo, Modelo, Rol, ZonaPlan } from './lib/types';
 
@@ -40,7 +41,7 @@ export default function App() {
     // Al cambiar de rol se descartan de inmediato los inmuebles en memoria: cada rol recibe solo lo que puede ver
     // (campo: datos físicos y conteos; ciudadanía: nada por inmueble).
     setD((p) => ({ ...p, inmuebles: [] }));
-    if (rol !== 'funcionario' && vista === 'prioridad') setVista('chat');
+    if (rol !== 'funcionario' && (vista === 'prioridad' || vista === 'config')) setVista('chat');
     Promise.all([
       api.zonas(rol), api.plan(rol), api.indicadores(rol), api.agregados(rol, 'zona'), api.agregados(rol, 'barrio'),
       rol !== 'publico' ? api.inmuebles(rol) : Promise.resolve([] as InmuebleRiesgo[]),
@@ -65,6 +66,7 @@ export default function App() {
         {vista === 'indicadores' && <VistaIndicadores rol={rol} d={d} />}
         {vista === 'lluvia' && <VistaLluvia rol={rol} d={d} />}
         {vista === 'calidad' && <VistaCalidad rol={rol} />}
+        {vista === 'config' && rol === 'funcionario' && <VistaConfig rol={rol} />}
       </main>
       {rol === 'funcionario' && <DetalleInmueble rol={rol} id={sel} modelo={modelo} alCerrar={() => setSel(null)} />}
       </SidebarInset>

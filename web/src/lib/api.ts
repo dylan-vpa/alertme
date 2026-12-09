@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import type {
   Agregado, AlertaLluvia, Calidad, Estado, EventoIA, Filtros, Indicadores, InmuebleDetalle, InmuebleRiesgo,
-  Modelo, Nivel, NuevaVisita, ResultadoNotificacion, Rol, Visita, VisitaPendiente, ZonaPlan,
+  Modelo, Nivel, NuevaVisita, ResultadoNotificacion, Rol, Servicios, Visita, VisitaPendiente, ZonaPlan,
 } from './types';
 import { AMENAZA, MEDIDA, NIVEL, NIVELES, n } from './dominio';
 
@@ -104,6 +104,7 @@ export const api = {
   },
 
   calidad: (rol: Rol) => pedirEstricto<Calidad>('/api/calidad', rol),
+  servicios: (rol: Rol) => pedirEstricto<Servicios>('/api/servicios', rol),
 
   visitasPendientes: (rol: Rol, zona?: string) =>
     pedirEstricto<VisitaPendiente[]>(`/api/visitas/pendientes${zona ? `?zona=${encodeURIComponent(zona)}` : ''}`, rol),

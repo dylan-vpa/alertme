@@ -132,3 +132,33 @@ export const erroresYObservaciones = (c: Calidad) => {
   const obs = c.por_tipo?.observaciones?.registros ?? 0;
   return { errores: c.hallazgos - obs, observaciones: obs };
 };
+
+/* ---------- /api/servicios (vista Configuración; sin secretos) ---------- */
+export interface VariableEntorno { nombre: string; configurada: boolean }
+export interface Adaptador {
+  id: string; nombre: string; entidad: string; alimenta: string;
+  estado: 'conectado' | 'disponible' | 'convenio'; licencia: string; url: string | null; nota?: string;
+}
+export interface Servicios {
+  generado: string;
+  servidor: { estado: string; activo_desde: string; segundos_activo: number; node: string; variables: VariableEntorno[] };
+  ia: {
+    motor: string; llm: string; embeddings: string; dispositivo: string;
+    estado_llm: string; estado_embeddings: string; error: string | null;
+    indice: { documentos: number; indexados: number; pct: number };
+    ms_carga: { llm: number | null; embeddings: number | null; indice: number | null };
+    latencia: { respuestas: number; ms_media: number | null; ms_media_ia: number | null; ms_media_primer_texto: number | null; por_origen: Record<string, number> };
+    variables: VariableEntorno[];
+  };
+  territorio: {
+    id: string; municipio: string; departamento: string; divipola: string; fuente: string; ultima_carga: string; modelo: string;
+    registros: { inmuebles: number; hogares: number; zonas: number };
+    calidad: { hallazgos: number; corregidos: number; imputados: number; excluidos: number; marcados: number; confiabilidad_global_pct: number };
+    capas_abiertas: { id: string; nombre: string; entidad: string; tipo: string; url: string; licencia: string; verificado: string; estado: string }[];
+    variables: VariableEntorno[];
+  };
+  adaptadores: Adaptador[];
+  notificaciones: { proveedor: string; nombre: string; modo: string; canales: { id: string; nombre: string }[]; nota: string; variables: VariableEntorno[] };
+  cap: { version: string; status: string; exporta: boolean; endpoint: string; remitente: string };
+  pwa: { manifest: boolean; service_worker: boolean };
+}

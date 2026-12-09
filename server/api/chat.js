@@ -5,6 +5,7 @@
 // Orden de cada respuesta: start → data-accion → data-tarjeta → data-fuentes → texto (streaming) → finish.
 // Privacidad (Ley 1581): el rol `publico` nunca recibe InmuebleRiesgo, hogares ni coordenadas de inmuebles;
 // el rol `campo` solo recibe datos físicos y conteos de personas (inmuebleCampo), nunca hogares.
+import { registrarRespuesta } from './metricas.js';
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from 'ai';
 import { leerBody, ErrorHttp } from './http.js';
 import { normalizarTexto, agregar, inmuebleCampo } from './privacidad.js';
@@ -645,6 +646,7 @@ ${tarea.plantilla()}`);
           }
         }
 
+        registrarRespuesta({ ms: Date.now() - t0, ms_primer_texto: msPrimerTexto, origen });
         writer.write({ type: 'finish', messageMetadata: { ...meta, origen, ms: Date.now() - t0, ms_primer_data: msPrimerData, ms_primer_texto: msPrimerTexto } });
         console.log(`[chat] ${rol} ${int.intencion}${int.amenaza ? ':' + int.amenaza : ''}${int.id || int.id_zona ? ':' + (int.id || int.id_zona) : ''} → ${origen}; data ${msPrimerData ?? '-'} ms, texto ${msPrimerTexto ?? '-'} ms, total ${Date.now() - t0} ms`);
       },
