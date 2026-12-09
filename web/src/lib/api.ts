@@ -119,6 +119,10 @@ export const api = {
     eliminar: (rol: Rol, id: string) =>
       pedirEstricto<{ eliminado: string; indice: EstadoKb }>(`/api/kb/${encodeURIComponent(id)}`, rol, { method: 'DELETE' }),
     reindexar: (rol: Rol) => pedirEstricto<EstadoKb>('/api/kb/reindexar', rol, { method: 'POST' }),
+    /** Vista previa de la conversión a Markdown, sin guardar. */
+    convertir: (rol: Rol, archivo: { nombre: string; base64: string }) =>
+      pedirEstricto<{ markdown: string; titulo: string; formato: string; hojas?: number; nombre: string; bytes: number; caracteres: number; fragmentos: number }>(
+        '/api/kb/convertir', rol, { method: 'POST', body: JSON.stringify({ archivo }) }),
   },
 
   visitasPendientes: (rol: Rol, zona?: string) =>

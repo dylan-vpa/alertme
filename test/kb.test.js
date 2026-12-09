@@ -207,3 +207,97 @@ test('chat: las respuestas sobre normas citan la base con su enlace', async () =
   assert.ok(f, 'cita el Decreto 1807');
   assert.match(f.url, /^https:\/\/normas\.cra\.gov\.co/);
 });
+
+// ------------------------------------------------------------------ más formatos (Excel, CSV, HTML, PowerPoint)
+test('kb: Excel → una tabla Markdown por hoja, con fechas, fórmulas y celdas con «|»', async () => {
+  const { default: ExcelJS } = await import('exceljs');
+  const libro = new ExcelJS.Workbook();
+  const h = libro.addWorksheet('Albergues');
+  h.addRow(['Albergue', 'Barrio', 'Capacidad', 'Apertura']);
+  h.addRow(['Colegio La Paz', 'La Paz | Norte', 120, new Date(Date.UTC(2026, 9, 1))]);
+  h.addRow(['Coliseo', 'Rebolo', 300, null]);
+  h.getCell('C4').value = { formula: 'SUM(C2:C3)', result: 420 };
+  libro.addWorksheet('Vacía');
+  libro.addWorksheet('Oculta', { state: 'hidden' }).addRow(['no debe salir']);
+  const c = libro.addWorksheet('Contactos');
+  c.getCell('B3').value = 'Entidad'; c.getCell('C3').value = 'Línea';
+  c.getCell('B4').value = 'Bomberos'; c.getCell('C4').value = 119;
+
+  const r = await aMarkdown('albergues.xlsx', Buffer.from(await libro.xlsx.writeBuffer()));
+  assert.equal(r.formato, 'xlsx');
+  assert.equal(r.hojas, 2, 'la hoja vacía y la oculta no cuentan');
+  assert.match(r.markdown, /^## Albergues\n\n\| Albergue \| Barrio \| Capacidad \| Apertura \|\n\| --- \| --- \| --- \| --- \|/);
+  assert.match(r.markdown, /\| Colegio La Paz \| La Paz \\\| Norte \| 120 \| 2026-10-01 \|/);
+  assert.match(r.markdown, /\|  \|  \| 420 \|  \|/, 'la fórmula sale con su resultado');
+  assert.match(r.markdown, /## Contactos\n\n\| Entidad \| Línea \|\n\| --- \| --- \|\n\| Bomberos \| 119 \|/, 'se recortan filas y columnas vacías');
+  assert.ok(!r.markdown.includes('no debe salir'));
+
+  // Al trocear una tabla larga, cada fragmento repite el encabezado.
+  const larga = `## Hoja\n\n| Zona | Personas |\n| --- | --- |\n${Array.from({ length: 80 }, (_, i) => `| ZI-${String(i).padStart(2, '0')} | ${i * 7} |`).join('\n')}`;
+  const f = trocear(larga);
+  assert.ok(f.length > 1);
+  assert.ok(f.every((x) => x.texto.startsWith('| Zona | Personas |')), 'encabezado en cada fragmento');
+  assert.ok(f.every((x) => !x.texto.includes('---')));
+});
+
+test('kb: CSV, HTML y PowerPoint se convierten; XLS antiguo pide guardarlo como XLSX', async () => {
+  const csv = await aMarkdown('censo.csv', Buffer.from('﻿barrio;personas\r\n"La Paz; sector 2";"1.200"\r\nRebolo;30\r\n'));
+  assert.equal(csv.markdown, '## censo\n\n| barrio | personas |\n| --- | --- |\n| La Paz; sector 2 | 1.200 |\n| Rebolo | 30 |');
+
+  const html = await aMarkdown('guia.html', Buffer.from('<html><head><title>Guía de albergues</title><style>p{}</style></head><body><h2>Antes</h2><p>Ver <a href="https://ungrd.gov.co">UNGRD</a> &amp; más.</p><table><tr><th>A</th><th>B</th></tr><tr><td>1 &lt; 2</td><td>x</td></tr></table><script>alert(1)</script></body></html>'));
+  assert.equal(html.titulo, 'Guía de albergues');
+  assert.equal(html.markdown, '## Antes\n\nVer [UNGRD](https://ungrd.gov.co) & más.\n\n| A | B |\n| --- | --- |\n| 1 < 2 | x |');
+
+  const { default: JSZip } = await import('jszip');
+  const zip = new JSZip();
+  const diapo = (t) => `<p:sld><p:txBody><a:p><a:r><a:t>${t[0]}</a:t></a:r></a:p><a:p><a:r><a:t>${t[1]}</a:t></a:r><a:r><a:t> (sí)</a:t></a:r></a:p></p:txBody></p:sld>`;
+  zip.file('ppt/slides/slide2.xml', diapo(['Evacuación', 'Salir por la ruta 2']));
+  zip.file('ppt/slides/slide1.xml', diapo(['Plan de contingencia', 'Activar el PMU']));
+  const ppt = await aMarkdown('plan.pptx', await zip.generateAsync({ type: 'nodebuffer' }));
+  assert.equal(ppt.markdown, '## Diapositiva 1: Plan de contingencia\n\nActivar el PMU (sí)\n\n## Diapositiva 2: Evacuación\n\nSalir por la ruta 2 (sí)');
+
+  await assert.rejects(aMarkdown('viejo.xls', Buffer.from('x')), /\.xlsx o \.csv/);
+  await assert.rejects(aMarkdown('vacio.csv', Buffer.from('\n\n')), /No se encontró texto/);
+});
+
+test('api kb: la vista previa convierte sin guardar; guardar usa el texto revisado', async () => {
+  const archivo = { nombre: 'turnos.csv', base64: Buffer.from('turno;responsable\nnoche;Ana\n').toString('base64') };
+  assert.equal((await pedir('/api/kb/convertir', 'publico', { method: 'POST', body: JSON.stringify({ archivo }) })).status, 403);
+  const antes = fs.readdirSync(KB).length;
+  const r = await pedir('/api/kb/convertir', 'funcionario', { method: 'POST', body: JSON.stringify({ archivo }) });
+  assert.equal(r.status, 200);
+  const p = await r.json();
+  assert.equal(p.formato, 'csv');
+  assert.equal(p.hojas, 1);
+  assert.match(p.markdown, /\| noche \| Ana \|/);
+  assert.equal(fs.readdirSync(KB).length, antes, 'la vista previa no escribe nada');
+
+  const g = await pedir('/api/kb', 'funcionario', { method: 'POST', body: JSON.stringify({ archivo, titulo: 'Turnos del PMU', texto: `${p.markdown}\n\nRevisado por el comité.` }) });
+  const { documento } = await g.json();
+  assert.equal(documento.titulo, 'Turnos del PMU');
+  assert.match(documento.texto, /Revisado por el comité\.$/);
+  assert.ok(fs.existsSync(path.join(KB, '_originales', `${documento.id}.csv`)));
+});
+
+test('reindexado: al editar el Markdown, el chat usa el texto nuevo y olvida el viejo', async () => {
+  const { tareas } = await import('../server/ia/index.js');
+  const { estadoIndiceKb } = await import('../server/kb/index.js');
+  const r = await pedir('/api/kb', 'funcionario', { method: 'POST', body: JSON.stringify({ titulo: 'Protocolo de albergues', tipo: 'protocolo', visibilidad: 'publica', texto: '## Apertura\nEl albergue TURQUESA-11 abre con alerta naranja.' }) });
+  const { documento } = await r.json();
+  const fuentes = async (q) => (await tareas.preguntar(datos, q, 'publico')).fuentes.filter((f) => f.kb_id === documento.id);
+  assert.ok((await fuentes('¿Cuándo abre el albergue TURQUESA-11?')).length, 'el texto original está en el índice');
+
+  const antes = estadoIndiceKb().ultima;
+  await new Promise((ok) => setTimeout(ok, 5));
+  // Así guarda el editor: Markdown completo (con tabla) por PUT.
+  const nuevo = '## Apertura\n\nEl albergue CORAL-22 abre con alerta roja.\n\n| Albergue | Cupos |\n| --- | --- |\n| CORAL-22 | 150 |';
+  const e = await pedir(`/api/kb/${documento.id}`, 'funcionario', { method: 'PUT', body: JSON.stringify({ texto: nuevo }) });
+  const { indice } = await e.json();
+  assert.notEqual(indice.ultima, antes, 'se reindexó tras el cambio');
+  assert.equal(indice.estado, 'solo_palabras');
+
+  const nuevas = await fuentes('¿Cuántos cupos tiene el albergue CORAL-22?');
+  assert.ok(nuevas.length, 'el texto editado ya responde');
+  assert.ok(nuevas.some((f) => f.extracto.includes('| CORAL-22 | 150 |')), 'la tabla editada llega al chat');
+  assert.ok(!(await fuentes('¿Cuándo abre el albergue TURQUESA-11?')).some((f) => f.extracto.includes('TURQUESA-11')), 'el texto viejo salió del índice');
+});
