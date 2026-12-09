@@ -28,7 +28,7 @@ Cifras: modelo 1.2.0 sobre el sample sintético, con la validación de datos, co
 | Tiempo | Pantalla | Qué se hace | Qué se dice | Qué debe pasar |
 |---|---|---|---|---|
 | 0:00–0:30 | Deck, láminas 1–2 | Avanzar con la flecha | El problema: la información está dispersa; la pregunta es dónde, con qué y en qué orden | — |
-| 0:30–0:50 | App · **Calidad de datos** (barra lateral) | Mostrar los hallazgos y el bloque «Sin validar → validado». Alternativa: escribir `/calidad` en el chat | «El sistema detectó los errores del sample y los dejó trazados» | 5 duplicados, 3 invertidas, 6 mayúsculas, 37 vacíos, 41 construcciones de 2026 (39 sin visita vigente); además 27 visitas anteriores a la construcción, 5 niveles de amenaza distintos a su polígono y 1 evento con fecha futura: 142 hallazgos trazados |
+| 0:30–0:50 | App · **Calidad de datos** (barra lateral) | Mostrar los hallazgos y el bloque «Sin validar → validado». Alternativa: escribir `/calidad` en el chat | «El sistema detectó los errores del sample y los dejó trazados» | 5 duplicados, 3 invertidas, 6 mayúsculas, 37 vacíos, 41 construcciones de 2026 (39 sin visita vigente); además 27 visitas anteriores a la construcción, 5 niveles de amenaza distintos a su polígono y 1 evento con fecha futura: 142 hallazgos trazados (92 errores y 50 observaciones), confiabilidad 94,5 % |
 | 0:50–1:20 | Deck, lámina 4 | — | Fórmula, oficial frente a supuesto nuestro | — |
 | 1:20–2:00 | App · **Asistente** | Escribir o pulsar **«¿Por qué INM-00352 es crítico?»** | «Pregunto en español; la IA corre en este portátil» | El mapa vuela al inmueble; tarjeta con 90,1 crítico y las barras (personas +19,9, amenaza alta +17,5, cauce a 55 m +8,2…). Texto de QVAC (de caché, al instante) |
 | 2:00–2:15 | App · tarjeta del inmueble en el chat | Pulsar **«Ficha para la familia»** (o escribir `/ficha INM-00352`) | «Lo mismo, en lenguaje sencillo para la familia, lista para imprimir» | Ficha con nivel, por qué, qué hacer antes y durante; sin datos personales |
@@ -36,12 +36,12 @@ Cifras: modelo 1.2.0 sobre el sample sintético, con la validación de datos, co
 | 2:50–3:10 | App · **Asistente** | Pulsar **«¿Cómo vamos con la meta?»** | «110 críticos pasan a 5; 1.791 personas bajan de nivel; $34.705 millones» | Tarjeta de indicadores con antes y después |
 | 3:10–3:35 | App · **Asistente** | Pulsar **«¿Hasta dónde llega si se desborda San Isidro?»** | «Dónde empieza y hasta dónde llega» | Cauce resaltado; 22 inmuebles, 118 personas, 39 vulnerables aguas abajo; qué medida corta la cadena |
 | 3:35–3:55 | App · **Asistente** | Pulsar **«¿Qué pasa si llueve 47 mm?»**; en la tarjeta, **«Simular notificación»** en ZI-06 Puerto Nuevo | «47 mm/h: Puerto Nuevo llega al 188 % de su umbral. Solo avisamos a quien aceptó» | ZI-06 al 188 %, ZI-07 al 118 % (solo esas dos entran en alerta). Simulación en ZI-06: 52 enviados, 7 omitidos sin consentimiento. Si sobra tiempo: `/alerta-cap` descarga el XML CAP 1.2 |
-| 3:55–4:03 | App · selector de rol | Cambiar a **Campo** y pulsar **«¿Qué visito hoy en ZD-01?»** | «El funcionario de campo ve qué visitar y qué revisar, sin datos de los hogares» | Pendientes de visita por puntaje; al tocar un inmueble en el mapa sale su checklist |
+| 3:55–4:03 | App · selector de rol | Cambiar a **Campo** y pulsar **«¿Qué visito hoy en ZD-01?»** | «El funcionario de campo ve qué visitar y qué revisar, sin datos de los hogares» | Pendientes de visita por puntaje; al tocar un inmueble en el mapa sale su checklist y el botón «Registrar visita». Mostrar el formulario y cerrarlo sin guardar |
 | 4:03–4:10 | App · selector de rol | Cambiar a **Ciudadanía**, buscar «San Isidro» y luego escribir «INM-00352» | «La ciudadanía ve su barrio y qué hacer; nunca una vivienda. Ley 1581» | Nivel del barrio y consejos; para el inmueble, aviso de privacidad; el mapa sin puntos de vivienda |
 | 4:10–4:50 | Deck, láminas 9–12 | Avanzar | QVAC sin internet, qué existe y qué sumamos, réplica en otro municipio, trabajo futuro | — |
 | 4:50–5:00 | Deck, lámina 13 | — | «Prevenir es decidir antes» | — |
 
-Si el mapa cambia cuando entre `feat/mapa`, revisar que los pasos 1:20, 3:10 y 3:55 sigan moviendo el mapa igual.
+Mapa (`feat/mapa`): los inmuebles se agrupan y se separan al acercar; el popup del inmueble solo sale en Prevención. En Ciudadanía el mapa no muestra viviendas.
 
 ## Plan B
 
