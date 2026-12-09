@@ -1,5 +1,6 @@
 // Login, sesiones, roles y administración de usuarios (node --test). Levanta el servidor real con IA=off
 // sobre una base SQLite temporal sembrada con las credenciales de prueba de test/fixtures/auth-prueba.json.
+import net from 'node:net';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -17,6 +18,15 @@ const DB = path.join(DIR, 'auth.db');
 const RE_INMUEBLE = /INM-\d{3,5}|HOG-\d+|id_hogar|telefono/i;
 
 const servidores = [];
+// Puerto libre al azar: con puertos fijos, dos `npm test` a la vez (otras sesiones o worktrees) chocan entre sí.
+async function puertoLibre() {
+  const srv = net.createServer();
+  await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+  const { port } = srv.address();
+  await new Promise((ok) => srv.close(ok));
+  return port;
+}
+
 async function levantar(port, env = {}) {
   const p = spawn(process.execPath, ['server/index.js'], {
     cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
@@ -39,7 +49,7 @@ before(async () => {
   const a = abrirAlmacen(DB);
   for (const u of [F.admin, F.prevencion, F.campo, F.bloqueo]) await a.crear(u);
   a.cerrar();
-  [BASE, DEMO] = await Promise.all([levantar(4391), levantar(4392, { DEMO: '1' })]);
+  [BASE, DEMO] = await Promise.all([levantar(await puertoLibre()), levantar(await puertoLibre(), { DEMO: '1' })]);
 });
 after(async () => {
   await Promise.all(servidores.map((p) => new Promise((ok) => { p.once('exit', ok); p.kill(); })));
