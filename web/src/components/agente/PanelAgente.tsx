@@ -10,6 +10,7 @@ import { Switch } from '../ui/switch';
 import type { AjustesAgente, ListaFlujos } from './tipos';
 import { ErrorFlujo, apiAgente, fechaCorta } from './api';
 import { EditorFlujo } from './EditorFlujo';
+import { Bandeja } from './Bandeja';
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -88,6 +89,7 @@ export function PanelAgente({ rol }: { rol: Rol }) {
   const [error, setError] = useState<string | null>(null);
   const [cambiando, setCambiando] = useState<string | null>(null);
   const [version, setVersion] = useState(0); // fuerza a recargar el editor tras activar/desactivar desde la lista
+  const [recargaBandeja, setRecargaBandeja] = useState(0);
 
   const leer = useCallback(() => apiAgente.listar(rol).then((l) => { setLista(l); setError(null); }).catch((e) => setError(mensaje(e))), [rol]);
   useEffect(() => { leer(); api.plan(rol).then(setPlan).catch(() => setPlan([])); }, [leer, rol]);
@@ -136,9 +138,11 @@ export function PanelAgente({ rol }: { rol: Rol }) {
           </ul>
         </div>
         <div className="min-w-0 rounded-2xl border bg-card/50 p-4 sm:p-5">
-          {lista && actual && <EditorFlujo key={`${actual.id}-${version}`} rol={rol} id={actual.id} lista={lista} plan={plan} alGuardar={leer} />}
+          {lista && actual && <EditorFlujo key={`${actual.id}-${version}`} rol={rol} id={actual.id} lista={lista} plan={plan} alGuardar={leer} alEjecutar={() => setRecargaBandeja((x) => x + 1)} />}
         </div>
       </section>
+
+      <Bandeja rol={rol} recarga={recargaBandeja} />
 
       <Ajustes rol={rol} />
     </div>

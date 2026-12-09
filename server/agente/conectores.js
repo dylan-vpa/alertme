@@ -55,7 +55,7 @@ export async function leerClima(datos) {
   return { ok: true, fuente: r.fuente, actualizado_en: r.actualizado_en, desactualizado: !!r.desactualizado, zonas };
 }
 
-const FALTA_MENSAJERIA = 'Falta conectar la mensajería real (Twilio con aprobación humana, en server/notificaciones).';
+const FALTA_MENSAJERIA = 'Falta configurar la mensajería (proveedor de SMS en el .env del servidor).';
 
 /** ¿Se puede enviar por cada canal? «En la app» no sale del equipo y siempre está listo. */
 export async function estadoCanales(canales, env = process.env) {
