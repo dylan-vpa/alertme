@@ -5,7 +5,9 @@
 // GET  /api/publico/barrio?nombre=&fecha_hora=  → resumen del barrio (nivel, cifras, alerta de lluvia y consejos)
 // GET  /api/publico/zona?id=&fecha_hora=   → lo mismo para una zona (clic en el mapa)
 // GET  /api/publico/zonas-nivel            → [{ id_zona, nivel }] para colorear el mapa
+// GET  /api/publico/estado                → lluvia vigente: última lectura y cuántas zonas están en alerta
 // GET  /api/publico/consejos               → qué hacer antes, durante y después por amenaza (asistente)
+// POST /api/publico/direccion             → { texto } → barrio(s) de la vía (sin geocodificador; ver direcciones.js)
 // POST /api/publico/alertas                → inscripción SIMULADA a alertas (no guarda nada)
 // POST /api/publico/reportes               → reporte ciudadano anónimo (201 con radicado)
 // GET  /api/publico/reportes/:radicado     → estado del reporte (sin el texto libre)
@@ -16,6 +18,7 @@ import { agregar, normalizarTexto, NIVELES } from './privacidad.js';
 import { alertasLluvia, horaPico } from './alertas.js';
 import { consejosAmenaza, nivelBarrio } from './campo-ciudadania.js';
 import { infoProveedor } from '../notificaciones/index.js';
+import { cargarVias, ubicarDireccion } from './direcciones.js';
 import { validarReporte, guardarReporte, leerReportes, TIPOS_REPORTE } from './reportes.js';
 
 /** Con menos viviendas que esto, el desglose por nivel podría señalar a un hogar: solo se da el nivel. */
@@ -56,6 +59,14 @@ export function ultimaLectura(datos) {
   let max = null;
   for (const r of datos.lluvia) if (!max || r.fecha_hora > max) max = r.fecha_hora;
   return max;
+}
+
+/** Estado de la lluvia para la portada: solo cifras de zonas (públicas), nunca de viviendas. */
+export function estadoLluvia(datos) {
+  const enAlerta = (fh) => [...lluviaPorZona(datos, fh).values()].filter((f) => f.en_alerta).map((f) => f.id_zona).sort();
+  const fecha_hora = ultimaLectura(datos);
+  const pico = horaPico(datos)?.fecha_hora ?? null;
+  return { fecha_hora, zonas_en_alerta: enAlerta(fecha_hora), hora_pico: pico, zonas_en_alerta_pico: pico ? enAlerta(pico) : [] };
 }
 
 /** Lluvia por zona en una hora: la estación con más lluvia de las que cubren la zona. */
@@ -174,6 +185,7 @@ export function inscribirAlertas(datos, body) {
 export function registrarPublico(r, datos) {
   r.get('/api/publico/barrios', () => listaBarrios(datos));
   r.get('/api/publico/zonas-nivel', () => nivelesZona(datos));
+  r.get('/api/publico/estado', () => estadoLluvia(datos));
   r.get('/api/publico/consejos', () => ({ consejos: ['inundacion', 'deslizamiento', 'incendio_forestal'].map(consejos), fuentes: FUENTES, linea_emergencias: '123' }));
   r.get('/api/publico/barrio', ({ url }) => {
     const nombre = url.searchParams.get('nombre');
@@ -185,6 +197,11 @@ export function registrarPublico(r, datos) {
     const out = resumenZona(datos, url.searchParams.get('id') || '', url.searchParams.get('fecha_hora'));
     if (!out) throw new ErrorHttp(404, 'No existe esa zona.');
     return out;
+  });
+  // POST para que la dirección no quede en la URL ni en los registros del servidor.
+  r.post('/api/publico/direccion', async (ctx) => {
+    const body = await leerBody(ctx.req, 2 * 1024);
+    return ubicarDireccion(datos, await cargarVias(datos), body?.texto);
   });
   r.post('/api/publico/alertas', async (ctx) => {
     return inscribirAlertas(datos, await leerBody(ctx.req, 4 * 1024));

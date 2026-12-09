@@ -24,6 +24,13 @@ export interface ResumenPublico {
   fuentes: { id: string; nombre: string; url: string }[]; nota: string;
 }
 
+export interface Ubicacion {
+  estado: 'barrio' | 'elegir' | 'sin_coincidencia' | 'no_entendida';
+  direccion: string | null; candidatos: BarrioLista[]; mensaje: string;
+}
+
+export interface EstadoLluvia { fecha_hora: string | null; zonas_en_alerta: string[]; hora_pico: string | null; zonas_en_alerta_pico: string[] }
+
 export interface Reporte { radicado: string; fecha: string; barrio: string; tipo_texto: string; estado: string; estado_texto: string }
 
 export interface Inscripcion { simulado: true; barrio: string; canal: string; contacto: string; mensaje: string; proveedor: { id: string; nombre: string } }
@@ -43,6 +50,9 @@ export const publico = {
   barrio: (nombre: string, fecha_hora?: string | null) => pedir<ResumenPublico>(`/api/publico/barrio?${q({ nombre, fecha_hora })}`),
   zona: (id: string, fecha_hora?: string | null) => pedir<ResumenPublico>(`/api/publico/zona?${q({ id, fecha_hora })}`),
   zonas: () => pedir<GeoJSON.FeatureCollection>('/api/zonas'),
+  /** POST para que la dirección no viaje en la URL. */
+  ubicar: (texto: string) => pedir<Ubicacion>('/api/publico/direccion', { method: 'POST', body: JSON.stringify({ texto }) }),
+  estado: () => pedir<EstadoLluvia>('/api/publico/estado'),
   consejos: () => pedir<{ consejos: Consejos[]; fuentes: ResumenPublico['fuentes'] }>('/api/publico/consejos'),
   nivelesZona: () => pedir<{ id_zona: string; nivel: NivelPublico }[]>('/api/publico/zonas-nivel'),
   tiposReporte: () => pedir<{ id: string; nombre: string }[]>('/api/publico/reportes/tipos'),

@@ -7,7 +7,15 @@ const b = await chromium.launch(process.env.CHROME ? { executablePath: process.e
 for (const w of [1440, 800, 375]) {
   const p = await b.newPage({ viewport: { width: w, height: w === 375 ? 812 : 900 } });
   await p.goto(base + '/', { waitUntil: 'networkidle' });
+  await p.waitForTimeout(1200);
   await p.screenshot({ path: `${dir}/landing-${w}-hero.png` });
+  // Dirección: se normaliza y, si el tramo tiene varios barrios, se pregunta cuál.
+  await p.getByLabel('Dirección', { exact: true }).fill('cl 60 no 28 12');
+  await p.keyboard.press('Enter');
+  await p.getByText('¿Cuál es el suyo?').waitFor();
+  await p.waitForTimeout(500);
+  await p.locator('#top').screenshot({ path: `${dir}/landing-${w}-direccion.png`, clip: undefined });
+  await p.getByRole('tab', { name: 'Mi barrio' }).click();
   await p.locator('input[role=combobox]').fill('villa pa');
   await p.keyboard.press('Enter');
   await p.locator('#resultado-titulo').waitFor();
@@ -24,6 +32,7 @@ for (const w of [1440, 800, 375]) {
 {
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
   await p.goto(base + '/', { waitUntil: 'networkidle' });
+  await p.getByRole('tab', { name: 'Mi barrio' }).click();
   await p.locator('input[role=combobox]').fill('Las Garzas');
   await p.keyboard.press('Enter');
   await p.locator('#resultado-titulo').waitFor();

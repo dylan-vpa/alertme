@@ -39,7 +39,7 @@ export function Reportar({ barrios, barrioInicial }: { barrios: BarrioLista[]; b
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr] lg:items-start">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
       {ok ? (
         <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} role="status" className="rounded-2xl border bg-card p-6 shadow-sm">
           <CheckCircle2 className="size-8 text-acento" aria-hidden />
@@ -52,7 +52,7 @@ export function Reportar({ barrios, barrioInicial }: { barrios: BarrioLista[]; b
         </motion.div>
       ) : (
         <form onSubmit={enviar} noValidate className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-          <div className="grid gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <div className="grid gap-1.5">
               <label htmlFor={`${id}-b`} className="text-sm font-medium">¿En qué barrio?</label>
               <select id={`${id}-b`} value={barrio} onChange={(e) => setBarrio(e.target.value)}
