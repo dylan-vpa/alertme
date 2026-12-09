@@ -17,6 +17,7 @@ export default defineConfig({
   testDir: '.',
   outputDir: 'resultados',
   timeout: 60_000,
+  globalTimeout: 20 * 60_000, // si algo se cuelga, la corrida termina igual
   expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 2,

@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 
-export type Rol = 'funcionario' | 'publico';
+export type Rol = 'funcionario' | 'campo' | 'publico';
 export const H = (rol: Rol) => ({ 'X-Rol': rol });
 
 /** Preguntas sugeridas del chat, tal como aparecen en la interfaz (web/src/components/chat/VistaChat.tsx). */

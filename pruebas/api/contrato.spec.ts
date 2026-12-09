@@ -317,3 +317,120 @@ test('método no permitido / ruta inexistente', async ({ request }) => {
   expect((await request.delete('/api/plan')).status()).toBe(405);
   expect((await request.get('/api/no-existe')).status()).toBe(404);
 });
+
+// ---------------- Cifras esperadas (las que dice el pitch) ----------------
+test.describe('cifras de la demo', () => {
+  test('meta: 110 → 5 críticos, 91 reubicar, $34.705 M', async ({ request }) => {
+    const i = await (await request.get('/api/indicadores')).json();
+    expect(i.meta.criticos_antes).toBe(110);
+    expect(i.meta.criticos_despues).toBe(5);
+    expect(Math.round(i.meta.costo_total_cop / 1e6)).toBe(34705);
+    const plan = await (await request.get('/api/plan')).json();
+    const reubicar = plan.flatMap((z: any) => z.medidas).filter((m: any) => m.medida === 'reubicar').reduce((a: number, m: any) => a + m.inmuebles, 0);
+    expect(reubicar).toBe(91);
+    expect(Math.round(plan.reduce((a: number, z: any) => a + z.costo_total_cop, 0) / 1e6)).toBe(34705);
+  });
+
+  test('calidad: 142 hallazgos (92 errores + 50 observaciones), 94,5 %, 910 de 915', async ({ request }) => {
+    const c = await (await request.get('/api/calidad')).json();
+    expect(c.hallazgos).toBe(142);
+    const errores = Object.entries(c.por_tipo as Record<string, any>).filter(([t]) => t !== 'observaciones').reduce((a, [, x]) => a + x.registros, 0);
+    expect(errores).toBe(92);
+    expect(c.por_tipo.observaciones.registros).toBe(50);
+    expect(c.confiabilidad_global_pct).toBe(94.5);
+    expect(c.filas_leidas.inmuebles).toBe(915);
+    expect(c.impacto.validado.inmuebles).toBe(910);
+    expect((await (await request.get('/api/estado')).json()).datos.inmuebles).toBe(910);
+  });
+});
+
+// ---------------- /api/calidad por rol ----------------
+test.describe('GET /api/calidad', () => {
+  test('público: solo agregados, sin registro ni ejemplos ni INM-', async ({ request }) => {
+    const r = await request.get('/api/calidad');
+    expect(r.status()).toBe(200);
+    const c = await r.json();
+    expect(c).not.toHaveProperty('registro');
+    expect(c).not.toHaveProperty('total_registro');
+    for (const x of c.por_regla) expect(x).not.toHaveProperty('ejemplo');
+    expect(JSON.stringify(c)).not.toMatch(RE_PRIVADO);
+    for (const k of ['sin_validar', 'validado', 'diferencia']) expect(c.impacto).toHaveProperty(k);
+  });
+
+  test('funcionario: registro con filtros ?accion=&zona=', async ({ request }) => {
+    const c = await (await request.get('/api/calidad', { headers: H('funcionario') })).json();
+    expect(c.total_registro).toBeGreaterThan(0);
+    expect(c.registro.length).toBeGreaterThan(0);
+    const f = await (await request.get('/api/calidad?accion=imputado&zona=ZI-06', { headers: H('funcionario') })).json();
+    for (const x of f.registro) expect(x.accion).toBe('imputado');
+  });
+
+  test('campo: registro sin la tabla hogares', async ({ request }) => {
+    const c = await (await request.get('/api/calidad', { headers: H('campo') })).json();
+    expect(c.registro?.length ?? 0).toBeGreaterThan(0);
+    expect(c.registro.filter((x: any) => x.tabla === 'hogares')).toEqual([]);
+    expect(JSON.stringify(c.registro)).not.toMatch(/HOG-\d+/);
+  });
+});
+
+// ---------------- Rol campo (minimización) ----------------
+test.describe('rol campo', () => {
+  const C = { 'X-Rol': 'campo' };
+  const PROHIBIDO = /"(hogares|id_hogar|grupo_sisben|tenencia|telefono\w*|jefe_hogar\w*|menores_5|adultos_mayores|personas_discapacidad)"|HOG-\d+/;
+
+  test('ve inmuebles con datos físicos y conteos, nunca hogares', async ({ request }) => {
+    const xs = await (await request.get('/api/inmuebles', { headers: C })).json();
+    expect(xs.length).toBeGreaterThan(100);
+    expect(JSON.stringify(xs.slice(0, 50))).not.toMatch(PROHIBIDO);
+    const x = await (await request.get('/api/inmuebles/INM-00352', { headers: C })).json();
+    expect(x.id_inmueble).toBe('INM-00352');
+    expect(typeof x.num_personas).toBe('number');
+    expect(typeof x.num_vulnerables).toBe('number');
+    expect(JSON.stringify(x)).not.toMatch(PROHIBIDO);
+  });
+
+  test('403 en hogares, IA por inmueble y notificaciones', async ({ request }) => {
+    expect((await request.get('/api/hogares', { headers: C })).status()).toBe(403);
+    expect((await request.get('/api/hogares')).status()).toBe(403);
+    for (const ruta of ['/api/ia/explicar', '/api/ia/ficha-familia']) expect((await request.post(ruta, { headers: C, data: { id_inmueble: 'INM-00352' } })).status()).toBe(403);
+    expect((await request.post('/api/notificaciones/simular', { headers: C, data: { id_zona: 'ZI-01' } })).status()).toBe(403);
+  });
+
+  test('visitas: pendientes y validación del POST', async ({ request }) => {
+    const p = await (await request.get('/api/visitas/pendientes?zona=ZD-01', { headers: C })).json();
+    expect(p.length).toBeGreaterThan(0);
+    for (const x of p) { expect(x.id_zona).toBe('ZD-01'); expect(x.motivos.length).toBeGreaterThan(0); }
+    expect(JSON.stringify(p)).not.toMatch(PROHIBIDO);
+    expect((await request.get('/api/visitas/pendientes')).status()).toBe(403);
+    expect((await request.get('/api/visitas', { headers: C })).status()).toBe(200);
+    const mal = await request.post('/api/visitas', { headers: C, data: { id_inmueble: 'INM-00352', estado_estructural: 'pésimo' } });
+    expect(mal.status()).toBe(400);
+  });
+
+  for (const q of ['¿Qué reviso en INM-00532?', '¿Qué visito hoy en ZD-01?', '¿Por qué INM-00352 es crítico?', 'Visitas pendientes en San Isidro', '¿Hasta dónde llega si se derrumba la ladera?']) {
+    test(`chat campo sin datos de hogares: «${q}»`, async ({ request }) => {
+      const r = await chat(request, 'campo', q);
+      expect(r.status).toBe(200);
+      // Los conteos agregados (vulnerables_expuestos.menores_5…) sí se permiten; datos de hogar, no.
+      expect(r.cuerpo.replace(/"filas_leidas":\{[^}]*\}/g, '')).not.toMatch(/"(hogares|id_hogar|grupo_sisben|tenencia|telefono\w*|jefe_hogar\w*)"|HOG-\d+/);
+    });
+  }
+});
+
+test('GET /api/hogares funcionario: teléfono siempre enmascarado', async ({ request }) => {
+  const hs = await (await request.get('/api/hogares?inmueble=INM-00352', { headers: H('funcionario') })).json();
+  expect(hs.length).toBeGreaterThan(0);
+  for (const h of hs) if (h.telefono_enmascarado) expect(h.telefono_enmascarado).toMatch(/^\d{3}\*+\d{2}$/);
+});
+
+test.describe('chat: comandos «/» e intenciones nuevas', () => {
+  const casos: [string, string][] = [['/calidad', 'calidad'], ['/indicadores', 'indicadores'], ['/zona ZI-01', 'zona'], ['/lluvia 47', 'lluvia'], ['/propagacion ZI-01', 'propagacion'], ['/alerta-cap', 'alerta_cap'], ['Mi barrio San Isidro', 'mi_barrio'], ['¿qué errores tenía la data?', 'calidad']];
+  for (const [q, intencion] of casos) {
+    test(`«${q}» → ${intencion}`, async ({ request }) => {
+      const r = await chat(request, 'publico', q);
+      expect(r.status).toBe(200);
+      expect(r.inicio.intencion).toBe(intencion);
+      expect(r.cuerpo).not.toMatch(/INM-\d{3,5}|HOG-\d+/);
+    });
+  }
+});

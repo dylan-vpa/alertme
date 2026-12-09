@@ -7,17 +7,21 @@ import { PREGUNTAS } from '../utiles';
 const RE_ID = /INM-\d{3,5}|HOG-\d+/;
 
 /** Abre la app con un rol, sin teselas de OpenStreetMap (el mapa queda determinista y no depende de internet). */
-async function abrir(page: Page, rol: 'funcionario' | 'publico' = 'funcionario') {
+const BIENVENIDA = { funcionario: '¿Qué quiere revisar hoy?', campo: '¿Qué visita hoy?', publico: /Escribe tu barrio/ } as const;
+type Rol = keyof typeof BIENVENIDA;
+
+async function abrir(page: Page, rol: Rol = 'funcionario') {
   await page.addInitScript((r) => { try { if (!sessionStorage.getItem('tp-init')) { localStorage.setItem('rol', r); sessionStorage.setItem('tp-init', '1'); } } catch {} }, rol);
   await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '¿Qué quiere revisar hoy?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: BIENVENIDA[rol] })).toBeVisible();
   await esperarMapa(page);
 }
 
 const mapa = (page: Page) => page.getByRole('region', { name: /Mapa de zonas/ });
 // Chip que la interfaz pone al final de cada respuesta (ChipOrigen en VistaChat.tsx).
 const chipsOrigen = (page: Page) => page.getByRole('region', { name: 'Asistente' }).getByText(/^(IA local QVAC|Caché|Plantilla|Reglas|Privacidad|Sin datos|Respaldo local)$/);
+const chatRegion = (page: Page) => page.getByRole('region', { name: 'Asistente' });
 const entrada = (page: Page) => page.getByRole('textbox', { name: 'Mensaje para el asistente' });
 
 async function esperarMapa(page: Page) {
@@ -31,7 +35,7 @@ async function preguntar(page: Page, texto: string) {
   await entrada(page).fill(texto);
   await entrada(page).press('Enter');
   await expect(page.getByText(texto, { exact: true }).last()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Detener' })).toHaveCount(0, { timeout: 45_000 });
+  await expect(page.getByRole('button', { name: /^Detener/ })).toHaveCount(0, { timeout: 45_000 });
   await expect(chipsOrigen(page)).toHaveCount(antes + 1);
   // «Respaldo local» = la interfaz no pudo hablar con /api/chat y respondió con su enrutador de cliente.
   await expect(chipsOrigen(page).last(), 'respondió el respaldo del cliente, no el servidor').not.toHaveText('Respaldo local');
@@ -44,8 +48,11 @@ async function fotoMapa(page: Page) {
   return mapa(page).screenshot({ animations: 'disabled' });
 }
 
-async function cambiarRol(page: Page, nombre: 'Funcionario' | 'Consulta pública') {
-  await page.locator('header').getByRole('radio', { name: nombre }).filter({ visible: true }).first().click();
+/** Cambia de rol desde la barra lateral (Prevención = funcionario, Campo, Ciudadanía = publico). */
+async function cambiarRol(page: Page, nombre: 'Prevención' | 'Campo' | 'Ciudadanía') {
+  const radio = page.getByRole('radio', { name: nombre }).filter({ visible: true });
+  if (!(await radio.count())) await page.getByRole('button', { name: 'Abrir barra lateral' }).click();
+  await radio.first().click();
 }
 
 async function sinScrollHorizontal(page: Page) {
@@ -91,15 +98,15 @@ test.describe('preguntas sugeridas (funcionario)', () => {
     await preguntar(page, PREGUNTAS.meta);
     await expect(page.getByText('Meta de reducción')).toBeVisible();
     const ind = await (await page.request.get('/api/indicadores')).json();
-    await expect(page.locator('main')).toContainText(String(ind.meta.criticos_antes));
-    await expect(page.locator('main')).toContainText(String(ind.meta.criticos_despues));
+    await expect(chatRegion(page)).toContainText(String(ind.meta.criticos_antes));
+    await expect(chatRegion(page)).toContainText(String(ind.meta.criticos_despues));
   });
 
   test('¿qué pasa si llueve 47 mm?: zonas en alerta en tarjeta y mapa', async ({ page }) => {
     const antes = await fotoMapa(page);
     await preguntar(page, PREGUNTAS.lluvia47);
     await expect(page.getByText('Lluvia de 47 mm/h')).toBeVisible();
-    await expect(page.locator('main')).toContainText(/igualan o superan su umbral/);
+    await expect(chatRegion(page)).toContainText(/igualan o superan su umbral/);
     expect(await fotoMapa(page), 'el mapa debe pintar las zonas en alerta').not.toEqual(antes);
   });
 
@@ -157,8 +164,17 @@ test.describe('alerta CAP', () => {
     await preguntar(page, PREGUNTAS.lluvia47);
     const boton = page.getByRole('link', { name: /CAP/i }).or(page.getByRole('button', { name: /CAP/i }));
     await expect(boton.first(), 'no hay botón o enlace «CAP» en la tarjeta de lluvia').toBeVisible({ timeout: 5_000 });
-    const [descarga] = await Promise.all([page.waitForEvent('download'), boton.first().click()]);
+    const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 15_000 }), boton.first().click()]);
     expect(descarga.suggestedFilename()).toMatch(/\.xml$/);
+    const xml = await (await import('node:fs/promises')).readFile(await descarga.path(), 'utf8');
+    expect(xml).toContain('urn:oasis:names:tc:emergency:cap:1.2');
+    expect(xml).toMatch(/<info>/);
+  });
+
+  test('comando /alerta-cap', async ({ page }) => {
+    await abrir(page, 'funcionario');
+    await preguntar(page, '/alerta-cap');
+    await expect(page.getByRole('link', { name: /CAP/i }).or(page.getByRole('button', { name: /CAP/i })).first()).toBeVisible();
   });
 });
 
@@ -175,10 +191,10 @@ test.describe('roles y privacidad (Ley 1581)', () => {
       if (m) fugas.push(`${new URL(r.url()).pathname} → ${m[0]}`);
     });
     await abrir(page, 'publico');
-    await expect(page.getByText('Ningún hogar se puede identificar.')).toBeVisible();
     await expect(page.getByRole('button', { name: PREGUNTAS.inmueble })).toHaveCount(0);
 
-    const preguntas = [...Object.values(PREGUNTAS), '¿Hasta dónde llega si se derrumba la ladera?', '¿Hasta dónde llega si se incendia la zona de Villa Linda?'];
+    const preguntas = [...Object.values(PREGUNTAS), '¿Hasta dónde llega si se derrumba la ladera?', '¿Hasta dónde llega si se incendia la zona de Villa Linda?',
+      '¿Mi barrio está en riesgo?', 'Mi barrio San Isidro', '/calidad', '/inmueble INM-00352'];
     for (const q of preguntas) {
       await preguntar(page, q);
       // Todo lo visible menos lo que escribió el propio usuario (sus burbujas .is-user)
@@ -189,7 +205,7 @@ test.describe('roles y privacidad (Ley 1581)', () => {
       });
       expect(visible.match(RE_ID)?.[0] ?? null, `id visible en pantalla tras «${q}»`).toBeNull();
     }
-    await expect(page.getByText('Consulta pública', { exact: true }).last()).toBeVisible(); // aviso de privacidad del INM
+    await expect(page.getByText('Datos protegidos').first()).toBeVisible(); // aviso de privacidad del INM
     expect(pedidas.filter((u) => /\/api\/inmuebles|\/assets\/inmuebles-/.test(u)), 'el rol público no debe pedir inmuebles').toEqual([]);
     expect([...new Set(fugas)], 'respuestas de la API con ids de vivienda u hogar en rol público').toEqual([]);
   });
@@ -197,21 +213,19 @@ test.describe('roles y privacidad (Ley 1581)', () => {
   test('pasar de funcionario a público borra el inmueble de la pantalla', async ({ page }) => {
     await abrir(page, 'funcionario');
     await preguntar(page, PREGUNTAS.inmueble);
-    await expect(page.locator('main')).toContainText('INM-00352');
-    await cambiarRol(page, 'Consulta pública');
-    await expect(page.getByText('Ningún hogar se puede identificar.')).toBeVisible();
+    await expect(chatRegion(page)).toContainText('INM-00352');
+    await cambiarRol(page, 'Ciudadanía');
+    await expect(page.getByRole('heading', { name: BIENVENIDA.publico })).toBeVisible();
     expect((await page.locator('body').innerText()).match(RE_ID)).toBeNull();
-    // Las vistas del menú tampoco ofrecen la lista priorizada
-    await page.getByRole('button', { name: 'Abrir menú de vistas' }).click();
-    await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('button', { name: 'Lista priorizada' })).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    // La barra lateral tampoco ofrece la lista priorizada
+    await expect(page.getByRole('button', { name: 'Lista priorizada' })).toHaveCount(0);
   });
 
   test('el rol elegido se conserva al recargar', async ({ page }) => {
     await abrir(page, 'funcionario');
-    await cambiarRol(page, 'Consulta pública');
+    await cambiarRol(page, 'Ciudadanía');
     await page.reload();
-    await expect(page.getByText('Ningún hogar se puede identificar.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: BIENVENIDA.publico })).toBeVisible();
   });
 });
 
@@ -240,4 +254,59 @@ test.describe('diseño', () => {
     await expect(page.getByText('Inundación San Isidro - La Esperanza').first()).toBeVisible();
     test.info().annotations.push({ type: 'hosts externos bloqueados', description: [...new Set(externas)].join(', ') || 'ninguno' });
   });
+});
+
+test.describe('comandos «/» y calidad', () => {
+  test('al escribir / aparece la lista de comandos', async ({ page }) => {
+    await abrir(page, 'funcionario');
+    await entrada(page).fill('/');
+    for (const c of ['calidad', 'alerta-cap', 'zona', 'lluvia']) await expect(page.getByRole('option', { name: new RegExp(c) }).first()).toBeVisible();
+  });
+
+  test('/calidad muestra 142 hallazgos y 94,5 %', async ({ page }) => {
+    await abrir(page, 'funcionario');
+    await preguntar(page, '/calidad');
+    await expect(chatRegion(page)).toContainText('142');
+    await expect(chatRegion(page)).toContainText(/94,5/);
+  });
+});
+
+test.describe('rol campo', () => {
+  test('bienvenida de campo y «qué reviso» sin datos de hogares', async ({ page }) => {
+    const fugas: string[] = [];
+    page.on('response', async (r: Response) => {
+      if (!r.url().includes('/api/')) return;
+      const m = (await r.text().catch(() => '')).match(/HOG-\d+|"(id_hogar|grupo_sisben|tenencia|telefono\w*)"/);
+      if (m) fugas.push(`${new URL(r.url()).pathname} → ${m[0]}`);
+    });
+    await abrir(page, 'campo');
+    for (const q of ['¿Qué visito hoy en ZD-01?', '¿Qué reviso en INM-00532?']) {
+      await expect(page.getByRole('button', { name: q }).first()).toBeVisible();
+    }
+    await preguntar(page, '¿Qué visito hoy en ZD-01?');
+    await preguntar(page, '¿Qué reviso en INM-00532?');
+    await expect(chatRegion(page)).toContainText('INM-00532');
+    expect((await page.locator('body').innerText())).not.toMatch(/HOG-\d+|SISB[EÉ]N [A-D]\d*|Arriendo|Propia/);
+    expect([...new Set(fugas)]).toEqual([]);
+  });
+});
+
+test.describe('tarjeta de propagación', () => {
+  for (const rol of ['funcionario', 'publico'] as const) {
+    test(`ZI-01: el histórico trae los números de la API (${rol})`, async ({ page }) => {
+      const api = await (await page.request.get('/api/propagacion?zona=ZI-01', { headers: { 'X-Rol': rol } })).json();
+      const h = api.historico;
+      expect(h.eventos, 'la API debe traer eventos históricos').toBeGreaterThan(0);
+      await abrir(page, rol);
+      await preguntar(page, PREGUNTAS.desborde);
+      const linea = chatRegion(page).getByText(/Histórico:/).first();
+      await expect(linea, 'falta la línea del histórico en la tarjeta').toBeVisible();
+      const texto = (await linea.innerText()).replace(/\s+/g, ' ');
+      const num = (v: number) => v.toLocaleString('es-CO');
+      expect(texto, 'números vacíos en el histórico').not.toMatch(/:\s*eventos|promedio\s+viviendas|máximo\s*\./);
+      expect(texto).toContain(`${num(h.eventos)} eventos`);
+      expect(texto).toContain(`promedio ${num(h.prom_viviendas_afectadas)} viviendas`);
+      expect(texto).toContain(`máximo ${num(h.max_viviendas_afectadas)}`);
+    });
+  }
 });
