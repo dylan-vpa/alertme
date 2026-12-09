@@ -29,14 +29,16 @@ async function esperarMapa(page: Page) {
   await page.waitForTimeout(800); // primer render de MapLibre
 }
 
-/** Escribe la pregunta, la envía y espera a que termine la respuesta (aparece el chip de origen). */
+/** Escribe la pregunta, la envía y espera a que termine la respuesta (chip de origen en el último mensaje). */
 async function preguntar(page: Page, texto: string) {
-  const antes = await chipsOrigen(page).count();
+  const respuestas = page.locator('.is-assistant');
+  const antes = await respuestas.count();
   await entrada(page).fill(texto);
   await entrada(page).press('Enter');
-  await expect(page.getByText(texto, { exact: true }).last()).toBeVisible();
+  await expect(page.locator('.is-user').getByText(texto, { exact: true }).last()).toBeVisible();
+  await expect(respuestas).toHaveCount(antes + 1, { timeout: 45_000 });
   await expect(page.getByRole('button', { name: /^Detener/ })).toHaveCount(0, { timeout: 45_000 });
-  await expect(chipsOrigen(page)).toHaveCount(antes + 1);
+  await expect(chipsOrigen(page).last()).toBeVisible();
   // «Respaldo local» = la interfaz no pudo hablar con /api/chat y respondió con su enrutador de cliente.
   await expect(chipsOrigen(page).last(), 'respondió el respaldo del cliente, no el servidor').not.toHaveText('Respaldo local');
   await expect(page.getByText('No se pudo completar la respuesta.')).toHaveCount(0);
@@ -175,8 +177,9 @@ test.describe('alerta CAP', () => {
 
   test('comando /alerta-cap', async ({ page }) => {
     await abrir(page, 'funcionario');
-    await preguntar(page, '/alerta-cap');
-    await expect(page.getByRole('link', { name: /CAP/i }).or(page.getByRole('button', { name: /CAP/i })).first()).toBeVisible();
+    const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 20_000 }), preguntar(page, '/alerta-cap')]);
+    expect(descarga.suggestedFilename()).toMatch(/^alerta-cap.*\.xml$/);
+    expect(await (await import('node:fs/promises')).readFile(await descarga.path(), 'utf8')).toContain('urn:oasis:names:tc:emergency:cap:1.2');
   });
 });
 

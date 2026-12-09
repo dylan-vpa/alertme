@@ -434,3 +434,29 @@ test.describe('chat: comandos «/» e intenciones nuevas', () => {
     });
   }
 });
+
+test.describe('notificaciones vía ZommIA (simuladas) y PWA', () => {
+  test('ZI-01: 106 enviados, 25 omitidos y desglose por canal', async ({ request }) => {
+    const n = await (await request.post('/api/notificaciones/simular', { headers: H('funcionario'), data: { id_zona: 'ZI-01' } })).json();
+    expect(n.enviados).toBe(106);
+    expect(n.omitidos_sin_consentimiento).toBe(25);
+    expect(n.proveedor.modo, 'las pruebas nunca deben enviar mensajes reales').toBe('simulado');
+    expect(n.proveedor.id).toBe('zommia');
+    expect(n.via).toBe('ZommIA');
+    const por = Object.fromEntries(n.por_canal.map((c: any) => [c.nombre ?? c.canal, c.hogares]));
+    expect(por).toMatchObject({ WhatsApp: 61, SMS: 17, Llamada: 18 });
+    for (const c of n.por_canal) { if (c.canal !== 'sin_canal') expect(typeof c.mensaje_formateado === 'string' || c.hogares === 0).toBe(true); expect(JSON.stringify(c)).not.toMatch(RE_PRIVADO); }
+    expect(n.por_canal.reduce((a: number, c: any) => a + c.hogares, 0)).toBe(106);
+  });
+
+  test('manifest y service worker se sirven', async ({ request }) => {
+    const m = await request.get('/manifest.webmanifest');
+    expect(m.status()).toBe(200);
+    const j = JSON.parse(await m.text());
+    expect(j.name || j.short_name).toBeTruthy();
+    expect(j.icons?.length).toBeGreaterThan(0);
+    const sw = await request.get('/sw.js');
+    expect(sw.status()).toBe(200);
+    expect(sw.headers()['content-type']).toMatch(/javascript/);
+  });
+});
