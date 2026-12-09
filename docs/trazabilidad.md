@@ -149,7 +149,7 @@ R-62 y R-64 cuentan como Cumple porque el reto acepta lo simulado; sus mejoras r
 | R-81 | Entregable 5: «5 minutos de presentación con demo en vivo» | Cumple (material) | `docs/pitch.md`, `docs/pitch-jurado.md`, `docs/pitch-entrega.md`, `docs/demo.md`, `docs/deck/index.html`; E2E `demo.spec.ts:126` (las 6 preguntas de la demo seguidas) | La ejecución en vivo no se puede verificar en el código: ensayar con cronómetro |
 | **Trabajo en curso (no entra hasta el merge)** |||||
 | R-77 | Chat como centro con paneles e historial (soporte de R-03 y R-04 en la demo) | En desarrollo | Rama `claude/chat-centro-564a5b` | Hoy el chat de `main` ya responde las 6 preguntas (E2E `demo.spec.ts:126`) |
-| R-78 | Ajustes del agente con flujos editables (facilidad de uso, R-57) | En desarrollo | Rama `claude/ajustes-agente-fd9a10` | No lo pide el reto; suma en viabilidad |
+| R-78 | Ajustes del agente con flujos editables (facilidad de uso, R-57) | Cumple | `server/agente/` (flujos, motor, conectores); `GET/PUT /api/agente/*` solo Prevención; bandeja con aprobación humana obligatoria (`POST /api/agente/ejecuciones/:id/aprobar` exige sesión); Unit `test/agente.test.js` (403 Campo y Ciudadanía, vista previa no envía, validación); probado con el servidor real (DEMO, puerto 4401) | Integrado en `main` (tarea 1, `docs/avance-codex.md`) |
 | R-79 | Clima con Open-Meteo (pronóstico para R-64) | En desarrollo | Worktree `tp-codex/clima` (`server/clima/`, `test/clima.test.js`, sin commit) | — |
 | R-80 | Fotos con visión local (apoyo a R-66 y R-67) | En desarrollo | Worktree `tp-codex/fotos` (`server/fotos/`, `server/ia/vision.js`, sin commit) | — |
 

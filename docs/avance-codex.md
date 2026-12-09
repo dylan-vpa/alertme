@@ -1,0 +1,15 @@
+# Avance del desarrollo (pendientes del 9 de diciembre de 2026)
+
+Registro de las 10 tareas de `alertme-pendientes-para-codex.md`: estado, commit, cómo se probó y qué quedó pendiente.
+
+| # | Tarea | Estado | Commit en `main` | Cómo se probó | Pendiente |
+|---|---|---|---|---|---|
+| 1 | Ajustes del agente: motor, bandeja y aprobación humana | Terminada | ver merge «ajustes del agente» | `npm test` (159 pruebas), build web, servidor real con `DEMO=1` en `127.0.0.1:4401`: 403 para Campo y Ciudadanía, `/api/agente/conexiones` dice qué falta, vista previa sin envío, ejecución de «Priorización de visitas» publicada en la app | El clima llega con la tarea 2 y la mensajería con la tarea 3 |
+
+## Requiere a Dylan
+
+- **Llave de ZommIA (SMS):** `ZOMMIA_API_KEY` y `ZOMMIA_API_URL=https://sales.ikoodi.com/api/ext/v1` en el `.env`.
+- **Número de prueba:** `NOTIF_MODO=prueba` y `NOTIF_NUMEROS_PRUEBA=+57…` en el `.env`.
+- **Teléfonos del equipo para el agente (opcional):** `AGENTE_TELEFONOS_PREVENCION` y `AGENTE_TELEFONOS_CAMPO` (E.164, separados por coma).
+- **Primer admin:** `node scripts/crear-admin.js dylan`. La aprobación de avisos exige iniciar sesión con una cuenta de Prevención.
+- **Repo público** antes de entregar (el desafío QVAC exige repo abierto).
