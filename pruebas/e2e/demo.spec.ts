@@ -523,7 +523,9 @@ test.describe('base de conocimiento (pestaña de Configuración)', () => {
     await expect(page.getByRole('tab', { name: /Base de conocimiento/ })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText(/Ley 1523/).first()).toBeVisible();
     await page.getByText(/Ley 1523/).first().click();
-    await expect(page.getByRole('heading', { level: 3 }).filter({ hasText: /1523/ }).first()).toBeVisible();
+    const panel = page.getByRole('tabpanel', { name: 'Base de conocimiento' });
+    await expect(panel.getByText('server/ia/docs/ley1523.txt')).toBeVisible(); // ficha del documento abierto
+    await expect(panel.getByText(/Preparación: Es el conjunto de acciones/).first()).toBeVisible(); // y su texto
     await sinScrollHorizontal(page);
     await page.screenshot({ path: test.info().outputPath(`kb-${page.viewportSize()!.width}.png`) });
   });
