@@ -77,6 +77,15 @@ Medido el 9-dic-2026 con los modelos reales de QVAC, sin GPU:
 | Búsqueda en la base de conocimiento (13 preguntas, 309 fragmentos) | GTE-Large | top-1 12/13 (92 %) |
 | ídem con reranking | GTE-Large + BGE reranker v2 m3 | top-1 13/13 (100 %), +1,8 s por pregunta |
 
+**OCR: docTR frente a EasyOCR latino** (muestras sintéticas de Validación: foto tipo celular de 21 palabras y PDF escaneado de 3 páginas con 103 palabras; tiempo con el modelo ya cargado):
+
+| Motor | Foto: palabras · tildes · tiempo | PDF 3 páginas: palabras · tildes · tiempo por página |
+|---|---|---|
+| docTR (por defecto) | 20/21 · 0/1 · 2,6 s | 97/103 · 2/8 · 2,4 s |
+| EasyOCR latino (`IA_OCR_MODELO=easyocr`) | 21/21 · 1/1 · 45 s | 103/103 · 8/8 · 94 s |
+
+EasyOCR conserva todas las tildes, pero es entre 17 y 39 veces más lento en este CPU y en la foto desordena las palabras de algunas líneas. Por eso docTR sigue por defecto, con el aviso «puede perder tildes», y EasyOCR queda como opción experimental de precisión.
+
 `node scripts/medir-rerank.js` repite la medición de búsqueda. El reranking queda en `IA_RERANK=auto`: se usa si el modelo está en disco.
 
 ## Red
