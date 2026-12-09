@@ -2,12 +2,11 @@
 // amenaza, la vulnerabilidad y la exposición de personas y bienes).
 //
 //   R = Amenaza × (w1·VulnFísica + w2·VulnSocial) × Exposición        (cada factor 0–1)
-//   puntaje = 100 · R^(1/3)
+//   puntaje = 100 · A^0,35 · V^0,45 · E^0,20      (V = w1·VulnFísica + w2·VulnSocial)
 //
-// La raíz cúbica es la media geométrica de los tres factores: no cambia el orden de los
-// inmuebles, pero devuelve el puntaje a la misma escala 0–1 de cada componente (un
-// puntaje de 70 significa "los tres factores en torno a 0,7"). Si cualquiera de los tres
-// es 0 (p. ej. nadie expuesto tras una reubicación), el riesgo es 0.
+// Media geométrica ponderada: misma estructura multiplicativa que R (si cualquier factor
+// es 0, p. ej. nadie expuesto tras una reubicación, el riesgo es 0), con más peso para la
+// vulnerabilidad, y el puntaje queda en la escala 0–1 de los componentes.
 
 export const VERSION = '1.1.0';
 
