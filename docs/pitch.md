@@ -21,7 +21,9 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
 - 3 coordenadas invertidas;
 - 6 barrios escritos en mayúsculas;
 - 37 vacíos, imputados y marcados;
-- 41 construcciones de 2026 en zona de amenaza, 30 de ellas sin visita técnica.
+- 41 construcciones de 2026 en zona de amenaza, 39 de ellas sin visita técnica vigente;
+- y además, lo que no decía el README: 27 visitas técnicas con fecha anterior a la construcción (no evaluaron la casa actual), 3 viviendas dentro del polígono de amenaza alta que decían «media» (se usa alta), 6 viviendas dentro de otra zona de amenaza y 1 evento con fecha futura (excluido).
+- La validación corre sola en cada carga y deja registro de cada corrección: regla, registro, valor original y valor corregido. Nada se borra en silencio.
 
 **1:30 – 2:30 · Demo 2: dónde y por qué**
 - En el mapa, los inmuebles aparecen coloreados por nivel. Hay **110 críticos, donde viven 705 personas**.
@@ -43,12 +45,12 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
 - Comparación de costos:
   - canalizar todos los cauces costaría $252.741 millones;
   - reubicar todo lo que está en riesgo alto o crítico, $67.770 millones;
-  - **el plan cuesta $34.626 millones**.
+  - **el plan cuesta $34.705 millones**.
 - Alineado con la norma: aplicamos la prueba oficial de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18). Si mitigar no saca al inmueble del riesgo alto, se reubica: 91 reubicaciones.
 - Capa oficial: con la matriz MinAmbiente, 418 inmuebles quedan en riesgo alto y 90 son no mitigables. La norma no dice por cuál empezar; **nuestro puntaje ordena dentro de cada categoría** (sus pesos son supuesto nuestro, y lo decimos).
 
 **3:30 – 4:15 · Demo 4: la meta y los más vulnerables**
-- **Los inmuebles críticos pasan de 110 a 5 (−95 %)** y **1.793 personas bajan al menos un nivel**.
+- **Los inmuebles críticos pasan de 110 a 5 (−95 %)** y **1.791 personas bajan al menos un nivel**.
 - Mostramos cuántos menores de 5 años, adultos mayores y personas con discapacidad viven hoy en riesgo crítico.
 - Bonus de alerta por lluvia: el 20 de septiembre a la 1 p. m. caen 47 mm/h en la Estación Norte, y **ZI-06 llega al 188 % de su umbral**.
 - «Simular notificación»: se envían mensajes solo a los hogares que aceptaron recibirlos (106 en ZI-01) y se omiten los 25 que no, como exige la Ley 1581.

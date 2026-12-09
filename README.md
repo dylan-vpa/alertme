@@ -8,7 +8,7 @@ Herramienta para que una Oficina de Gestión del Riesgo sepa **qué viviendas at
 4. Muestra dónde empieza el riesgo y hasta dónde puede propagarse.
 5. Explica todo con IA **100 % local** (QVAC, de Tether): ningún dato sale del equipo.
 
-Con el sample del reto, el plan baja los inmuebles en riesgo crítico de **110 a 5**: reubica 91 inmuebles y cuesta **$34.626 millones**.
+Con el sample del reto, el plan baja los inmuebles en riesgo crítico de **110 a 5**: reubica 91 inmuebles y cuesta **$34.705 millones**.
 
 > **Datos sintéticos del reto.** Los barrios, zonas, inmuebles, hogares y eventos de `data/sample/` son inventados por los mentores con fines académicos (ver `data/sample/README.md`). No representan ningún mapa oficial.
 

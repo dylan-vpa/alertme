@@ -28,11 +28,15 @@ function puntoEnPoligono([x, y], anillo) {
  * @param {object} zonas    FeatureCollection de zonas_amenaza.geojson
  * @returns {{ inmuebles: object[], calidad: {regla:string, filas:number}[] }}
  */
-export function limpiarInmuebles(filas, zonas) {
+export function limpiarInmuebles(filas, zonas, registro = []) {
   const calidad = [];
   const reg = (regla, n) => calidad.push({ regla, filas: n });
   const alertas = new Map(); // id -> string[]
-  const alerta = (id, t) => (alertas.get(id) ?? alertas.set(id, []).get(id)).push(t);
+  // Cada corrección queda en el registro (regla, registro, valor original, valor corregido, acción y motivo).
+  const alerta = (id, t, d = {}) => {
+    (alertas.get(id) ?? alertas.set(id, []).get(id)).push(t);
+    registro.push({ tabla: 'inmuebles', id_registro: id, regla: d.regla ?? 'otra', campo: d.campo ?? null, valor_original: d.original ?? null, valor_corregido: d.corregido ?? null, accion: d.accion ?? 'marcado', motivo: t });
+  };
 
   // 1. Duplicados: misma fila completa (y mismo id). Se conserva la primera aparición.
   const vistos = new Map();
@@ -43,7 +47,7 @@ export function limpiarInmuebles(filas, zonas) {
     if (vistos.has(f.id_inmueble)) {
       if (vistos.get(f.id_inmueble) === firma) duplicadosExactos++;
       else idsRepetidosDistintos++;
-      alerta(f.id_inmueble, 'registro duplicado en la fuente: se conservó una sola fila');
+      alerta(f.id_inmueble, 'registro duplicado en la fuente: se conservó una sola fila', { regla: 'duplicado', campo: 'fila', accion: 'excluido' });
       continue;
     }
     vistos.set(f.id_inmueble, firma);
@@ -59,7 +63,7 @@ export function limpiarInmuebles(filas, zonas) {
     if (Math.abs(lat) > 30 && Math.abs(lon) <= 30) {
       [lat, lon] = [lon, lat];
       invertidas++;
-      alerta(f.id_inmueble, `coordenadas invertidas corregidas (venía lat ${f.latitud}, lon ${f.longitud})`);
+      alerta(f.id_inmueble, `coordenadas invertidas corregidas (venía lat ${f.latitud}, lon ${f.longitud})`, { regla: 'coordenadas_invertidas', campo: 'latitud,longitud', original: `${f.latitud}, ${f.longitud}`, corregido: `${lat}, ${lon}`, accion: 'corregido' });
     }
     f._lat = lat; f._lon = lon;
   }
@@ -82,7 +86,7 @@ export function limpiarInmuebles(filas, zonas) {
   for (const f of unicas) {
     const bien = canonica.get(clave(f.barrio));
     if (bien !== f.barrio) {
-      alerta(f.id_inmueble, `barrio normalizado: "${f.barrio}" → "${bien}"`);
+      alerta(f.id_inmueble, `barrio normalizado: "${f.barrio}" → "${bien}"`, { regla: 'barrio_mal_escrito', campo: 'barrio', original: f.barrio, corregido: bien, accion: 'corregido' });
       f.barrio = bien;
       barriosNorm++;
     }
@@ -105,7 +109,7 @@ export function limpiarInmuebles(filas, zonas) {
     const base = vecinos.length ? vecinos : unicas.filter((g) => g.material_predominante && g.tipo_ocupacion === f.tipo_ocupacion);
     f._material = moda(base.map((g) => g.material_predominante));
     matVacios++;
-    alerta(f.id_inmueble, `material vacío: para el cálculo se asumió "${f._material}" (lo más común en viviendas ${f.tipo_ocupacion.toLowerCase()}es de la zona); confirmar en visita`);
+    alerta(f.id_inmueble, `material vacío: para el cálculo se asumió "${f._material}" (lo más común en viviendas ${f.tipo_ocupacion.toLowerCase()}es de la zona); confirmar en visita`, { regla: 'vacio_material', campo: 'material_predominante', original: null, corregido: f._material, accion: 'imputado' });
   }
   reg('material_predominante vacío: imputado con la moda de la zona y tipo de ocupación, marcado para visita (README: 15)', matVacios);
 
@@ -118,7 +122,7 @@ export function limpiarInmuebles(filas, zonas) {
     const m = moda(unicas.filter((g) => g.estado_estructural && (g.material_predominante || g._material) === f._material).map((g) => g.estado_estructural)) ?? 'Regular';
     f._estado = ordenEstado[m] >= ordenEstado.Regular ? m : 'Regular';
     estVacios++;
-    alerta(f.id_inmueble, `estado estructural vacío: para el cálculo se asumió "${f._estado}" (conservador: nunca "Bueno" sin visita); confirmar en visita`);
+    alerta(f.id_inmueble, `estado estructural vacío: para el cálculo se asumió "${f._estado}" (conservador: nunca "Bueno" sin visita); confirmar en visita`, { regla: 'vacio_estado', campo: 'estado_estructural', original: null, corregido: f._estado, accion: 'imputado' });
   }
   reg('estado_estructural vacío: imputado con la moda del mismo material, sin bajar de "Regular", marcado para visita (README: 22)', estVacios);
 
@@ -130,9 +134,9 @@ export function limpiarInmuebles(filas, zonas) {
     if (f.nivel_amenaza === 'alta') c2026Alta++;
     if (!f.fecha_ultima_visita) {
       c2026SinVisita++;
-      alerta(f.id_inmueble, `construcción nueva (2026) en zona de amenaza ${f.nivel_amenaza} SIN visita técnica: priorizar visita y control de ocupación`);
+      alerta(f.id_inmueble, `construcción nueva (2026) en zona de amenaza ${f.nivel_amenaza} SIN visita técnica: priorizar visita y control de ocupación`, { regla: 'construccion_2026', campo: 'anio_construccion_aprox', original: 2026, accion: 'marcado' });
     } else {
-      alerta(f.id_inmueble, `construcción nueva (2026) en zona de amenaza ${f.nivel_amenaza}: verificar legalidad y control de ocupación`);
+      alerta(f.id_inmueble, `construcción nueva (2026) en zona de amenaza ${f.nivel_amenaza}: verificar legalidad y control de ocupación`, { regla: 'construccion_2026', campo: 'anio_construccion_aprox', original: 2026, accion: 'marcado' });
     }
   }
   reg('Construcciones nuevas de 2026 en zona de amenaza (README: 41)', c2026);
@@ -151,7 +155,7 @@ export function limpiarInmuebles(filas, zonas) {
     const ps = poligonos.get(f.id_zona) ?? [];
     if (f.nivel_amenaza !== 'baja' && ps.length && !ps.some((p) => puntoEnPoligono([f._lon, f._lat], p.anillo))) {
       fuera++;
-      alerta(f.id_inmueble, 'la ubicación cae fuera del polígono de su zona de amenaza: revisar georreferenciación');
+      alerta(f.id_inmueble, 'la ubicación cae fuera del polígono de su zona de amenaza: revisar georreferenciación', { regla: 'fuera_de_su_zona', campo: 'latitud,longitud', original: `${f._lat}, ${f._lon}`, accion: 'marcado' });
     }
     if (!f.fecha_ultima_visita) sinVisita++;
     if (Number(f.num_personas) === 0) sinHogares++;
