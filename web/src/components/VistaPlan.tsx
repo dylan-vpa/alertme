@@ -6,6 +6,7 @@ import { AMENAZA, MEDIDA, cop, n } from '@/lib/dominio';
 import { useIA } from '@/lib/useIA';
 import { cn } from '@/lib/utils';
 import { Boton } from './ui/boton';
+import { Card, CardContent } from './ui/card';
 import { RespuestaIA } from './RespuestaIA';
 
 const ICONO = { inundacion: Waves, deslizamiento: MountainSnow, incendio_forestal: Flame } as const;
@@ -24,21 +25,19 @@ export function VistaPlan({ rol, d }: { rol: Rol; d: Datos }) {
   const maxCrit = Math.max(1, ...d.plan.map((z) => z.criticos));
 
   return (
-    <div className="absolute inset-0 overflow-y-auto">
-      <div className="mx-auto max-w-[1180px] px-5 py-8 lg:px-8">
-        <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
-          <div>
-            <h1 className="titulo text-3xl font-semibold">Plan de prevención por zona</h1>
-            <p className="mt-1 max-w-2xl text-tinta-2">Las zonas van en el orden en que conviene intervenirlas. Cada una lleva la medida principal, a quién cubre, cuánto cuesta y la regla que justifica el orden.</p>
-          </div>
-          <dl className="flex flex-wrap gap-x-8 gap-y-3">
-            <div><dt className="text-xs text-tinta-3">Inmuebles críticos</dt><dd className="titulo num text-2xl"><span className="text-critico">{n(tot.criticos)}</span><span className="mx-1.5 text-tinta-3">→</span><span className="text-menta">{n(tot.post)}</span></dd></div>
-            <div><dt className="text-xs text-tinta-3">Personas en las zonas</dt><dd className="titulo num text-2xl">{n(tot.personas)}</dd></div>
-            <div><dt className="text-xs text-tinta-3">Costo total estimado</dt><dd className="titulo num text-2xl">{cop(tot.costo)}</dd></div>
-          </dl>
+    <div className="scroll-fino absolute inset-0 overflow-y-auto bg-background">
+      <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Plan de prevención por zona</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Las zonas van en el orden en que conviene intervenirlas. Cada una lleva la medida principal, a quién cubre, cuánto cuesta y la regla que justifica el orden.</p>
         </div>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <Card size="sm" className="shadow-xs"><CardContent><dt className="text-xs text-muted-foreground">Inmuebles críticos</dt><dd className="num text-2xl font-semibold"><span className="text-critico">{n(tot.criticos)}</span><span className="mx-1.5 text-tinta-3">→</span><span className="text-menta">{n(tot.post)}</span></dd></CardContent></Card>
+          <Card size="sm" className="shadow-xs"><CardContent><dt className="text-xs text-muted-foreground">Personas en las zonas</dt><dd className="num text-2xl font-semibold">{n(tot.personas)}</dd></CardContent></Card>
+          <Card size="sm" className="shadow-xs"><CardContent><dt className="text-xs text-muted-foreground">Costo total estimado</dt><dd className="num text-2xl font-semibold">{cop(tot.costo)}</dd></CardContent></Card>
+        </dl>
 
-        <ol className="mt-8 space-y-3">
+        <ol className="space-y-3">
           {d.plan.map((z) => (
             <FilaZona key={z.id_zona} z={z} rol={rol} maxCrit={maxCrit} abierta={abierta === z.id_zona} alAlternar={() => setAbierta((a) => (a === z.id_zona ? null : z.id_zona))} />
           ))}
@@ -55,16 +54,22 @@ function FilaZona({ z, rol, maxCrit, abierta, alAlternar }: { z: ZonaPlan; rol: 
   const escribiendo = ia.estado === 'pensando' || ia.estado === 'escribiendo';
 
   return (
-    <li className={cn('rounded-xl border bg-card shadow-xs transition-colors', abierta ? 'border-foreground/12 bg-noche-900' : 'border-foreground/6 hover:border-foreground/10')}>
-      <button onClick={alAlternar} aria-expanded={abierta} className="grid w-full grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-4 p-4 text-left md:grid-cols-[3.5rem_minmax(0,1.6fr)_7rem_minmax(0,1.3fr)_7rem_1.5rem] md:p-5">
+    <li className={cn('overflow-hidden rounded-xl border bg-card shadow-xs transition-colors', abierta ? 'border-foreground/15' : 'hover:bg-muted/40')}>
+      <button onClick={alAlternar} aria-expanded={abierta} className="grid min-h-11 w-full rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-4 p-4 text-left lg:grid-cols-[3.5rem_minmax(0,1.6fr)_7rem_minmax(0,1.3fr)_7rem_1.5rem] lg:p-5">
         <span className={cn('titulo num text-4xl leading-none font-semibold', z.orden <= 3 ? 'text-tinta' : 'text-tinta-3')}>{z.orden}</span>
         <span className="min-w-0">
           <span className="flex items-center gap-2 text-xs text-tinta-3"><Icono className="size-3.5" />{AMENAZA[z.tipo_amenaza] ?? z.tipo_amenaza}, {z.localidad.replace('Localidad ', '')}</span>
-          <span className="mt-0.5 block truncate text-[1.0625rem] font-semibold">{z.nombre_zona}</span>
+          <span className="mt-0.5 block truncate text-base font-semibold tracking-tight">{z.nombre_zona}</span>
           <span className="block truncate text-xs text-tinta-3">{z.barrios.join(', ')}</span>
+          {/* Resumen compacto bajo el nombre cuando no caben las columnas (móvil y tablet) */}
+          <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs lg:hidden">
+            <span className={cn('whitespace-nowrap rounded-full border px-2 py-0.5 font-medium', TONO_MEDIDA[z.medida_principal])}>{MEDIDA[z.medida_principal]?.nombre ?? z.medida_principal}</span>
+            <span className="num whitespace-nowrap"><span className="text-critico">{z.criticos}</span><span className="text-tinta-3"> → </span><span className="text-menta">{z.criticos_post}</span><span className="text-tinta-3"> críticos</span></span>
+            <span className="num whitespace-nowrap font-medium">{cop(z.costo_total_cop)}</span>
+          </span>
         </span>
-        <span className={cn('justify-self-start whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium max-md:hidden', TONO_MEDIDA[z.medida_principal])}>{MEDIDA[z.medida_principal]?.nombre ?? z.medida_principal}</span>
-        <span className="max-md:hidden">
+        <span className={cn('justify-self-start whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium max-lg:hidden', TONO_MEDIDA[z.medida_principal])}>{MEDIDA[z.medida_principal]?.nombre ?? z.medida_principal}</span>
+        <span className="max-lg:hidden">
           <span className="flex items-baseline gap-2 text-sm num">
             <span className="text-critico">{z.criticos}</span><span className="text-tinta-3">→</span><span className="text-menta">{z.criticos_post}</span>
             <span className="text-xs text-tinta-3">críticos</span>
@@ -75,12 +80,12 @@ function FilaZona({ z, rol, maxCrit, abierta, alAlternar }: { z: ZonaPlan; rol: 
             <span className="absolute inset-y-0 left-0 rounded-full bg-menta" style={{ width: `${(z.criticos_post / maxCrit) * 100}%` }} />
           </span>
         </span>
-        <span className="text-right max-md:hidden"><span className="block titulo num text-lg">{cop(z.costo_total_cop)}</span><span className="text-xs text-tinta-3">costo</span></span>
+        <span className="text-right max-lg:hidden"><span className="block titulo num text-lg">{cop(z.costo_total_cop)}</span><span className="text-xs text-tinta-3">costo</span></span>
         <ChevronDown className={cn('size-5 text-tinta-3 transition-transform', abierta && 'rotate-180')} />
       </button>
 
       {abierta && (
-        <div className="animate-aparece border-t border-foreground/6 px-5 pt-4 pb-5 md:pl-[5.75rem]">
+        <div className="animate-aparece px-4 pt-1 pb-5 lg:px-5 lg:pl-[5.75rem]">
           <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
             <div>
               <h3 className="text-xs text-tinta-3">Regla que justifica la medida y el orden</h3>
@@ -102,7 +107,7 @@ function FilaZona({ z, rol, maxCrit, abierta, alAlternar }: { z: ZonaPlan; rol: 
                   <thead><tr className="text-left text-xs text-tinta-3"><th className="py-1.5 font-normal">Medida</th><th className="py-1.5 text-right font-normal">Inmuebles</th><th className="py-1.5 text-right font-normal">Personas</th><th className="py-1.5 text-right font-normal">Costo</th></tr></thead>
                   <tbody>
                     {z.medidas.map((m) => (
-                      <tr key={m.medida} className="border-t border-foreground/5">
+                      <tr key={m.medida} className="border-t">
                         <td className="py-1.5">{MEDIDA[m.medida]?.nombre ?? m.medida}</td>
                         <td className="py-1.5 text-right num">{n(m.inmuebles)}</td>
                         <td className="py-1.5 text-right num">{n(m.personas)}</td>
