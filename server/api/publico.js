@@ -6,9 +6,10 @@
 // GET  /api/publico/zona?id=&fecha_hora=   → lo mismo para una zona (clic en el mapa)
 // GET  /api/publico/zonas-nivel            → [{ id_zona, nivel }] para colorear el mapa
 // GET  /api/publico/estado                → lluvia vigente: última lectura y cuántas zonas están en alerta
+// GET  /api/publico/clima                 → pronóstico para un barrio o zona
 // GET  /api/publico/consejos               → qué hacer antes, durante y después por amenaza (asistente)
 // POST /api/publico/direccion             → { texto } → barrio(s) de la vía (sin geocodificador; ver direcciones.js)
-// POST /api/publico/alertas                → inscripción SIMULADA a alertas (no guarda nada)
+// POST /api/publico/alertas                → inscripción a alertas con consentimiento (el número se guarda solo en este equipo)
 // POST /api/publico/reportes               → reporte ciudadano anónimo (201 con radicado)
 // GET  /api/publico/reportes/:radicado     → estado del reporte (sin el texto libre)
 // GET  /api/reportes                       → lista completa para funcionario y campo
@@ -16,13 +17,14 @@
 import { ErrorHttp, leerBody } from './http.js';
 import { agregar, normalizarTexto, NIVELES } from './privacidad.js';
 import { alertasLluvia, horaPico } from './alertas.js';
+import { alertasLluviaReal, climaPublico, climaZonas } from '../clima/openmeteo.js';
 import { consejosAmenaza, nivelBarrio } from './campo-ciudadania.js';
-import { infoProveedor } from '../notificaciones/index.js';
+import { infoProveedor, configurarNotificaciones } from '../notificaciones/index.js';
+import { bitacoraCompartida } from '../notificaciones/almacen.js';
 import { cargarVias, ubicarDireccion } from './direcciones.js';
 import { validarReporte, guardarReporte, leerReportes, TIPOS_REPORTE } from './reportes.js';
-import { exigir } from './permisos.js';
 import { decodificarFoto, leerCargaFoto, ubicacionAceptada } from '../fotos/entrada.js';
-import { borrarFoto, guardarFoto, iniciarAnalisis } from '../fotos/almacen.js';
+import { guardarFoto, iniciarAnalisis } from '../fotos/almacen.js';
 
 /** Con menos viviendas que esto, el desglose por nivel podría señalar a un hogar: solo se da el nivel. */
 export const MINIMO_DESGLOSE = 5;
@@ -70,12 +72,40 @@ const ACCION_CIUDADANA = {
   deslizamiento: 'Hay alerta por lluvia en esta zona. Esté atento a grietas, ruidos o árboles que se inclinan; si los ve, salga hacia un lugar seguro. Si hay peligro, llame al 123.',
 };
 
-/** Estado de la lluvia para la portada: solo cifras de zonas (públicas), nunca de viviendas. */
-export function estadoLluvia(datos) {
-  const enAlerta = (fh) => [...lluviaPorZona(datos, fh).values()].filter((f) => f.en_alerta).map((f) => f.id_zona).sort();
-  const fecha_hora = ultimaLectura(datos);
+/**
+ * Lluvia vigente por zona con Open-Meteo (hora actual y 24 h siguientes). Sin red, la última descarga guardada,
+ * marcada como desactualizada. Sin ningún dato real: mapa vacío y `sin_datos` (CLIMA_SIN_DATOS). Nunca se inventa.
+ */
+async function lluviaVigente(datos) {
+  try {
+    const filas = await alertasLluviaReal(datos);
+    const m = new Map();
+    for (const f of filas) {
+      if (f.umbral === null) continue;
+      const max = Math.max(f.lluvia_mm_h ?? 0, f.pronostico?.max_24h_mm_h ?? 0);
+      m.set(f.id_zona, { ...f, lluvia_mm_h: f.lluvia_mm_h, max_24h_mm_h: f.pronostico?.max_24h_mm_h ?? null, pct_umbral: f.umbral ? Math.round((100 * max) / f.umbral) : null });
+    }
+    const f0 = filas[0];
+    return { lluvia: m, fuente: 'open-meteo', actualizado_en: f0?.actualizado_en ?? null, desactualizado: !!f0?.desactualizado, sin_datos: false };
+  } catch (e) {
+    if (e?.detalles?.codigo !== 'CLIMA_SIN_DATOS') throw e;
+    return { lluvia: new Map(), fuente: null, actualizado_en: null, desactualizado: false, sin_datos: true };
+  }
+}
+
+/**
+ * Estado de la lluvia para la portada: solo cifras de zonas (públicas), nunca de viviendas.
+ * Lo vigente sale de Open-Meteo; la «hora de más lluvia del mes» es el histórico sintético del reto (simulación).
+ */
+export async function estadoLluvia(datos) {
+  const enAlerta = (m) => [...m.values()].filter((f) => f.en_alerta).map((f) => f.id_zona).sort();
+  const v = await lluviaVigente(datos);
   const pico = horaPico(datos)?.fecha_hora ?? null;
-  return { fecha_hora, zonas_en_alerta: enAlerta(fecha_hora), hora_pico: pico, zonas_en_alerta_pico: pico ? enAlerta(pico) : [] };
+  return {
+    fecha_hora: v.actualizado_en, zonas_en_alerta: enAlerta(v.lluvia), fuente: v.fuente, desactualizado: v.desactualizado,
+    ...(v.sin_datos ? { codigo: 'CLIMA_SIN_DATOS' } : {}),
+    hora_pico: pico, zonas_en_alerta_pico: pico ? enAlerta(lluviaPorZona(datos, pico)) : [],
+  };
 }
 
 /** Lluvia por zona en una hora: la estación con más lluvia de las que cubren la zona. */
@@ -97,6 +127,7 @@ function zonaPublica(datos, z, lluvia, viviendas) {
     medida_principal: z.medida_principal,
     lluvia: f ? {
       lluvia_mm_h: f.lluvia_mm_h, umbral_mm_h: f.umbral, pct_umbral: f.pct_umbral, en_alerta: f.en_alerta,
+      ...(f.fuente === 'open-meteo' ? { max_24h_mm_h: f.max_24h_mm_h ?? null } : {}),
       estacion: f.nombre_estacion, accion: f.en_alerta ? ACCION_CIUDADANA[z.tipo_amenaza] ?? ACCION_CIUDADANA.inundacion : null,
     } : null,
   };
@@ -116,14 +147,20 @@ function cifras(ag) {
   };
 }
 
-function contexto(datos, fechaHora) {
-  const fh = fechaHora || ultimaLectura(datos);
-  return { fh, lluvia: lluviaPorZona(datos, fh), pico: horaPico(datos)?.fecha_hora ?? null };
+/** Con `fechaHora`: histórico del reto (simulación). Sin ella: lluvia real de Open-Meteo. */
+async function contexto(datos, fechaHora) {
+  const pico = horaPico(datos)?.fecha_hora ?? null;
+  if (fechaHora) return { fh: fechaHora, lluvia: lluviaPorZona(datos, fechaHora), pico, fuente: 'historico_reto', desactualizado: false, sin_datos: false };
+  const v = await lluviaVigente(datos);
+  return { fh: v.actualizado_en, lluvia: v.lluvia, pico, fuente: v.fuente, desactualizado: v.desactualizado, sin_datos: v.sin_datos };
 }
 
 const pie = (ctx) => ({
   lluvia_fecha_hora: ctx.fh,
   lluvia_hora_pico: ctx.pico,
+  lluvia_fuente: ctx.fuente,
+  lluvia_desactualizada: ctx.desactualizado,
+  ...(ctx.sin_datos ? { lluvia_codigo: 'CLIMA_SIN_DATOS' } : {}),
   linea_emergencias: '123',
   fuentes: FUENTES,
   nota: 'Datos de ejemplo de la demo (no son un mapa oficial). Solo cifras por barrio o zona: nunca datos de una vivienda o un hogar (Ley 1581 de 2012).',
@@ -137,12 +174,12 @@ export function nivelesZona(datos) {
   return agregar(datos, 'zona').map((a) => ({ id_zona: a.clave, nivel: cifras(a).nivel }));
 }
 
-export function resumenBarrio(datos, nombre, fechaHora) {
+export async function resumenBarrio(datos, nombre, fechaHora) {
   const buscado = normalizarTexto(nombre);
   if (!buscado) throw new ErrorHttp(400, 'Falta el nombre del barrio (?nombre=).');
   const ag = agregar(datos, 'barrio').find((a) => normalizarTexto(a.clave) === buscado);
   if (!ag) return null;
-  const ctx = contexto(datos, fechaHora);
+  const ctx = await contexto(datos, fechaHora);
   const cuenta = new Map();
   for (const x of datos.inmuebles) if (x.barrio === ag.clave) cuenta.set(x.id_zona, (cuenta.get(x.id_zona) || 0) + 1);
   const zonas = datos.plan.filter((z) => cuenta.has(z.id_zona) || z.barrios.includes(ag.clave))
@@ -155,11 +192,11 @@ export function resumenBarrio(datos, nombre, fechaHora) {
   };
 }
 
-export function resumenZona(datos, id, fechaHora) {
+export async function resumenZona(datos, id, fechaHora) {
   const z = datos.plan.find((p) => normalizarTexto(p.id_zona) === normalizarTexto(id));
   if (!z) return null;
   const ag = agregar(datos, 'zona').find((a) => a.clave === z.id_zona);
-  const ctx = contexto(datos, fechaHora);
+  const ctx = await contexto(datos, fechaHora);
   const zona = zonaPublica(datos, z, ctx.lluvia, null);
   return {
     tipo: 'zona', id_zona: z.id_zona, nombre_zona: z.nombre_zona, localidad: z.localidad, barrios: z.barrios,
@@ -170,8 +207,12 @@ export function resumenZona(datos, id, fechaHora) {
 
 const CANALES = ['whatsapp', 'sms', 'llamada'];
 
-/** Inscripción a alertas: simulada. Valida el consentimiento y NO guarda ni devuelve el número. */
-export function inscribirAlertas(datos, body) {
+/**
+ * Inscripción a alertas con consentimiento (Ley 1581 de 2012). Guarda barrio, canal y número en la bitácora local
+ * de avisos (data/notificaciones, fuera de git): solo se usa para los avisos que apruebe Prevención y nunca se
+ * devuelve en una respuesta.
+ */
+export function inscribirAlertas(datos, body, almacen = bitacoraCompartida()) {
   const { barrio, canal, consentimiento, telefono } = body || {};
   const errores = [];
   if (consentimiento !== true) errores.push('Debe aceptar el tratamiento de datos (Ley 1581 de 2012) para recibir alertas.');
@@ -181,29 +222,44 @@ export function inscribirAlertas(datos, body) {
   const digitos = String(telefono ?? '').replace(/\D/g, '');
   if (!/^3\d{9}$/.test(digitos)) errores.push('Escriba un celular colombiano de 10 dígitos que empiece por 3.');
   if (errores.length) throw new ErrorHttp(400, errores.join(' '));
-  const proveedor = infoProveedor(); // NOTIF_PROVEEDOR; aquí siempre en modo simulado
-  const via = proveedor.id === 'zommia' ? ' vía ZommIA' : '';
+  almacen.inscribir({ telefono: `+57${digitos}`, barrio: b.nombre, canal });
+  const config = configurarNotificaciones();
+  const listo = !config.faltantes[canal]?.length;
+  const nombreCanal = canal === 'sms' ? 'SMS' : canal === 'llamada' ? 'llamada' : 'WhatsApp';
   return {
-    simulado: true,
-    barrio: b.nombre, canal, proveedor,
+    inscrito: true, barrio: b.nombre, canal, proveedor: infoProveedor(),
     contacto: `${digitos.slice(0, 3)}*****${digitos.slice(-2)}`,
-    mensaje: `Simulación: no se guardó su número ni se envió ningún mensaje. En operación real, recibiría por ${canal === 'sms' ? 'SMS' : canal === 'llamada' ? 'llamada' : 'WhatsApp'} las alertas de lluvia de ${b.nombre}${via}. Puede darse de baja cuando quiera respondiendo BAJA.`,
+    mensaje: `Listo: quedó inscrito para recibir por ${nombreCanal} las alertas de lluvia de ${b.nombre}. Cada aviso lo aprueba una persona de la Oficina de Gestión del Riesgo. Su número se guarda solo en el equipo de la Oficina y no se muestra a nadie.`
+      + (listo ? '' : canal === 'llamada' ? ' Por ahora las llamadas de voz están desactivadas: mientras tanto, elija SMS.'
+        : canal === 'whatsapp' ? ' Por ahora WhatsApp no está habilitado (falta una plantilla aprobada por Meta): mientras tanto, elija SMS.'
+          : ' La Oficina todavía está configurando el envío de SMS.'),
   };
 }
 
 export function registrarPublico(r, datos) {
+  r.get('/api/publico/clima', async ({ url }) => {
+    const barrio = url.searchParams.get('barrio')?.trim();
+    const zona = url.searchParams.get('zona')?.trim();
+    if (Boolean(barrio) === Boolean(zona)) throw new ErrorHttp(400, 'Indique un barrio o una zona para consultar el clima.');
+    const clima = await climaZonas(datos);
+    const zonas = clima.zonas.filter((z) => barrio
+      ? z.barrios.some((b) => normalizarTexto(b) === normalizarTexto(barrio))
+      : [z.id_zona, z.nombre_zona].some((v) => normalizarTexto(v) === normalizarTexto(zona)));
+    if (!zonas.length) throw new ErrorHttp(404, 'No hay zonas de amenaza con clima para esa consulta.');
+    return { ...clima, zonas: zonas.map(climaPublico) };
+  });
   r.get('/api/publico/barrios', () => listaBarrios(datos));
   r.get('/api/publico/zonas-nivel', () => nivelesZona(datos));
   r.get('/api/publico/estado', () => estadoLluvia(datos));
   r.get('/api/publico/consejos', () => ({ consejos: ['inundacion', 'deslizamiento', 'incendio_forestal'].map(consejos), fuentes: FUENTES, linea_emergencias: '123' }));
-  r.get('/api/publico/barrio', ({ url }) => {
+  r.get('/api/publico/barrio', async ({ url }) => {
     const nombre = url.searchParams.get('nombre');
-    const out = resumenBarrio(datos, nombre, url.searchParams.get('fecha_hora'));
+    const out = await resumenBarrio(datos, nombre, url.searchParams.get('fecha_hora'));
     if (!out) throw new ErrorHttp(404, `No encontramos el barrio «${String(nombre).slice(0, 60)}» en el territorio.`);
     return out;
   });
-  r.get('/api/publico/zona', ({ url }) => {
-    const out = resumenZona(datos, url.searchParams.get('id') || '', url.searchParams.get('fecha_hora'));
+  r.get('/api/publico/zona', async ({ url }) => {
+    const out = await resumenZona(datos, url.searchParams.get('id') || '', url.searchParams.get('fecha_hora'));
     if (!out) throw new ErrorHttp(404, 'No existe esa zona.');
     return out;
   });
@@ -217,25 +273,16 @@ export function registrarPublico(r, datos) {
   });
   r.get('/api/publico/reportes/tipos', () => Object.entries(TIPOS_REPORTE).map(([id, nombre]) => ({ id, nombre })));
   r.post('/api/publico/reportes', async (ctx) => {
-    exigir(ctx, 'reportar');
+    // La foto es opcional. Se limpia (sin EXIF ni GPS) y solo la ve el equipo; la ubicación solo si el ciudadano la compartió.
     const body = await leerCargaFoto(ctx.req);
     const reporte = validarReporte(body, datos);
-    const foto = body.foto == null ? null : await guardarFoto(decodificarFoto(body.foto), {
-      tipo: 'reporte', ubicacion: ubicacionAceptada(body),
-    });
-    if (foto) reporte.fotoId = foto.id;
-    let g;
-    try {
-      g = await guardarReporte(reporte);
-    } catch (e) {
-      if (foto) await borrarFoto(foto.id);
-      throw e;
-    }
-    ctx.res.statusCode = 201;
-    if (foto) {
+    if (body.foto != null) {
+      const foto = await guardarFoto(decodificarFoto(body.foto), { tipo: 'reporte', ubicacion: ubicacionAceptada(body) });
       iniciarAnalisis(foto);
-      return { radicado: g.radicado };
+      reporte.fotoId = foto.id;
     }
+    const g = await guardarReporte(reporte);
+    ctx.res.statusCode = 201;
     return { radicado: g.radicado, fecha: g.fecha, barrio: g.barrio, tipo: g.tipo, tipo_texto: g.tipo_texto, estado: g.estado, estado_texto: g.estado_texto };
   });
   r.get('/api/publico/reportes/:radicado', async ({ params }) => {

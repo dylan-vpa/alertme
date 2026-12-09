@@ -43,6 +43,7 @@ export interface ZonaPlan {
   medidas: { medida: Medida; inmuebles: number; personas: number; costo_cop: number }[];
   inmuebles: number; personas: number; criticos: number; criticos_post: number;
   personas_vulnerables_criticas: { menores_5: number; adultos_mayores: number; discapacidad: number };
+  personas_vulnerables_criticas_post?: { menores_5: number; adultos_mayores: number; discapacidad: number };
   regla: string; costo_total_cop: number; umbral_lluvia_mm_h: number | null;
   alerta_temprana?: AlertaTemprana | null;
   categorias_oficiales?: PorCategoria;
@@ -52,6 +53,7 @@ export interface Indicadores {
   por_nivel: Record<Nivel, { inmuebles: number; personas: number }>;
   por_nivel_post: Record<Nivel, { inmuebles: number; personas: number }>;
   criticos_vulnerables: { menores_5: number; adultos_mayores: number; discapacidad: number };
+  criticos_vulnerables_post?: { menores_5: number; adultos_mayores: number; discapacidad: number };
   meta: { criticos_antes: number; criticos_despues: number; personas_que_bajan: number; descripcion?: string; costo_total_cop?: number; altos_y_criticos_antes?: number; altos_y_criticos_despues?: number };
   calidad_datos: { regla: string; filas: number }[];
   capa_oficial?: { por_categoria: PorCategoria; criticos_por_categoria?: PorCategoria; nota?: string; fuentes?: { id: string; nombre: string; url: string; aplica: string }[] };
@@ -62,13 +64,13 @@ export interface Modelo { version: string; pesos: Record<string, number>; rangos
 // personas es null si el grupo tiene menos de 5 viviendas (supresión de celdas pequeñas).
 export interface Agregado { clave: string; inmuebles: number; personas: number | null; por_nivel: Record<Nivel, number> }
 
-export interface AlertaLluvia { id_zona: string; estacion: string; nombre_estacion?: string; lluvia_mm_h: number; umbral: number | null; en_alerta: boolean }
+export interface AlertaLluvia { id_zona: string; estacion: string; nombre_estacion?: string; lluvia_mm_h: number; umbral: number | null; en_alerta: boolean; fuente?: 'open-meteo' | 'historico_reto'; etiqueta_fuente?: string }
 
 export interface ResultadoNotificacion {
   enviados: number; omitidos_sin_consentimiento: number; no_notificables_sin_canal?: number; canales: Record<string, number>; sin_canal_por_valor?: Record<string, number>;
   mensaje_individual?: string; nota?: string; alerta_general?: { alcance: string; mensaje: string };
   por_canal?: { canal: CanalNotificacion; nombre: string; hogares: number; mensaje_formateado: string | null }[];
-  proveedor?: { id: 'zommia' | 'simulado'; nombre: string; modo: 'simulado' };
+  proveedor?: { id: string; nombre: string; modo: string };
   via?: 'ZommIA';
 }
 
@@ -144,6 +146,8 @@ export interface Adaptador {
 export type EstadoModeloIA = 'no_descargado' | 'no_cargado' | 'cargando' | 'listo' | 'error' | 'apagado';
 export interface ModeloIA { id: string; nombre: string; uso: string; estado: EstadoModeloIA; experimental: boolean; en_disco: boolean; tamano_mb: number; licencia: string; error: string | null }
 
+export type ModoAviso = 'prueba' | 'real';
+
 export interface Servicios {
   generado: string;
   servidor: { estado: string; activo_desde: string; segundos_activo: number; node: string; variables: VariableEntorno[] };
@@ -170,7 +174,7 @@ export interface Servicios {
     variables: VariableEntorno[];
   };
   adaptadores: Adaptador[];
-  notificaciones: { proveedor: string; nombre: string; modo: string; canales: { id: string; nombre: string }[]; nota: string; variables: VariableEntorno[] };
+  notificaciones: { proveedor: string; nombre: string; modo: ModoAviso; configurado: boolean; canales: { id: string; nombre: string; configurado?: boolean; aviso?: string | null; nota?: string }[]; nota: string; variables: VariableEntorno[] };
   cap: { version: string; status: string; exporta: boolean; endpoint: string; remitente: string };
   pwa: { manifest: boolean; service_worker: boolean };
 }

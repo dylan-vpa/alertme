@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { BellRing, CloudRain, ShieldOff, Send } from 'lucide-react';
+import { BellRing, CloudRain } from 'lucide-react';
 import type { Datos } from '@/App';
-import type { AlertaLluvia, ResultadoNotificacion, Rol } from '@/lib/types';
+import type { AlertaLluvia, Rol } from '@/lib/types';
 import { api } from '@/lib/api';
-import { n } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { DivisorPanel, useAnchoPanel } from './ui/divisor-panel';
 import { Mapa } from './Mapa';
-import { CanalesNotificacion } from './CanalesNotificacion';
-import { Boton } from './ui/boton';
+import { DialogoAviso } from './notificaciones/DialogoAviso';
+import { Bitacora } from './notificaciones/Bitacora';
 import { Card } from './ui/card';
 
 type Serie = Awaited<ReturnType<typeof api.lluviaSerie>>;
@@ -31,7 +30,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
   const [hora, setHora] = useState<string | null>(null);
   const [horaEnFoco, setHoraEnFoco] = useState<string | null>(null);
   const [alertas, setAlertas] = useState<AlertaLluvia[]>([]);
-  const [notif, setNotif] = useState<Record<string, ResultadoNotificacion | 'enviando'>>({});
+  const [revisionAvisos, setRevisionAvisos] = useState(0);
 
   useEffect(() => { api.lluviaSerie().then(setSerie); }, []);
 
@@ -58,7 +57,6 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
   useEffect(() => {
     if (!hora) return;
     let vivo = true;
-    setNotif({});
     api.alertasLluvia(rol, hora).then((a) => vivo && setAlertas([...a].sort((x, y) => Number(y.en_alerta) - Number(x.en_alerta) || (y.lluvia_mm_h / (y.umbral || 99)) - (x.lluvia_mm_h / (x.umbral || 99)))));
     return () => { vivo = false; };
   }, [hora, rol]);
@@ -91,12 +89,6 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
     evento.currentTarget.closest('[role="grid"]')
       ?.querySelector<HTMLButtonElement>(`[data-celda-lluvia="${dia}-${columna}"]`)?.focus();
   }
-
-  const simular = async (id: string) => {
-    setNotif((s) => ({ ...s, [id]: 'enviando' }));
-    const r = await api.simularNotificacion(id);
-    setNotif((s) => ({ ...s, [id]: r }));
-  };
 
   return (
     // Un solo lienzo que se desplaza (como el Asistente): el mapa queda fijo arriba en móvil y a la derecha desde tablet.
@@ -164,7 +156,6 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
 
         <ul className="mt-3 space-y-2">
           {alertas.map((a) => {
-            const r = notif[a.id_zona];
             const k = a.umbral ? Math.min(1.4, a.lluvia_mm_h / a.umbral) : 0;
             return (
               <li key={a.id_zona} className={cn('rounded-xl border p-3.5 shadow-xs transition-colors', a.en_alerta ? 'border-alerta/40 bg-alerta/[.07]' : 'bg-card')}>
@@ -182,33 +173,15 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
                 </div>
                 {a.en_alerta && rol === 'funcionario' && (
                   <div className="mt-3">
-                    {!r ? (
-                      <Boton variante="alerta" tam="sm" onClick={() => simular(a.id_zona)}><Send className="size-3.5" /> Simular notificación</Boton>
-                    ) : r === 'enviando' ? (
-                      <span className="text-xs text-tinta-2 animate-pulso">Preparando mensajes…</span>
-                    ) : (
-                      <div className="animate-aparece grid grid-cols-2 gap-2">
-                        <div className="rounded-lg bg-menta/10 p-2.5">
-                          <div className="titulo num text-2xl text-menta">{n(r.enviados)}</div>
-                          <div className="text-[0.6875rem] text-tinta-2">enviados (simulado)</div>
-                          <CanalesNotificacion r={r} className="mt-1 text-[0.6875rem] text-tinta-3" />
-                        </div>
-                        <div className="rounded-lg bg-foreground/[.04] p-2.5">
-                          <div className="titulo num flex items-center gap-1.5 text-2xl"><ShieldOff className="size-4 text-tinta-3" />{n(r.omitidos_sin_consentimiento)}</div>
-                          <div className="text-[0.6875rem] text-tinta-2">omitidos: no dieron consentimiento</div>
-                        </div>
-                        {r.mensaje_individual && (
-                          <blockquote className="col-span-2 rounded-lg border-l-2 border-menta/60 bg-foreground/[.03] px-3 py-2 text-xs leading-relaxed text-tinta-2">{r.mensaje_individual}</blockquote>
-                        )}
-                        <p className="col-span-2 text-[0.6875rem] text-tinta-3">{r.nota ?? 'Simulación: no se envió ningún mensaje. Solo se notifica a hogares que aceptaron (Ley 1581 de 2012).'}</p>
-                      </div>
-                    )}
+                    <DialogoAviso zona={a.id_zona} nombre={nombre.get(a.id_zona) ?? a.id_zona}
+                      alCambiar={() => setRevisionAvisos((v) => v + 1)} />
                   </div>
                 )}
               </li>
             );
           })}
         </ul>
+        {rol === 'funcionario' && <Bitacora revision={revisionAvisos} />}
         {rol === 'publico' && <p className="mt-4 text-xs text-tinta-3">Las notificaciones a hogares solo las gestiona un funcionario.</p>}
       </div>
       {/* Mapa: arriba en móvil y a la derecha desde tablet, en caja redondeada con margen como en el Asistente. */}

@@ -1,9 +1,10 @@
-// Formato y resumen de los avisos por canal.
+// Capa de notificaciones: canales (whatsapp, telegram, sms, llamada, app) y proveedores por canal (ZommIA, Sendblue, Twilio).
+// El envío real solo ocurre tras la aprobación de Prevención (server/api/notificaciones.js).
 import { CANALES, SIN_CANAL, mapearCanal } from './canales.js';
-import { CANALES_ENVIO, modoNotificaciones, proveedorActivo } from './proveedores.js';
+import { configurarNotificaciones, NOMBRES_PROVEEDOR } from './proveedores.js';
 
 export { CANALES, SIN_CANAL, mapearCanal } from './canales.js';
-export { proveedorActivo, enviar } from './proveedores.js';
+export { configurarNotificaciones, enviar } from './proveedores.js';
 
 /**
  * Agrupa hogares (que ya aceptaron notificaciones) por canal y formatea el mensaje para cada uno.
@@ -21,11 +22,9 @@ export function porCanal(hogares, mensaje) {
   return filas;
 }
 
-/** Estado público para el equipo de Prevención. Solo devuelve nombres y estado de configuración. */
+/** Proveedor de SMS y modo de envío para las respuestas de la API (sin URL ni clave). */
 export function infoProveedor(env = process.env) {
-  return { modo: modoNotificaciones(env), canales: CANALES_ENVIO.map((canal) => {
-    const p = proveedorActivo(canal, env);
-    return { canal, proveedor: p.id, nombre: p.nombre, disponible: p.faltantes.length === 0,
-      faltantes: p.faltantes, mensaje: p.faltantes.length ? p.mensaje : null };
-  }) };
+  const config = configurarNotificaciones(env);
+  const id = config.proveedores.sms;
+  return { id, nombre: NOMBRES_PROVEEDOR[id] ?? 'Sin proveedor', modo: config.modo };
 }

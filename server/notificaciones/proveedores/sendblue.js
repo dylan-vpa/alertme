@@ -1,19 +1,21 @@
-import { ErrorHttp } from '../../api/http.js';
-import { peticionMensaje } from './http.js';
+// Adaptador de Sendblue (iMessage o SMS según la cobertura del destino). Contrato público:
+// POST https://api.sendblue.co/api/send-message con headers sb-api-key-id y sb-api-secret-key y cuerpo { number, content }.
+// Por verificar contra la documentación vigente antes del primer envío real.
+import { identificador, solicitar } from './http.js';
 
-export const URL_SENDBLUE = 'https://api.sendblue.co/api/send-message';
-
-export async function enviarSendblue({ destino, mensaje, send_style }, env, pedir) {
-  const r = await peticionMensaje(URL_SENDBLUE, {
+export async function enviarSendblue({ destino, mensaje }, config, fetchImpl) {
+  const r = await solicitar(new URL('https://api.sendblue.co/api/send-message'), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'sb-api-key-id': env.SENDBLUE_API_KEY_ID.trim(),
-      'sb-api-secret-key': env.SENDBLUE_API_SECRET.trim() },
-    body: JSON.stringify({ number: destino, content: mensaje, ...(send_style ? { send_style } : {}) }),
-  }, 'sendblue', pedir);
-  const estado = String(r.status ?? '').toUpperCase();
-  if (['DECLINED', 'ERROR'].includes(estado))
-    throw new ErrorHttp(502, 'Sendblue rechazó el mensaje.', { codigo: 'MENSAJERIA_RECHAZADA' });
-  if (typeof r.message_handle !== 'string' || !/^[\w-]+$/.test(r.message_handle))
-    throw new ErrorHttp(502, 'Sendblue no confirmó el mensaje.', { codigo: 'MENSAJERIA_RESPUESTA_INCIERTA' });
-  return { id: r.message_handle, estado: ['DELIVERED', 'READ'].includes(estado) ? 'entregado' : estado === 'SENT' ? 'enviado' : 'aceptado_proveedor' };
+    headers: {
+      'Content-Type': 'application/json', 'sb-api-key-id': config.id, 'sb-api-secret-key': config.secreto,
+    },
+    body: JSON.stringify({ number: destino, content: mensaje }),
+  }, fetchImpl, 'Sendblue');
+  const id = identificador(r.message_handle);
+  const estados = {
+    REGISTERED: 'en_cola', PENDING: 'en_cola', QUEUED: 'en_cola', ACCEPTED: 'en_cola',
+    SENT: 'enviado', DELIVERED: 'entregado', ERROR: 'error', DECLINED: 'rechazado', SUCCESS: 'aceptado',
+  };
+  if (!id || !Object.hasOwn(estados, r.status)) throw new Error('Sendblue no confirmó el estado del mensaje.');
+  return { id, estado: estados[r.status] };
 }

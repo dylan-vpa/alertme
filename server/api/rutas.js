@@ -2,7 +2,7 @@
 import { crearRouter, json, leerBody, ErrorHttp } from './http.js';
 import { agregar, hogarSinTelefono, hogarFuncionario, inmuebleCampo, normalizarTexto, NIVELES } from './privacidad.js';
 import { visitasPendientes, leerVisitas, validarVisita, guardarVisita } from './visitas.js';
-import { alertasLluvia, simularNotificaciones } from './alertas.js';
+import { alertasLluvia } from './alertas.js';
 import { alertaCap } from './cap.js';
 import { propagacionPublica, propagacionFuncionario } from '../datos/propagacion.js';
 import { estadoIA, MODELOS, tareas, responder } from '../ia/index.js';
@@ -13,6 +13,10 @@ import { elegirProveedor } from '../ia/fabric.js';
 import { rutasVoz } from './voz.js';
 import { registrarPublico } from './publico.js';
 import { fotoAutorizada, rutasFotos } from './fotos.js';
+import { rutasNotificaciones } from './notificaciones.js';
+import { exigir } from './permisos.js';
+import { alertasLluviaReal, climaPublico, climaZonas } from '../clima/openmeteo.js';
+import { rutasAgente } from '../agente/rutas.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -26,8 +30,9 @@ const conInmuebles = (ctx) => {
 const sinHogares = ({ hogares, ...x }) => x; // eslint-disable-line no-unused-vars
 const igual = (a, b) => normalizarTexto(a) === normalizarTexto(b);
 
-export function crearRutas(datos) {
+export function crearRutas(datos, opcionesNotificaciones) {
   const r = crearRouter();
+  rutasNotificaciones(r, datos, opcionesNotificaciones);
   const inmueble = (id) => datos.inmuebles.find((x) => x.id_inmueble.toUpperCase() === String(id).toUpperCase());
   const zonaIds = new Set(datos.plan.map((z) => z.id_zona));
 
@@ -140,23 +145,27 @@ export function crearRutas(datos) {
     return vista(z);
   });
 
-  r.get('/api/alertas/lluvia', ({ url }) => alertasLluvia(datos, url.searchParams.get('fecha_hora')));
+  r.get('/api/clima/zonas', (ctx) => { exigir(ctx, 'clima_zonas'); return climaZonas(datos); });
+  // Fuente principal: lluvia real de Open-Meteo (hora actual + 24 h). Con `fecha_hora`, el histórico del reto,
+  // etiquetado así, con el pronóstico real vigente en `pronostico` (o null si no hay ningún dato de clima).
+  r.get('/api/alertas/lluvia', async ({ url }) => {
+    const fechaHora = url.searchParams.get('fecha_hora');
+    if (!fechaHora) return alertasLluviaReal(datos);
+    let pronosticos = new Map();
+    try {
+      pronosticos = new Map((await climaZonas(datos)).zonas.map((z) => [z.id_zona, climaPublico(z)]));
+    } catch (e) {
+      if (e.detalles?.codigo !== 'CLIMA_SIN_DATOS') throw e;
+    }
+    return alertasLluvia(datos, fechaHora).map((fila) => ({ ...fila, pronostico: pronosticos.get(fila.id_zona) ?? null }));
+  });
 
   // CAP 1.2 (OASIS): alerta agregada por zona, sin datos personales → ambos roles.
-  r.get('/api/alertas/lluvia/cap', ({ url, res }) => {
-    const out = alertaCap(datos, { fechaHora: url.searchParams.get('fecha_hora'), zona: url.searchParams.get('zona') });
+  r.get('/api/alertas/lluvia/cap', async ({ url, res }) => {
+    const out = await alertaCap(datos, { fechaHora: url.searchParams.get('fecha_hora'), zona: url.searchParams.get('zona') });
     if (!out) throw new ErrorHttp(404, `No existe la zona ${url.searchParams.get('zona')}`);
     res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'X-CAP-Zonas-En-Alerta': String(out.zonas) });
     res.end(out.xml);
-  });
-
-  r.post('/api/notificaciones/simular', async (ctx) => {
-    soloFuncionario(ctx);
-    const { id_zona, niveles } = await leerBody(ctx.req);
-    if (!id_zona) throw new ErrorHttp(400, 'Falta id_zona');
-    const out = simularNotificaciones(datos, id_zona, { niveles });
-    if (!out) throw new ErrorHttp(404, `No existe la zona ${id_zona}`);
-    return out;
   });
 
   // ---- IA local (NDJSON en streaming) ----
@@ -203,6 +212,9 @@ export function crearRutas(datos) {
   // ---- Voz con IA local (todos los roles; ver api/voz.js) ----
   rutasVoz(r);
   rutasFotos(r, datos);
+
+  // ---- Flujos de análisis y ajustes del agente (solo Prevención; ver server/agente) ----
+  rutasAgente(r, datos);
 
   return async function manejar(req, res, url, rol) {
     const m = r.buscar(req.method, url.pathname);

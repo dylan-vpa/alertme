@@ -46,6 +46,55 @@ test('sin nube: el código no llama a hosts de IA en la nube ni a modelos vía A
   }
 });
 
+test('mensajería: ZommIA, Sendblue y Twilio se usan solo como APIs HTTPS de SMS, sin inferencia ni redirecciones', async () => {
+  const { enviarTwilio, configuracionTwilio } = await import('../server/notificaciones/proveedores/twilio.js');
+  const { enviarZommia } = await import('../server/notificaciones/proveedores/zommia.js');
+  const telefono = '+12025550101';
+  const config = configuracionTwilio({ TWILIO_ACCOUNT_SID: `AC${'a'.repeat(32)}`, TWILIO_AUTH_TOKEN: 'token-de-prueba', TWILIO_FROM_SMS: '+12025550100' });
+  let llamadas = 0;
+  await enviarTwilio({ canal: 'sms', destino: telefono, mensaje: 'Mensaje de prueba' }, config, async (url, init) => {
+    llamadas++;
+    assert.equal(url.origin, 'https://api.twilio.com');
+    assert.match(url.pathname, /^\/2010-04-01\/Accounts\/AC[0-9a-f]{32}\/Messages\.json$/);
+    assert.equal(init.method, 'POST');
+    assert.equal(init.redirect, 'error');
+    assert.deepEqual([...init.body.keys()], ['From', 'To', 'Body']);
+    assert.ok(init.signal instanceof AbortSignal);
+    return Response.json({ sid: 'SM123', status: 'queued' }, { status: 201 });
+  });
+  await enviarZommia({ canal: 'sms', destino: telefono, mensaje: 'Mensaje de prueba' }, { base: 'https://sales.ikoodi.com/api/ext/v1', llave: 'zk_prueba' }, async (url, init) => {
+    llamadas++;
+    assert.equal(url.href, 'https://sales.ikoodi.com/api/ext/v1/message-campaigns');
+    assert.equal(init.redirect, 'error');
+    const cuerpo = JSON.parse(init.body);
+    assert.equal(cuerpo.channel, 'sms');
+    return Response.json({ campaignId: 'mcp_1', queued: 1, skipped: [] }, { status: 201 });
+  });
+  assert.equal(llamadas, 2);
+});
+
+test('Open-Meteo es una API de datos meteorológicos, sin inferencia de IA ni datos de viviendas', async (t) => {
+  const { climaZonas } = await import('../server/clima/openmeteo.js');
+  // Host de DATOS meteorológicos (pronóstico por coordenadas), no de inferencia: solo viajan centroides de zonas.
+  const anterior = process.env.CLIMA_ARCHIVO;
+  process.env.CLIMA_ARCHIVO = (await import('node:path')).join((await import('node:os')).tmpdir(), `clima-sin-nube-${process.pid}.json`);
+  t.after(() => anterior === undefined ? delete process.env.CLIMA_ARCHIVO : process.env.CLIMA_ARCHIVO = anterior);
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }));
+  const datos = {
+    plan: [], estaciones: [], lluvia: [],
+    zonas: { features: [{ properties: { elemento: 'zona', id_zona: 'ZI-01' },
+      geometry: { type: 'Polygon', coordinates: [[[-75, 10], [-74, 10], [-75, 11], [-75, 10]]] } }] },
+  };
+  await assert.rejects(climaZonas(datos), (e) => e.detalles?.codigo === 'CLIMA_SIN_DATOS');
+  assert.equal(fetch.mock.callCount(), 1);
+  const [url, opciones] = fetch.mock.calls[0].arguments;
+  assert.equal(url.origin + url.pathname, 'https://api.open-meteo.com/v1/forecast');
+  assert.equal(url.searchParams.get('latitude'), '10.333333');
+  assert.equal(url.searchParams.get('longitude'), '-74.666667');
+  assert.equal(opciones.body, undefined);
+  assert.equal(opciones.redirect, 'error');
+});
+
 test('QVAC Fabric: solo el servidor del evento, por HTTPS; nunca una API de nube ni datos de hogares', async () => {
   const { destinoFabric, aptaFabric, generarFabric } = await import('../server/ia/fabric.js');
   for (const u of ['https://api.openai.com/v1', 'https://api.anthropic.com', 'https://generativelanguage.googleapis.com',

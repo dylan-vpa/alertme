@@ -176,7 +176,8 @@ test('reporte con foto solo entrega el radicado. El equipo sí ve la foto y la u
   } });
   assert.equal(r.status, 201);
   const resultadoPublico = await r.json();
-  assert.deepEqual(Object.keys(resultadoPublico), ['radicado']);
+  // Al ciudadano solo vuelven el radicado y los datos que él mismo escribió: nunca la foto ni su ubicación.
+  assert.deepEqual(Object.keys(resultadoPublico).sort(), ['barrio', 'estado', 'estado_texto', 'fecha', 'radicado', 'tipo', 'tipo_texto']);
   const estado = await (await fetchSimulado(`/api/publico/reportes/${resultadoPublico.radicado}`)).json();
   assert.equal(estado.fotoId, undefined);
   assert.equal(estado.ubicacion, undefined);

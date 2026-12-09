@@ -1,0 +1,40 @@
+/* Ajustes del menú de accesibilidad de la landing (clases en <html>, ver accesibilidad.tsx). Solo la landing importa este archivo. */
+
+/* Tamaño del texto: todo está en rem, así que escala el diseño completo sin romperlo. */
+html.a11y-texto-grande { font-size: 112.5%; }
+html.a11y-texto-muy-grande { font-size: 125%; }
+
+/* Alto contraste: textos secundarios casi negros (o casi blancos en oscuro), bordes y foco marcados. */
+html.a11y-contraste .landing-raiz {
+  --muted-foreground: oklch(0.25 0 0) !important;
+  --border: oklch(0.35 0 0) !important;
+  --input: oklch(0.25 0 0) !important;
+  --ring: oklch(0.2 0 0) !important;
+  --acento: #0a5049 !important;
+}
+html.a11y-contraste.dark .landing-raiz {
+  --muted-foreground: oklch(0.93 0 0) !important;
+  --border: oklch(0.8 0 0) !important;
+  --input: oklch(0.9 0 0) !important;
+  --ring: oklch(0.95 0 0) !important;
+  --acento: #5eead4 !important;
+}
+html.a11y-contraste .landing-raiz [class*='text-white/'] { color: #fff !important; }
+html.a11y-contraste .landing-raiz [class*='border-white/'] { border-color: rgb(255 255 255 / 0.75) !important; }
+html.a11y-contraste .landing-raiz :focus-visible { outline: 3px solid var(--ring) !important; outline-offset: 2px; }
+
+/* Reducir movimiento aunque el sistema no lo pida. */
+html.a11y-quieto { scroll-behavior: auto !important; }
+html.a11y-quieto *, html.a11y-quieto *::before, html.a11y-quieto *::after {
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+}
+
+/* Subrayar enlaces. */
+html.a11y-subrayar .landing-raiz a { text-decoration: underline !important; text-underline-offset: 0.2em; }
+
+/* Espaciado de lectura (WCAG 1.4.12): interlineado 1,5, letras 0,12 em, palabras 0,16 em, párrafos 2 em. */
+html.a11y-espaciado .landing-raiz * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+html.a11y-espaciado .landing-raiz p + p { margin-top: 2em !important; }
+html.a11y-espaciado .landing-raiz .titulo { overflow-wrap: anywhere; }

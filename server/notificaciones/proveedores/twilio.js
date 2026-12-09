@@ -1,18 +1,24 @@
-import { ErrorHttp } from '../../api/http.js';
-import { peticionMensaje } from './http.js';
+// Twilio queda solo como respaldo opcional para SMS (NOTIF_PROVEEDOR_SMS=twilio).
+import { identificador, solicitar } from './http.js';
 
-export const ORIGEN_TWILIO = 'https://api.twilio.com';
+export function configuracionTwilio(env = process.env) {
+  const sid = env.TWILIO_ACCOUNT_SID?.trim();
+  const token = env.TWILIO_AUTH_TOKEN?.trim();
+  return { sid, token, cuenta: /^AC[0-9a-f]{32}$/i.test(sid) && Boolean(token), remitente: env.TWILIO_FROM_SMS?.trim() };
+}
 
-export async function enviarTwilio({ destino, mensaje }, env, pedir) {
-  const sid = env.TWILIO_ACCOUNT_SID.trim();
-  const r = await peticionMensaje(ORIGEN_TWILIO + '/2010-04-01/Accounts/' + encodeURIComponent(sid) + '/Messages.json', {
+export async function enviarTwilio({ destino, mensaje }, config, fetchImpl) {
+  const url = new URL(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(config.sid)}/Messages.json`);
+  const r = await solicitar(url, {
     method: 'POST',
-    headers: { Authorization: 'Basic ' + Buffer.from(sid + ':' + env.TWILIO_AUTH_TOKEN.trim()).toString('base64'),
-      'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ To: destino, From: env.TWILIO_FROM_NUMBER.trim(), Body: mensaje }),
-  }, 'twilio', pedir);
-  if (!/^SM[\da-f]+$/i.test(r.sid ?? ''))
-    throw new ErrorHttp(502, 'Twilio no confirmó el mensaje.', { codigo: 'MENSAJERIA_RESPUESTA_INCIERTA' });
-  const estado = { failed: 'fallido', undelivered: 'fallido', sent: 'enviado', delivered: 'entregado' }[r.status] ?? 'aceptado_proveedor';
-  return { id: r.sid, estado };
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${config.sid}:${config.token}`).toString('base64')}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ From: config.remitente, To: destino, Body: mensaje }),
+  }, fetchImpl, 'Twilio', 201);
+  const id = identificador(r.sid);
+  if (!id) throw new Error('Twilio no devolvió un identificador de mensaje.');
+  const estados = { failed: 'error', undelivered: 'error', canceled: 'rechazado', sent: 'enviado', delivered: 'entregado' };
+  return { id, estado: Object.hasOwn(estados, r.status) ? estados[r.status] : 'aceptado' };
 }

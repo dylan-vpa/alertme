@@ -1,6 +1,18 @@
 // Dirección → barrio sin geocodificador: normalización colombiana, k-anonimato del tramo y Ley 1581.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+// La lluvia vigente sale de Open-Meteo: en estas pruebas no hay red ni descarga guardada (CLIMA_SIN_DATOS),
+// y los flujos del agente viven en un directorio temporal.
+import _os from 'node:os';
+import _path from 'node:path';
+import _fs from 'node:fs';
+{
+  const dir = _fs.mkdtempSync(_path.join(_os.tmpdir(), 'publico-'));
+  process.env.CLIMA_ARCHIVO = _path.join(dir, 'sin-clima.json');
+  process.env.AGENTE_ARCHIVO = _path.join(dir, 'flujos.json');
+  globalThis.fetch = async () => { throw new Error('Sin red en las pruebas'); };
+}
+
 
 const { cargarTodo } = await import('../server/datos/index.js');
 const { crearRutas } = await import('../server/api/rutas.js');
@@ -85,7 +97,8 @@ test('API pública de dirección: POST, solo agregados y sin datos de vivienda',
 test('estado de la lluvia en portada: solo zonas, sin viviendas', async () => {
   const r = await pedir('GET', '/api/publico/estado');
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.json).sort(), ['fecha_hora', 'hora_pico', 'zonas_en_alerta', 'zonas_en_alerta_pico']);
+  assert.deepEqual(Object.keys(r.json).sort(), ['codigo', 'desactualizado', 'fecha_hora', 'fuente', 'hora_pico', 'zonas_en_alerta', 'zonas_en_alerta_pico']);
+  assert.equal(r.json.codigo, 'CLIMA_SIN_DATOS', 'sin red ni descarga guardada no se inventa la lluvia vigente');
   for (const id of [...r.json.zonas_en_alerta, ...r.json.zonas_en_alerta_pico]) assert.match(id, /^Z[A-Z]-\d+$/);
   assert.doesNotMatch(JSON.stringify(r.json), /INM-|HOG-/);
 });

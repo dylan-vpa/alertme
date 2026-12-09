@@ -1,86 +1,90 @@
-import { ErrorHttp } from '../../api/http.js';
-import { peticionMensaje } from './http.js';
+// Adaptador de ZommIA (Voice API externa). Contrato confirmado:
+//   POST /message-campaigns  { name, channel:'sms'|'whatsapp', body | contentSid+contentVars, perMinute, contacts } → 201 { campaignId:'mcp_…' }
+//   POST /call-campaigns     { name, agentId, attempts, spacingSeconds, contacts:[{ nombre, telefono, mensaje }] } → 201 { campaignId:'vcp_…' }
+//   GET  /campaigns/:cid y GET /calls/:id para el estado (no hay webhooks).
+// Auth: Authorization: Bearer ${ZOMMIA_API_KEY} (empieza por zk_ y nunca se imprime).
+// Límites de ZommIA: 1.500 peticiones cada 15 min, ≤6.000 contactos por campaña, perMinute de 1 a 120.
+import { identificador, solicitar } from './http.js';
 
-export const BASE_ZOMMIA = 'https://sales.ikoodi.com/api/ext/v1';
-export const PLANTILLA_ZOMMIA = /^[a-z0-9_]+:[a-z]{2,3}(?:_[A-Z]{2})?$/;
-const VENTANA = 15 * 60000;
-const solicitudes = [];
+const BASE = 'https://sales.ikoodi.com/api/ext/v1';
+export const LLAVE_ZOMMIA = /^zk_\S+$/;
+// El agente de voz lee {{mensaje}} en su primer turno; ZommIA admite hasta 300 caracteres en esa columna.
+export const MAX_MENSAJE_LLAMADA = 300;
+const VENTANA_MS = 15 * 60_000;
+const peticiones = [];
 
-export function baseZommia(env = process.env) {
-  try {
-    const url = new URL(env.ZOMMIA_API_URL?.trim() || BASE_ZOMMIA);
-    if (url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash)
-      return url.href.replace(/\/+$/, '');
-  } catch { /* La configuración se valida antes de enviar. */ }
-  return null;
+export function baseZommia(env) {
+  const url = URL.parse(env.ZOMMIA_API_URL?.trim() || BASE);
+  if (url?.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null;
+  return url.href.replace(/\/+$/, '');
 }
 
-export function construirPeticionZommia(canal, { destino, mensaje, plantilla, variables }, env = process.env) {
-  const nombre = 'Residente';
-  const contacto = { nombre, telefono: destino };
+function recortar(texto, max) {
+  const limpio = String(texto ?? '').replace(/\s+/g, ' ').trim();
+  return limpio.length <= max ? limpio : `${limpio.slice(0, max - 1).trimEnd()}…`;
+}
+
+export function construirPeticionZommia(canal, { destino, mensaje, plantilla, variables, config }) {
+  const contacto = { nombre: 'Destinatario', telefono: destino };
   const name = 'Aviso de Gestión del Riesgo';
   if (canal === 'llamada') return {
     ruta: '/call-campaigns',
-    cuerpo: { name, agentId: env.ZOMMIA_AGENTE_AVISO_ID?.trim(), attempts: 1, spacingSeconds: 60,
-      contacts: [{ ...contacto, mensaje }] },
-  };
-  const whatsapp = canal === 'whatsapp';
-  return {
-    ruta: '/message-campaigns',
-    cuerpo: { name, channel: canal, perMinute: 20,
-      ...(whatsapp ? { contentSid: plantilla, contentVars: variables ?? {} } : { body: '{{mensaje}}' }),
-      contacts: [whatsapp ? contacto : { ...contacto, mensaje }],
+    cuerpo: {
+      name, agentId: config.agente, attempts: 1, spacingSeconds: 60,
+      contacts: [{ ...contacto, mensaje: recortar(mensaje, MAX_MENSAJE_LLAMADA) }],
     },
   };
+  const perMinute = 20;
+  return {
+    ruta: '/message-campaigns',
+    cuerpo: canal === 'whatsapp'
+      ? { name, channel: canal, contentSid: plantilla, contentVars: variables ?? {}, perMinute, contacts: [contacto] }
+      : { name, channel: 'sms', body: '{{mensaje}}', perMinute, contacts: [{ ...contacto, mensaje }] },
+  };
 }
 
-async function pedirZommia(ruta, env, pedir, cuerpo) {
-  const base = baseZommia(env);
-  if (!base || !env.ZOMMIA_API_KEY?.trim().startsWith('zk_'))
-    throw new ErrorHttp(503, 'Falta configurar ZommIA', { codigo: 'MENSAJERIA_SIN_CONFIGURAR' });
+function solicitarZommia(config, ruta, fetchImpl, cuerpo) {
   const ahora = Date.now();
-  while (solicitudes.length && ahora - solicitudes[0] >= VENTANA) solicitudes.shift();
-  if (solicitudes.length >= 1500)
-    throw new ErrorHttp(429, 'ZommIA alcanzó el límite de peticiones de 15 minutos.', { codigo: 'MENSAJERIA_LIMITE_PROVEEDOR' });
-  solicitudes.push(ahora);
-  return peticionMensaje(base + ruta, {
+  while (peticiones.length && peticiones[0] <= ahora - VENTANA_MS) peticiones.shift();
+  if (peticiones.length >= 1500) throw new Error('ZommIA alcanzó el límite de peticiones de AlertMe.');
+  peticiones.push(ahora);
+  return solicitar(new URL(config.base + ruta), {
     method: cuerpo ? 'POST' : 'GET',
-    headers: { Authorization: 'Bearer ' + env.ZOMMIA_API_KEY.trim(), ...(cuerpo ? { 'Content-Type': 'application/json' } : {}) },
-    ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}),
-  }, 'zommia', pedir);
+    headers: { Authorization: `Bearer ${config.llave}`, ...(cuerpo && { 'Content-Type': 'application/json' }) },
+    body: cuerpo && JSON.stringify(cuerpo),
+  }, fetchImpl, 'ZommIA', cuerpo ? 201 : undefined);
 }
 
-const fallo = () => new ErrorHttp(502, 'ZommIA no confirmó la campaña.', { codigo: 'MENSAJERIA_RESPUESTA_INCIERTA' });
-
-export async function enviarZommia(datos, env, pedir) {
-  const { ruta, cuerpo } = construirPeticionZommia(datos.canal, datos, env);
-  const r = await pedirZommia(ruta, env, pedir, cuerpo);
-  if (!/^(mcp|vcp)_[\w-]+$/.test(r.campaignId ?? '')) throw fallo();
-  if (datos.canal !== 'llamada' && r.queued !== 1 && r.queued !== 0) throw fallo();
-  return { id: r.campaignId, estado: r.queued === 0 ? 'omitido_proveedor' : 'en_cola' };
+export async function enviarZommia(datos, config, fetchImpl) {
+  const { ruta, cuerpo } = construirPeticionZommia(datos.canal, { ...datos, config });
+  const r = await solicitarZommia(config, ruta, fetchImpl, cuerpo);
+  const id = identificador(r.campaignId);
+  if (!id) throw new Error('ZommIA no devolvió un identificador de campaña.');
+  if (datos.canal !== 'llamada' && (r.queued === 0 || r.skipped?.length)) return { id, estado: 'rechazado' };
+  return { id, estado: 'en_cola' };
 }
 
-export const listarPlantillasZommia = (env = process.env, pedir = fetch) => pedirZommia('/whatsapp/templates', env, pedir);
+const ESTADOS = new Map([
+  ...['sent', 'enviado'].map((e) => [e, 'enviado']),
+  ...['delivered', 'entregado'].map((e) => [e, 'entregado']),
+  ...['answered', 'respondida', 'completed', 'completada'].map((e) => [e, 'completado']),
+  ...['failed', 'error', 'undelivered', 'no_answer', 'busy', 'fallido'].map((e) => [e, 'error']),
+  ...['cancelled', 'canceled', 'skipped', 'rejected', 'cancelado'].map((e) => [e, 'rechazado']),
+]);
+const estado = (fila) => ESTADOS.get(String(fila?.status ?? fila?.estado ?? '').toLowerCase().replace(/-/g, '_'));
 
-const finales = new Map(Object.entries({
-  delivered: 'entregado', read: 'entregado', answered: 'atendida', sent: 'enviado',
-  failed: 'fallido', error: 'fallido', undelivered: 'fallido', rejected: 'fallido', skipped: 'omitido_proveedor',
-  cancelled: 'cancelado', canceled: 'cancelado', no_answer: 'sin_respuesta', busy: 'sin_respuesta',
-  completed: 'finalizado', finished: 'finalizado', done: 'finalizado',
-}));
-const normalizar = (s) => String(s ?? '').trim().toLowerCase().replace(/[ -]/g, '_');
-const estado = (registro) => finales.get(normalizar(registro?.status ?? registro?.state ?? registro?.estado));
-
-export async function consultarZommia({ id, canal }, env = process.env, pedir = fetch) {
-  const campaña = await pedirZommia('/campaigns/' + encodeURIComponent(id), env, pedir);
-  const datos = campaña.data ?? campaña.campaign ?? campaña;
-  const contacto = datos.contacts?.[0] ?? datos.progress?.contacts?.[0];
-  if (canal === 'llamada') {
-    const idLlamada = contacto?.callId ?? contacto?.call_id ?? contacto?.calls?.at(-1)?.id;
-    if (typeof idLlamada === 'string' && /^[\w-]+$/.test(idLlamada)) {
-      const llamada = await pedirZommia('/calls/' + encodeURIComponent(idLlamada), env, pedir);
-      return { id_llamada: idLlamada, estado: estado(llamada.data ?? llamada.call ?? llamada) ?? 'en_cola' };
-    }
+export async function consultarZommia({ id, canal }, config, fetchImpl) {
+  const campana = await solicitarZommia(config, `/campaigns/${encodeURIComponent(id)}`, fetchImpl);
+  const detalle = campana.data ?? campana;
+  const contacto = Array.isArray(detalle.contacts) ? detalle.contacts[0] : null;
+  const idLlamada = identificador(contacto?.callId ?? detalle.callId);
+  if (canal === 'llamada' && idLlamada) {
+    const llamada = await solicitarZommia(config, `/calls/${encodeURIComponent(idLlamada)}`, fetchImpl);
+    return estado(llamada.data ?? llamada) ?? 'en_cola';
   }
-  return { estado: estado(contacto) ?? estado(datos) ?? 'en_cola' };
+  const resultado = estado(contacto);
+  if (resultado) return resultado;
+  const estadoCampana = estado(detalle);
+  // Una campaña completada no acredita la entrega ni prueba que se contestó.
+  return estadoCampana === 'error' || estadoCampana === 'rechazado' ? estadoCampana : 'en_cola';
 }
