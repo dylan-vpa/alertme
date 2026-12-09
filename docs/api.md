@@ -418,9 +418,27 @@ Estado de servicios e integraciones para la vista **Configuración**. Nunca devu
 - `ia`: motor QVAC, modelos, estado del LLM y de los embeddings, índice, tiempos de carga y `latencia` (media en memoria de las respuestas del chat desde el arranque; `ms_media_ia` solo cuenta las que generó el modelo).
 - `territorio`: id, DIVIPOLA, fuente, última carga, registros, resumen de calidad y capas abiertas del POT declaradas en `territorios/<id>.json`.
 - `adaptadores`: fuentes de la plantilla con `estado` = `conectado` | `disponible` | `convenio`. Open-Meteo aparece en uso y publica la `fuente` efectiva y `actualizado_en` después de la primera consulta de clima.
+- `datos_abiertos`: última consulta de cada fuente de datos.gov.co, sin volver a consultar el portal: `estado` = `en_uso` | `sin_datos` | `sin_respuesta` | `requiere_convenio` | `consultando`, con `dataset`, `licencia` y `actualizado_en`.
 - `notificaciones`: modo (`prueba` o `real`), proveedor por canal (ZommIA, Sendblue o Twilio para SMS), si está configurado y los nombres de las variables que faltan (nunca sus valores).
 - `cap`: versión CAP 1.2, `status=Exercise` y endpoint de exportación.
 - `pwa`: manifest y service worker.
+
+## GET /api/datos-abiertos (solo Prevención)
+
+Contexto del municipio activo con datos abiertos de datos.gov.co, siempre agregados (ver la tabla de fuentes en [integracion.md](integracion.md#datos-abiertos-conectados-datosgovco)). Campo y Ciudadanía reciben 403.
+
+```json
+{ "divipola": "08001", "municipio": "Barranquilla", "portal": "https://www.datos.gov.co",
+  "fuentes": [{ "id": "dnp_sisben_grupos", "nombre": "Sisbén IV por grupo (muestra anonimizada)", "entidad": "DNP",
+    "dataset": "hq2v-5umk", "licencia": "CC BY-SA 4.0", "url": "https://www.datos.gov.co/d/hq2v-5umk",
+    "estado": "en_uso", "consultado_en": "…", "actualizado_en": "2022-06-22T08:57:45.000Z", "origen": "portal",
+    "desactualizado": false, "datos": { "corte": "SIV_2022", "personas": 647644, "por_grupo": [{ "grupo": "A", "pct": 14.1 }] } }],
+  "convenio": [{ "id": "sisben_nominal", "estado": "requiere_convenio" }, { "id": "catastro_predio", "estado": "requiere_convenio" }] }
+```
+
+`estado`: `en_uso` (hay dato), `sin_datos` (el portal respondió sin registros del municipio), `sin_respuesta` (no respondió y no hay copia guardada; `datos` es `null`). `origen`: `portal`, `cache` o `cache_vencida` (copia guardada cuando el portal no responde; `desactualizado: true`). Sin DIVIPOLA en el territorio responde 503 `DATOS_ABIERTOS_SIN_TERRITORIO`.
+
+`GET /api/datos-abiertos/:fuente` devuelve una sola fuente con la misma forma (404 si no existe).
 
 ## Login, sesiones y usuarios (`server/auth/`)
 

@@ -174,6 +174,7 @@ export interface Servicios {
     variables: VariableEntorno[];
   };
   adaptadores: Adaptador[];
+  datos_abiertos?: FuenteAbierta[];
   notificaciones: { proveedor: string; nombre: string; modo: ModoAviso; configurado: boolean; canales: { id: string; nombre: string; configurado?: boolean; aviso?: string | null; nota?: string }[]; nota: string; variables: VariableEntorno[] };
   cap: { version: string; status: string; exporta: boolean; endpoint: string; remitente: string };
   pwa: { manifest: boolean; service_worker: boolean };
@@ -200,3 +201,12 @@ export interface ListaKb {
   opciones: { tipos: TipoKb[]; visibilidades: VisibilidadKb[]; vigencias: VigenciaKb[]; extensiones: string[]; max_mb: number };
 }
 export interface RegistroKb { fecha: string; accion: 'crear' | 'editar' | 'desactivar' | 'activar' | 'eliminar'; id: string; usuario: string; rol: string; campos?: string[]; titulo?: string; archivo?: string }
+
+/* ---------- datos abiertos (GET /api/datos-abiertos, solo Prevención) ---------- */
+export type EstadoDatoAbierto = 'en_uso' | 'sin_datos' | 'sin_respuesta' | 'requiere_convenio' | 'consultando';
+export interface FuenteAbierta {
+  id: string; nombre: string; entidad: string; alimenta: string; estado: EstadoDatoAbierto; nota?: string;
+  dataset?: string; licencia?: string; url?: string; consultado_en?: string | null; actualizado_en?: string | null;
+  desactualizado?: boolean; datos?: Record<string, unknown> | null;
+}
+export interface DatosAbiertos { divipola: string; municipio: string | null; portal: string; fuentes: FuenteAbierta[]; convenio: FuenteAbierta[] }

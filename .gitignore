@@ -17,6 +17,7 @@ data/basemap/
 data/auth/
 data/notificaciones/
 data/clima/
+data/datos_abiertos/
 data/agente/
 
 # Base de conocimiento: registro de cambios, papelera y originales subidos (locales)

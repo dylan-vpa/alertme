@@ -4,7 +4,7 @@
 // su respaldo usa solo agregados por zona o barrio, el plan y los indicadores.
 import { useSyncExternalStore } from 'react';
 import type {
-  Agregado, AlertaLluvia, Calidad, Estado, EventoIA, Filtros, Indicadores, InmuebleDetalle, InmuebleRiesgo,
+  Agregado, AlertaLluvia, Calidad, DatosAbiertos, Estado, EventoIA, Filtros, Indicadores, InmuebleDetalle, InmuebleRiesgo,
   DocKb, DocKbTexto, EstadoKb, ListaKb, RegistroKb, Modelo, Nivel, NuevaVisita, Rol, Servicios, Visita, VisitaPendiente, ZonaPlan,
 } from './types';
 import { AMENAZA, MEDIDA, NIVEL, NIVELES, n } from './dominio';
@@ -110,6 +110,7 @@ export const api = {
 
   calidad: (rol: Rol) => pedirEstricto<Calidad>('/api/calidad', rol),
   servicios: (rol: Rol) => pedirEstricto<Servicios>('/api/servicios', rol),
+  datosAbiertos: (rol: Rol) => pedirEstricto<DatosAbiertos>('/api/datos-abiertos', rol),
   elegirInferencia: (rol: Rol, proveedor: 'local' | 'fabric') =>
     pedirEstricto<NonNullable<Servicios['ia']['inferencia']>>('/api/ia/proveedor', rol, { method: 'POST', body: JSON.stringify({ proveedor }) }),
 

@@ -24,6 +24,27 @@ Todo corre en un solo equipo con Node.js. Para crecer basta con un servidor inst
 | **Atención de emergencias** (Bomberos, 123, UNGRD) | Eventos históricos que alimentan la amenaza de la zona | Importación periódica. La UNGRD publica en datos.gov.co, con API Socrata en JSON. | JSON o CSV |
 | **Red hidrometeorológica** (IDEAM o red propia) | Lluvia horaria por estación para alertas | Consulta horaria. El IDEAM publica en datos.gov.co; también sirve un pronóstico abierto como Open-Meteo. | JSON |
 
+### Datos abiertos conectados (datos.gov.co)
+
+`server/datos_abiertos/` consulta el portal con la API Socrata (SODA) y filtra por el DIVIPOLA de `territorios/<id>.json`, así que sirve en cualquier municipio. El cliente solo habla con `https://www.datos.gov.co` (GET, sin cuerpo, sin redirecciones, 15 s de tiempo máximo), guarda en `data/datos_abiertos/` (fuera de git) **solo el resultado agregado** de cada consulta, lo reutiliza un día (15 minutos la lluvia) y, si el portal no responde, muestra la última copia marcada como guardada. `SOCRATA_APP_TOKEN` es opcional. Rutas: `GET /api/datos-abiertos` y `GET /api/datos-abiertos/:fuente`, solo Prevención.
+
+Verificado con consultas reales el 9 de diciembre de 2026 para Barranquilla (08001):
+
+| Fuente | Conjunto | Columnas usadas | Licencia | Actualizado | Muestra real (08001) |
+|---|---|---|---|---|---|
+| Sisbén IV por grupo, DNP (muestra anonimizada) | `hq2v-5umk` | `cod_mpio`, `grupo`, `fex`, `corte` (agregado en el portal con `count` y `sum(fex)`) | CC BY-SA 4.0 | 22 jun 2022 (corte SIV_2022) | 3.470 encuestas, unas 647.644 personas: A 14,1 %, B 36,7 %, C 37,8 %, D 11,4 % |
+| Viviendas estimadas 2018-2035 (Gobernación del Atlántico con base en el CNPV 2018 del DANE) | `3rqn-95jx` | `c_digo_municipio`, `rea`, `_2018` … `_2035` | CC BY-SA 4.0 | 3 nov 2020 | 439.319 viviendas en 2026; 530.393 en 2035. Solo municipios del Atlántico |
+| Población de 5 a 16 años, MEN con proyecciones del DANE | `nudc-7mev` | `c_digo_municipio`, `a_o`, `poblaci_n_5_16`, `tasa_matriculaci_n_5_16` | CC BY-SA 4.0 | 13 nov 2025 | 240.304 en 2024 |
+| Emergencias UNGRD V2 | `2343-nuqp` | `codificaci_n_segun_divipola`, `fecha`, `evento` | CC BY 4.0 | 6 nov 2026 | 2025: 2 eventos (creciente súbita 1, fuga 1). El conjunto trae errores de DIVIPOLA (otras filas «BARRANQUILLA» con códigos de otros municipios); se usa el código, no el nombre |
+| Precipitación del IDEAM (datos de estaciones) | `57sv-p2fu` | `departamento`, `municipio`, `codigosensor = 0240`, `valorobservado`, `fechaobservacion` | CC BY-SA 4.0 | cada 10 min | 161 lecturas de 3 estaciones en 48 h, máximo 0 mm |
+| Estaciones del IDEAM | `hp9r-jxuu` | `departamento`, `municipio`, `estado` | CC BY-SA 4.0 | 9 dic 2026 | 68 estaciones, 24 activas |
+| DIVIPOLA (para resolver el nombre que usa el IDEAM) | `gdxc-w37w` | `cod_mpio`, `dpto`, `nom_mpio` | CC BY-SA 4.0 | 24 ene 2025 | ATLÁNTICO, BARRANQUILLA |
+
+Descartadas o con convenio:
+- **Población total del DANE por municipio:** no hay un conjunto nacional del DANE en datos.gov.co (solo proyecciones publicadas por algunas alcaldías). Se usan las viviendas estimadas y la población escolar.
+- **Estadísticas catastrales:** no hay conjunto para Barranquilla, que es gestor catastral propio; los «Registro Uno» publicados son de otros municipios (por ejemplo `qdbg-jqav`: Galapa, Juan de Acosta, Puerto Colombia). **Requiere convenio**, igual que el catastro por predio.
+- **Sisbén nominal:** datos personales (Ley 1581 de 2012). **Requiere convenio**; en el portal solo está la muestra anonimizada.
+
 ## 3. Actualización de los datos
 - Cada fuente tiene un **lector** que deja los datos en el formato del contrato (`contrato/CONTRATO.md`). Para agregar una fuente nueva se escribe un lector; el modelo no cambia.
 - **Frecuencia sugerida:**

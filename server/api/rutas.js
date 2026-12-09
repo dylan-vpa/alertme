@@ -17,6 +17,7 @@ import { rutasNotificaciones } from './notificaciones.js';
 import { exigir } from './permisos.js';
 import { alertasLluviaReal, climaPublico, climaZonas } from '../clima/openmeteo.js';
 import { rutasAgente } from '../agente/rutas.js';
+import { fuenteDatosAbiertos, resumenDatosAbiertos } from '../datos_abiertos/index.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -42,6 +43,9 @@ export function crearRutas(datos, opcionesNotificaciones) {
   }));
   // Servicios e integraciones (vista Configuración): solo funcionario y sin secretos.
   r.get('/api/servicios', (ctx) => { soloFuncionario(ctx); return estadoServicios(datos); });
+  // Contexto del municipio con datos abiertos de datos.gov.co (agregados, con fuente y fecha). Solo Prevención.
+  r.get('/api/datos-abiertos', (ctx) => { exigir(ctx, 'datos_abiertos'); return resumenDatosAbiertos(datos); });
+  r.get('/api/datos-abiertos/:fuente', (ctx) => { exigir(ctx, 'datos_abiertos'); return fuenteDatosAbiertos(datos, ctx.params.fuente); });
   // Interruptor de Configuración «Inferencia: este equipo | Fabric del evento». Solo Prevención; vive en memoria.
   r.post('/api/ia/proveedor', async (ctx) => {
     soloFuncionario(ctx);

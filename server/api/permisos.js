@@ -13,6 +13,7 @@ export const PERMISOS = {
   notificaciones_entrantes: ['twilio'],
   clima_zonas: ['funcionario', 'campo', 'admin'],
   clima_publico: ['funcionario', 'campo', 'publico', 'admin'],
+  datos_abiertos: ['funcionario', 'admin'],
 };
 
 export const puede = (rol, accion) => (PERMISOS[accion] || []).includes(rol);
@@ -24,6 +25,7 @@ export function exigir(ctx, accion) {
   if (accion === 'notificaciones_entrantes') throw new ErrorHttp(403, 'Firma de Twilio inválida.');
   if (accion === 'notificaciones') throw new ErrorHttp(403, 'Solo el equipo de Prevención puede gestionar los avisos.');
   if (accion === 'clima_zonas') throw new ErrorHttp(403, 'El mapa de clima es para los equipos de Prevención y Campo. Consulte el clima público por barrio o zona.');
+  if (accion === 'datos_abiertos') throw new ErrorHttp(403, 'El contexto de datos abiertos es para el equipo de Prevención.');
   if (accion === 'kb_ver' || accion === 'kb_editar')
     throw new ErrorHttp(403, `Solo el equipo de Prevención puede ${accion === 'kb_ver' ? 'ver' : 'editar'} la base de conocimiento. Inicie sesión con un usuario de Prevención o admin.`);
   throw new ErrorHttp(403, 'Este rol no tiene permiso para esta acción.');

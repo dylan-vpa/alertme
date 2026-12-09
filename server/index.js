@@ -13,6 +13,7 @@ import { crearAuth } from './auth/index.js';
 import { iniciarIA } from './ia/index.js';
 import { close as cerrarQVAC } from '@qvac/sdk';
 import { iniciarMotor } from './agente/motor.js';
+import { iniciarDatosAbiertos } from './datos_abiertos/index.js';
 
 const PORT = Number(process.env.PORT || 4321);
 // Solo este equipo por defecto. HOST=0.0.0.0 abre la red local (con login; el modo demo se niega fuera de loopback).
@@ -25,6 +26,7 @@ const t0 = Date.now();
 const datos = await cargarTodo();
 console.log(`Datos: ${datos.inmuebles.length} inmuebles, ${datos.plan.length} zonas, ${datos.hogares.length} hogares (${Date.now() - t0} ms)`);
 const manejar = crearRutas(datos);
+iniciarDatosAbiertos(datos); // contexto de datos.gov.co en segundo plano (DATOS_ABIERTOS=off lo apaga)
 iniciarMotor(datos); // flujos del agente: revisa el clima real y las horas fijas (AGENTE_MOTOR=off lo apaga)
 // Rol desde la sesión (cookie). X-Rol solo cuenta con DEMO=1.
 const auth = crearAuth({ origenes: (process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173').split(',').map((s) => s.trim()) });

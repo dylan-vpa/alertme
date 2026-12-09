@@ -1,5 +1,12 @@
 const DIVIPOLA = 'gdxc-w37w';
 
+// El portal no tiene now(): el corte se calcula aquí, en hora de Colombia (como publica el IDEAM),
+// redondeado a la hora para que la caché de 15 minutos sirva.
+export function hace48Horas(ahora = Date.now()) {
+  const local = new Date(ahora - 48 * 3600_000 - 5 * 3600_000);
+  return `${local.toISOString().slice(0, 13)}:00:00`;
+}
+
 function variantes(nombre) {
   const mayusculas = nombre.trim().toUpperCase();
   const sinTildes = mayusculas.normalize('NFD').replace(/\p{M}/gu, '');
@@ -14,6 +21,7 @@ async function filtroMunicipal(consultar, divipola) {
     interpretar: ([fila, duplicado]) => !duplicado && typeof fila?.dpto === 'string' &&
       typeof fila?.nom_mpio === 'string' ? { departamento: fila.dpto, municipio: fila.nom_mpio } : null,
   });
+  if (registro.origen == null) throw new Error('El portal no respondió la consulta de DIVIPOLA.');
   const lugar = registro.datos;
   return lugar ? `upper(departamento) IN (${variantes(lugar.departamento)}) AND upper(municipio) IN (${variantes(lugar.municipio)})` : null;
 }
@@ -61,7 +69,7 @@ export const ideamLluvia = {
       ttlMs: 15 * 60 * 1000,
       parametros: {
         select: 'count(*) as lecturas,count(distinct codigoestacion) as estaciones,max(valorobservado) as maximo_mm,max(fechaobservacion) as ultima_observacion',
-        where: `${where} AND codigosensor = '0240' AND unidadmedida = 'mm' AND valorobservado >= 0 AND fechaobservacion >= date_add_d(now(), -2)`,
+        where: `${where} AND codigosensor = '0240' AND unidadmedida = 'mm' AND valorobservado >= 0 AND fechaobservacion >= '${hace48Horas()}'`,
       },
       interpretar([fila]) {
         const lecturas = Number(fila?.lecturas);

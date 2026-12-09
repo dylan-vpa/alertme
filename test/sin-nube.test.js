@@ -136,3 +136,22 @@ test('visión: sin los archivos locales no descarga modelos ni usa Fabric aunque
   assert.deepEqual(await analizarFoto(Buffer.from('foto simulada'), { tipo: 'reporte' }), { estado: 'sin_modelo' });
   assert.equal(peticion.mock.callCount(), 0);
 });
+
+test('datos.gov.co es un portal de DATOS abiertos, sin inferencia de IA: solo agregados por DIVIPOLA', async (t) => {
+  const { crearClienteSoda, HOST_SODA } = await import('../server/datos_abiertos/socrata.js');
+  const { FUENTES } = await import('../server/datos_abiertos/index.js');
+  assert.equal(HOST_SODA, 'www.datos.gov.co');
+  const os = await import('node:os');
+  const fs = await import('node:fs');
+  const dir = fs.mkdtempSync((await import('node:path')).join(os.tmpdir(), 'da-sin-nube-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const pedidos = [];
+  const consultar = crearClienteSoda({ directorio: dir, fetch: async (url, opciones) => { pedidos.push({ url: new URL(url), opciones }); return Response.json([]); } });
+  for (const f of FUENTES) await f.cargar(consultar, '08001').catch(() => {});
+  assert.ok(pedidos.length >= FUENTES.length);
+  for (const { url, opciones } of pedidos) {
+    assert.equal(url.origin, 'https://www.datos.gov.co', `solo el portal de datos abiertos: ${url.origin}`);
+    assert.ok(!HOSTS_NUBE.test(url.href));
+    assert.equal(opciones.body, undefined, 'no se envía ningún dato del territorio, solo el filtro de la consulta');
+  }
+});

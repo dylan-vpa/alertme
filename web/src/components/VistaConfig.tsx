@@ -247,7 +247,7 @@ function PanelServicios({ rol }: { rol: Rol }) {
             <section aria-labelledby="t-adaptadores" className="flex flex-col gap-3">
               <div>
                 <h3 id="t-adaptadores" className="text-base font-semibold tracking-tight">Adaptadores de datos</h3>
-                <p className="text-sm text-muted-foreground">Fuentes previstas en la plantilla de territorios. Hoy el modelo corre con el sample del reto; ninguna fuente externa está conectada todavía.</p>
+                <p className="text-sm text-muted-foreground">Fuentes previstas en la plantilla de territorios. El modelo de riesgo corre con el sample del reto; el clima (Open-Meteo) y los datos abiertos de abajo sí son fuentes reales en uso.</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {[...s.adaptadores, ...s.territorio.capas_abiertas.map((c) => ({ id: c.id, nombre: c.nombre, entidad: c.entidad, alimenta: `${c.uso ?? c.tipo} · verificada ${c.verificado}`, estado: 'disponible' as const, licencia: c.licencia, url: c.url }))].map((a) => {
@@ -276,6 +276,29 @@ function PanelServicios({ rol }: { rol: Rol }) {
                 })}
               </div>
             </section>
+            {s.datos_abiertos && (
+              <section aria-labelledby="t-datos-abiertos" className="flex flex-col gap-3">
+                <div>
+                  <h3 id="t-datos-abiertos" className="text-base font-semibold tracking-tight">Datos abiertos (datos.gov.co)</h3>
+                  <p className="text-sm text-muted-foreground">Contexto del municipio por DIVIPOLA, solo cifras agregadas. Se ven en Indicadores y el asistente las cita con fuente y fecha. <code className="font-mono text-xs">SOCRATA_APP_TOKEN</code> es opcional.</p>
+                </div>
+                <ul className="divide-y rounded-xl border">
+                  {s.datos_abiertos.map((f) => (
+                    <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                      <span className="min-w-0">
+                        <span className="font-medium">{f.nombre}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {f.entidad}{f.dataset ? ` · ${f.dataset}` : ''}{f.actualizado_en ? ` · actualizado ${fecha(f.actualizado_en)}` : ''}{f.nota && f.estado === 'requiere_convenio' ? ` · ${f.nota}` : ''}
+                        </span>
+                      </span>
+                      <Estado tono={f.estado === 'en_uso' ? 'ok' : f.estado === 'sin_respuesta' ? 'error' : f.estado === 'consultando' ? 'espera' : 'apagado'}>
+                        {{ en_uso: 'En uso', sin_datos: 'Sin datos del municipio', sin_respuesta: 'Sin respuesta', requiere_convenio: 'Requiere convenio', consultando: 'Consultando…' }[f.estado]}
+                      </Estado>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <p className="text-xs text-muted-foreground">Actualizado {fecha(s.generado)}. Se comprueba solo cada 15 s.</p>
           </>
         )}

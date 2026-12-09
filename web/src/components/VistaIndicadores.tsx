@@ -5,8 +5,9 @@ import type { Rol } from '@/lib/types';
 import { NIVEL, NIVELES, n } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { MarcaNivel } from './ui/nivel';
+import { ContextoMunicipal } from './ContextoMunicipal';
 
-export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
+export function VistaIndicadores({ rol, d }: { rol: Rol; d: Datos }) {
   const [unidad, setUnidad] = useState<'inmuebles' | 'personas'>('inmuebles');
   const ind = d.indicadores;
   if (!ind) return <div className="p-4 text-sm text-muted-foreground sm:p-6">Cargando indicadores…</div>;
@@ -131,6 +132,7 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
             </section>
           </div>
         </div>
+        <ContextoMunicipal rol={rol} />
       </div>
     </div>
   );

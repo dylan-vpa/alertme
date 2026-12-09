@@ -20,6 +20,7 @@ import { esperarFoto } from '../fotos/almacen.js';
 import { HALLAZGOS_FOTO } from '../ia/vision.js';
 import { alertasLluviaReal, climaZonas, umbralesAgente } from '../clima/openmeteo.js';
 import { ajustesAgente, instruccionesAjustes } from '../agente/flujos.js';
+import { resumenDatosAbiertos } from '../datos_abiertos/index.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
 const MAX_PREGUNTA = 500;
@@ -81,6 +82,8 @@ const RE_VISITAS = /\b(visit\w*|que (inspecciono|reviso hoy))\b/;
 const RE_REVISO = /\b(que|q) (reviso|revisar|reviso alli|miro|mirar|verifico|verificar|inspecciono|inspeccionar|chequeo|chequear)\b|\b(checklist|lista de (chequeo|verificacion))\b/;
 const RE_MI_BARRIO = /\bmi (barrio|sector|casa|vivienda|cuadra)\b/;
 const RE_QUE_HAGO = /\bque (hago|hacer|debo hacer|hacemos)\b|\bcomo me (preparo|protejo)\b/;
+// Contexto municipal con datos abiertos: «datos abiertos», «sisbén», «emergencias de la UNGRD», «IDEAM».
+const RE_DATOS_ABIERTOS = /\b(datos abiertos|datos\.gov\.co|contexto (del |de la )?(municipio|ciudad|distrito)|sisben|emergencias (de la |registradas por la )?ungrd|ungrd|ideam|cuantas viviendas (hay|tiene)|poblacion (escolar|del municipio))\b/;
 // Calidad de datos: «¿qué errores tenía la data?», «qué tan confiables son los datos», «qué se corrigió».
 const RE_CALIDAD = /\b(errores|error en (la|los) (data|datos)|errad[oa]s?|calidad (de (los )?datos?|del dato|de la data)|la data|datos (sucios|malos|corregidos|validados|excluidos)|limpieza de (los )?datos|validac\w*|correccion(es)?|que se corrigio|duplicad\w*|confiab\w*|inconsistenc\w*)\b/;
 const RE_INDICADORES =/\b(indicador\w*|como vamos|metas?|resumen|panorama|en general|balance|estadistic\w*|cifras generales)\b/;
@@ -213,6 +216,9 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
   const zonaNombrada = mz ? `Z${mz[1].toUpperCase()}-${mz[2].padStart(2, '0')}`
     : hits.length ? ((amenaza && hits.find((h) => h.tipo === amenaza)) || hits[0]).id_zona : null;
   const barrio = idx.barrios?.find((b) => contienePalabra(q, b.alias))?.barrio ?? null;
+
+  // 1b. Contexto del municipio con datos abiertos (solo Prevención: es un tablero interno).
+  if (rol === 'funcionario' && RE_DATOS_ABIERTOS.test(q)) return { intencion: 'datos_abiertos' };
 
   // 2. Calidad de los datos (validación en cada carga); acepta una zona nombrada
   if (RE_CALIDAD.test(q) || /^\W*calidad\b/.test(q)) return { intencion: 'calidad', id_zona: zonaNombrada };
@@ -537,6 +543,14 @@ ${tarea.plantilla()}`);
             break;
           }
 
+          case 'datos_abiertos': {
+            const r = await resumenDatosAbiertos(datos);
+            data('fuentes', r.fuentes.filter((f) => f.estado === 'en_uso').map((f, i) => ({ n: i + 1, fuente: `${f.entidad}: ${f.nombre} (datos.gov.co ${f.dataset}, ${f.licencia})`, url: f.url })));
+            textoFijo(explicarDatosAbiertos(r));
+            origen = 'reglas';
+            break;
+          }
+
           case 'calidad': {
             const c = datos.calidad;
             if (!c) { textoFijo('La validación de datos no está disponible en este servidor.'); origen = 'sin_datos'; break; }
@@ -757,4 +771,32 @@ ${tarea.plantilla()}`);
 
     await pipeUIMessageStreamToResponse({ response: ctx.res, stream });
   };
+}
+
+const fechaCorta = (iso) => iso ? new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bogota' }) : 'sin fecha publicada';
+const miles = (n) => Number(n).toLocaleString('es-CO');
+
+/** Texto del contexto municipal: cada cifra con su fuente y la fecha de actualización del conjunto. */
+export function explicarDatosAbiertos(r) {
+  const lineas = [`Contexto de ${r.municipio ?? `el municipio ${r.divipola}`} con datos abiertos de datos.gov.co:`];
+  for (const f of r.fuentes) {
+    const cita = `(${f.entidad}, conjunto ${f.dataset}, actualizado el ${fechaCorta(f.actualizado_en)}${f.desactualizado ? '; copia guardada, el portal no respondió' : ''})`;
+    const d = f.datos;
+    if (f.estado === 'sin_respuesta') { lineas.push(`• ${f.nombre}: el portal no respondió y no hay copia guardada.`); continue; }
+    if (f.estado === 'sin_datos') { lineas.push(`• ${f.nombre}: el portal no tiene registros de este municipio.`); continue; }
+    if (f.id === 'dnp_sisben_grupos')
+      lineas.push(`• Sisbén IV (muestra anonimizada, corte ${d.corte}): ${d.por_grupo.map((g) => `grupo ${g.grupo} ${String(g.pct).replace('.', ',')} %`).join(', ')}; unas ${miles(d.personas)} personas estimadas ${cita}.`);
+    else if (f.id === 'dane_viviendas')
+      lineas.push(`• Viviendas estimadas en ${d.anio}: ${miles(d.viviendas)}; en ${d.anio_final}, ${miles(d.viviendas_anio_final)} ${cita}.`);
+    else if (f.id === 'men_poblacion_escolar')
+      lineas.push(`• Población de 5 a 16 años en ${d.anio}: ${miles(d.poblacion_5_16)} ${cita}.`);
+    else if (f.id === 'ungrd_emergencias')
+      lineas.push(`• Emergencias registradas por la UNGRD en ${d.desde.slice(0, 4)}: ${d.eventos}${d.por_evento.length ? ` (${d.por_evento.map((e) => `${e.tipo.toLowerCase()}: ${e.cantidad}`).join(', ')})` : ''} ${cita}.`);
+    else if (f.id === 'ideam_precipitacion')
+      lineas.push(`• Lluvia medida por el IDEAM en las últimas 48 horas: máximo ${String(d.maximo_mm).replace('.', ',')} mm en 10 minutos, en ${d.estaciones} estaciones; última lectura ${d.ultima_observacion.replace('T', ' ').slice(0, 16)} ${cita}.`);
+    else if (f.id === 'ideam_estaciones')
+      lineas.push(`• Estaciones del IDEAM en el municipio: ${d.estaciones}, de las cuales ${d.activas} activas ${cita}.`);
+  }
+  lineas.push(`Requieren convenio: ${r.convenio.map((c) => c.nombre.toLowerCase()).join(' y ')}.`);
+  return lineas.join('\n');
 }

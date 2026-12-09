@@ -14,6 +14,7 @@ import { recursos, eleccion } from '../ia/recursos.js';
 import { estadoRerank } from '../ia/rerank.js';
 import { estadoFabric } from '../ia/fabric.js';
 import { estadoClima } from '../clima/openmeteo.js';
+import { estadoDatosAbiertos } from '../datos_abiertos/index.js';
 
 const env = (nombres) => nombres.map((n) => ({ nombre: n, configurada: Boolean(process.env[n] && String(process.env[n]).trim()) }));
 
@@ -120,6 +121,7 @@ export function estadoServicios(datos) {
         licencia: /no declarada/i.test(licencia || '') ? 'Sin licencia declarada; citar Alcaldía de Barranquilla' : licencia })),
       variables: env(['TERRITORIO']),
     },
+    datos_abiertos: estadoDatosAbiertos(),
     adaptadores: ADAPTADORES.map((a) => a.id === 'open_meteo' ? { ...a, ...clima, nota: notaClima } : a),
     notificaciones: {
       proveedor: [...new Set(mensajeria.canales.map((c) => c.proveedor))].join(','),

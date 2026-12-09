@@ -14,7 +14,7 @@ export function urlSoda(id) {
 
 export function crearClienteSoda({
   fetch: solicitar = (...args) => globalThis.fetch(...args),
-  directorio = DIRECTORIO, timeoutMs = 6500, ahora = Date.now,
+  directorio = DIRECTORIO, timeoutMs = 15000, ahora = Date.now,
 } = {}) {
   const pendientes = new Map();
 
