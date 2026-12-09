@@ -12,6 +12,7 @@ data/reportes/
 data/basemap/
 data/auth/
 data/clima/
+data/agente/
 
 # Base de conocimiento: registro de cambios, papelera y originales subidos (locales)
 data/kb/_registro.jsonl

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'motion/react';
 import {
+  CheckCircle2,
   ArrowRight, BellRing, CloudRain, Hand, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Globe2, HardHat, LogIn, Menu, Phone, RadioTower, ShieldCheck, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,7 @@ import { AMENAZAS, FAQ, PASOS } from './contenido';
 import { Lluvia, TituloGota } from './animaciones';
 import { Pluviometro } from './Pluviometro';
 import { BotonTema } from './tema';
+import { MenuAccesibilidad, sinMovimiento, useQuieto } from './accesibilidad';
 
 const A_NIVEL = { muy_alto: 'critico', alto: 'alto', medio: 'medio', bajo: 'bajo' } as const;
 const NOMBRE_NIVEL: Record<NivelPublico, string> = { muy_alto: 'Muy alto', alto: 'Alto', medio: 'Medio', bajo: 'Bajo' };
@@ -74,7 +76,7 @@ function Contar({ valor }: { valor: number | null }) {
     const el = ref.current;
     if (!el || valor == null) return;
     el.textContent = String(valor);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof IntersectionObserver === 'undefined' || valor < 2) return;
+    if (sinMovimiento() || typeof IntersectionObserver === 'undefined' || valor < 2) return;
     let raf = 0;
     const io = new IntersectionObserver(([e]) => {
       if (!e?.isIntersecting) return;
@@ -101,7 +103,7 @@ const fechaCorta = (s: string) => {
 const EXT = { target: '_blank', rel: 'noreferrer' } as const;
 const COLUMNAS: { t: string; items: { n: string; href?: string; ext?: boolean }[] }[] = [
   { t: 'Servicios', items: [{ n: 'Consultar mi barrio', href: '#top' }, { n: 'Alertas por lluvia', href: '#alertas' }, { n: 'Reportar una situación', href: '#reportar' }, { n: '¿Qué hago ahora?', href: '#que-hago' }] },
-  { t: 'Ciudadanía', items: [{ n: 'Las tres amenazas', href: '#amenazas' }, { n: 'Prepare su hogar', href: '#preparacion' }, { n: 'Cómo funciona', href: '#como-funciona' }, { n: 'Preguntas frecuentes', href: '#preguntas' }] },
+  { t: 'Ciudadanía', items: [{ n: 'Las tres amenazas', href: '#amenazas' }, { n: 'Prepare su hogar', href: '#preparacion' }, { n: 'Cómo funciona', href: '#como-funciona' }, { n: 'Preguntas frecuentes', href: '#preguntas' }, { n: 'Accesibilidad', href: '#accesibilidad' }] },
   { t: 'Entidades', items: [{ n: 'Para entidades', href: '#entidades' }, { n: 'Iniciar sesión', href: '/login' }, { n: 'Acceso solo para funcionarios autorizados' }] },
   { t: 'Fuentes oficiales', items: [
     { n: 'UNGRD · Plan Familiar de Emergencias', href: 'https://portal.gestiondelriesgo.gov.co/simulacro/Documents/FORMATO-PLAN-FAMILIAR.pdf', ext: true },
@@ -122,7 +124,7 @@ function Footer() {
   const anio = new Date().getFullYear();
   return (
     <footer className="border-t bg-muted/30">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+      <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24">
         {/* Emergencias */}
         <div className="grid gap-4 border-b py-10 md:grid-cols-[1.2fr_1fr] md:items-center">
           <div>
@@ -165,7 +167,10 @@ function Footer() {
 
         <div className="flex flex-col gap-4 border-t py-6 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between">
           <p className="text-pretty">© {anio} AlertMe · Demo con datos sintéticos. Propuesta para la Alcaldía de Barranquilla; no es un sitio oficial.</p>
-          <BotonTema conTexto className="self-start md:self-auto" />
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            <MenuAccesibilidad arriba conTexto />
+            <BotonTema conTexto />
+          </div>
         </div>
       </div>
     </footer>
@@ -175,7 +180,7 @@ function Footer() {
 function Seccion({ id, eyebrow, titulo, texto, children, className }: { id: string; eyebrow: string; titulo: string; texto?: string; children: React.ReactNode; className?: string }) {
   return (
     <section id={id} aria-labelledby={`${id}-t`} className={cn('scroll-mt-20 py-16 sm:py-24', className)}>
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+      <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24">
         <motion.div {...aparece} className="max-w-2xl">
           <p className="text-sm font-medium text-acento">{eyebrow}</p>
           <h2 id={`${id}-t`} tabIndex={-1} className="outline-none titulo mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-[2.75rem] sm:leading-[1.05]"><TituloGota texto={titulo} /></h2>
@@ -188,6 +193,7 @@ function Seccion({ id, eyebrow, titulo, texto, children, className }: { id: stri
 }
 
 export function Landing() {
+  const quieto = useQuieto();
   const [barrios, setBarrios] = useState<BarrioLista[]>([]);
   const [zonas, setZonas] = useState<GeoJSON.FeatureCollection | null>(null);
   const [colores, setColores] = useState<Record<string, string> | undefined>(undefined);
@@ -240,19 +246,19 @@ export function Landing() {
     if (!res || clave === ultima.current) return;
     ultima.current = clave;
     requestAnimationFrame(() => {
-      document.getElementById('resultado')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      document.getElementById('resultado')?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'start' });
       document.getElementById('resultado-titulo')?.focus({ preventScroll: true });
     });
   }, [res, consulta]);
 
   const irAlertas = () => {
     setBarrioAlertas(res?.barrio ?? res?.barrios?.[0] ?? null);
-    document.getElementById('alertas')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    document.getElementById('alertas')?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'start' });
     document.getElementById('alertas-t')?.focus({ preventScroll: true });
   };
 
   const irMapa = () => {
-    zonaRef.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    zonaRef.current?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'center' });
     zonaRef.current?.focus({ preventScroll: true });
   };
 
@@ -260,14 +266,15 @@ export function Landing() {
   const enAlerta = !!alertaZonas?.length;
   const fechaLluvia = verPico ? estado?.hora_pico : estado?.fecha_hora;
   const estadoTexto = !estado ? 'Consultando la lluvia…'
-    : `${verPico ? 'Simulación: ' : 'Lluvia: '}${fechaLluvia ? fechaCorta(fechaLluvia) : ''} · ${enAlerta ? `${alertaZonas!.length} ${alertaZonas!.length === 1 ? 'zona' : 'zonas'} en alerta` : 'sin zonas en alerta'}`;
+    : !verPico && estado.codigo === 'CLIMA_SIN_DATOS' ? 'Lluvia: sin datos del servicio de clima'
+      : `${verPico ? 'Simulación: ' : 'Lluvia (Open-Meteo): '}${fechaLluvia ? fechaCorta(fechaLluvia) : ''}${!verPico && estado.desactualizado ? ' (desactualizado)' : ''} · ${enAlerta ? `${alertaZonas!.length} ${alertaZonas!.length === 1 ? 'zona' : 'zonas'} en alerta` : 'sin zonas en alerta'}`;
 
   const zonasCount = zonas ? new Set(zonas.features.filter((f) => f.properties?.elemento === 'zona').map((f) => f.properties?.id_zona)).size : null;
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={quieto ? 'always' : 'user'}>
       {/* En oscuro el acento se aclara para pasar AA sobre fondo oscuro; bordes de campos y anillo de foco a 3:1 o más (solo en la landing). */}
-      <div className="[--input:oklch(0.58_0_0)] [--ring:oklch(0.5_0_0)] dark:[--input:oklch(1_0_0/45%)] dark:[--ring:oklch(0.78_0_0)] dark:[--acento:#2dd4bf] dark:[--color-acento:#2dd4bf] dark:[--acento-foreground:#042f2e] dark:[--color-acento-foreground:#042f2e]">
+      <div className="landing-raiz overflow-x-clip [--input:oklch(0.58_0_0)] [--ring:oklch(0.5_0_0)] dark:[--input:oklch(1_0_0/45%)] dark:[--ring:oklch(0.78_0_0)] dark:[--acento:#2dd4bf] dark:[--color-acento:#2dd4bf] dark:[--acento-foreground:#042f2e] dark:[--color-acento-foreground:#042f2e]">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-background focus:px-3 focus:py-2 focus:shadow">Saltar al contenido</a>
 
       {/* Aviso de demo: no es un sitio oficial */}
@@ -276,8 +283,8 @@ export function Landing() {
       </p>
 
       {/* Barra superior */}
-      <header className="sticky top-2 z-40 -mb-16 px-2 pt-2 sm:top-3 sm:px-4">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 rounded-full border bg-background/80 pr-2 pl-4 shadow-[0_8px_30px_-12px_rgb(10_22_40/0.25)] backdrop-blur-md supports-[backdrop-filter]:bg-background/65 sm:pl-5">
+      <header className="sticky top-2 z-40 -mb-16 px-3 pt-2 sm:top-3 md:px-9 xl:px-[5.25rem]">
+        <div className="relative mx-auto flex h-14 max-w-[88rem] items-center justify-between gap-4 rounded-full border bg-background/80 pr-2 pl-4 shadow-[0_8px_30px_-12px_rgb(10_22_40/0.25)] backdrop-blur-md supports-[backdrop-filter]:bg-background/65 sm:pl-5">
           <Logo />
           <nav aria-label="Principal" className="hidden lg:block">
             <ul className="flex items-center gap-1 text-sm">
@@ -285,7 +292,8 @@ export function Landing() {
             </ul>
           </nav>
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <BotonTema />
+            <MenuAccesibilidad />
+            <BotonTema className="hidden sm:inline-flex" />
             <Button asChild size="lg" className="hidden h-10 rounded-full px-4 sm:inline-flex">
               <a href="/login"><LogIn data-icon="inline-start" aria-hidden />Iniciar sesión</a>
             </Button>
@@ -295,20 +303,24 @@ export function Landing() {
           </div>
         </div>
         {menu && (
-          <nav id="menu-movil" aria-label="Principal (móvil)" className="mx-auto mt-2 max-w-7xl rounded-3xl border bg-background/95 shadow-lg backdrop-blur-md lg:hidden">
+          <nav id="menu-movil" aria-label="Principal (móvil)" className="mx-auto mt-2 max-w-[88rem] rounded-3xl border bg-background/95 shadow-lg backdrop-blur-md lg:hidden">
             <ul className="grid gap-1 p-3">
               {NAV.map((x) => <li key={x.href}><a href={x.href} onClick={() => setMenu(false)} className="flex min-h-11 items-center rounded-lg px-3 text-base hover:bg-muted">{x.nombre}</a></li>)}
               <li><a href="/login" className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-base font-medium hover:bg-muted"><LogIn className="size-4" aria-hidden />Iniciar sesión</a></li>
             </ul>
+            <div className="flex items-center justify-between gap-2 border-t px-3 py-3 sm:hidden">
+              <span className="text-sm text-muted-foreground">Apariencia</span>
+              <BotonTema conTexto />
+            </div>
           </nav>
         )}
       </header>
 
-      <main id="contenido">
+      <main id="contenido" tabIndex={-1} className="outline-none">
         {/* Hero: título corto, buscador en tarjeta y banda con el mapa */}
         <section id="top" aria-labelledby="hero-t" className="relative scroll-mt-20 overflow-x-clip">
           <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[linear-gradient(180deg,color-mix(in_oklab,var(--acento)_9%,var(--background))_0%,var(--background)_100%)]" />
-          <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 sm:pt-28 lg:pt-32">
+          <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24 pt-24 sm:pt-28 lg:pt-32">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-3xl">
                 <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
@@ -401,7 +413,7 @@ export function Landing() {
 
         {/* Alternativa al mapa para teclado y lector de pantalla: la misma ficha que tocar una zona. */}
         {zonas && (
-          <div className="mx-auto -mt-2 max-w-7xl px-4 pb-8 sm:px-6">
+          <div className="mx-auto -mt-2 max-w-[90rem] px-6 md:px-12 xl:px-24 pb-8">
             <label htmlFor="zona-lista" className="text-sm font-medium">¿Prefiere una lista? Elija una zona de amenaza</label>
             <select id="zona-lista" value={consulta?.tipo === 'zona' ? consulta.clave : ''}
               onChange={(e) => { if (e.target.value) { setPico(verPico); setAmenaza(null); setConsulta({ tipo: 'zona', clave: e.target.value }); } }}
@@ -426,7 +438,7 @@ export function Landing() {
         {/* Resultado */}
         <div id="resultado" className="scroll-mt-20" aria-live="polite">
           {res && (
-            <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
+            <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24 pb-6">
               <Resultado r={res} simulandoPico={pico} alSimularPico={setPico} alInscribirse={irAlertas} amenazaPreferida={amenaza} />
               <p className="mt-3 text-xs text-muted-foreground">{res.nota}</p>
             </div>
@@ -435,7 +447,7 @@ export function Landing() {
 
         {/* Servicios */}
         <section id="servicios" aria-labelledby="servicios-t" className="scroll-mt-20 py-14 sm:py-20">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24">
             <motion.div {...aparece} className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-acento">Servicios para la ciudadanía</p>
@@ -451,7 +463,7 @@ export function Landing() {
                     <span className="mt-4 font-semibold text-pretty">{x.t}</span>
                     <span className="mt-1 flex-1 text-sm text-pretty text-muted-foreground">{x.d}</span>
                     <span className="mt-4 flex flex-wrap items-center gap-1.5">
-                      {x.chips.map((c) => <span key={c} className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{c}</span>)}
+                      {x.chips.map((c) => <span key={c} className="rounded-full bg-muted px-2 py-0.5 text-xs text-foreground/80">{c}</span>)}
                       <ArrowRight className="ml-auto size-4 text-acento transition-transform group-hover:translate-x-0.5" aria-hidden />
                     </span>
                   </a>
@@ -503,7 +515,7 @@ export function Landing() {
 
         {/* Asistente */}
         <section id="que-hago" aria-labelledby="que-hago-t" className="relative z-10 -mt-8 scroll-mt-16 rounded-t-[2rem] bg-[#0a1628] py-16 sm:py-24 dark:bg-[#060b16]">
-          <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
+          <div className="mx-auto grid max-w-[90rem] px-6 md:px-12 xl:px-24 gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
             <motion.div {...aparece}>
               <p className="text-sm font-medium text-[#5ee6c0]">Asistente</p>
               <h2 id="que-hago-t" className="titulo mt-2 text-3xl font-semibold tracking-tight text-balance text-white sm:text-[2.75rem]"><TituloGota texto="¿Qué hago ahora?" /></h2>
@@ -574,6 +586,24 @@ export function Landing() {
         </Seccion>
 
         {/* FAQ */}
+        <Seccion id="accesibilidad" eyebrow="Accesibilidad" titulo="Un servicio que todas las personas puedan usar"
+          texto="Nuestra meta es cumplir las pautas WCAG 2.2 en nivel AA. Es una meta de diseño: este sitio no tiene una certificación de accesibilidad.">
+          <div className="grid gap-4 md:grid-cols-3">
+            {[
+              { t: 'Lo que ofrece hoy', l: ['Menú de accesibilidad: texto grande o muy grande, alto contraste, reducir movimiento, subrayar enlaces y más espacio para leer. Se guarda en este navegador.', 'Lectura en voz alta con la voz de su propio navegador, si tiene una en español.', 'Todo se usa con teclado y con lector de pantalla; el mapa tiene una lista de zonas como alternativa.', 'Modo claro y oscuro, y un enlace para saltar al contenido.'] },
+              { t: 'Lo que estamos mejorando', l: ['Revisamos cada cambio con pruebas automáticas de accesibilidad y con teclado.', 'Escribimos en lenguaje claro, sin palabras técnicas.', 'Si algo no le funciona, es un error nuestro y queremos saberlo.'] },
+              { t: 'Cómo reportar una barrera', l: ['Anote dónde ocurrió (sección, botón o texto), qué usa (lector de pantalla, teclado, ampliación, celular) y qué esperaba que pasara.', 'Esta es una demo y todavía no tiene un canal oficial para estos reportes. Cuando el servicio opere, la Alcaldía publicará un correo y un teléfono de atención.', 'Si está en peligro, no espere: llame al 123.'] },
+            ].map((c) => (
+              <article key={c.t} className="rounded-2xl border bg-card p-6">
+                <h3 className="text-lg font-semibold">{c.t}</h3>
+                <ul className="mt-3 space-y-2 text-pretty text-muted-foreground">
+                  {c.l.map((x) => <li key={x} className="flex gap-2"><CheckCircle2 className="mt-1 size-4 shrink-0 text-acento" aria-hidden /><span>{x}</span></li>)}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </Seccion>
+
         <Seccion id="preguntas" eyebrow="Preguntas frecuentes" titulo="Lo que suelen preguntarnos" className="bg-muted/40">
           <div className="max-w-3xl divide-y rounded-2xl border bg-card">
             {FAQ.map((f) => (
@@ -589,7 +619,7 @@ export function Landing() {
         </Seccion>
         {/* Cierre */}
         <section aria-labelledby="cierre-t" className="relative z-10 -mt-8 rounded-t-[2rem] bg-[#0a1628] py-20 sm:py-28 dark:bg-[#060b16]">
-          <div className="mx-auto max-w-7xl px-4 text-center sm:px-6">
+          <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24 text-center">
             <h2 id="cierre-t" className="titulo mx-auto max-w-4xl text-4xl font-semibold tracking-tight text-balance text-white sm:text-6xl"><TituloGota texto="Que la próxima lluvia no lo tome por sorpresa." /></h2>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <a href="#top" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#5ee6c0] px-6 font-semibold text-[#0a1628] hover:bg-[#7cf0d0]">Buscar mi barrio</a>

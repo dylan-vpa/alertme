@@ -14,6 +14,7 @@ import { rutasVoz } from './voz.js';
 import { registrarPublico } from './publico.js';
 import { exigir } from './permisos.js';
 import { alertasLluviaReal, climaPublico, climaZonas } from '../clima/openmeteo.js';
+import { rutasAgente } from '../agente/rutas.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -150,8 +151,8 @@ export function crearRutas(datos) {
   });
 
   // CAP 1.2 (OASIS): alerta agregada por zona, sin datos personales → ambos roles.
-  r.get('/api/alertas/lluvia/cap', ({ url, res }) => {
-    const out = alertaCap(datos, { fechaHora: url.searchParams.get('fecha_hora'), zona: url.searchParams.get('zona') });
+  r.get('/api/alertas/lluvia/cap', async ({ url, res }) => {
+    const out = await alertaCap(datos, { fechaHora: url.searchParams.get('fecha_hora'), zona: url.searchParams.get('zona') });
     if (!out) throw new ErrorHttp(404, `No existe la zona ${url.searchParams.get('zona')}`);
     res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'X-CAP-Zonas-En-Alerta': String(out.zonas) });
     res.end(out.xml);
@@ -209,6 +210,9 @@ export function crearRutas(datos) {
 
   // ---- Voz con IA local (todos los roles; ver api/voz.js) ----
   rutasVoz(r);
+
+  // ---- Flujos de análisis y ajustes del agente (solo Prevención; ver server/agente) ----
+  rutasAgente(r, datos);
 
   return async function manejar(req, res, url, rol) {
     const m = r.buscar(req.method, url.pathname);

@@ -8,7 +8,7 @@ export interface BarrioLista { nombre: string; localidad: string }
 
 export interface ZonaPublica {
   id_zona: string; nombre_zona: string; tipo_amenaza: Amenaza; viviendas?: number; medida_principal: string;
-  lluvia: { lluvia_mm_h: number | null; umbral_mm_h: number; pct_umbral: number | null; en_alerta: boolean; estacion: string; accion: string | null } | null;
+  lluvia: { lluvia_mm_h: number | null; max_24h_mm_h?: number | null; umbral_mm_h: number; pct_umbral: number | null; en_alerta: boolean; estacion: string; accion: string | null } | null;
 }
 
 export interface Consejos { tipo_amenaza: Amenaza; antes: string[]; durante: string[]; despues: string[] }
@@ -21,6 +21,7 @@ export interface ResumenPublico {
   por_nivel: Record<NivelPublico, number> | null; desglose_suprimido: boolean;
   zonas: ZonaPublica[]; en_alerta: boolean; consejos: Consejos[];
   lluvia_fecha_hora: string | null; lluvia_hora_pico: string | null; linea_emergencias: string;
+  lluvia_fuente?: 'open-meteo' | 'historico_reto' | null; lluvia_desactualizada?: boolean; lluvia_codigo?: 'CLIMA_SIN_DATOS';
   fuentes: { id: string; nombre: string; url: string }[]; nota: string;
 }
 
@@ -29,33 +30,61 @@ export interface Ubicacion {
   direccion: string | null; candidatos: BarrioLista[]; mensaje: string;
 }
 
-export interface EstadoLluvia { fecha_hora: string | null; zonas_en_alerta: string[]; hora_pico: string | null; zonas_en_alerta_pico: string[] }
+export interface EstadoLluvia {
+  fecha_hora: string | null; zonas_en_alerta: string[]; hora_pico: string | null; zonas_en_alerta_pico: string[];
+  fuente?: 'open-meteo' | null; desactualizado?: boolean; codigo?: 'CLIMA_SIN_DATOS';
+}
 
 export interface Reporte { radicado: string; fecha: string; barrio: string; tipo_texto: string; estado: string; estado_texto: string }
 
 export interface Inscripcion { simulado: true; barrio: string; canal: string; contacto: string; mensaje: string; proveedor: { id: string; nombre: string } }
 
-async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(ruta, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } });
+// Sin conexión: cada consulta GET que respondió bien se guarda en este navegador (localStorage, solo datos públicos
+// agregados por barrio o zona). Si la red falla, se devuelve la última copia y se avisa con el evento EVENTO_SIN_CONEXION.
+const GUARDA = 'alertme-publico:';
+export const EVENTO_SIN_CONEXION = 'alertme:sin-conexion';
+export const MENSAJE_SIN_CONEXION = 'Sin conexión. Revise su internet e intente de nuevo.';
+
+function guardar(ruta: string, j: unknown) {
+  try { localStorage.setItem(GUARDA + ruta, JSON.stringify({ t: Date.now(), j })); } catch { /* sin espacio o sin almacenamiento */ }
+}
+function guardado<T>(ruta: string): { t: number; j: T } | null {
+  try { return JSON.parse(localStorage.getItem(GUARDA + ruta) || 'null'); } catch { return null; }
+}
+
+async function pedir<T>(ruta: string, init?: RequestInit, { guardable = false } = {}): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(ruta, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } });
+  } catch {
+    const g = guardable ? guardado<T>(ruta) : null;
+    if (g) {
+      window.dispatchEvent(new CustomEvent(EVENTO_SIN_CONEXION, { detail: { fecha: g.t } }));
+      return g.j;
+    }
+    throw new Error(MENSAJE_SIN_CONEXION);
+  }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+  if (guardable) guardar(ruta, j);
   return j as T;
 }
+const leer = <T,>(ruta: string) => pedir<T>(ruta, undefined, { guardable: true });
 
 const q = (o: Record<string, string | null | undefined>) =>
   new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString();
 
 export const publico = {
-  barrios: () => pedir<BarrioLista[]>('/api/publico/barrios'),
-  barrio: (nombre: string, fecha_hora?: string | null) => pedir<ResumenPublico>(`/api/publico/barrio?${q({ nombre, fecha_hora })}`),
-  zona: (id: string, fecha_hora?: string | null) => pedir<ResumenPublico>(`/api/publico/zona?${q({ id, fecha_hora })}`),
-  zonas: () => pedir<GeoJSON.FeatureCollection>('/api/zonas'),
+  barrios: () => leer<BarrioLista[]>('/api/publico/barrios'),
+  barrio: (nombre: string, fecha_hora?: string | null) => leer<ResumenPublico>(`/api/publico/barrio?${q({ nombre, fecha_hora })}`),
+  zona: (id: string, fecha_hora?: string | null) => leer<ResumenPublico>(`/api/publico/zona?${q({ id, fecha_hora })}`),
+  zonas: () => leer<GeoJSON.FeatureCollection>('/api/zonas'),
   /** POST para que la dirección no viaje en la URL. */
   ubicar: (texto: string) => pedir<Ubicacion>('/api/publico/direccion', { method: 'POST', body: JSON.stringify({ texto }) }),
-  estado: () => pedir<EstadoLluvia>('/api/publico/estado'),
-  consejos: () => pedir<{ consejos: Consejos[]; fuentes: ResumenPublico['fuentes'] }>('/api/publico/consejos'),
-  nivelesZona: () => pedir<{ id_zona: string; nivel: NivelPublico }[]>('/api/publico/zonas-nivel'),
-  tiposReporte: () => pedir<{ id: string; nombre: string }[]>('/api/publico/reportes/tipos'),
+  estado: () => leer<EstadoLluvia>('/api/publico/estado'),
+  consejos: () => leer<{ consejos: Consejos[]; fuentes: ResumenPublico['fuentes'] }>('/api/publico/consejos'),
+  nivelesZona: () => leer<{ id_zona: string; nivel: NivelPublico }[]>('/api/publico/zonas-nivel'),
+  tiposReporte: () => leer<{ id: string; nombre: string }[]>('/api/publico/reportes/tipos'),
   reportar: (body: { barrio: string; tipo: string; descripcion: string }) =>
     pedir<Reporte>('/api/publico/reportes', { method: 'POST', body: JSON.stringify(body) }),
   estadoReporte: (radicado: string) => pedir<Reporte>(`/api/publico/reportes/${encodeURIComponent(radicado.trim())}`),

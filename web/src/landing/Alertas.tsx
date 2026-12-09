@@ -57,7 +57,7 @@ export function Alertas({ barrios, barrioInicial }: { barrios: BarrioLista[]; ba
         <div className="grid gap-1.5">
           <label htmlFor={`${id}-b`} className="text-sm font-medium">Barrio</label>
           <select id={`${id}-b`} value={barrio} onChange={(e) => setBarrio(e.target.value)}
-            className="h-11 rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+            className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
             <option value="">Elija su barrio</option>
             {barrios.map((b) => <option key={b.nombre} value={b.nombre}>{b.nombre} · {b.localidad}</option>)}
           </select>

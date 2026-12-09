@@ -8,6 +8,10 @@ import { cargarTodo } from '../server/datos/index.js';
 import { crearRutas } from '../server/api/rutas.js';
 import { alertasLluvia } from '../server/api/alertas.js';
 import { alertasLluviaReal, climaZonas, resumirClima } from '../server/clima/openmeteo.js';
+import { obtenerFlujo, guardarFlujo, _reiniciar as reiniciarFlujos } from '../server/agente/flujos.js';
+
+// Los flujos del agente de estas pruebas viven en un directorio temporal (nunca en data/agente/).
+process.env.AGENTE_ARCHIVO = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agente-clima-')), 'flujos.json');
 
 const territorio = await cargarTodo();
 const HORA = 3_600_000;
@@ -201,4 +205,62 @@ test('rutas de clima, privacidad, contrato anterior, servicios y chat comparten 
     assert.doesNotMatch(chat.texto, /INM-|HOG-|centroide/i);
   }
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('CAP, estado público y /lluvia del chat usan Open-Meteo y el umbral vigente del agente', async (t) => {
+  tiempoSimulado(t);
+  reiniciarFlujos();
+  t.mock.method(globalThis, 'fetch', async (url) => loteSimulado(url));
+  const datos = { ...territorio };
+  const pedir = cliente(datos);
+
+  const url = new URL('/api/alertas/lluvia/cap', 'http://localhost');
+  const manejar = crearRutas(datos);
+  let xml = '';
+  const res = new Writable({ write(c, _e, done) { xml += c; done(); } });
+  res.statusCode = 200; res.setHeader = () => {}; res.writeHead = (s) => { res.statusCode = s; };
+  await manejar({ method: 'GET', headers: {}, on() { return this; } }, res, url, 'publico');
+  assert.equal(res.statusCode, 200);
+  assert.match(xml, /<status>Actual<\/status>/);
+  assert.match(xml, /Open-Meteo/);
+  assert.match(xml, /<info>/, 'con 50 mm/h pronosticados hay zonas en alerta');
+  assert.doesNotMatch(xml, /INM-|HOG-|simulación con datos sintéticos/);
+
+  const estado = await pedir('/api/publico/estado');
+  assert.equal(estado.json.fuente, 'open-meteo');
+  assert.ok(estado.json.zonas_en_alerta.length > 0);
+  assert.ok(estado.json.zonas_en_alerta_pico.length > 0, 'la simulación del día de más lluvia sigue disponible');
+
+  const chat = await pedir('/api/chat', 'funcionario', { messages: [{ role: 'user', content: '/lluvia' }] });
+  assert.match(chat.texto, /Open-Meteo/);
+  assert.doesNotMatch(chat.texto, /estaciones de lluvia/);
+
+  // Prevención sube el umbral de todas las zonas a 100 mm/h en Configuración → Agente: ninguna queda en alerta.
+  const f = await obtenerFlujo('alerta-lluvia');
+  const { version, actualizado, actualizado_por, ...resto } = f; // eslint-disable-line no-unused-vars
+  await guardarFlujo('alerta-lluvia', { ...resto, condiciones: { ...f.condiciones, umbral: { ...f.condiciones.umbral, modo: 'global', global_mm_h: 100 } }, version }, { usuario: 'prueba', rol: 'funcionario' }, datos);
+  const estado2 = await pedir('/api/publico/estado');
+  assert.deepEqual(estado2.json.zonas_en_alerta, []);
+  const barrio = await pedir('/api/publico/barrio?nombre=Las%20Garzas');
+  assert.ok(barrio.json.zonas.filter((z) => z.lluvia).every((z) => z.lluvia.umbral_mm_h === 100 && !z.lluvia.en_alerta));
+  assert.equal(barrio.json.lluvia_fuente, 'open-meteo');
+});
+
+test('sin ningún dato de clima: CAP responde CLIMA_SIN_DATOS, la portada lo dice y el chat no inventa lluvia', async (t) => {
+  tiempoSimulado(t);
+  reiniciarFlujos();
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('Sin internet'); });
+  const datos = { ...territorio };
+  const pedir = cliente(datos);
+  const cap = await pedir('/api/alertas/lluvia/cap');
+  assert.equal(cap.status, 503);
+  const estado = await pedir('/api/publico/estado');
+  assert.equal(estado.json.codigo, 'CLIMA_SIN_DATOS');
+  assert.deepEqual(estado.json.zonas_en_alerta, []);
+  const barrio = await pedir('/api/publico/barrio?nombre=Las%20Garzas');
+  assert.equal(barrio.json.lluvia_codigo, 'CLIMA_SIN_DATOS');
+  assert.ok(barrio.json.zonas.every((z) => z.lluvia === null));
+  const chat = await pedir('/api/chat', 'publico', { messages: [{ role: 'user', content: '/lluvia' }] });
+  assert.match(chat.texto, /CLIMA_SIN_DATOS/);
+  assert.match(chat.texto, /123/);
 });

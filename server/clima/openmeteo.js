@@ -4,6 +4,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { umbralesLluvia, zonaProps } from '../api/alertas.js';
 import { ErrorHttp } from '../api/http.js';
+import { umbralesVigentes } from '../agente/flujos.js';
 
 const HOSTS = new Set(['api.open-meteo.com']);
 const URL_PRONOSTICO = 'https://api.open-meteo.com/v1/forecast';
@@ -194,8 +195,24 @@ export async function climaZonas(datos) {
   if (!lote) throw sinClima();
   const { fuente, actualizado_en, series, desactualizado = false } = lote;
   const ahora = Date.now();
+  const umbrales = await umbralesAgente(datos);
   return { fuente, actualizado_en, desactualizado, zona_horaria: ZONA_HORARIA,
-    zonas: entrada.zonas.map((z, i) => resumirClima(z, series[i], fuente, actualizado_en, ahora, desactualizado)) };
+    zonas: entrada.zonas.map((z, i) => resumirClima(umbrales.has(z.id_zona) ? { ...z, umbral_mm_h: umbrales.get(z.id_zona) } : z,
+      series[i], fuente, actualizado_en, ahora, desactualizado)) };
+}
+
+/**
+ * Umbral vigente por zona: el del flujo «Alerta por lluvia» del agente (Configuración → Agente), que parte del plan
+ * y admite ajustes por zona o un umbral global. Si el flujo no se puede leer, queda el umbral del plan.
+ */
+export async function umbralesAgente(datos) {
+  try {
+    const u = await umbralesVigentes('alerta-lluvia', datos);
+    if (u?.por_zona) return new Map(Object.entries(u.por_zona).map(([id, v]) => [id, v == null ? null : Number(v)]));
+  } catch (e) {
+    console.warn('[clima] No se pudieron leer los umbrales del agente; se usa el plan.', e?.message ?? e);
+  }
+  return new Map();
 }
 
 export const climaPublico = ({ centroide, ...zona }) => zona;

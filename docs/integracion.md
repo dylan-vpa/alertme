@@ -77,4 +77,17 @@ Todo corre en un solo equipo con Node.js. Para crecer basta con un servidor inst
   - React y MapLibre o Leaflet.
   - QVAC (Apache 2.0) con modelos abiertos.
 - **Costo de operación:** el del equipo donde corre; no hay licencias ni pago por consulta a una IA.
+
+**Costo anual de operación (COP).** Solo se ponen cifras que se pudieron verificar en una fuente publicada, consultada el 9 de diciembre de 2026. Las que no se pudieron verificar se dicen así, sin estimarlas. Conversión con la TRM del 8 de diciembre de 2026: **3.490,52 COP por USD** ([datos.gov.co, TRM](https://www.datos.gov.co/resource/32sa-8pi3.json?$order=vigenciadesde%20DESC&$limit=1)).
+
+| Rubro | Valor | Base de cálculo | Fuente |
+|---|---|---|---|
+| Hardware: un PC de referencia (AMD Ryzen 5, 16 GB de RAM, SSD de 512 GB) | **1.969.990 COP** una vez; **≈ 492.500 COP/año** si se reparte en 4 años | Precio de lista de un portátil Lenovo V15 G4 en un vendedor del marketplace. Los 4 años de vida útil son un supuesto nuestro. Con 16 GB corre el servidor, la web y los modelos locales de QVAC. | [Falabella Colombia, portátiles](https://www.falabella.com.co/falabella-co/category/cat1361001/Computadores-Portatiles) (precio de un vendedor del marketplace, aviso patrocinado; puede cambiar) |
+| Licencias de software y consultas a IA | **0 COP** | Todo es software libre y la IA corre en el equipo (QVAC) | «Software libre», arriba en esta sección |
+| Energía del equipo | **No verificado** | Depende de la tarifa de Air-e por estrato o sector y de las horas de uso. No se consultó una tarifa publicada. | — |
+| Operación y mantenimiento (técnico SIG o de datos) | **No verificado** | Es el costo del personal que ya tiene la Oficina de Gestión del Riesgo. No se consultó una escala salarial publicada. | — |
+| Mensajería: SMS a Colombia | **0,0592 USD ≈ 206,6 COP por segmento** (≈ 206.640 COP por cada 1.000 SMS de un segmento) | Mensaje saliente de Twilio. Pueden sumarse cargos del operador. | [Twilio, precios de SMS para Colombia](https://www.twilio.com/en-us/sms/pricing/co) («Pricing current as of November 2026») |
+| Mensajería: WhatsApp | **No verificado para Colombia** | Twilio cobra **0,005 USD ≈ 17,5 COP por mensaje**, y a eso se suma la tarifa de Meta por mensaje. La tarifa de Meta para Colombia solo está en su tabla de tarifas descargable, que no se pudo leer; además, Meta anuncia un alza para Colombia desde el 1 de enero de 2027. | [Twilio, precios de WhatsApp](https://www.twilio.com/en-us/whatsapp/pricing) · [Meta, precios de WhatsApp Business](https://developers.facebook.com/docs/whatsapp/pricing) |
+
+El número de mensajes al año depende de cuántas alertas haya y de cuántos hogares acepten notificaciones (hoy la notificación es simulada; ver la sección 4). Por eso no se fija un total anual de mensajería: se multiplica el costo por mensaje por los envíos reales.
 - **Equipo mínimo para operarlo:** un técnico SIG o de datos, y el personal de la Oficina de Gestión del Riesgo como usuario.

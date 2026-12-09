@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { animate, motion, useInView, useReducedMotion } from 'motion/react';
+import { animate, motion, useInView } from 'motion/react';
+import { useQuieto } from './accesibilidad';
 import { CloudRain, MessageCircle, RotateCcw } from 'lucide-react';
 import { publico, type ResumenPublico } from '@/lib/publico';
 
@@ -11,7 +12,7 @@ export function FichaAlerta({ barrio = 'Las Garzas' }: { barrio?: string }) {
   const [r, setR] = useState<ResumenPublico | null>(null);
   const caja = useRef<HTMLDivElement>(null);
   const visto = useInView(caja, { once: true, margin: '-120px' });
-  const quieto = useReducedMotion();
+  const quieto = useQuieto();
   const [mm, setMm] = useState(0);
   const [fase, setFase] = useState<0 | 1 | 2>(0); // 0 midiendo, 1 sello, 2 mensaje
   const [vuelta, setVuelta] = useState(0);
@@ -61,7 +62,7 @@ export function FichaAlerta({ barrio = 'Las Garzas' }: { barrio?: string }) {
           <div className="rounded-xl bg-muted/60 p-4">
             <div className="flex items-end justify-between">
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><CloudRain className="size-4" />Lluvia en la última hora</span>
-              <span className={`titulo text-3xl font-semibold tabular-nums transition-colors ${pasa ? 'text-red-700' : ''}`}>{mm.toFixed(0)}<small className="ml-1 text-sm font-normal text-muted-foreground">mm/h</small></span>
+              <span className={`titulo text-3xl font-semibold tabular-nums transition-colors ${pasa ? 'text-red-700 dark:text-red-300' : ''}`}>{mm.toFixed(0)}<small className="ml-1 text-sm font-normal text-muted-foreground">mm/h</small></span>
             </div>
             <div className="relative mt-3 h-3 rounded-full bg-background">
               <div className="h-full rounded-full transition-colors" style={{ width: `${(100 * mm) / max}%`, background: pasa ? '#b91c1c' : '#3d8fd1' }} />
@@ -79,7 +80,7 @@ export function FichaAlerta({ barrio = 'Las Garzas' }: { barrio?: string }) {
         <motion.div aria-hidden initial={false}
           animate={fase >= 1 ? { opacity: 1, scale: 1, rotate: -8 } : { opacity: 0, scale: 1.6, rotate: -8 }}
           transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-          className="pointer-events-none absolute top-3 right-3 rounded-xl border-[3px] border-red-700 bg-background/95 px-3.5 pt-2 pb-1.5 text-center text-red-700 shadow-md sm:right-8">
+          className="pointer-events-none absolute top-3 right-3 rounded-xl border-[3px] border-red-700 bg-background/95 px-3.5 pt-2 pb-1.5 text-center text-red-700 dark:border-red-400 dark:text-red-300 shadow-md sm:right-8">
           <span className="titulo block text-2xl leading-none font-bold tracking-tight uppercase">En alerta</span>
           <small className="block text-[0.6875rem] font-semibold">Supera el umbral de la zona</small>
         </motion.div>

@@ -52,7 +52,7 @@ El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion
 | `GET /api/clima/zonas` | Prevención y Campo | Clima y pronóstico por zona de amenaza, con el centroide del polígono para el mapa. |
 | `GET /api/publico/clima?barrio=Las%20Garzas` o `?zona=ZI-07` | todos | Clima de las zonas asociadas al barrio, o de una zona por código o nombre. Indique exactamente un filtro (400) y use un barrio o zona con cobertura (404). |
 | `GET /api/propagacion?zona=` | todos | Propagación en cascada por zona (ver abajo). Sin `zona`, todas; con `zona=ZI-01`, una sola (404 si no existe). El rol público recibe solo agregados |
-| `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | todos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Ver abajo |
+| `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | todos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Sin `fecha_hora`: lluvia real de Open-Meteo (`<status>Actual</status>`), con el umbral vigente del flujo «Alerta por lluvia» del agente; sin ningún dato real, 503 `CLIMA_SIN_DATOS`. Con `fecha_hora`: histórico del reto (`<status>Exercise</status>`). Ver abajo |
 | `POST /api/notificaciones/simular` `{ id_zona, niveles? }` | funcionario | `{ simulado, enviados, omitidos_sin_consentimiento, omitidos_por_nivel, canales, por_canal, proveedor, via?, mensaje_individual, alerta_general, nota }`. No envía nada (ver «Notificaciones y canales») |
 | `POST /api/ia/explicar` `{ id_inmueble }` | funcionario | NDJSON: por qué el inmueble tiene ese puntaje (solo con sus contribuciones, componentes y medida) |
 | `POST /api/ia/plan-zona` `{ id_zona }` | funcionario | NDJSON: justificación del orden, la medida, la meta y el costo de la zona |
@@ -75,7 +75,7 @@ Las rutas `/api/publico/*` se pueden usar sin sesión ni `X-Rol`. Código en [`s
 | `GET /api/publico/barrio?nombre=&fecha_hora=` | Resumen por barrio. `nombre` es obligatorio (400 si falta, 404 si no se encuentra) |
 | `GET /api/publico/zona?id=&fecha_hora=` | Resumen por zona. 404 si `id` falta o no se encuentra |
 | `GET /api/publico/zonas-nivel` | `[{ id_zona, nivel }]` para colorear el mapa |
-| `GET /api/publico/estado` | `{ fecha_hora, zonas_en_alerta, hora_pico, zonas_en_alerta_pico }`. Las listas contienen IDs de zona. `fecha_hora` es la última lectura del conjunto de datos |
+| `GET /api/publico/estado` | `{ fecha_hora, fuente, desactualizado, codigo?, zonas_en_alerta, hora_pico, zonas_en_alerta_pico }`. Las listas contienen IDs de zona. `fecha_hora` es la hora de la descarga de Open-Meteo (`desactualizado: true` si es la última guardada, sin red); sin ningún dato, `codigo: 'CLIMA_SIN_DATOS'` y lista vacía. `hora_pico` es la simulación con el histórico del reto |
 | `GET /api/publico/consejos` | `{ consejos, fuentes, linea_emergencias }`. Cada consejo agrupa `antes`, `durante` y `despues` por tipo de amenaza |
 | `POST /api/publico/direccion` | `{ texto }` → `{ estado, direccion, candidatos, mensaje }`. Busca un barrio nombrado o una vía en el catálogo local. `estado` puede ser `barrio`, `elegir`, `no_entendida` o `sin_coincidencia` |
 | `POST /api/publico/alertas` | `{ barrio, canal, consentimiento, telefono }` → `{ simulado: true, barrio, canal, proveedor, contacto, mensaje }`. Valida barrio, consentimiento explícito, canal `whatsapp`, `sms` o `llamada` y celular colombiano. 400 si falla. Enmascara `contacto` y descarta el número tras la simulación, sin enviar mensajes |

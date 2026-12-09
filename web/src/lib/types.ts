@@ -43,6 +43,7 @@ export interface ZonaPlan {
   medidas: { medida: Medida; inmuebles: number; personas: number; costo_cop: number }[];
   inmuebles: number; personas: number; criticos: number; criticos_post: number;
   personas_vulnerables_criticas: { menores_5: number; adultos_mayores: number; discapacidad: number };
+  personas_vulnerables_criticas_post?: { menores_5: number; adultos_mayores: number; discapacidad: number };
   regla: string; costo_total_cop: number; umbral_lluvia_mm_h: number | null;
   alerta_temprana?: AlertaTemprana | null;
   categorias_oficiales?: PorCategoria;
@@ -52,6 +53,7 @@ export interface Indicadores {
   por_nivel: Record<Nivel, { inmuebles: number; personas: number }>;
   por_nivel_post: Record<Nivel, { inmuebles: number; personas: number }>;
   criticos_vulnerables: { menores_5: number; adultos_mayores: number; discapacidad: number };
+  criticos_vulnerables_post?: { menores_5: number; adultos_mayores: number; discapacidad: number };
   meta: { criticos_antes: number; criticos_despues: number; personas_que_bajan: number; descripcion?: string; costo_total_cop?: number; altos_y_criticos_antes?: number; altos_y_criticos_despues?: number };
   calidad_datos: { regla: string; filas: number }[];
   capa_oficial?: { por_categoria: PorCategoria; criticos_por_categoria?: PorCategoria; nota?: string; fuentes?: { id: string; nombre: string; url: string; aplica: string }[] };
