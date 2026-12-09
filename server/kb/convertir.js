@@ -9,7 +9,9 @@
 // XLS (Excel 97-2003, formato binario) no se lee: se pide guardarlo como XLSX o CSV.
 import path from 'node:path';
 
-export const IMAGENES = ['.png', '.jpg', '.jpeg', '.webp', '.tif', '.tiff'];
+// El OCR de QVAC lee JPEG, PNG y BMP. WEBP, TIFF y otros se rechazan antes, pidiendo convertirlos.
+export const IMAGENES = ['.png', '.jpg', '.jpeg', '.bmp'];
+const IMAGENES_SIN_OCR = ['.webp', '.tif', '.tiff', '.gif', '.heic', '.heif', '.avif'];
 export const EXTENSIONES = ['.pdf', '.docx', '.xlsx', '.csv', '.pptx', '.html', '.htm', '.md', '.markdown', '.txt', ...IMAGENES];
 
 // ------------------------------------------------------------------ OCR (QVAC, local)
@@ -194,6 +196,7 @@ export function pdfAMarkdown(paginas) {
 export async function aMarkdown(nombre, buffer) {
   const ext = path.extname(nombre).toLowerCase();
   if (ext === '.xls') throw new Error('Los .xls (Excel 97-2003) no se pueden leer sin internet. Guárdelo como .xlsx o .csv y súbalo de nuevo.');
+  if (IMAGENES_SIN_OCR.includes(ext)) throw new Error(`El OCR local lee imágenes PNG, JPG o BMP. Convierta la imagen ${ext.slice(1).toUpperCase()} a PNG o JPG y súbala de nuevo.`);
   if (!EXTENSIONES.includes(ext)) throw new Error(`Formato no admitido (${ext || 'sin extensión'}). Use PDF, Word, Excel, CSV, PowerPoint, HTML, imagen, MD o TXT.`);
   if (buffer.length > MAX_BYTES) throw new Error('El archivo pasa de 15 MB');
   let markdown = '', titulo = null, hojas, conOcr;

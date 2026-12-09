@@ -20,7 +20,7 @@ const EditorMarkdown = lazy(() => import('./EditorMarkdown'));
 const TIPO: Record<TipoKb, string> = { norma: 'Norma', guia: 'Guía', plan: 'Plan', protocolo: 'Protocolo', metodologia: 'Metodología', otro: 'Otro' };
 const VIGENCIA: Record<VigenciaKb, string> = { vigente: 'Vigente', derogada: 'Derogada', en_revision: 'En revisión' };
 const ACCION = { crear: 'Creó', editar: 'Editó', desactivar: 'Desactivó', activar: 'Activó', eliminar: 'Envió a la papelera' } as const;
-const FORMATO: Record<string, string> = { pdf: 'PDF', docx: 'Word', xlsx: 'Excel', csv: 'CSV', pptx: 'PowerPoint', html: 'HTML', htm: 'HTML', md: 'Markdown', markdown: 'Markdown', txt: 'Texto', png: 'Imagen', jpg: 'Imagen', jpeg: 'Imagen', webp: 'Imagen', tif: 'Imagen', tiff: 'Imagen' };
+const FORMATO: Record<string, string> = { pdf: 'PDF', docx: 'Word', xlsx: 'Excel', csv: 'CSV', pptx: 'PowerPoint', html: 'HTML', htm: 'HTML', md: 'Markdown', markdown: 'Markdown', txt: 'Texto', png: 'Imagen', jpg: 'Imagen', jpeg: 'Imagen', bmp: 'Imagen' };
 const fecha = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const hora = (d: Date) => d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 const sinTildes = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -66,6 +66,7 @@ function Subir({ rol, opciones, alGuardar }: { rol: Rol; opciones: ListaKb['opci
   const convertir = async (f: File) => {
     const ext = f.name.slice(f.name.lastIndexOf('.')).toLowerCase();
     if (ext === '.xls') return setEstado({ tono: 'error', texto: 'Los .xls antiguos no se leen sin internet: guárdelo como .xlsx o .csv.' });
+    if (['.webp', '.tif', '.tiff', '.gif', '.heic', '.heif', '.avif'].includes(ext)) return setEstado({ tono: 'error', texto: 'El OCR local lee PNG, JPG o BMP: convierta la imagen a PNG o JPG.' });
     if (!opciones.extensiones.includes(ext)) return setEstado({ tono: 'error', texto: `Formato no admitido (${ext}).` });
     if (f.size > opciones.max_mb * 1048576) return setEstado({ tono: 'error', texto: `El archivo pasa de ${opciones.max_mb} MB.` });
     setEstado({ tono: 'info', texto: `Convirtiendo «${f.name}»…` });
