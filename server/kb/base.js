@@ -93,9 +93,19 @@ export function trocear(cuerpo) {
     const texto = s.texto.join('\n').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
     if (!texto) continue;
     const parrafos = texto.split('\n');
-    let buf = '';
+    let buf = '', cab = null, enTabla = false;
     const cerrar = () => { if (buf.trim()) frags.push({ seccion: s.titulo, texto: buf.trim() }); buf = ''; };
     for (let p of parrafos) {
+      // Tablas (p. ej. hojas de Excel): una fila por línea y el encabezado se repite en cada fragmento,
+      // para que el chat sepa a qué columna corresponde cada valor.
+      if (/^\|.*\|$/.test(p)) {
+        if (/^\|[\s:|-]+\|$/.test(p)) continue; // separador | --- |
+        if (!enTabla) { enTabla = true; cab = p; }
+        if ((buf + '\n' + p).length > MAX_FRAG) { cerrar(); if (p !== cab) buf = cab; }
+        buf += (buf ? '\n' : '') + p;
+        continue;
+      }
+      enTabla = false;
       while (p.length > MAX_FRAG) { // párrafo muy largo: se corta en frases
         const corte = Math.max(p.lastIndexOf('. ', MAX_FRAG), MAX_FRAG / 2);
         if (buf) cerrar();

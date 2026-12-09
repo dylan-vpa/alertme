@@ -105,7 +105,8 @@ Normas, guías, planes y protocolos con los que responde el chat. Cada documento
 |---|---|
 | `GET /api/kb` | Lista con metadatos, `hash`, `fragmentos`, `indexado` y el estado del índice. Filtros: `tipo`, `visibilidad`, `activo`, `q` |
 | `GET /api/kb/:id` | Documento con su `texto` en Markdown |
-| `POST /api/kb` | Crea. JSON con `titulo`, `tipo` (norma, guia, plan, protocolo, metodologia, otro), `fuente`, `url`, `fecha`, `vigencia` (vigente, derogada, en_revision), `visibilidad` (publica, interna; por defecto **interna**), `resumen` y `texto`; o `archivo: { nombre, base64 }` (PDF, DOCX, MD o TXT, hasta 15 MB) que se convierte a Markdown en el servidor. 201 |
+| `POST /api/kb` | Crea. JSON con `titulo`, `tipo` (norma, guia, plan, protocolo, metodologia, otro), `fuente`, `url`, `fecha`, `vigencia` (vigente, derogada, en_revision), `visibilidad` (publica, interna; por defecto **interna**), `resumen` y `texto`; o `archivo: { nombre, base64 }` (PDF, Word .docx, Excel .xlsx, CSV, PowerPoint .pptx, HTML, MD o TXT, hasta 15 MB) que se convierte a Markdown en el servidor, sin internet; si además llega `texto`, se guarda ese texto (la vista previa ya revisada) y el archivo queda como original. Excel y CSV: una tabla Markdown por hoja con su título (hasta 2000 filas por hoja). Los .xls antiguos se rechazan con 415 y se pide guardarlos como .xlsx o .csv. 201 |
+| `POST /api/kb/convertir` | Vista previa: `{ archivo }` → `{ markdown, titulo, formato, hojas?, caracteres, fragmentos }`. No guarda nada |
 | `PUT /api/kb/:id` | Edita texto y/o metadatos; `activo: false` desactiva (el chat deja de usarlo) |
 | `DELETE /api/kb/:id` | Mueve el archivo a `data/kb/_papelera/` (no borra) |
 | `GET /api/kb/registro` | Quién, cuándo y qué: `{ fecha, accion: crear|editar|desactivar|activar|eliminar, id, usuario, rol, campos? }`. Filtros: `id`, `limite` |

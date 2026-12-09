@@ -4,9 +4,10 @@
 //   GET    /api/kb/registro       quién cambió qué y cuándo (filtros: id, limite)
 //   GET    /api/kb/:id            documento con su texto en Markdown
 //   POST   /api/kb                crear: { titulo, tipo, fuente, url, fecha, vigencia, visibilidad, resumen, texto }
-//                                 o subir: { archivo: { nombre, base64 }, ...metadatos } (PDF, DOCX, MD, TXT → Markdown)
+//                                 o subir: { archivo: { nombre, base64 }, ...metadatos } (PDF, Word, Excel, CSV, PowerPoint, HTML, MD, TXT → Markdown)
 //   PUT    /api/kb/:id            editar texto y/o metadatos (incluye activo: false para desactivar)
 //   DELETE /api/kb/:id            mover a la papelera
+//   POST   /api/kb/convertir      vista previa: { archivo } → { markdown, titulo, formato, hojas?, fragmentos } sin guardar
 //   POST   /api/kb/reindexar      forzar la reindexación (normalmente es automática tras cada cambio)
 import path from 'node:path';
 import { leerBody, ErrorHttp } from './http.js';
@@ -64,21 +65,36 @@ export function rutasKb(r, datos) {
     return { ...ficha(d), texto: d.texto, incluido: Boolean(d.meta.incluir) };
   });
 
+  const LIMITE_SUBIDA = Math.ceil(MAX_BYTES * 1.4) + 4 * 1024 * 1024; // base64 + texto ya revisado
+  async function convertir(archivo) {
+    const { nombre, base64 } = archivo || {};
+    if (!nombre || !base64) throw new ErrorHttp(400, 'archivo debe traer { nombre, base64 }');
+    const buffer = Buffer.from(String(base64).replace(/^data:[^,]*,/, ''), 'base64');
+    let conv;
+    try { conv = await aMarkdown(nombre, buffer); } catch (e) { throw new ErrorHttp(415, e.message); }
+    const titulo = conv.titulo || path.basename(nombre, path.extname(nombre)).replace(/[_-]+/g, ' ');
+    return { ...conv, titulo, original: { nombre: path.basename(nombre), buffer } };
+  }
+
+  // Vista previa: convierte sin guardar nada (ni original ni registro).
+  r.post('/api/kb/convertir', async (ctx) => {
+    exigir(ctx, 'kb_editar');
+    const { archivo } = await leerBody(ctx.req, LIMITE_SUBIDA);
+    const { original, ...conv } = await convertir(archivo);
+    return { ...conv, nombre: original.nombre, bytes: original.buffer.length, caracteres: conv.markdown.length, fragmentos: trocear(conv.markdown).length };
+  });
+
   r.post('/api/kb', async (ctx) => {
     exigir(ctx, 'kb_editar');
-    const body = await leerBody(ctx.req, Math.ceil(MAX_BYTES * 1.4) + 64 * 1024);
+    const body = await leerBody(ctx.req, LIMITE_SUBIDA);
     const meta = elegir(body);
     let texto = typeof body.texto === 'string' ? body.texto : '';
     let original;
     if (body.archivo) {
-      const { nombre, base64 } = body.archivo;
-      if (!nombre || !base64) throw new ErrorHttp(400, 'archivo debe traer { nombre, base64 }');
-      const buffer = Buffer.from(String(base64).replace(/^data:[^,]*,/, ''), 'base64');
-      let conv;
-      try { conv = await aMarkdown(nombre, buffer); } catch (e) { throw new ErrorHttp(415, e.message); }
-      texto = conv.markdown;
-      if (!meta.titulo) meta.titulo = conv.titulo || path.basename(nombre, path.extname(nombre)).replace(/[_-]+/g, ' ');
-      original = { nombre: path.basename(nombre), buffer };
+      const conv = await convertir(body.archivo);
+      if (!texto.trim()) texto = conv.markdown; // si llega texto, es la vista previa ya revisada
+      if (!meta.titulo) meta.titulo = conv.titulo;
+      original = conv.original;
     }
     let d;
     try { d = await base().crear({ meta, texto, original }, usuarioDe(ctx.req, ctx.rol)); } catch (e) { throw comoHttp(e); }
