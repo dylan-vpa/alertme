@@ -1,5 +1,5 @@
 import { app, BrowserWindow, Menu, dialog, session, shell } from 'electron';
-import { cp, mkdir } from 'node:fs/promises';
+import { cp, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { iniciarServidor } from './servidor.js';
@@ -79,6 +79,22 @@ async function abrir() {
   if (cerrando) return;
   void servidor.fin.then(() => { if (!cerrando) fallo('El servidor local se cerró. Abra AlertMe de nuevo.'); });
   await ventana.loadURL(`${origen}/app/`);
+  if (process.env.ALERTME_AUTOPRUEBA) await autoprueba(process.env.ALERTME_AUTOPRUEBA);
+}
+
+// Prueba de humo de la app instalada (test/apps.test.js): consulta /api/estado desde la propia ventana,
+// guarda el resultado en el archivo indicado y cierra la app.
+async function autoprueba(archivo) {
+  let resultado;
+  try {
+    const estado = await ventana.webContents.executeJavaScript(
+      "fetch('/api/estado', { credentials: 'same-origin' }).then((r) => r.json())", true);
+    resultado = { ok: true, origen, zonas: estado?.datos?.zonas ?? null, titulo: ventana.getTitle() };
+  } catch (error) {
+    resultado = { ok: false, error: String(error?.message ?? error) };
+  }
+  await writeFile(archivo, JSON.stringify(resultado));
+  app.quit();
 }
 
 function fallo(mensaje) {

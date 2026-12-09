@@ -3,6 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import { spawn } from 'node:child_process';
 import { iniciarServidor } from '../apps/escritorio/servidor.js';
 import { alertasBarrio, crearApi, origenServidor } from '../apps/movil/api.js';
 import { esIpLan } from '../apps/movil/lan.js';
@@ -58,4 +61,26 @@ test('móvil: avisa una sola vez por cada zona que entra en alerta', () => {
   const calma = alertasBarrio(resumen(false), primera.actuales);
   assert.deepEqual(calma.actuales, []);
   assert.equal(alertasBarrio(resumen(true), calma.actuales).nueva.id_zona, 'ZI-01');
+});
+
+// La app empaquetada (npm run dist en apps/escritorio) se abre de verdad: arranca su servidor y la ventana pide /api/estado.
+const EXE = path.join(RAIZ, 'apps/escritorio/dist/win-unpacked/AlertMe.exe');
+test('escritorio: dentro de la app instalada, /api/estado responde', {
+  timeout: 120_000,
+  skip: process.platform !== 'win32' || !fs.existsSync(EXE) ? 'sin la app empaquetada (cd apps/escritorio && npm run dist)' : false,
+}, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alertme-app-'));
+  const salida = path.join(dir, 'estado.json');
+  try {
+    const hijo = spawn(EXE, [], { env: { ...process.env, ALERTME_AUTOPRUEBA: salida, IA: 'off' }, stdio: 'ignore' });
+    const plazo = setTimeout(() => hijo.kill(), 100_000);
+    await new Promise((listo) => hijo.once('exit', listo));
+    clearTimeout(plazo);
+    const r = JSON.parse(fs.readFileSync(salida, 'utf8'));
+    assert.equal(r.ok, true, r.error);
+    assert.match(r.origen, /^http:\/\/127\.0\.0\.1:\d+$/);
+    assert.ok(Number.isInteger(r.zonas) && r.zonas > 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

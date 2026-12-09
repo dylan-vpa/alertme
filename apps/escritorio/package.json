@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "predist": "node preparar.js",
-    "dist": "electron-builder --publish never"
+    "dist": "node empaquetar.js"
   },
   "devDependencies": {
     "electron": "45.7.0",
@@ -25,7 +25,7 @@
       { "from": ".empaque/servidor", "to": "servidor" },
       { "from": ".empaque/icono.png", "to": "icono.png" }
     ],
-    "win": { "target": "nsis", "icon": ".empaque/icono.png" },
+    "win": { "target": ["nsis", "zip"], "icon": ".empaque/icono.png" },
     "mac": { "target": "dmg", "category": "public.app-category.productivity", "icon": ".empaque/icono.png" },
     "linux": { "target": "AppImage", "category": "Utility", "icon": ".empaque/icono.png" },
     "nsis": { "installerLanguages": ["es_ES"], "language": "3082" }

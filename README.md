@@ -137,6 +137,13 @@ Sin conexión:
 
 `npm run test:e2e` incluye `pruebas/e2e/pwa.spec.ts`, que en un Pixel 7 emulado comprueba los manifiestos, los íconos 192/512/maskable, los criterios de instalación de Chrome, la caché del service worker y la consulta sin conexión. Los PNG se regeneran desde `web/public/favicon.svg` con `node scripts/iconos-pwa.mjs`.
 
+### Apps nativas (Windows y Android)
+
+Además de la PWA hay dos apps nativas, descritas en [docs/apps.md](docs/apps.md):
+
+- **Windows (Electron, `apps/escritorio`):** el equipo de Gestión del Riesgo abre AlertMe como programa; la app arranca su propio servidor en `127.0.0.1` con QVAC local. `cd apps/escritorio && npm install && npm run dist` deja `dist/win-unpacked/AlertMe.exe` y el `.zip`; el instalador `.exe` lo compila GitHub Actions.
+- **Android (Capacitor, `apps/movil`):** consulta ciudadana conectada al servidor de la Alcaldía, con notificación local cuando el barrio guardado entra en alerta. El APK debug lo compila GitHub Actions (`.github/workflows/android.yml`).
+
 ## Roles y privacidad (Ley 1581 de 2012)
 
 El equipo entra con usuario y contraseña en **`/app/login`**; la ciudadanía usa **`/app`** sin login. Todo es local (SQLite + scrypt, sin internet). Hay 3 roles de usuario: `admin` (todo lo de prevención + la vista **Usuarios**: crear, cambiar rol, desactivar, resetear clave y auditoría), `prevencion` y `campo`.
