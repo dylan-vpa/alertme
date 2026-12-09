@@ -35,6 +35,22 @@ async function estatico(res, pathname) {
   json(res, { error: 'No encontrado. La API está en /api (ver docs/api.md).' }, 404);
 }
 
+// Fondo de calles sin internet (scripts/basemap-offline.mjs → data/basemap, fuera de git).
+// Una tesela que no existe (fuera de la caja del territorio) responde 204: el mapa la deja vacía sin error.
+const BASEMAP = path.join(ROOT, 'data/basemap');
+async function basemap(res, pathname) {
+  const f = path.resolve(BASEMAP, '.' + path.posix.normalize(pathname.slice('/basemap'.length)));
+  if (!f.startsWith(BASEMAP)) return json(res, { error: 'Prohibido' }, 403);
+  try {
+    const buf = await fs.readFile(f);
+    res.writeHead(200, { 'Content-Type': f.endsWith('.json') ? 'application/json' : 'application/vnd.mapbox-vector-tile', 'Cache-Control': 'public, max-age=86400' });
+    return res.end(buf);
+  } catch {
+    if (f.endsWith('.json')) return json(res, { error: 'Sin fondo offline: corra node scripts/basemap-offline.mjs' }, 404);
+    res.writeHead(204); return res.end();
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
@@ -43,6 +59,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('X-Rol-Efectivo', rol);
   try {
     if (url.pathname.startsWith('/api/')) return await manejar(req, res, url, rol);
+    if (url.pathname.startsWith('/basemap/')) return await basemap(res, url.pathname);
     return await estatico(res, url.pathname);
   } catch (e) {
     const status = e.status || 500;

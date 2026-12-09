@@ -1,4 +1,5 @@
-import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import { layers as capasProtomaps, namedFlavor } from '@protomaps/basemaps';
 import type { Nivel } from './types';
 import { NIVEL } from './dominio';
 
@@ -22,6 +23,21 @@ export const ESTILO_MAPA: StyleSpecification = {
   ],
 };
 
+
+/** Fondo de calles local (sin internet): teselas de Protomaps (OSM) servidas por el propio servidor en /basemap.
+ *  Gris y sin rótulos, así no necesita glifos ni sprites remotos. */
+export function estiloLocal(origen: string): StyleSpecification {
+  return {
+    version: 8,
+    sources: {
+      protomaps: {
+        type: 'vector', tiles: [`${origen}/basemap/{z}/{x}/{y}.mvt`], maxzoom: 15,
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://protomaps.com">Protomaps</a>',
+      },
+    },
+    layers: capasProtomaps('protomaps', namedFlavor('grayscale')) as LayerSpecification[],
+  };
+}
 
 export const ACENTO = '#0d9488';
 export const CAUCE = '#3d8fd1';
