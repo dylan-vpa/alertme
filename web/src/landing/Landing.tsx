@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { MotionConfig, motion } from 'motion/react';
+import { MotionConfig, motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import {
   ArrowRight, BellRing, CloudRain, Hand, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Cpu, Globe2, HardHat, LogIn, Menu, ShieldCheck, WifiOff, X,
 } from 'lucide-react';
@@ -124,17 +124,27 @@ const fechaCorta = (s: string) => {
   return Number.isNaN(+d) ? s : d.toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 };
 
-/** Frase que aparece palabra por palabra al entrar en vista. */
-function Frase({ texto }: { texto: string }) {
-  const palabras = texto.split(' ');
+/**
+ * Frase en tres filas enormes que se desplazan de lado con el scroll (sólida, en color y en contorno).
+ * Decorativa: el lector de pantalla lee la frase completa una sola vez.
+ */
+function Deriva({ filas }: { filas: [string, string, string] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const quieto = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
+  const x0 = useTransform(scrollYProgress, [0, 1], quieto ? ['0%', '0%'] : ['6%', '-16%']);
+  const x1 = useTransform(scrollYProgress, [0, 1], quieto ? ['0%', '0%'] : ['-18%', '4%']);
+  const x2 = useTransform(scrollYProgress, [0, 1], quieto ? ['0%', '0%'] : ['10%', '-14%']);
+  const cls = 'titulo block text-[clamp(2.4rem,7.2vw,6.75rem)] leading-[1.02] font-semibold tracking-[-0.035em] whitespace-nowrap';
   return (
-    <motion.p initial="no" whileInView="si" viewport={{ once: true, margin: '-100px' }} transition={{ staggerChildren: 0.035 }}
-      className="titulo max-w-4xl text-3xl leading-tight font-semibold text-balance text-white sm:text-5xl" >
-      <span className="sr-only">{texto}</span>
-      {palabras.map((w, i) => (
-        <motion.span key={i} aria-hidden variants={{ no: { opacity: 0.18 }, si: { opacity: 1 } }} transition={{ duration: 0.3 }}>{w}{i < palabras.length - 1 ? ' ' : ''}</motion.span>
-      ))}
-    </motion.p>
+    <div ref={ref} className="overflow-x-clip">
+      <p className="sr-only">{filas.join(' ')}</p>
+      <div aria-hidden className="px-4 sm:px-8">
+        <motion.span style={{ x: x0 }} className={cn(cls, 'text-white')}>{filas[0]}</motion.span>
+        <motion.span style={{ x: x1 }} className={cn(cls, 'text-[#5ee6c0]')}>{filas[1]}</motion.span>
+        <motion.span style={{ x: x2 }} className={cn(cls, 'text-transparent [-webkit-text-stroke:1.5px_rgb(255_255_255/0.85)]')}>{filas[2]}</motion.span>
+      </div>
+    </div>
   );
 }
 
@@ -238,16 +248,16 @@ export function Landing() {
       </p>
 
       {/* Barra superior */}
-      <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+      <header className="sticky top-2 z-40 -mb-16 px-2 pt-2 sm:top-3 sm:px-4">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 rounded-full border bg-background/80 pr-2 pl-4 shadow-[0_8px_30px_-12px_rgb(10_22_40/0.25)] backdrop-blur-md supports-[backdrop-filter]:bg-background/65 sm:pl-5">
           <Logo />
           <nav aria-label="Principal" className="hidden lg:block">
             <ul className="flex items-center gap-1 text-sm">
-              {NAV.map((x) => <li key={x.href}><a href={x.href} className="rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:text-foreground">{x.nombre}</a></li>)}
+              {NAV.map((x) => <li key={x.href}><a href={x.href} className="rounded-full px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{x.nombre}</a></li>)}
             </ul>
           </nav>
           <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="lg" className="hidden h-10 rounded-xl px-3 sm:inline-flex">
+            <Button asChild size="lg" className="hidden h-10 rounded-full px-4 sm:inline-flex">
               <a href="/login"><LogIn data-icon="inline-start" aria-hidden />Iniciar sesión</a>
             </Button>
             <Button variant="ghost" size="icon" className="size-11 lg:hidden" aria-expanded={menu} aria-controls="menu-movil" aria-label={menu ? 'Cerrar menú' : 'Abrir menú'} onClick={() => setMenu((v) => !v)}>
@@ -256,8 +266,8 @@ export function Landing() {
           </div>
         </div>
         {menu && (
-          <nav id="menu-movil" aria-label="Principal (móvil)" className="border-t lg:hidden">
-            <ul className="mx-auto grid max-w-7xl gap-1 px-4 py-3">
+          <nav id="menu-movil" aria-label="Principal (móvil)" className="mx-auto mt-2 max-w-7xl rounded-3xl border bg-background/95 shadow-lg backdrop-blur-md lg:hidden">
+            <ul className="grid gap-1 p-3">
               {NAV.map((x) => <li key={x.href}><a href={x.href} onClick={() => setMenu(false)} className="flex min-h-11 items-center rounded-lg px-3 text-base hover:bg-muted">{x.nombre}</a></li>)}
               <li><a href="/login" className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-base font-medium hover:bg-muted"><LogIn className="size-4" aria-hidden />Iniciar sesión</a></li>
             </ul>
@@ -267,9 +277,9 @@ export function Landing() {
 
       <main id="contenido">
         {/* Hero: título corto, buscador en tarjeta y banda con el mapa */}
-        <section id="top" aria-labelledby="hero-t" className="relative scroll-mt-20">
+        <section id="top" aria-labelledby="hero-t" className="relative scroll-mt-20 overflow-x-clip">
           <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[linear-gradient(180deg,color-mix(in_oklab,var(--acento)_9%,var(--background))_0%,var(--background)_100%)]" />
-          <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 sm:pt-12 lg:pt-14">
+          <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 sm:pt-28 lg:pt-32">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-3xl">
                 <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
@@ -341,7 +351,9 @@ export function Landing() {
               </div>
             </motion.div>
 
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-6 border-b py-8 sm:py-10 lg:grid-cols-4">
+            <div className="relative">
+            <p aria-hidden className="titulo pointer-events-none absolute right-0 -bottom-[3.5vw] -z-10 text-[17vw] leading-none font-semibold tracking-[-0.05em] whitespace-nowrap text-transparent select-none [-webkit-text-stroke:1.5px_color-mix(in_oklab,var(--foreground)_13%,transparent)] lg:text-[13rem]">PREVIENE</p>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-6 py-8 sm:py-10 lg:grid-cols-4">
               {([
                 [barrios.length || null, 'barrios con su nivel de riesgo'],
                 [zonasCount, 'zonas de amenaza vigiladas'],
@@ -354,6 +366,7 @@ export function Landing() {
                 </div>
               ))}
             </dl>
+            </div>
           </div>
         </section>
 
@@ -398,10 +411,10 @@ export function Landing() {
         <Cinta frases={['Consulte su barrio', 'Inscríbase a las alertas', 'Reporte lo que ve', 'En una emergencia, 123']} />
 
         {/* Frase */}
-        <section aria-label="Nuestro enfoque" className="bg-[#0a1628] py-20 sm:py-28">
+        <section aria-label="Nuestro enfoque" className="bg-[#0a1628] py-24 sm:py-36">
+          <Deriva filas={['Saber si su barrio está en riesgo', 'no debería depender de internet,', 'ni de entregar sus datos.']} />
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <Frase texto="Saber si su barrio está en riesgo no debería depender de tener internet, ni de entregar sus datos." />
-            <p className="mt-6 max-w-2xl text-lg text-pretty text-white/70">Consultar es abierto y anónimo. Funciona sin conexión en el computador de la oficina, y nunca muestra una casa o una familia.</p>
+            <p className="mt-10 max-w-2xl text-lg text-pretty text-white/70 sm:mt-14 sm:text-xl">Consultar es abierto y anónimo. Funciona sin conexión en el computador de la oficina, y nunca muestra una casa o una familia.</p>
           </div>
         </section>
 
