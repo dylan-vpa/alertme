@@ -35,8 +35,9 @@ test('Prevención: clave temporal → cambio → entra a la app sin «Usuarios»
 
   await expect(page.getByRole('heading', { name: '¿Qué quiere revisar hoy?' })).toBeVisible();
   await expect(page).toHaveURL(/\/app\/?$/);
-  await page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first().click().catch(() => {});
-  await expect(page.getByRole('button', { name: 'Configuración', exact: true }).filter({ visible: true }).first()).toBeVisible();
+  const config = page.getByRole('button', { name: 'Configuración', exact: true }).filter({ visible: true });
+  if (!(await config.count())) await page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first().click();
+  await expect(config.first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Usuarios', exact: true })).toHaveCount(0);
   expect(errores).toEqual([]);
 });

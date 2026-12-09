@@ -261,6 +261,23 @@ test.describe('diseño', () => {
   });
 });
 
+test.describe('voz sin modelos', () => {
+  test('«Dictar por voz» y «Escuchar la respuesta» deshabilitados, con explicación', async ({ page }) => {
+    await abrir(page, 'funcionario');
+    const mic = chatRegion(page).getByRole('button', { name: 'Dictar por voz (no disponible)' });
+    await expect(mic).toBeVisible();
+    await expect(mic).toBeDisabled();
+    await mic.locator('xpath=..').hover();
+    await expect(page.getByRole('tooltip').filter({ hasText: /no está disponible/ }).first()).toBeVisible();
+    await preguntar(page, PREGUNTAS.meta);
+    await preguntar(page, PREGUNTAS.sanIsidro);
+    const escuchar = chatRegion(page).getByRole('button', { name: 'Escuchar la respuesta' }).first();
+    await expect(escuchar, 'botón en las respuestas anteriores').toBeVisible();
+    await expect(escuchar).toBeDisabled();
+    await expect(entrada(page), 'escribir sigue funcionando').toBeEnabled();
+  });
+});
+
 test.describe('comandos «/» y calidad', () => {
   test('al escribir / aparece la lista de comandos', async ({ page }) => {
     await abrir(page, 'funcionario');

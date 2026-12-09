@@ -88,3 +88,6 @@ export async function crearUsuario(admin: Sesion, rol: 'admin' | 'prevencion' | 
   const b = await r.json();
   return { usuario, id: b.usuario.id as string, temporal: b.clave_temporal as string };
 }
+
+/** Token ficticio de QVAC Fabric que recibe el servidor de la suite: nunca debe aparecer en una respuesta. */
+export const FABRIC_TOKEN = 'token-fabric-ficticio-e2e-7731';

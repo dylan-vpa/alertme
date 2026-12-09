@@ -18,6 +18,6 @@ import os from 'node:os';
 export function limpiarAuthViejas() {
   const actual = path.basename(process.env.TP_AUTH_DB || '');
   for (const f of readdirSync(os.tmpdir())) {
-    if (/^tp-e2e-auth-/.test(f) && !f.startsWith(actual)) { try { rmSync(path.join(os.tmpdir(), f), { force: true }); } catch {} }
+    if (/^tp-e2e-(auth|reportes)-/.test(f) && !f.startsWith(actual)) { try { rmSync(path.join(os.tmpdir(), f), { force: true }); } catch {} }
   }
 }
