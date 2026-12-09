@@ -162,3 +162,25 @@ export interface Servicios {
   cap: { version: string; status: string; exporta: boolean; endpoint: string; remitente: string };
   pwa: { manifest: boolean; service_worker: boolean };
 }
+
+/* ---------- base de conocimiento del chat (GET /api/kb, solo Prevención) ---------- */
+export type TipoKb = 'norma' | 'guia' | 'plan' | 'protocolo' | 'metodologia' | 'otro';
+export type VisibilidadKb = 'publica' | 'interna';
+export type VigenciaKb = 'vigente' | 'derogada' | 'en_revision';
+export interface DocKb {
+  id: string; titulo: string; tipo: TipoKb; fuente?: string; url?: string; fecha?: string;
+  vigencia: VigenciaKb; visibilidad: VisibilidadKb; activo: boolean; resumen?: string; incluir?: string;
+  archivo_original?: string; creado?: string; actualizado?: string; actualizado_por?: string;
+  hash: string; caracteres: number; fragmentos: number; indexado: boolean | null;
+}
+export interface DocKbTexto extends DocKb { texto: string; incluido?: boolean }
+export interface EstadoKb {
+  estado: 'sin_cargar' | 'esperando_modelo' | 'indexando' | 'al_dia' | 'solo_palabras' | 'error';
+  documentos: number; activos: number; fragmentos: number; indexados: number; ultima: string | null;
+  cambios: { embeddings_nuevos: number; reusados: number; pendiente: boolean } | null; error: string | null; modelo: string; embeddings: string;
+}
+export interface ListaKb {
+  total: number; documentos: DocKb[]; indice: EstadoKb;
+  opciones: { tipos: TipoKb[]; visibilidades: VisibilidadKb[]; vigencias: VigenciaKb[]; extensiones: string[]; max_mb: number };
+}
+export interface RegistroKb { fecha: string; accion: 'crear' | 'editar' | 'desactivar' | 'activar' | 'eliminar'; id: string; usuario: string; rol: string; campos?: string[]; titulo?: string; archivo?: string }

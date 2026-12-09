@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { motion } from 'motion/react';
 import {
-  ArrowUp, ClipboardCheck, CloudRain, Database, FileText, HardHat, Map as MapaIcono, MapPin, RotateCcw, Search,
+  ArrowUp, ClipboardCheck, CloudRain, Database, ExternalLink, FileText, HardHat, Map as MapaIcono, MapPin, RotateCcw, Search,
   SquarePen, Sparkles, Square, Target, TrendingDown, Waves, type LucideIcon,
 } from 'lucide-react';
 import type { Datos } from '@/App';
@@ -312,7 +312,13 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
                             <div key={k} className="flex flex-wrap gap-1.5">
                               {fs.map((f) => (
                                 <Tooltip key={f.n}>
-                                  <TooltipTrigger asChild><Badge variant="secondary" tabIndex={0} className="max-w-full font-normal"><FileText /> <span className="truncate">[{f.n}] {f.fuente}</span></Badge></TooltipTrigger>
+                                  <TooltipTrigger asChild>
+                                    {f.url ? (
+                                      <Badge asChild variant="secondary" className="max-w-full font-normal hover:bg-secondary/70">
+                                        <a href={f.url} target="_blank" rel="noreferrer" aria-label={`[${f.n}] ${f.fuente}. Abrir la fuente original`}><FileText /> <span className="truncate">[{f.n}] {f.fuente}</span><ExternalLink /></a>
+                                      </Badge>
+                                    ) : <Badge variant="secondary" tabIndex={0} className="max-w-full font-normal"><FileText /> <span className="truncate">[{f.n}] {f.fuente}</span></Badge>}
+                                  </TooltipTrigger>
                                   {f.extracto && <TooltipContent className="max-w-72">{f.extracto}</TooltipContent>}
                                 </Tooltip>
                               ))}

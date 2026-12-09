@@ -4,6 +4,7 @@
 import { amenazaTexto, nivelTexto, fmt, cop } from './corpus.js';
 import * as qvac from './qvac.js';
 import { normalizarTexto } from '../api/privacidad.js';
+import { puedeVerDoc } from '../api/permisos.js';
 
 const n2 = (x) => (x === null || x === undefined ? 's.d.' : Number(x).toFixed(2));
 const pts = (x) => `${x >= 0 ? '+' : ''}${Number(x).toLocaleString('es-CO', { maximumFractionDigits: 1 })}`;
@@ -137,17 +138,21 @@ Estructura exacta:
 // ---------- Preguntas libres (RAG) ----------
 const palabras = (s) => normalizarTexto(s).split(/[^a-z0-9ñ-]+/).filter((w) => w.length > 3);
 
-/** Respaldo léxico mientras el índice de embeddings no está listo. */
+/**
+ * Respaldo léxico mientras el índice de embeddings no está listo (o con IA=off).
+ * Cada palabra pesa más cuanto más rara es en el corpus (IDF) y el doble si está en el nombre de la fuente,
+ * para que «Decreto 1807» encuentre el decreto y no cada plan de zona que lo menciona.
+ */
 function buscarPorPalabras(pregunta, k, filtro) {
-  const q = palabras(pregunta);
-  return qvac.docsDe(filtro).map((d) => {
-    const t = normalizarTexto(d.texto);
-    return { d, s: q.reduce((a, w) => a + (t.includes(w) ? 1 : 0), 0) };
-  }).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, k).map((x) => x.d);
+  const q = [...new Set(palabras(pregunta))];
+  const docs = qvac.docsDe(filtro).map((d) => ({ d, t: normalizarTexto(d.texto), f: normalizarTexto(d.fuente) }));
+  const idf = Object.fromEntries(q.map((w) => [w, Math.log(1 + docs.length / (1 + docs.filter((x) => x.t.includes(w)).length))]));
+  return docs.map(({ d, t, f }) => ({ d, s: q.reduce((a, w) => a + (t.includes(w) ? idf[w] * (f.includes(w) ? 2 : 1) : 0), 0) }))
+    .filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, k).map((x) => x.d);
 }
 
 export async function preguntar(datos, pregunta, rol) {
-  const filtro = rol === 'funcionario' ? () => true : (d) => d.publico;
+  const filtro = (d) => puedeVerDoc(rol, d); // Ciudadanía: solo documentos públicos (permisos.js)
   const indiceListo = qvac.estado.embeddings === 'listo';
   let contexto = indiceListo ? await qvac.buscar(pregunta, 4, filtro) : buscarPorPalabras(pregunta, 4, filtro);
 
@@ -164,9 +169,10 @@ export async function preguntar(datos, pregunta, rol) {
   return {
     tipo: 'preguntar', id: `${rol}:${normalizarTexto(pregunta)}`,
     busqueda: indiceListo ? 'embeddings' : 'palabras',
-    fuentes: contexto.map((d, i) => ({ n: i + 1, fuente: d.fuente, id: d.id, extracto: d.texto.slice(0, 200), ...(d.score !== undefined ? { score: d.score } : {}) })),
+    fuentes: contexto.map((d, i) => ({ n: i + 1, fuente: d.fuente, id: d.id, tipo: d.tipo, extracto: d.texto.slice(0, 200), ...(d.kb_id ? { kb_id: d.kb_id, url: d.url, entidad: d.entidad } : {}), ...(d.score !== undefined ? { score: d.score } : {}) })),
     sistema: `Eres "Territorio Previene", asistente de gestión del riesgo de desastres. Respondes en español, claro y breve (máximo 6 líneas).
 Usa SOLO la información del CONTEXTO. Cada frase que use un dato termina con el número de su documento entre corchetes, por ejemplo: "En la zona hay 66 personas en riesgo crítico [1]." Si el dato no está en el CONTEXTO, responde: "Ese dato no está en la información disponible".
+Si la pregunta es sobre normas, guías o protocolos, responde con lo que dice el documento del CONTEXTO y cítalo con su número; no agregues artículos que no estén en el CONTEXTO.
 No inventes cifras, barrios, fechas ni artículos.${rol === 'publico' ? '\nHablas con ciudadanía: da solo cifras agregadas por zona o barrio; nunca datos de una vivienda o un hogar concreto.' : ''}`,
     usuario: `CONTEXTO:\n${ctx || '(sin documentos relevantes)'}\n\nPREGUNTA: ${pregunta}`,
     predict: 300,
