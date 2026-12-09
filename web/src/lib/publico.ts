@@ -1,0 +1,56 @@
+// API pública de la landing (server/api/publico.js). Sin X-Rol: el servidor la trata como rol público.
+// Ley 1581 de 2012: solo cifras por barrio o zona; nunca inmuebles, hogares ni coordenadas de vivienda.
+
+export type NivelPublico = 'muy_alto' | 'alto' | 'medio' | 'bajo';
+export type Amenaza = 'inundacion' | 'deslizamiento' | 'incendio_forestal';
+
+export interface BarrioLista { nombre: string; localidad: string }
+
+export interface ZonaPublica {
+  id_zona: string; nombre_zona: string; tipo_amenaza: Amenaza; viviendas?: number; medida_principal: string;
+  lluvia: { lluvia_mm_h: number | null; umbral_mm_h: number; pct_umbral: number | null; en_alerta: boolean; estacion: string; accion: string | null } | null;
+}
+
+export interface Consejos { tipo_amenaza: Amenaza; antes: string[]; durante: string[]; despues: string[] }
+
+export interface ResumenPublico {
+  tipo: 'barrio' | 'zona';
+  barrio?: string; id_zona?: string; nombre_zona?: string; barrios?: string[]; localidad: string;
+  nivel: NivelPublico | null; nivel_texto: string | null;
+  viviendas: number | null; personas: number | null; viviendas_alto_o_muy_alto: number | null;
+  por_nivel: Record<NivelPublico, number> | null; desglose_suprimido: boolean;
+  zonas: ZonaPublica[]; en_alerta: boolean; consejos: Consejos[];
+  lluvia_fecha_hora: string | null; lluvia_hora_pico: string | null; linea_emergencias: string;
+  fuentes: { id: string; nombre: string; url: string }[]; nota: string;
+}
+
+export interface Inscripcion { simulado: true; barrio: string; canal: string; contacto: string; mensaje: string; proveedor: { id: string; nombre: string } }
+
+async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(ruta, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+  return j as T;
+}
+
+const q = (o: Record<string, string | null | undefined>) =>
+  new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString();
+
+export const publico = {
+  barrios: () => pedir<BarrioLista[]>('/api/publico/barrios'),
+  barrio: (nombre: string, fecha_hora?: string | null) => pedir<ResumenPublico>(`/api/publico/barrio?${q({ nombre, fecha_hora })}`),
+  zona: (id: string, fecha_hora?: string | null) => pedir<ResumenPublico>(`/api/publico/zona?${q({ id, fecha_hora })}`),
+  zonas: () => pedir<GeoJSON.FeatureCollection>('/api/zonas'),
+  consejos: () => pedir<{ consejos: Consejos[]; fuentes: ResumenPublico['fuentes'] }>('/api/publico/consejos'),
+  nivelesZona: () => pedir<{ id_zona: string; nivel: NivelPublico }[]>('/api/publico/zonas-nivel'),
+  inscribir: (body: { barrio: string; canal: string; telefono: string; consentimiento: boolean }) =>
+    pedir<Inscripcion>('/api/publico/alertas', { method: 'POST', body: JSON.stringify(body) }),
+};
+
+export const quitarTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+/** Busca un barrio conocido dentro de una dirección escrita («Cra 5 # 3-20, Las Garzas»). */
+export function barrioEnDireccion(texto: string, barrios: BarrioLista[]): BarrioLista | null {
+  const t = quitarTildes(texto);
+  return [...barrios].sort((a, b) => b.nombre.length - a.nombre.length).find((b) => t.includes(quitarTildes(b.nombre))) ?? null;
+}

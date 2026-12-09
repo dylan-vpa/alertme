@@ -1,6 +1,7 @@
 // Service worker mínimo: guarda solo el "app shell" (HTML, JS, CSS, iconos). Nunca /api/*.
-const CACHE = 'previene-shell-v1';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg'];
+const CACHE = 'previene-shell-v2';
+// Landing pública (/) y app interna (/app/).
+const SHELL = ['/', '/index.html', '/app/', '/app/index.html', '/manifest.webmanifest', '/favicon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -15,7 +16,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   // Navegación: red primero, el shell si no hay conexión.
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).catch(() => caches.match('/index.html')));
+    const shell = /^\/app(\/|$)/.test(url.pathname) ? '/app/index.html' : '/index.html';
+    e.respondWith(fetch(e.request).catch(() => caches.match(shell)));
     return;
   }
   // Recursos del build (/assets/* llevan hash) e iconos: caché primero.

@@ -2,6 +2,7 @@
 // y texto → /api/voz/hablar → audio WAV. El audio no se guarda en ningún lado (ni aquí ni en el servidor).
 import { useEffect, useState } from 'react';
 import type { Rol } from './types';
+import { cabecerasCsrf } from './sesion';
 
 export interface EstadoFuncionVoz { disponible: boolean; motivo: string | null; modelo: string; experimental: boolean; estado?: string }
 export interface EstadoVoz { transcribir: EstadoFuncionVoz; hablar: EstadoFuncionVoz; nota_llamadas: string }
@@ -73,7 +74,7 @@ async function errorDe(r: Response): Promise<Error> {
 }
 
 export async function transcribir(wav: Blob, rol: Rol): Promise<string> {
-  const r = await fetch('/api/voz/transcribir', { method: 'POST', headers: { 'X-Rol': rol, 'Content-Type': 'audio/wav' }, body: wav });
+  const r = await fetch('/api/voz/transcribir', { method: 'POST', headers: { 'X-Rol': rol, 'Content-Type': 'audio/wav', ...cabecerasCsrf() }, body: wav });
   if (!r.ok) throw await errorDe(r);
   return ((await r.json()) as { texto: string }).texto;
 }
@@ -82,7 +83,7 @@ export type UsoVoz = 'chat' | 'alerta' | 'notificacion';
 
 /** Pide el audio y lo reproduce. Devuelve una función para detenerlo. */
 export async function hablar(texto: string, rol: Rol, uso: UsoVoz = 'chat', alTerminar?: () => void, signal?: AbortSignal): Promise<() => void> {
-  const r = await fetch('/api/voz/hablar', { method: 'POST', headers: { 'X-Rol': rol, 'Content-Type': 'application/json' }, body: JSON.stringify({ texto, uso }), signal });
+  const r = await fetch('/api/voz/hablar', { method: 'POST', headers: { 'X-Rol': rol, 'Content-Type': 'application/json', ...cabecerasCsrf() }, body: JSON.stringify({ texto, uso }), signal });
   if (!r.ok) throw await errorDe(r);
   const url = URL.createObjectURL(await r.blob());
   const a = new Audio(url);

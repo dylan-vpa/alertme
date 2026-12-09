@@ -3,7 +3,7 @@
   "short_name": "Previene",
   "description": "Riesgo por vivienda y alertas tempranas para Gestión del Riesgo.",
   "lang": "es",
-  "start_url": "/",
+  "start_url": "/app/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0a1628",

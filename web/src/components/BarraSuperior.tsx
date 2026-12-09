@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, BookOpen, Bot, Database, CloudRain, HardHat, ListOrdered, Map as MapaIcono, ChevronsUpDown, PanelLeft, ShieldCheck, Users, ClipboardList, Settings, type LucideIcon } from 'lucide-react';
+import { BarChart3, Bot, Database, CloudRain, HardHat, ListOrdered, Map as MapaIcono, ChevronsUpDown, PanelLeft, ShieldCheck, Users, ClipboardList, Settings, UserCog, LogIn, LogOut, KeyRound, type LucideIcon } from 'lucide-react';
 import { api, useFuente } from '@/lib/api';
 import type { Estado, Rol } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -9,10 +9,11 @@ import {
 } from './ui/sidebar';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { auth, ROL_USUARIO, RUTA_LOGIN, type Sesion } from '@/lib/sesion';
 
-export type Vista = 'chat' | 'mapa' | 'prioridad' | 'plan' | 'indicadores' | 'lluvia' | 'calidad' | 'kb' | 'config';
-export const VISTAS: { id: Vista; nombre: string; Icono: LucideIcon; soloFuncionario?: boolean }[] = [
+export type Vista = 'chat' | 'mapa' | 'prioridad' | 'plan' | 'indicadores' | 'lluvia' | 'calidad' | 'config' | 'usuarios';
+export const VISTAS: { id: Vista; nombre: string; Icono: LucideIcon; soloFuncionario?: boolean; soloAdmin?: boolean }[] = [
   { id: 'chat', nombre: 'Asistente', Icono: Bot },
   { id: 'mapa', nombre: 'Mapa', Icono: MapaIcono },
   { id: 'plan', nombre: 'Plan por zona', Icono: ClipboardList },
@@ -20,8 +21,8 @@ export const VISTAS: { id: Vista; nombre: string; Icono: LucideIcon; soloFuncion
   { id: 'lluvia', nombre: 'Alerta por lluvia', Icono: CloudRain },
   { id: 'prioridad', nombre: 'Lista priorizada', Icono: ListOrdered, soloFuncionario: true },
   { id: 'calidad', nombre: 'Calidad de datos', Icono: Database },
-  { id: 'kb', nombre: 'Base de conocimiento', Icono: BookOpen, soloFuncionario: true },
   { id: 'config', nombre: 'Configuración', Icono: Settings, soloFuncionario: true },
+  { id: 'usuarios', nombre: 'Usuarios', Icono: UserCog, soloAdmin: true },
 ];
 
 // Los 3 actores del reto: equipo de prevención, funcionario de campo y familia (ciudadanía).
@@ -31,7 +32,7 @@ export const ROLES: { id: Rol; nombre: string; detalle: string; Icono: LucideIco
   { id: 'publico', nombre: 'Ciudadanía', detalle: 'Riesgo de su barrio y qué hacer', Icono: Users },
 ];
 
-function Logo() {
+export function Logo() {
   return (
     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground" aria-hidden>
       <svg viewBox="0 0 32 32" className="size-5">
@@ -80,9 +81,19 @@ export function ChipIA({ rol, className }: { rol: Rol; className?: string }) {
   );
 }
 
-/** Selector de rol tipo «cambio de proyecto»: muestra el rol activo y abre un menú con los 3 roles. */
-function SelectorRol({ rol, setRol, alElegir }: { rol: Rol; setRol: (r: Rol) => void; alElegir: () => void }) {
-  const r = ROLES.find((x) => x.id === rol)!;
+const salir = () => auth.logout().finally(() => window.location.assign('/app'));
+
+/**
+ * Selector tipo «cambio de proyecto». Con sesión muestra el usuario y su rol (cambiar de rol solo en modo demo);
+ * sin sesión muestra Ciudadanía y el botón para ingresar.
+ */
+function SelectorRol({ rol, setRol, alElegir, sesion }: { rol: Rol; setRol: (r: Rol) => void; alElegir: () => void; sesion: Sesion | null }) {
+  const usuario = sesion?.usuario ?? null;
+  const demo = !!sesion?.demo;
+  const base = ROLES.find((x) => x.id === rol)!;
+  const r = usuario
+    ? { ...base, nombre: usuario.nombre, detalle: ROL_USUARIO[usuario.rol].nombre, Icono: usuario.rol === 'admin' ? UserCog : base.Icono }
+    : base;
   const { state, isMobile } = useSidebar();
   const collapsed = state === 'collapsed' && !isMobile;
   return (
@@ -90,7 +101,8 @@ function SelectorRol({ rol, setRol, alElegir }: { rol: Rol; setRol: (r: Rol) => 
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" tooltip={`Rol: ${r.nombre}`} aria-label={`Rol activo: ${r.nombre}. Cambiar de rol`}
+            <SidebarMenuButton size="lg" tooltip={usuario ? `${r.nombre} · ${r.detalle}` : `Rol: ${r.nombre}`}
+              aria-label={usuario ? `Sesión de ${r.nombre}, ${r.detalle}. Opciones de la cuenta` : demo ? `Rol activo: ${r.nombre}. Cambiar de rol` : `Rol: ${r.nombre}. Ingresar`}
               className="rounded-xl border bg-background shadow-xs hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:shadow-none">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-acento/10 text-acento group-data-[collapsible=icon]:size-8">
                 <r.Icono className="size-4" />
@@ -103,6 +115,7 @@ function SelectorRol({ rol, setRol, alElegir }: { rol: Rol; setRol: (r: Rol) => 
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side={collapsed ? 'right' : 'bottom'} className="w-(--radix-dropdown-menu-trigger-width) min-w-60">
+            {demo && !usuario && <>
             <DropdownMenuLabel>Cambiar de rol</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={rol} onValueChange={(v) => { setRol(v as Rol); alElegir(); }}>
               {ROLES.map((x) => (
@@ -116,7 +129,20 @@ function SelectorRol({ rol, setRol, alElegir }: { rol: Rol; setRol: (r: Rol) => 
               ))}
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
-            <p className="px-2 pb-1 text-xs leading-snug text-muted-foreground">Demo sin login: cada rol ve solo lo que le corresponde.</p>
+            <p className="px-2 pb-1 text-xs leading-snug text-muted-foreground">Modo demo: cambia de rol sin login. Cada rol ve solo lo que le corresponde.</p>
+            <DropdownMenuSeparator />
+            </>}
+            {usuario ? <>
+              <DropdownMenuLabel className="font-normal">
+                <span className="block truncate font-medium">{usuario.nombre}</span>
+                <span className="block truncate text-xs text-muted-foreground">{usuario.usuario} · {ROL_USUARIO[usuario.rol].nombre}</span>
+              </DropdownMenuLabel>
+              <DropdownMenuItem onSelect={() => window.location.assign(`${RUTA_LOGIN}?cambiar=1`)}><KeyRound /> Cambiar contraseña</DropdownMenuItem>
+              <DropdownMenuItem onSelect={salir}><LogOut /> Cerrar sesión</DropdownMenuItem>
+            </> : <>
+              {!demo && <p className="px-2 pt-1.5 pb-1 text-xs leading-snug text-muted-foreground">Está como ciudadanía: ve el riesgo por barrio, sin datos de viviendas.</p>}
+              <DropdownMenuItem onSelect={() => window.location.assign(RUTA_LOGIN)}><LogIn /> Ingresar (equipo)</DropdownMenuItem>
+            </>}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
@@ -125,9 +151,9 @@ function SelectorRol({ rol, setRol, alElegir }: { rol: Rol; setRol: (r: Rol) => 
 }
 
 /** Barra lateral estilo ChatGPT: marca y botón de cerrar arriba, selector de rol, vistas y pie discreto. */
-export function BarraLateral({ rol, setRol, vista, setVista }: { rol: Rol; setRol: (r: Rol) => void; vista: Vista; setVista: (v: Vista) => void }) {
+export function BarraLateral({ rol, setRol, vista, setVista, sesion }: { rol: Rol; setRol: (r: Rol) => void; vista: Vista; setVista: (v: Vista) => void; sesion: Sesion | null }) {
   const { isMobile, setOpenMobile, toggleSidebar } = useSidebar();
-  const vistas = VISTAS.filter((v) => rol === 'funcionario' || !v.soloFuncionario);
+  const vistas = VISTAS.filter((v) => (rol === 'funcionario' || !v.soloFuncionario) && (!!sesion?.admin || !v.soloAdmin));
   const cerrarMovil = () => { if (isMobile) setOpenMobile(false); };
   return (
     <Sidebar collapsible="icon">
@@ -144,7 +170,7 @@ export function BarraLateral({ rol, setRol, vista, setVista }: { rol: Rol; setRo
             <TooltipContent side="right">Barra lateral</TooltipContent>
           </Tooltip>
         </div>
-        <SelectorRol rol={rol} setRol={setRol} alElegir={cerrarMovil} />
+        <SelectorRol rol={rol} setRol={setRol} alElegir={cerrarMovil} sesion={sesion} />
       </SidebarHeader>
       <SidebarContent className="px-1 group-data-[collapsible=icon]:px-0">
         <SidebarGroup className="group-data-[collapsible=icon]:px-0">

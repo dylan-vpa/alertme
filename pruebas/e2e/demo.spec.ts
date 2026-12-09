@@ -13,7 +13,7 @@ type Rol = keyof typeof BIENVENIDA;
 async function abrir(page: Page, rol: Rol = 'funcionario') {
   await page.addInitScript((r) => { try { if (!sessionStorage.getItem('tp-init')) { localStorage.setItem('rol', r); sessionStorage.setItem('tp-init', '1'); } } catch {} }, rol);
   await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
-  await page.goto('/');
+  await page.goto('/app/');
   await expect(page.getByRole('heading', { name: BIENVENIDA[rol] })).toBeVisible();
   await esperarMapa(page);
 }
@@ -348,7 +348,7 @@ test.describe('mapa sin red', () => {
       const basemap: number[] = [];
       page.on('response', (r) => { if (new URL(r.url()).pathname.startsWith('/basemap/')) basemap.push(r.status()); });
       if (e.offline) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
-      await page.goto('/');
+      await page.goto('/app/');
       await expect(page.getByRole('heading', { name: BIENVENIDA.funcionario })).toBeVisible();
       await esperarMapa(page);
       const pct = await pixelesDeColor(page);
@@ -373,7 +373,7 @@ test.describe('mapa sin red', () => {
 // ---------------- Vistas de la barra lateral ----------------
 const TITULO: Record<string, RegExp> = {
   'Mapa': /Mapa de riesgo|Riesgo por zona/, 'Plan por zona': /Plan de prevención por zona/, 'Indicadores': /Indicadores|Meta/,
-  'Alerta por lluvia': /Alerta por lluvia/, 'Lista priorizada': /Lista priorizada|prioriza/i, 'Calidad de datos': /Calidad/, 'Configuración': /Configuración/,
+  'Alerta por lluvia': /Alerta por lluvia/, 'Lista priorizada': /Lista priorizada|prioriza/i, 'Calidad de datos': /Calidad/, 'Base de conocimiento': /Base de conocimiento/, 'Configuración': /Configuración/,
 };
 const CON_MAPA = new Set(['Mapa', 'Alerta por lluvia']);
 
@@ -385,7 +385,7 @@ async function irAVista(page: Page, nombre: string) {
 
 test.describe('vistas', () => {
   for (const rol of ['funcionario', 'publico'] as const) {
-    const vistas = Object.keys(TITULO).filter((v) => rol === 'funcionario' || !['Lista priorizada', 'Configuración'].includes(v));
+    const vistas = Object.keys(TITULO).filter((v) => rol === 'funcionario' || !['Lista priorizada', 'Configuración', 'Base de conocimiento'].includes(v));
     test(`${rol}: cada vista abre sin errores, sin scroll horizontal${rol === 'publico' ? ' y sin inmuebles' : ''}`, async ({ page }) => {
       test.setTimeout(120_000);
       const errores: string[] = [];
@@ -405,7 +405,8 @@ test.describe('vistas', () => {
       }
       if (rol === 'publico') {
         await expect(page.getByRole('button', { name: 'Lista priorizada', exact: true })).toHaveCount(0);
-        expect(pedidas.filter((u) => /^\/api\/(inmuebles|hogares|servicios)|\/assets\/inmuebles-/.test(u))).toEqual([]);
+        await expect(page.getByRole('button', { name: 'Base de conocimiento', exact: true }), 'Ciudadanía no ve la base de conocimiento').toHaveCount(0);
+        expect(pedidas.filter((u) => /^\/api\/(inmuebles|hogares|servicios|kb)|\/assets\/inmuebles-/.test(u))).toEqual([]);
       }
       expect(errores).toEqual([]);
     });
@@ -435,21 +436,32 @@ test.describe('divisor del panel', () => {
 
       const x0 = await x();
       await scrollPegado();
-      // Arrastrar
-      const d = page.viewportSize()!.width >= 1200 ? 120 : 60;
-      const b = (await div.boundingBox())!;
-      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(b.x + b.width / 2 + d / 2, b.y + b.height / 2, { steps: 4 });
-      await page.mouse.move(b.x + b.width / 2 + d, b.y + b.height / 2, { steps: 4 });
-      await page.mouse.up();
-      const x1 = await x();
-      // Mismo tope que useAnchoPanel: el mapa conserva min(360 px, 40 %) del grid y el panel no pasa de 760 px.
+      // Mismos límites que useAnchoPanel: tope = el mapa conserva min(360 px, 40 %) del grid y el panel no pasa del
+      // máximo de la vista; piso = min(mínimo de la vista, ancho al empezar el gesto, tope).
       const { izq, total } = await div.evaluate((el) => { const g = el.parentElement!.parentElement!.getBoundingClientRect(); return { izq: g.left, total: g.width }; });
       const tope = izq + Math.min(c.max, total - Math.min(360, total * 0.4));
-      const piso = izq + Math.min(c.min, tope - izq);
-      const limitar = (v: number) => Math.max(piso, Math.min(v, tope));
-      const esperado = limitar(x0 + d);
+      const limitar = (v: number, desde: number) => Math.max(izq + Math.min(c.min, desde - izq, tope - izq), Math.min(v, tope));
+      const arrastrar = async (dx: number) => {
+        const b = (await div.boundingBox())!;
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(b.x + b.width / 2 + dx / 2, b.y + b.height / 2, { steps: 4 });
+        await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2, { steps: 4 });
+        await page.mouse.up();
+      };
+      // Bajo el mínimo (800 px): un arrastre corto avanza lo arrastrado, no salta al mínimo.
+      if (x0 - izq < c.min) {
+        await arrastrar(10);
+        expect(Math.abs((await x()) - limitar(x0 + 10, x0)), 'arrastre de 10 px bajo el mínimo no debe saltar').toBeLessThanOrEqual(2);
+        await div.dblclick();
+        expect(Math.abs((await x()) - x0)).toBeLessThanOrEqual(2);
+      }
+      // Arrastrar
+      const d = page.viewportSize()!.width >= 1200 ? 120 : 60;
+      await arrastrar(d);
+      const x1 = await x();
+      const piso = izq + Math.min(c.min, x0 - izq, tope - izq);
+      const esperado = limitar(x0 + d, x0);
       expect(Math.abs(x1 - esperado), `el divisor debe moverse ${d} px (tope ${Math.round(tope - izq)} px)`).toBeLessThanOrEqual(3);
       test.info().annotations.push({ type: 'divisor', description: `inicio ${Math.round(x0 - izq)} px, mínimo ${Math.round(piso - izq)}, tope ${Math.round(tope - izq)}${esperado !== x0 + d ? ' (limitado)' : ''}` });
       expect(Number(await guardado())).toBeGreaterThan(0);
@@ -466,7 +478,7 @@ test.describe('divisor del panel', () => {
       // Teclado: flecha derecha = +16 px, Enter restablece
       await div.focus();
       await page.keyboard.press('ArrowLeft');
-      expect(Math.abs((await x()) - limitar(x1 - 16)), 'flecha izquierda = −16 px').toBeLessThanOrEqual(2);
+      expect(Math.abs((await x()) - limitar(x1 - 16, x1)), 'flecha izquierda = −16 px').toBeLessThanOrEqual(2);
       await page.keyboard.press('Enter');
       expect(Math.abs((await x()) - x0), 'Enter restablece').toBeLessThanOrEqual(2);
       expect(await guardado()).toBeNull();
@@ -474,11 +486,30 @@ test.describe('divisor del panel', () => {
       // Doble clic restablece
       await div.focus();
       await page.keyboard.press('Shift+ArrowRight');
-      expect(Math.abs((await x()) - limitar(x0 + 64)), 'Shift+flecha = +64 px').toBeLessThanOrEqual(2);
+      expect(Math.abs((await x()) - limitar(x0 + 64, x0)), 'Shift+flecha = +64 px').toBeLessThanOrEqual(2);
       await div.dblclick();
       expect(Math.abs((await x()) - x0), 'doble clic restablece').toBeLessThanOrEqual(2);
       expect(await guardado()).toBeNull();
       await scrollPegado();
     });
   }
+});
+
+test.describe('base de conocimiento (vista)', () => {
+  test('Prevención: lista documentos y abre uno', async ({ page }) => {
+    await abrir(page, 'funcionario');
+    await irAVista(page, 'Base de conocimiento');
+    await expect(page.getByRole('heading', { name: 'Base de conocimiento' }).first()).toBeVisible();
+    await expect(page.getByText(/Ley 1523/).first()).toBeVisible();
+    await page.getByText(/Ley 1523/).first().click();
+    await expect(page.getByRole('heading', { level: 3 }).filter({ hasText: /1523/ }).first()).toBeVisible();
+    await sinScrollHorizontal(page);
+    await page.screenshot({ path: test.info().outputPath(`kb-${page.viewportSize()!.width}.png`) });
+  });
+
+  test('Campo tampoco ve la base de conocimiento', async ({ page }) => {
+    await abrir(page, 'campo');
+    await page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first().click().catch(() => {});
+    await expect(page.getByRole('button', { name: 'Base de conocimiento', exact: true })).toHaveCount(0);
+  });
 });

@@ -2,11 +2,14 @@
 //
 // Por defecto levanta su propia instancia en el puerto 4330 con IA=off: las respuestas de IA salen de la
 // plantilla del servidor (origen "plantilla"), así que la suite no depende de que QVAC responda rápido.
+// Arranca con DEMO=1: las pruebas cambian de rol con la cabecera X-Rol, sin login (ver server/auth).
 // Nunca toca el servidor del integrador en :4321, salvo el proyecto `qvac-real`, que solo le hace lecturas.
 //
 //   npm run test:e2e            (desde la raíz)  → API + navegador a 1440 y 800 px
 //   npm --prefix pruebas run test:qvac          → prueba aparte con QVAC real (TP_QVAC_URL, por defecto :4321)
 import { defineConfig } from '@playwright/test';
+import os from 'node:os';
+import path from 'node:path';
 
 const PORT = Number(process.env.TP_PORT || 4330);
 export const BASE = process.env.TP_URL || `http://localhost:${PORT}`;
@@ -35,7 +38,7 @@ export default defineConfig({
   webServer: process.env.TP_URL || process.argv.some((a) => a.includes('qvac-real')) ? undefined : {
     command: 'node server/index.js',
     cwd: '..',
-    env: { PORT: String(PORT), IA: 'off', NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'simulado', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // nunca envío real
+    env: { PORT: String(PORT), IA: 'off', DEMO: '1', AUTH_DB: path.join(os.tmpdir(), `tp-e2e-auth-${PORT}.db`), NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'simulado', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // nunca envío real
     url: `${BASE}/api/estado`,
     reuseExistingServer: true,
     timeout: 60_000,

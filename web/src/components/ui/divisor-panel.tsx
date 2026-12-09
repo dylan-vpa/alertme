@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 export function useAnchoPanel(clave: string, { min = 320, max = 760, mapaMin = 360 } = {}) {
   const llave = `tp:ancho-panel:${clave}`;
   const [ancho, setAncho] = useState<number | null>(() => {
-    try { const v = Number(localStorage.getItem(llave)); return v >= min ? v : null; } catch { return null; }
+    try { const v = Number(localStorage.getItem(llave)); return v > 0 ? v : null; } catch { return null; }
   });
   const contenedor = useRef<HTMLDivElement>(null);
 

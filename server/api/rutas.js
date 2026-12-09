@@ -10,6 +10,7 @@ import { crearChat } from './chat.js';
 import { rutasKb } from './kb.js';
 import { estadoServicios } from './servicios.js';
 import { rutasVoz } from './voz.js';
+import { registrarPublico } from './publico.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -172,6 +173,9 @@ export function crearRutas(datos) {
     const t = await tareas.preguntar(datos, String(pregunta).slice(0, 500), ctx.rol);
     await responder(ctx.res, t, { regenerar, extra: { rol: ctx.rol, busqueda: t.busqueda } });
   });
+
+  // ---- API pública de la landing: solo agregados por barrio o zona (server/api/publico.js) ----
+  registrarPublico(r, datos);
 
   // ---- Chat que maneja el mapa (protocolo de stream UI del AI SDK; ver docs/chat.md) ----
   r.post('/api/chat', crearChat(datos));

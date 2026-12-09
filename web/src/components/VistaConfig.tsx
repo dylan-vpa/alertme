@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, Bot, CheckCircle2, CircleDashed, Database, ExternalLink, FileWarning, Handshake, KeyRound, Plug, RefreshCw, Server, Smartphone } from 'lucide-react';
+import { BellRing, BookOpen, Bot, CheckCircle2, CircleDashed, Database, ExternalLink, FileWarning, Handshake, KeyRound, Plug, RefreshCw, Server, Smartphone } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Rol, Servicios, VariableEntorno, Adaptador, EstadoModeloIA, ModeloIA } from '@/lib/types';
 import { n } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
+import { PanelKB } from './kb/PanelKB';
 
 /* Estado visual: punto + texto, nunca solo color. */
 function Estado({ tono, children }: { tono: 'ok' | 'espera' | 'apagado' | 'error' | 'info'; children: React.ReactNode }) {
@@ -104,7 +106,7 @@ function ModelosIA({ modelos }: { modelos: ModeloIA[] }) {
   );
 }
 
-export function VistaConfig({ rol }: { rol: Rol }) {
+function PanelServicios({ rol }: { rol: Rol }) {
   const [s, setS] = useState<Servicios | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -115,8 +117,7 @@ export function VistaConfig({ rol }: { rol: Rol }) {
   useEffect(() => { leer(); const t = setInterval(leer, 15000); return () => clearInterval(t); }, [leer]);
 
   return (
-    <div className="scroll-fino absolute inset-0 overflow-y-auto">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5 p-3 pb-8 sm:p-6">
+    <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold tracking-tight">Servicios e integraciones</h2>
@@ -230,7 +231,24 @@ export function VistaConfig({ rol }: { rol: Rol }) {
             <p className="text-xs text-muted-foreground">Actualizado {fecha(s.generado)}. Se comprueba solo cada 15 s.</p>
           </>
         )}
-      </div>
+    </div>
+  );
+}
+
+/** Configuración (solo Prevención): pestañas «Servicios» y «Base de conocimiento». */
+export function VistaConfig({ rol }: { rol: Rol }) {
+  const [pestana, setPestana] = useState(() => localStorage.getItem('config:pestana') ?? 'servicios');
+  useEffect(() => { localStorage.setItem('config:pestana', pestana); }, [pestana]);
+  return (
+    <div className="scroll-fino absolute inset-0 overflow-y-auto">
+      <Tabs value={pestana} onValueChange={setPestana} className="mx-auto flex max-w-7xl flex-col gap-5 p-3 pb-8 sm:p-6">
+        <TabsList aria-label="Secciones de configuración">
+          <TabsTrigger value="servicios"><Plug /> Servicios</TabsTrigger>
+          <TabsTrigger value="kb"><BookOpen /> Base de conocimiento</TabsTrigger>
+        </TabsList>
+        <TabsContent value="servicios"><PanelServicios rol={rol} /></TabsContent>
+        <TabsContent value="kb"><PanelKB rol={rol} /></TabsContent>
+      </Tabs>
     </div>
   );
 }

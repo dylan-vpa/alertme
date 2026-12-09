@@ -1,0 +1,82 @@
+// Landing pública (/): buscador por barrio con datos reales del sample, alerta simulada, inscripción simulada y
+// privacidad (Ley 1581): la página nunca pide inmuebles ni hogares y no muestra ids INM-/HOG-.
+import { test, expect } from '@playwright/test';
+
+const RE_ID = /INM-\d{3,5}|HOG-\d+/;
+
+test('landing: buscar un barrio muestra solo agregados, alerta y qué hacer', async ({ page }) => {
+  const pedidas: string[] = [];
+  page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/')) pedidas.push(u.pathname); });
+  await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('¿Su barrio está en riesgo?');
+  await expect(page.getByRole('link', { name: 'Iniciar sesión' }).first()).toHaveAttribute('href', '/login');
+
+  const caja = page.getByRole('combobox', { name: 'Nombre de su barrio' });
+  await caja.fill('garz');
+  await expect(page.getByRole('listbox', { name: 'Barrios del territorio' }).getByRole('option', { name: /Las Garzas/ })).toBeVisible();
+  await caja.press('Enter');
+  const res = page.locator('#resultado');
+  await expect(res.getByRole('heading', { name: 'Las Garzas' })).toBeVisible();
+  await expect(res).toContainText('de 82 viviendas tienen riesgo alto o muy alto');
+  await res.getByLabel('Simular la lluvia más fuerte del mes').check();
+  await expect(res.getByText('En alerta').first()).toBeVisible();
+  await res.getByRole('tab', { name: 'Después' }).click();
+  await expect(res.getByRole('tabpanel')).toContainText('No vuelva a la casa');
+  await expect(res.getByRole('link', { name: /UNGRD/ }).first()).toHaveAttribute('href', /gestiondelriesgo\.gov\.co/);
+
+  // Dirección: reconoce el barrio dentro del texto; si no hay barrio, lo dice con honestidad.
+  await page.getByRole('tab', { name: 'Por dirección' }).click();
+  const dir = page.getByLabel('Su dirección, con el barrio');
+  await dir.fill('Calle 5 # 3-20');
+  await dir.press('Enter');
+  await expect(page.getByText(/Todavía no ubicamos direcciones/)).toBeVisible();
+  await dir.fill('Calle 5 # 3-20, Alto Bonito');
+  await dir.press('Enter');
+  await expect(res.getByRole('heading', { name: 'Alto Bonito' })).toBeVisible();
+
+  expect(await page.locator('body').innerText()).not.toMatch(RE_ID);
+  expect(pedidas.filter((p) => /\/api\/(inmuebles|hogares|servicios)/.test(p))).toEqual([]);
+});
+
+test('landing: inscripción a alertas exige consentimiento y es simulada', async ({ page }) => {
+  await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
+  await page.goto('/#alertas');
+  const form = page.locator('#alertas');
+  await form.getByLabel('Barrio', { exact: true }).selectOption('Puerto Nuevo');
+  await form.getByText('SMS', { exact: true }).click();
+  await form.getByLabel('Celular').fill('3001234567');
+  await form.getByRole('button', { name: 'Quiero recibir alertas' }).click();
+  await expect(form.getByRole('alert')).toContainText('aceptar el tratamiento');
+  await form.getByRole('checkbox', { name: /Autorizo/ }).check();
+  await form.getByRole('button', { name: 'Quiero recibir alertas' }).click();
+  await expect(form.getByRole('status')).toContainText('no se guardó su número');
+  await expect(form.getByRole('status')).toContainText('300*****67');
+  expect(await form.innerText()).not.toContain('3001234567');
+});
+
+test('la app interna sigue en /app/', async ({ page }) => {
+  await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
+  await page.goto('/app/');
+  await expect(page).toHaveTitle(/App/);
+  await expect(page.getByRole('combobox', { name: 'Nombre de su barrio' })).toHaveCount(0); // no es la landing
+});
+
+test('landing: asistente «¿Qué hago ahora?» y calculadora de preparación', async ({ page }) => {
+  await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
+  await page.goto('/#que-hago');
+  const qa = page.locator('#que-hago');
+  await qa.getByRole('button', { name: /^Deslizamiento/ }).click();
+  await qa.getByRole('button', { name: /^Está pasando ahora/ }).click();
+  await qa.getByRole('button', { name: /^No/ }).click();
+  await expect(qa.getByRole('heading', { name: 'Esto es lo que debe hacer' })).toBeVisible();
+  await expect(qa.getByRole('link', { name: /llame al 123/ })).toHaveAttribute('href', 'tel:123');
+  await expect(qa).toContainText('Aléjese de la ladera');
+
+  const prep = page.locator('#preparacion');
+  await expect(prep.locator('output')).toHaveText('0 %');
+  await prep.getByText('Punto de encuentro', { exact: true }).click();
+  await prep.getByText('Ruta de salida', { exact: true }).click();
+  await prep.getByText('Mochila de emergencia', { exact: true }).click();
+  await expect(prep.locator('output')).toHaveText('50 %');
+});
