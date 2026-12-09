@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { motion } from 'motion/react';
-import { ArrowUp, CloudRain, FileText, Map as MapaIcono, RotateCcw, Sparkles, Square, Target, TrendingDown, Waves } from 'lucide-react';
+import {
+  ArrowUp, ClipboardCheck, CloudRain, Database, FileText, HardHat, Map as MapaIcono, MapPin, RotateCcw, Search,
+  SquarePen, Sparkles, Square, Target, TrendingDown, Waves, type LucideIcon,
+} from 'lucide-react';
 import type { Datos } from '@/App';
-import type { Agregado, Nivel, Rol } from '@/lib/types';
+import type { Agregado, InmuebleRiesgo, Nivel, Rol } from '@/lib/types';
 import { crearTransporte, listaFuentes, normalizarTarjeta, type Accion, type BBox, type ChatMetadata, type MensajeChat } from '@/lib/chat';
 import { NIVEL } from '@/lib/dominio';
+import { cn } from '@/lib/utils';
 import { Conversation, ConversationContent, ConversationScrollButton } from '../ai-elements/conversation';
 import { Message, MessageContent, MessageResponse } from '../ai-elements/message';
 import { Shimmer } from '../ai-elements/shimmer';
@@ -14,21 +18,79 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { Command, CommandGroup, CommandItem, CommandList } from '../ui/command';
 import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { Mapa } from '../Mapa';
-import { MarcaNivel } from '../ui/nivel';
+import { ChipIA } from '../BarraSuperior';
+import { FichaFamilia } from '../FichaFamilia';
 import { TarjetaChat, type ContextoTarjeta } from './Tarjetas';
 
-const SUGERENCIAS = [
-  { texto: 'Muéstrame las zonas de inundación', Icono: Waves, ayuda: 'Filtra el mapa y lista las zonas' },
-  { texto: '¿Por qué INM-00352 es crítico?', Icono: Target, ayuda: 'Explica el puntaje de un inmueble', soloFuncionario: true },
-  { texto: 'Plan para San Isidro', Icono: MapaIcono, ayuda: 'Medidas, costo y orden de la zona' },
-  { texto: '¿Cómo vamos con la meta?', Icono: TrendingDown, ayuda: 'Críticos antes y después del plan' },
+/* ---------- sugerencias y comandos por rol ---------- */
+type Sugerencia = { texto: string; Icono: LucideIcon; ayuda: string };
+const SUGERENCIAS: Record<Rol, Sugerencia[]> = {
+  funcionario: [
+    { texto: 'Muéstrame las zonas de inundación', Icono: Waves, ayuda: 'Filtra el mapa y lista las zonas' },
+    { texto: '¿Por qué INM-00352 es crítico?', Icono: Target, ayuda: 'Explica el puntaje de un inmueble' },
+    { texto: 'Plan para San Isidro', Icono: MapaIcono, ayuda: 'Medidas, costo y orden de la zona' },
+    { texto: '¿Cómo vamos con la meta?', Icono: TrendingDown, ayuda: 'Críticos antes y después del plan' },
+    { texto: '¿Qué pasa si llueve 47 mm?', Icono: CloudRain, ayuda: 'Zonas en alerta, aviso y alerta CAP' },
+    { texto: '¿Hasta dónde llega si se desborda San Isidro?', Icono: Waves, ayuda: 'Propagación en cascada' },
+  ],
+  campo: [
+    { texto: '¿Qué visito hoy en ZD-01?', Icono: HardHat, ayuda: 'Pendientes de visita, por puntaje' },
+    { texto: 'Visitas pendientes en San Isidro', Icono: MapPin, ayuda: 'Sin visita técnica o construidas en 2026' },
+    { texto: '¿Qué reviso en INM-00532?', Icono: ClipboardCheck, ayuda: 'Lista de verificación de la visita' },
+    { texto: '¿Hay alerta de lluvia hoy?', Icono: CloudRain, ayuda: 'Zonas en alerta antes de salir' },
+  ],
+  publico: [
+    { texto: '¿Mi barrio está en riesgo?', Icono: MapPin, ayuda: 'Nivel de riesgo y qué hacer' },
+    { texto: '¿Qué hago si llueve fuerte?', Icono: CloudRain, ayuda: 'Consejos para antes y durante' },
+    { texto: '¿Hay alerta hoy?', Icono: Waves, ayuda: 'Zonas con alerta por lluvia' },
+  ],
+};
+
+// Mismos comandos que COMANDOS en server/api/chat.js. `plantilla`: lo que se inserta al elegirlo; sin plantilla se ejecuta.
+type Comando = { cmd: string; descripcion: string; plantilla?: string; roles: Rol[] };
+const TODOS: Rol[] = ['funcionario', 'campo', 'publico'];
+const COMANDOS: Comando[] = [
+  { cmd: 'zona', descripcion: 'Plan, medidas y costo de una zona', plantilla: 'ZI-01', roles: TODOS },
+  { cmd: 'inmueble', descripcion: 'Explicación del puntaje de un inmueble', plantilla: 'INM-', roles: ['funcionario', 'campo'] },
+  { cmd: 'plan', descripcion: 'Plan por zona: todas en orden o una sola', plantilla: '', roles: TODOS },
+  { cmd: 'indicadores', descripcion: 'Críticos hoy, después del plan y meta', roles: TODOS },
+  { cmd: 'lluvia', descripcion: 'Zonas en alerta con la lluvia indicada (mm)', plantilla: '47', roles: TODOS },
+  { cmd: 'propagacion', descripcion: 'Hasta dónde llega la amenaza en una zona', plantilla: 'ZI-01', roles: TODOS },
+  { cmd: 'ficha', descripcion: 'Ficha imprimible para la familia', plantilla: 'INM-', roles: ['funcionario'] },
+  { cmd: 'alerta-cap', descripcion: 'Descarga la alerta por lluvia en CAP 1.2 (XML)', roles: TODOS },
+  { cmd: 'visitas', descripcion: 'Inmuebles pendientes de visita técnica', plantilla: 'ZD-01', roles: ['funcionario', 'campo'] },
+  { cmd: 'reviso', descripcion: 'Lista de verificación de la visita', plantilla: 'INM-', roles: ['funcionario', 'campo'] },
+  { cmd: 'calidad', descripcion: 'Qué errores tenía la data y qué se corrigió', roles: TODOS },
+  { cmd: 'barrio', descripcion: 'Nivel de riesgo de un barrio y qué hacer', plantilla: '', roles: TODOS },
 ];
-const EXTRA = '¿Qué pasa si llueve 47 mm?';
-const EXTRA2 = '¿Hasta dónde llega si se desborda San Isidro?';
+const descCampo: Record<string, string> = { inmueble: 'Qué revisar en un inmueble' };
+
+const PLACEHOLDER: Record<Rol, string> = {
+  funcionario: 'Pregunte por una zona, un inmueble o la lluvia. Escriba / para ver comandos',
+  campo: 'Pregunte qué visitar o qué revisar. Escriba / para ver comandos',
+  publico: 'Escriba su barrio o su pregunta',
+};
+
+/* ---------- historial por rol (localStorage) ---------- */
+const CLAVE = (rol: Rol) => `chat:${rol}`;
+const MAX_GUARDADOS = 40;
+function leerHistorial(rol: Rol): MensajeChat[] {
+  try {
+    const j = JSON.parse(localStorage.getItem(CLAVE(rol)) ?? '[]');
+    return Array.isArray(j) ? j : [];
+  } catch { return []; }
+}
+function guardarHistorial(rol: Rol, ms: MensajeChat[]) {
+  try {
+    if (!ms.length) localStorage.removeItem(CLAVE(rol));
+    else localStorage.setItem(CLAVE(rol), JSON.stringify(ms.slice(-MAX_GUARDADOS)));
+  } catch { /* cuota llena: el chat sigue funcionando sin guardar */ }
+}
 
 // Vista pública: color de la zona según la proporción de sus inmuebles en nivel crítico.
 const nivelZona = (a: Agregado): Nivel => {
@@ -48,6 +110,12 @@ function bboxDe(fc: GeoJSON.FeatureCollection | null, ids?: string[]): BBox | un
   return b;
 }
 
+function descargar(url: string, nombre?: string) {
+  const a = document.createElement('a');
+  a.href = url; a.download = nombre ?? ''; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
 export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueble?: (id: string) => void }) {
   /* ---------- estado del mapa controlado por el chat ---------- */
   const [encuadre, setEncuadre] = useState<{ bbox?: BBox; centro?: [number, number]; zoom?: number; n: number } | null>(null);
@@ -59,9 +127,11 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
   const contador = useRef(0);
   const rolRef = useRef(rol); rolRef.current = rol;
   const zonasRef = useRef(d.zonas); zonasRef.current = d.zonas;
+  const enviarRef = useRef<(t: string) => void>(() => {});
 
   const aplicar = useCallback((a: Accion) => {
     const enc = (e: Omit<NonNullable<typeof encuadre>, 'n'>) => setEncuadre({ ...e, n: ++contador.current });
+    if (a?.tipo === 'descargar') return;
     if (a?.tipo !== 'propagacion') setProp(null);
     switch (a?.tipo) {
       case 'filtrar':
@@ -81,7 +151,7 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
         enc({ bbox: bboxDe(zonasRef.current, a.zonas_en_alerta?.length ? a.zonas_en_alerta : undefined) });
         break;
       case 'propagacion': {
-        // En consulta pública no se pintan viviendas individuales aunque vinieran en el geojson.
+        // Fuera del equipo de prevención no se pintan viviendas individuales aunque vinieran en el geojson.
         const fc = a.geojson ?? { type: 'FeatureCollection', features: [] };
         const geojson = rolRef.current === 'funcionario' ? fc : { ...fc, features: fc.features.filter((f) => f.geometry?.type !== 'Point' || /origen/i.test(String(f.properties?.tipo ?? '')) && !f.properties?.id_inmueble && !f.properties?.id) };
         setProp({ geojson, n: ++contador.current });
@@ -96,42 +166,20 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
     }
   }, []);
 
-  /* ---------- chat ---------- */
-  const transporte = useMemo(() => crearTransporte(() => rolRef.current), []);
-  const { messages, sendMessage, status, stop, error, regenerate, setMessages } = useChat<MensajeChat>({
-    transport: transporte,
-    onData: (p) => { if (p.type === 'data-accion') aplicar(p.data as Accion); },
-  });
-  const [entrada, setEntrada] = useState('');
-  const ocupado = status === 'submitted' || status === 'streaming';
-
-  // Cambiar de rol borra la conversación (en público no puede quedar ningún dato de inmuebles en pantalla).
-  useEffect(() => {
-    stop(); setMessages([]); aplicar({ tipo: 'general' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rol]);
-
-  const enviar = (texto: string) => {
-    const t = texto.trim();
-    if (!t || ocupado) return;
-    sendMessage({ text: t });
-    setEntrada('');
-  };
-
-  const ctx: ContextoTarjeta = { rol, alAccion: aplicar, alInmueble: rol === 'funcionario' ? alInmueble : undefined, alPreguntar: enviar };
+  // Al cambiar de rol el mapa vuelve a la vista general (el chat se monta de nuevo con el historial de ese rol).
+  useEffect(() => { aplicar({ tipo: 'general' }); }, [rol, aplicar]);
 
   /* ---------- datos del mapa ---------- */
   const publico = rol === 'publico';
   const inmuebles = useMemo(() => (publico ? undefined : d.inmuebles.filter((x) => !amenaza || x.tipo_amenaza === amenaza)), [publico, d.inmuebles, amenaza]);
   const coloresZona = useMemo(() => (publico ? Object.fromEntries(d.agregadosZona.map((a) => [a.clave, NIVEL[nivelZona(a)].color])) : undefined), [publico, d.agregadosZona]);
-
-  const ultimo = messages[messages.length - 1];
-  const esperandoTexto = ocupado && (ultimo?.role === 'user' || !ultimo?.parts.some((p) => p.type === 'text' && p.text));
+  // Campo: tocar un inmueble pregunta qué revisar allí. Prevención: abre el detalle.
+  const alPunto = rol === 'campo' ? (id: string) => enviarRef.current(`¿Qué reviso en ${id}?`) : publico ? undefined : alInmueble;
 
   return (
-    <div className="absolute inset-0 flex flex-col md:grid md:grid-cols-[45%_minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] xl:grid-cols-[460px_minmax(0,1fr)]">
-      {/* Mapa: arriba en móvil, a la derecha en tablet y escritorio */}
-      <div className="relative h-[38dvh] shrink-0 border-b md:order-last md:h-auto md:border-b-0">
+    <div className="absolute inset-0 flex flex-col md:grid md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[460px_minmax(0,1fr)]">
+      {/* Mapa: arriba en móvil, a la derecha del chat en tablet y escritorio */}
+      <div className="relative h-[34dvh] shrink-0 overflow-hidden border-b md:order-last md:h-auto md:border-b-0 lg:m-3 lg:rounded-xl lg:border lg:shadow-xs">
         <Mapa
           zonas={d.zonas}
           inmuebles={inmuebles}
@@ -142,22 +190,113 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
           seleccionado={foco}
           seguirSeleccion={false}
           encuadre={encuadre}
-          pulsoCriticos={!publico}
+          pulsoCriticos={rol === 'funcionario'}
           propagacion={prop}
           rellenoIzquierdo={40}
-          alInmueble={publico ? undefined : alInmueble}
+          alInmueble={alPunto}
         />
-        <LeyendaMapa publico={publico} lluvia={enAlerta.length > 0} />
       </div>
 
-      {/* Chat */}
-      <section className="flex min-h-0 flex-1 flex-col border-r bg-background md:h-full" aria-label="Asistente">
-        <Conversation className="min-h-0 flex-1">
-          <ConversationContent className="gap-6 px-4 py-5 sm:px-5">
-            {messages.length === 0 ? (
-              <Bienvenida rol={rol} alElegir={enviar} />
-            ) : (
-              messages.map((m, i) => (
+      <PanelChat key={rol} rol={rol} d={d} aplicar={aplicar} alInmueble={rol === 'funcionario' ? alInmueble : undefined} enviarRef={enviarRef} />
+    </div>
+  );
+}
+
+/* ---------- panel del chat (se monta de nuevo por rol, con su propio historial) ---------- */
+function PanelChat({ rol, d, aplicar, alInmueble, enviarRef }: {
+  rol: Rol; d: Datos; aplicar: (a: Accion) => void; alInmueble?: (id: string) => void; enviarRef: React.MutableRefObject<(t: string) => void>;
+}) {
+  const [ficha, setFicha] = useState<InmuebleRiesgo | null>(null);
+  const transporte = useMemo(() => crearTransporte(() => rol), [rol]);
+  const inicial = useMemo(() => leerHistorial(rol), [rol]);
+  const { messages, sendMessage, status, stop, error, regenerate, setMessages, clearError } = useChat<MensajeChat>({
+    id: `chat-${rol}`,
+    messages: inicial,
+    transport: transporte,
+    onData: (p) => {
+      if (p.type === 'data-accion') {
+        const a = p.data as Accion;
+        if (a?.tipo === 'descargar') descargar(a.url, a.nombre); else aplicar(a);
+      }
+      if (p.type === 'data-tarjeta') {
+        const t = normalizarTarjeta(p.data);
+        if (t?.tipo === 'ficha' && rol === 'funcionario') setFicha(t.datos);
+      }
+    },
+  });
+  const [entrada, setEntrada] = useState('');
+  const campo = useRef<HTMLTextAreaElement>(null);
+  const ocupado = status === 'submitted' || status === 'streaming';
+
+  // Guarda el historial del rol cuando no hay una respuesta en curso.
+  useEffect(() => { if (!ocupado) guardarHistorial(rol, messages); }, [messages, ocupado, rol]);
+
+  const enviar = useCallback((texto: string) => {
+    const t = texto.trim();
+    if (!t) return;
+    if (ocupado) stop();
+    if (error) clearError();
+    sendMessage({ text: t });
+    setEntrada('');
+    requestAnimationFrame(() => campo.current?.focus());
+  }, [ocupado, error, stop, clearError, sendMessage]);
+  enviarRef.current = enviar;
+
+  const nueva = () => {
+    stop(); setMessages([]); guardarHistorial(rol, []); clearError(); aplicar({ tipo: 'general' });
+    requestAnimationFrame(() => campo.current?.focus());
+  };
+  const reintentar = () => { if (error) clearError(); regenerate(); };
+
+  /* ---------- menú de comandos «/» ---------- */
+  const comandos = useMemo(() => COMANDOS.filter((c) => c.roles.includes(rol)), [rol]);
+  const enComando = /^\/[\w-]*$/.test(entrada);
+  const filtro = enComando ? entrada.slice(1).toLowerCase() : '';
+  const filtrados = useMemo(() => comandos.filter((c) => c.cmd.includes(filtro)), [comandos, filtro]);
+  const [selCmd, setSelCmd] = useState('');
+  const [menuCerrado, setMenuCerrado] = useState(false);
+  const menu = enComando && !menuCerrado && filtrados.length > 0;
+  useEffect(() => { setSelCmd(filtrados[0]?.cmd ?? ''); }, [filtro, filtrados]);
+  useEffect(() => { if (!enComando) setMenuCerrado(false); }, [enComando]);
+
+  const elegir = (c: Comando) => {
+    if (c.plantilla === undefined) { enviar(`/${c.cmd}`); return; }
+    setEntrada(`/${c.cmd} ${c.plantilla}`);
+    requestAnimationFrame(() => { const el = campo.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+  };
+
+  const alTeclear = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (menu) {
+      const i = filtrados.findIndex((c) => c.cmd === selCmd);
+      if (e.key === 'ArrowDown') { e.preventDefault(); setSelCmd(filtrados[(i + 1) % filtrados.length].cmd); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); setSelCmd(filtrados[(i - 1 + filtrados.length) % filtrados.length].cmd); return; }
+      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); const c = filtrados[i] ?? filtrados[0]; if (c) elegir(c); return; }
+      if (e.key === 'Escape') { e.preventDefault(); setMenuCerrado(true); return; }
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); enviar(entrada); }
+  };
+
+  const ctx: ContextoTarjeta = { rol, alAccion: aplicar, alInmueble, alPreguntar: enviar, alFicha: rol === 'funcionario' ? setFicha : undefined };
+  const ultimo = messages[messages.length - 1];
+  const esperandoTexto = ocupado && (ultimo?.role === 'user' || !ultimo?.parts.some((p) => p.type === 'text' && p.text));
+  const sugerencias = SUGERENCIAS[rol];
+
+  return (
+    <section className="flex min-h-0 flex-1 flex-col border-r bg-background md:h-full" aria-label="Asistente">
+      {messages.length > 0 && (
+        <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5">
+          <p className="truncate text-xs text-muted-foreground">Conversación guardada en este equipo para este rol</p>
+          <Button variant="ghost" size="sm" onClick={nueva}><SquarePen /> Nueva conversación</Button>
+        </div>
+      )}
+      <Conversation className="min-h-0 flex-1">
+        <ConversationContent className="gap-6 px-4 py-5 sm:px-5" aria-live="polite" aria-relevant="additions text" aria-busy={ocupado}>
+          {messages.length === 0 ? (
+            <Bienvenida rol={rol} d={d} alElegir={enviar} />
+          ) : (
+            messages.map((m, i) => {
+              const esUltimo = i === messages.length - 1;
+              return (
                 <motion.div key={m.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
                   <Message from={m.role}>
                     <MessageContent>
@@ -179,79 +318,111 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
                         }
                         return null;
                       })}
-                      {m.role === 'assistant' && i === messages.length - 1 && esperandoTexto && <Esperando />}
-                      {m.role === 'assistant' && m.metadata?.origen && !(ocupado && i === messages.length - 1) && <ChipOrigen meta={m.metadata} />}
+                      {m.role === 'assistant' && esUltimo && esperandoTexto && <Esperando alDetener={stop} alReintentar={reintentar} />}
+                      {m.role === 'assistant' && esUltimo && (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {m.metadata?.origen && !ocupado && <ChipOrigen meta={m.metadata} />}
+                          {ocupado ? (
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => stop()}><Square className="size-3 fill-current" /> Detener</Button>
+                          ) : (
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={reintentar}><RotateCcw /> Reintentar</Button>
+                          )}
+                        </div>
+                      )}
                     </MessageContent>
                   </Message>
                 </motion.div>
-              ))
-            )}
-            {esperandoTexto && ultimo?.role === 'user' && (
-              <Message from="assistant"><MessageContent><Esperando /></MessageContent></Message>
-            )}
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription className="flex items-center justify-between gap-3">
-                  No se pudo completar la respuesta.
-                  <Button size="sm" variant="outline" onClick={() => regenerate()}><RotateCcw /> Reintentar</Button>
-                </AlertDescription>
-              </Alert>
-            )}
-          </ConversationContent>
-          <ConversationScrollButton aria-label="Ir al final" />
-        </Conversation>
-
-        <div className="border-t bg-background p-3 sm:p-4">
-          {messages.length > 0 && !ocupado && (
-            <Suggestions className="mb-2.5">
-              {[EXTRA, EXTRA2, ...SUGERENCIAS.filter((s) => !s.soloFuncionario || rol === 'funcionario').map((s) => s.texto)].map((s) => (
-                <Suggestion key={s} suggestion={s} onClick={enviar} className="h-7 px-3 text-xs" />
-              ))}
-            </Suggestions>
+              );
+            })
           )}
-          <form onSubmit={(e) => { e.preventDefault(); enviar(entrada); }}
-            className="flex items-end gap-2 rounded-xl border bg-background p-1.5 shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
+          {esperandoTexto && ultimo?.role === 'user' && (
+            <Message from="assistant"><MessageContent><Esperando alDetener={stop} alReintentar={reintentar} /></MessageContent></Message>
+          )}
+          {error && !ocupado && (
+            <Alert>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                No pude completar la respuesta. Puede intentarlo de nuevo o escribir otra pregunta.
+                <Button size="sm" variant="outline" onClick={reintentar}><RotateCcw /> Reintentar</Button>
+              </AlertDescription>
+            </Alert>
+          )}
+        </ConversationContent>
+        <ConversationScrollButton aria-label="Ir al final" />
+      </Conversation>
+
+      <div className="border-t bg-background p-3 sm:p-4">
+        {messages.length > 0 && !ocupado && (
+          <Suggestions className="mb-2.5">
+            {sugerencias.map((s) => (
+              <Suggestion key={s.texto} suggestion={s.texto} onClick={enviar} className="h-8 px-3 text-xs" />
+            ))}
+          </Suggestions>
+        )}
+        <form onSubmit={(e) => { e.preventDefault(); enviar(entrada); }} className="relative">
+          {menu && (
+            <div className="absolute inset-x-0 bottom-full z-20 mb-2 overflow-hidden rounded-xl border bg-popover shadow-md">
+              <Command shouldFilter={false} value={selCmd} onValueChange={setSelCmd} label="Comandos">
+                <CommandList id="menu-comandos" className="max-h-64">
+                  <CommandGroup heading="Comandos">
+                    {filtrados.map((c) => (
+                      <CommandItem key={c.cmd} value={c.cmd} onSelect={() => elegir(c)} className="items-start gap-3 py-2">
+                        <span className="font-mono text-sm font-medium">/{c.cmd}</span>
+                        <span className="text-xs text-muted-foreground">{(rol === 'campo' && descCampo[c.cmd]) || c.descripcion}</span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </div>
+          )}
+          <div className="flex items-end gap-2 rounded-xl border bg-background p-1.5 shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
             <Textarea
+              ref={campo}
               value={entrada}
               onChange={(e) => setEntrada(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(entrada); } }}
-              placeholder={rol === 'funcionario' ? 'Pregunte por una zona, un inmueble o la lluvia…' : 'Pregunte por una zona o por la lluvia…'}
+              onKeyDown={alTeclear}
+              placeholder={PLACEHOLDER[rol]}
               aria-label="Mensaje para el asistente"
+              aria-autocomplete="list"
+              aria-expanded={menu}
+              aria-controls={menu ? 'menu-comandos' : undefined}
               rows={1}
-              className="max-h-36 min-h-9 resize-none border-0 bg-transparent px-2 py-2 shadow-none focus-visible:ring-0 dark:bg-transparent"
+              className="max-h-36 min-h-10 resize-none border-0 bg-transparent px-2 py-2 text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
             />
-            {ocupado ? (
-              <Button type="button" size="icon" variant="secondary" onClick={() => stop()} aria-label="Detener"><Square className="size-3.5 fill-current" /></Button>
+            {ocupado && !entrada.trim() ? (
+              <Button type="button" size="icon" variant="secondary" onClick={() => stop()} aria-label="Detener la respuesta"><Square className="size-3.5 fill-current" /></Button>
             ) : (
-              <Button type="submit" size="icon" disabled={!entrada.trim()} aria-label="Enviar"><ArrowUp /></Button>
+              <Button type="submit" size="icon" disabled={!entrada.trim()} aria-label="Enviar mensaje"><ArrowUp /></Button>
             )}
-          </form>
-          <p className="mt-2 text-center text-[11px] text-muted-foreground max-sm:hidden">Responde Qwen3 1.7B en este equipo con QVAC. Sin internet; los datos no salen del computador.</p>
-        </div>
-      </section>
-    </div>
+          </div>
+        </form>
+        <div className="mt-1.5 flex justify-center"><ChipIA rol={rol} /></div>
+      </div>
+      {ficha && <FichaFamilia x={ficha} alCerrar={() => setFicha(null)} />}
+    </section>
   );
 }
 
-function Bienvenida({ rol, alElegir }: { rol: Rol; alElegir: (t: string) => void }) {
-  const lista = SUGERENCIAS.map((s) => (s.soloFuncionario && rol !== 'funcionario' ? { ...s, texto: 'Muéstrame las zonas de ladera', Icono: Waves, ayuda: 'Zonas de deslizamiento en el mapa', soloFuncionario: false } : s));
+function Bienvenida({ rol, d, alElegir }: { rol: Rol; d: Datos; alElegir: (t: string) => void }) {
+  const lista = SUGERENCIAS[rol];
+  if (rol === 'publico') return <BienvenidaPublica d={d} lista={lista} alElegir={alElegir} />;
   return (
     <div className="flex flex-col gap-5 pt-2">
       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-        <div className="mb-3 flex size-9 items-center justify-center rounded-lg bg-acento/10 text-acento"><Sparkles className="size-5" /></div>
-        <h1 className="text-xl font-semibold tracking-tight">¿Qué quiere revisar hoy?</h1>
+        <div className="mb-3 flex size-9 items-center justify-center rounded-lg bg-acento/10 text-acento">{rol === 'campo' ? <HardHat className="size-5" /> : <Sparkles className="size-5" />}</div>
+        <h2 className="text-xl font-semibold tracking-tight">{rol === 'campo' ? '¿Qué visita hoy?' : '¿Qué quiere revisar hoy?'}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {rol === 'funcionario'
-            ? 'Pregunte en lenguaje natural. El asistente consulta el modelo de riesgo, mueve el mapa y le muestra las cifras.'
-            : 'Consulta pública: el asistente solo usa cifras por zona o barrio. Ningún hogar se puede identificar.'}
+            ? 'Pregunte en lenguaje natural o escriba / para ver comandos. El asistente consulta el modelo de riesgo, mueve el mapa y le muestra las cifras.'
+            : 'Le muestro los inmuebles pendientes de visita, qué revisar en cada uno y le dejo registrar la visita. Solo ve datos físicos y conteos de personas, no datos de los hogares.'}
         </p>
       </motion.div>
       <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
         {lista.map((s, i) => (
-          <motion.div key={s.texto} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 + i * 0.06, duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}>
+          <motion.div key={s.texto} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 + i * 0.05, duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}>
             <Card size="sm" className="h-full cursor-pointer gap-1 transition-colors hover:bg-muted/60 has-focus-visible:ring-2 has-focus-visible:ring-ring">
-              <button className="flex h-full flex-col items-start gap-1.5 px-3 text-left outline-none" onClick={() => alElegir(s.texto)}>
-                <s.Icono className="size-4 text-acento" />
+              <button className="flex h-full min-h-11 flex-col items-start gap-1.5 px-3 text-left outline-none" onClick={() => alElegir(s.texto)}>
+                <s.Icono className="size-4 text-acento" aria-hidden />
                 <span className="text-sm font-medium">{s.texto}</span>
                 <span className="text-xs text-muted-foreground">{s.ayuda}</span>
               </button>
@@ -259,53 +430,79 @@ function Bienvenida({ rol, alElegir }: { rol: Rol; alElegir: (t: string) => void
           </motion.div>
         ))}
       </div>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
-        <div className="flex flex-wrap gap-2">
-          <Suggestion suggestion={EXTRA} onClick={alElegir} className="h-8 gap-1.5"><CloudRain className="size-3.5" /> {EXTRA}</Suggestion>
-          <Suggestion suggestion={EXTRA2} onClick={alElegir} className="h-8 gap-1.5"><Waves className="size-3.5" /> {EXTRA2}</Suggestion>
-        </div>
-      </motion.div>
+      {rol === 'funcionario' && (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Database className="size-3.5" aria-hidden /> Pruebe también «/calidad» o «/alerta-cap».</p>
+      )}
     </div>
   );
 }
 
-// Mientras llega el primer texto: shimmer + líneas esqueleto + segundos transcurridos (la IA en CPU tarda 10–15 s).
-function Esperando() {
+// Ciudadanía: una sola línea y un buscador de barrio.
+function BienvenidaPublica({ d, lista, alElegir }: { d: Datos; lista: Sugerencia[]; alElegir: (t: string) => void }) {
+  const [q, setQ] = useState('');
+  const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const barrios = useMemo(() => [...new Set(d.agregadosBarrio.map((a) => a.clave))].sort((a, b) => a.localeCompare(b, 'es')), [d.agregadosBarrio]);
+  const coincidencias = q.trim() ? barrios.filter((b) => sinTildes(b).includes(sinTildes(q.trim()))).slice(0, 6) : [];
+  const buscar = (b: string) => { if (b.trim()) alElegir(`Mi barrio ${b.trim()}`); };
+  return (
+    <div className="flex flex-col gap-4 pt-2">
+      <h2 className="text-xl font-semibold leading-snug tracking-tight">Escribe tu barrio y te decimos su nivel de riesgo y qué hacer</h2>
+      <form role="search" onSubmit={(e) => { e.preventDefault(); buscar(coincidencias[0] ?? q); }} className="flex gap-2">
+        <label htmlFor="buscar-barrio" className="sr-only">Nombre de su barrio</label>
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <input id="buscar-barrio" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Por ejemplo: San Isidro" autoComplete="off"
+            className="h-11 w-full rounded-lg border bg-background pr-3 pl-9 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40" />
+        </div>
+        <Button type="submit" className="h-11 px-4" disabled={!q.trim()}>Buscar</Button>
+      </form>
+      {coincidencias.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Barrios que coinciden">
+          {coincidencias.map((b) => (
+            <li key={b}><Button variant="outline" className="h-11 rounded-full" onClick={() => buscar(b)}><MapPin aria-hidden /> {b}</Button></li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {lista.map((s) => (
+          <Suggestion key={s.texto} suggestion={s.texto} onClick={alElegir} className="h-11 gap-1.5"><s.Icono className="size-4" aria-hidden /> {s.texto}</Suggestion>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">Solo usamos cifras por barrio o zona: ningún hogar se puede identificar (Ley 1581 de 2012).</p>
+    </div>
+  );
+}
+
+// Mientras llega el primer texto: shimmer + líneas esqueleto + segundos. Desde los 45 s, aviso con Detener y Reintentar.
+function Esperando({ alDetener, alReintentar }: { alDetener: () => void; alReintentar: () => void }) {
   const [s, setS] = useState(0);
   useEffect(() => { const t0 = Date.now(); const i = setInterval(() => setS(Math.floor((Date.now() - t0) / 1000)), 500); return () => clearInterval(i); }, []);
   const fase = s < 3 ? 'Consultando el modelo de riesgo…' : s < 8 ? 'La IA local está redactando…' : 'Casi listo, la IA corre en este equipo…';
   return (
-    <div className="w-full space-y-2.5" aria-live="polite" aria-busy="true">
+    <div className="w-full space-y-2.5" aria-busy="true">
       <div className="flex items-center gap-2 text-sm">
         <Shimmer duration={1.6}>{fase}</Shimmer>
         <span className="ml-auto text-xs tabular-nums text-muted-foreground">{s} s</span>
       </div>
       <Skeleton className="h-3.5 w-[92%]" />
       <Skeleton className="h-3.5 w-[78%]" />
-      <Skeleton className="h-3.5 w-[56%]" />
+      {s >= 45 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-2.5 text-sm" role="status">
+          La IA local está tardando más de lo normal.
+          <Button size="sm" variant="outline" onClick={alDetener}><Square className="size-3 fill-current" /> Detener</Button>
+          <Button size="sm" variant="outline" onClick={() => { alDetener(); alReintentar(); }}><RotateCcw /> Reintentar</Button>
+        </div>
+      )}
     </div>
   );
 }
-
-function LeyendaMapa({ publico, lluvia }: { publico: boolean; lluvia: boolean }) {
-  return (
-    <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap gap-x-3 gap-y-1 rounded-lg border bg-background/90 px-2.5 py-1.5 text-[11px] shadow-xs backdrop-blur max-sm:hidden">
-      {(['critico', 'alto', 'medio', 'bajo'] as Nivel[]).map((k) => (
-        <span key={k} className="flex items-center gap-1 whitespace-nowrap"><MarcaNivel nivel={k} />{NIVEL[k].nombre}</span>
-      ))}
-      {publico && <span className="text-muted-foreground">(proporción de críticos por zona)</span>}
-      {lluvia && <span className="flex items-center gap-1 whitespace-nowrap text-red-700"><span className="size-2.5 rounded-sm bg-red-600/60" />Zona en alerta</span>}
-    </div>
-  );
-}
-
 
 const ORIGEN: Record<string, string> = { qvac: 'IA local QVAC', cache: 'Caché', plantilla: 'Plantilla', reglas: 'Reglas', privacidad: 'Privacidad', sin_datos: 'Sin datos', respaldo: 'Respaldo local' };
 
 function ChipOrigen({ meta }: { meta: ChatMetadata }) {
   const s = meta.ms != null ? (meta.ms / 1000).toLocaleString('es-CO', { maximumFractionDigits: 1 }) : null;
   return (
-    <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
+    <p className={cn('flex flex-wrap items-center gap-x-1.5 text-[0.6875rem] text-muted-foreground')}>
       <span className="inline-flex items-center gap-1"><span className="size-1.5 rounded-full bg-acento" />{ORIGEN[meta.origen ?? ''] ?? meta.origen}</span>
       {meta.modelo && <span>· {meta.modelo}</span>}
       {s && <span className="tabular-nums">· {s} s</span>}

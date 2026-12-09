@@ -41,7 +41,7 @@ export function FichaFamilia({ x, alCerrar }: { x: InmuebleRiesgo; alCerrar: () 
               <div>
                 <p className="text-sm text-[#4a5d78]">Alcaldía, gestión del riesgo</p>
                 <h1 className="titulo mt-1 text-3xl leading-tight font-semibold">Información para su familia</h1>
-                <p className="mt-2 text-[15px] text-[#4a5d78]">{x.barrio}, {x.localidad}. Vivienda {x.id_inmueble}.</p>
+                <p className="mt-2 text-[0.9375rem] text-[#4a5d78]">{x.barrio}, {x.localidad}. Vivienda {x.id_inmueble}.</p>
               </div>
               <svg viewBox="0 0 32 32" className="size-12 shrink-0" aria-hidden>
                 <path d="M5.5 22c4.2-7.4 8.3-10.6 10.5-10.6S22.3 14.6 26.5 22" fill="none" stroke="#0f8f70" strokeWidth="2.4" strokeLinecap="round" />
@@ -56,14 +56,14 @@ export function FichaFamilia({ x, alCerrar }: { x: InmuebleRiesgo; alCerrar: () 
               </div>
               <div>
                 <p className="text-lg leading-snug font-medium">{PALABRAS[x.nivel]}</p>
-                <p className="mt-1 text-[15px] text-[#33465f]">Amenaza principal: {AMENAZA[x.tipo_amenaza]?.toLowerCase()}. Medida acordada: {MEDIDA[x.medida].nombre.toLowerCase()}.</p>
+                <p className="mt-1 text-[0.9375rem] text-[#33465f]">Amenaza principal: {AMENAZA[x.tipo_amenaza]?.toLowerCase()}. Medida acordada: {MEDIDA[x.medida].nombre.toLowerCase()}.</p>
               </div>
             </section>
 
             <section className="mt-7">
               <h2 className="titulo text-xl font-semibold">Lo que debe saber</h2>
-              <div className="mt-3 min-h-24 text-[17px] leading-[1.65] whitespace-pre-wrap">
-                {ia.texto ? <MessageResponse className="inline text-[17px] leading-[1.65]">{ia.texto}</MessageResponse> : (escribiendo && <span className="text-[#7a8aa0]">Preparando el texto con la IA local…</span>)}
+              <div className="mt-3 min-h-24 text-[1.0625rem] leading-[1.65] whitespace-pre-wrap">
+                {ia.texto ? <MessageResponse className="inline text-[1.0625rem] leading-[1.65]">{ia.texto}</MessageResponse> : (escribiendo && <span className="text-[#7a8aa0]">Preparando el texto con la IA local…</span>)}
                 {escribiendo && <span className="no-imprimir ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-cursor bg-[#0f8f70]" />}
               </div>
             </section>
@@ -73,7 +73,7 @@ export function FichaFamilia({ x, alCerrar }: { x: InmuebleRiesgo; alCerrar: () 
                 <Phone className="size-6 shrink-0 text-[#5ee6c0]" />
                 <div><div className="text-sm opacity-80">En una emergencia llame al</div><div className="titulo text-3xl font-bold">123</div></div>
               </div>
-              <ul className="space-y-1.5 text-[15px]">
+              <ul className="space-y-1.5 text-[0.9375rem]">
                 <li>Tenga lista una bolsa con documentos, agua, linterna y medicamentos.</li>
                 <li>Acuerde con su familia un punto de encuentro seguro.</li>
               </ul>

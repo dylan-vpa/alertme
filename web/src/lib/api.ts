@@ -4,8 +4,8 @@
 // su respaldo usa solo agregados por zona o barrio, el plan y los indicadores.
 import { useSyncExternalStore } from 'react';
 import type {
-  Agregado, AlertaLluvia, Estado, EventoIA, Filtros, Indicadores, InmuebleDetalle, InmuebleRiesgo,
-  Modelo, Nivel, ResultadoNotificacion, Rol, ZonaPlan,
+  Agregado, AlertaLluvia, Calidad, Estado, EventoIA, Filtros, Indicadores, InmuebleDetalle, InmuebleRiesgo,
+  Modelo, Nivel, NuevaVisita, ResultadoNotificacion, Rol, Visita, VisitaPendiente, ZonaPlan,
 } from './types';
 import { AMENAZA, MEDIDA, NIVEL, NIVELES, n } from './dominio';
 
@@ -57,6 +57,23 @@ async function pedir<T>(ruta: string, rol: Rol, respaldo: () => Promise<T>, init
   }
 }
 
+/** Sin respaldo: para escrituras (visitas). Lanza el mensaje del servidor si falla. */
+async function pedirEstricto<T>(ruta: string, rol: Rol, init?: RequestInit): Promise<T> {
+  const r = await fetch(ruta, { ...init, headers: { 'X-Rol': rol, ...(init?.body ? { 'Content-Type': 'application/json' } : {}) } });
+  if (r.status === 403) throw new ErrorPermiso();
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j as { error?: string }).error ?? `HTTP ${r.status}`);
+  return j as T;
+}
+
+const recorteCampo = (x: InmuebleRiesgo) => ({
+  id_inmueble: x.id_inmueble, barrio: x.barrio, localidad: x.localidad, id_zona: x.id_zona, tipo_amenaza: x.tipo_amenaza, nivel_amenaza: x.nivel_amenaza,
+  lat: x.lat, lon: x.lon, material_predominante: x.material_predominante, estado_estructural: x.estado_estructural,
+  anio_construccion_aprox: x.anio_construccion_aprox, fecha_ultima_visita: x.fecha_ultima_visita,
+  nivel: x.nivel, puntaje: x.puntaje, posicion: x.posicion, medida: x.medida, num_personas: x.num_personas,
+  num_vulnerables: x.menores_5 + x.adultos_mayores + x.personas_discapacidad,
+}) as unknown as InmuebleRiesgo;
+
 export class ErrorPermiso extends Error { constructor() { super('Este rol no tiene permiso para ver ese dato.'); } }
 
 /* ---------- endpoints ---------- */
@@ -75,11 +92,23 @@ export const api = {
   agregados: (rol: Rol, por: 'barrio' | 'zona') =>
     pedir<unknown[]>(`/api/agregados?por=${por}`, rol, por === 'zona' ? mocks.agregadosZona : mocks.agregadosBarrio).then((xs) => xs.map(normalizarAgregado)),
 
+  // Equipo de prevención: InmuebleRiesgo completo. Campo: solo datos físicos y conteos (el servidor recorta;
+  // el respaldo local también recorta, para no cargar en memoria datos que ese rol no ve).
   inmuebles: (rol: Rol, f: Partial<Filtros> = {}) => {
-    if (rol !== 'funcionario') return Promise.reject(new ErrorPermiso());
+    if (rol === 'publico') return Promise.reject(new ErrorPermiso());
     const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]);
-    return pedir<InmuebleRiesgo[]>(`/api/inmuebles${q.size ? `?${q}` : ''}`, 'funcionario', async () => filtrar(await mocks.inmuebles(), f));
+    return pedir<InmuebleRiesgo[]>(`/api/inmuebles${q.size ? `?${q}` : ''}`, rol, async () => {
+      const xs = filtrar(await mocks.inmuebles(), f);
+      return rol === 'campo' ? xs.map(recorteCampo) : xs;
+    });
   },
+
+  calidad: (rol: Rol) => pedirEstricto<Calidad>('/api/calidad', rol),
+
+  visitasPendientes: (rol: Rol, zona?: string) =>
+    pedirEstricto<VisitaPendiente[]>(`/api/visitas/pendientes${zona ? `?zona=${encodeURIComponent(zona)}` : ''}`, rol),
+  registrarVisita: (rol: Rol, v: NuevaVisita) =>
+    pedirEstricto<Visita>('/api/visitas', rol, { method: 'POST', body: JSON.stringify(v) }),
 
   inmueble: (rol: Rol, id: string) =>
     rol !== 'funcionario' ? Promise.reject(new ErrorPermiso()) : pedir<InmuebleDetalle>(`/api/inmuebles/${encodeURIComponent(id)}`, 'funcionario', async () => {

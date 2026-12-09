@@ -23,16 +23,16 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
 
         {/* Meta */}
         <section className="mt-8 overflow-hidden rounded-xl border bg-card p-7 shadow-xs md:p-9">
-          <h2 className="text-[15px] font-medium text-menta">Meta de reducción</h2>
+          <h2 className="text-[0.9375rem] font-medium text-menta">Meta de reducción</h2>
           <div className="mt-3 flex flex-wrap items-end gap-x-10 gap-y-5">
             <div className="flex items-end gap-4">
               <div>
-                <div className="titulo num text-[88px] leading-[.85] font-semibold text-critico">{meta.criticos_antes}</div>
+                <div className="titulo num text-[5.5rem] leading-[.85] font-semibold text-critico">{meta.criticos_antes}</div>
                 <div className="mt-2 text-sm text-tinta-2">inmuebles críticos hoy</div>
               </div>
               <svg viewBox="0 0 60 20" className="mb-9 w-14 text-tinta-3" aria-hidden><path d="M2 10h52m-8-7 8 7-8 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
               <div>
-                <div className="titulo num text-[88px] leading-[.85] font-semibold text-menta">{meta.criticos_despues}</div>
+                <div className="titulo num text-[5.5rem] leading-[.85] font-semibold text-menta">{meta.criticos_despues}</div>
                 <div className="mt-2 text-sm text-tinta-2">después del plan</div>
               </div>
             </div>
@@ -58,7 +58,7 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
           {/* Antes / después por nivel */}
           <section className="rounded-xl border bg-card p-6 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-[17px] font-semibold">Por nivel, antes y después</h2>
+              <h2 className="text-[1.0625rem] font-semibold">Por nivel, antes y después</h2>
               <div className="flex rounded-lg bg-muted p-1" role="radiogroup" aria-label="Unidad">
                 {(['inmuebles', 'personas'] as const).map((u) => (
                   <button key={u} role="radio" aria-checked={unidad === u} onClick={() => setUnidad(u)}
@@ -96,7 +96,7 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
 
           <div className="space-y-6">
             <section className="rounded-xl border bg-card p-6 shadow-xs">
-              <h2 className="text-[17px] font-semibold">Personas vulnerables en crítico</h2>
+              <h2 className="text-[1.0625rem] font-semibold">Personas vulnerables en crítico</h2>
               <p className="mt-0.5 text-xs text-tinta-3">Viven hoy en inmuebles de nivel crítico.</p>
               <ul className="mt-5 grid grid-cols-3 gap-3">
                 {([
@@ -114,7 +114,7 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
             </section>
 
             <section className="rounded-xl border bg-card p-6 shadow-xs">
-              <h2 className="text-[17px] font-semibold">Limpieza de datos</h2>
+              <h2 className="text-[1.0625rem] font-semibold">Limpieza de datos</h2>
               <ul className="mt-3 divide-y divide-foreground/5">
                 {ind.calidad_datos.map((c) => (
                   <li key={c.regla} className="flex items-center gap-3 py-2 text-sm">

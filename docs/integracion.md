@@ -52,6 +52,7 @@ Todo corre en un solo equipo con Node.js. Para crecer basta con un servidor inst
 - **Roles:**
   - `publico` ve solo agregados por zona o barrio: conteos y niveles, sin inmuebles ni hogares.
   - `funcionario` ve el detalle de cada inmueble y los hogares sin teléfono.
+  - **Minimización por rol:** el funcionario de campo (`campo`) solo recibe datos físicos del inmueble y conteos de personas, nunca hogares, SISBÉN, tenencia ni teléfonos; el teléfono, cuando el equipo de prevención lo ve, va siempre enmascarado.
   - En producción, el rol sale del directorio de la entidad (LDAP o Azure AD); en la demo se elige con la cabecera `X-Rol`.
 - **Consentimiento:** se respeta `acepta_notificaciones` en todo mensaje dirigido a un hogar.
 - **IA local:** QVAC procesa los datos dentro del equipo. Ningún dato personal sale a servicios de IA de terceros, así que no hay transferencia internacional de datos.

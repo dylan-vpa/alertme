@@ -34,7 +34,7 @@ function negritas(linea: string): ReactNode[] {
 }
 
 export const MessageResponse = memo(({ children, className }: { children: string; className?: string }) => (
-  <div className={cn('text-[15px] leading-relaxed whitespace-pre-wrap', className)}>
+  <div className={cn('text-[0.9375rem] leading-relaxed whitespace-pre-wrap', className)}>
     {children.split('\n').map((l, i, a) => <Fragment key={i}>{negritas(l)}{i < a.length - 1 && '\n'}</Fragment>)}
   </div>
 ));

@@ -2,7 +2,7 @@
 // /api/chat y un enrutador de respaldo en el cliente que emite las mismas partes con la API REST existente,
 // para que la demo funcione aunque /api/chat todavía no exista o falle.
 import { DefaultChatTransport, type UIMessage } from 'ai';
-import type { Indicadores, InmuebleRiesgo, Medida, Rol, ZonaPlan } from './types';
+import type { Calidad, Indicadores, InmuebleCampo, InmuebleRiesgo, Medida, Rol, VisitaPendiente, ZonaPlan } from './types';
 
 import { api, ErrorPermiso, streamIA, type RutaIA } from './api';
 import { AMENAZA, MEDIDA, NIVEL, cop, n } from './dominio';
@@ -15,7 +15,8 @@ export type Accion =
   | { tipo: 'zona'; id_zona: string; bbox?: BBox | null }
   | { tipo: 'general' }
   | { tipo: 'lluvia'; zonas_en_alerta: string[]; mm: number; origen?: 'usuario' | 'estaciones'; fecha_hora?: string | null }
-  | { tipo: 'propagacion'; id_zona: string; geojson: GeoJSON.FeatureCollection | null; bbox?: BBox | null };
+  | { tipo: 'propagacion'; id_zona: string; geojson: GeoJSON.FeatureCollection | null; bbox?: BBox | null }
+  | { tipo: 'descargar'; url: string; nombre?: string };
 
 export interface ZonaResumen { id_zona: string; nombre_zona: string; criticos: number; inmuebles: number; personas: number; medida_principal: Medida; orden: number }
 export interface Propagacion {
@@ -40,7 +41,29 @@ export type Tarjeta =
   | { tipo: 'indicadores'; datos: Indicadores }
   | { tipo: 'lluvia'; datos: LluviaZona[] }
   | { tipo: 'aviso_privacidad'; datos: { mensaje: string } }
-  | { tipo: 'propagacion'; datos: Propagacion };
+  | { tipo: 'propagacion'; datos: Propagacion }
+  | { tipo: 'visitas'; datos: VisitaPendiente[]; total?: number; id_zona?: string | null; nombre_zona?: string | null }
+  | { tipo: 'checklist'; datos: Checklist }
+  | { tipo: 'mi_barrio'; datos: MiBarrio }
+  | { tipo: 'ficha'; datos: InmuebleRiesgo }
+  | { tipo: 'calidad'; datos: Calidad };
+
+export interface Checklist {
+  inmueble: InmuebleCampo & { motivos: string[] };
+  amenaza: string;
+  items: { tema: string; pregunta: string; dato: string }[];
+  nota: string;
+  visita_registrada: { id_visita: string; fecha: string; estado_texto?: string } | null;
+}
+export interface MiBarrio {
+  barrio: string; localidad?: string; viviendas: number; personas: number; viviendas_alto_o_muy_alto: number;
+  nivel: 'muy alto' | 'alto' | 'medio' | 'bajo';
+  por_nivel: { muy_alto: number; alto: number; medio: number; bajo: number };
+  zonas: { id_zona: string; nombre_zona: string; tipo_amenaza: string; viviendas: number; alerta_lluvia: boolean | null; accion_alerta: string | null }[];
+  fecha_lluvia: string | null;
+  que_hacer: { tipo_amenaza: string; antes: string[]; durante: string[] }[];
+  linea_emergencias: string;
+}
 
 export type Fuente = { n: number; fuente: string; id?: string; extracto?: string; score?: number };
 export interface ChatMetadata {
@@ -54,7 +77,8 @@ export type MensajeChat = UIMessage<ChatMetadata, { accion: Accion; tarjeta: Tar
 export function normalizarTarjeta(t: unknown): Tarjeta | null {
   const o = t as { tipo?: string; datos?: unknown; data?: unknown } | null;
   if (!o?.tipo) return null;
-  return { tipo: o.tipo, datos: o.datos ?? o.data } as Tarjeta;
+  const { data, ...resto } = o;
+  return { ...resto, datos: o.datos ?? data } as Tarjeta;
 }
 export const listaFuentes = (f: unknown): Fuente[] => (Array.isArray(f) ? f : ((f as { fuentes?: Fuente[] })?.fuentes ?? []));
 

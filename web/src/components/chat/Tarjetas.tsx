@@ -3,12 +3,13 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from 'rec
 import { motion } from 'motion/react';
 import {
   Accessibility, ArrowRight, Baby, BellRing, CloudRain, FileHeart, Flame, Lock, MountainSnow, PanelRightOpen,
-  PersonStanding, Scissors, Send, ShieldOff, Waves,
+  PersonStanding, Scissors, Send, ShieldOff, Waves, Download, Wrench,
 } from 'lucide-react';
 import type { Accion, LluviaZona, Propagacion, Tarjeta, ZonaResumen } from '@/lib/chat';
 import type { Indicadores, InmuebleRiesgo, PorCategoria, ResultadoNotificacion, Rol, ZonaPlan } from '@/lib/types';
 import { api } from '@/lib/api';
-import { AMENAZA, CATEGORIA, CATEGORIAS, MEDIDA, NIVEL, NIVELES, cop, n, pt } from '@/lib/dominio';
+import { AMENAZA, CATEGORIA, CATEGORIAS, MEDIDA, NIVEL, NIVELES, cop, n, nombreNivel, pt } from '@/lib/dominio';
+import { TarjetaCalidad, TarjetaChecklist, TarjetaFicha, TarjetaMiBarrio, TarjetaVisitas } from './TarjetasRoles';
 import { cn } from '@/lib/utils';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -25,6 +26,7 @@ export interface ContextoTarjeta {
   alAccion: (a: Accion) => void;
   alInmueble?: (id: string) => void;
   alPreguntar: (texto: string) => void;
+  alFicha?: (x: InmuebleRiesgo) => void;
 }
 
 const ICONO = { inundacion: Waves, deslizamiento: MountainSnow, incendio_forestal: Flame } as const;
@@ -45,13 +47,18 @@ export function TarjetaChat({ t, ctx }: { t: Tarjeta; ctx: ContextoTarjeta }) {
       {t.tipo === 'zonas' && <TarjetaZonas datos={t.datos} ctx={ctx} />}
       {t.tipo === 'inmueble' && ctx.rol === 'funcionario' && <TarjetaInmueble x={t.datos} ctx={ctx} />}
       {t.tipo === 'plan' && <TarjetaPlan z={t.datos} ctx={ctx} />}
-      {t.tipo === 'indicadores' && <TarjetaIndicadores ind={t.datos} />}
+      {t.tipo === 'indicadores' && <TarjetaIndicadores ind={t.datos} rol={ctx.rol} />}
       {t.tipo === 'lluvia' && <TarjetaLluvia datos={t.datos} ctx={ctx} />}
       {t.tipo === 'propagacion' && <TarjetaPropagacion p={t.datos} ctx={ctx} />}
+      {t.tipo === 'visitas' && ctx.rol !== 'publico' && <TarjetaVisitas datos={t.datos ?? []} total={t.total} nombreZona={t.nombre_zona} ctx={ctx} />}
+      {t.tipo === 'checklist' && ctx.rol !== 'publico' && t.datos?.inmueble && <TarjetaChecklist c={t.datos} ctx={ctx} />}
+      {t.tipo === 'mi_barrio' && <TarjetaMiBarrio b={t.datos} ctx={ctx} />}
+      {t.tipo === 'ficha' && ctx.rol === 'funcionario' && <TarjetaFicha x={t.datos} ctx={ctx} />}
+      {t.tipo === 'calidad' && <TarjetaCalidad c={t.datos} />}
       {t.tipo === 'aviso_privacidad' && (
         <Alert>
           <Lock />
-          <AlertTitle>Consulta pública</AlertTitle>
+          <AlertTitle>Datos protegidos</AlertTitle>
           <AlertDescription>{t.datos?.mensaje}</AlertDescription>
         </Alert>
       )}
@@ -61,6 +68,7 @@ export function TarjetaChat({ t, ctx }: { t: Tarjeta; ctx: ContextoTarjeta }) {
 
 /* ---------- zonas ---------- */
 function TarjetaZonas({ datos, ctx }: { datos: ZonaResumen[]; ctx: ContextoTarjeta }) {
+  const criticos = ctx.rol === 'publico' ? 'con riesgo muy alto' : 'críticos';
   const orden = [...(datos ?? [])].sort((a, b) => a.orden - b.orden);
   const max = Math.max(1, ...orden.map((z) => z.criticos));
   return (
@@ -82,7 +90,7 @@ function TarjetaZonas({ datos, ctx }: { datos: ZonaResumen[]; ctx: ContextoTarje
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                       <span className="block h-full rounded-full" style={{ width: `${(z.criticos / max) * 100}%`, background: NIVEL.critico.color }} />
                     </span>
-                    <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{n(z.criticos)} críticos · {n(z.personas)} pers.</span>
+                    <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{n(z.criticos)} {criticos} · {n(z.personas)} pers.</span>
                   </span>
                 </span>
                 <BadgeMedida medida={z.medida_principal} />
@@ -147,6 +155,8 @@ function TarjetaInmueble({ x, ctx }: { x: InmuebleRiesgo; ctx: ContextoTarjeta }
           </dl>
         </div>
 
+        {x.alertas_calidad?.length > 0 && <DatosCorregidos lista={x.alertas_calidad} />}
+
         <div>
           <p className="mb-2 text-xs font-medium text-muted-foreground">Qué sube el puntaje</p>
           <GraficoContribuciones x={x} />
@@ -175,6 +185,16 @@ function TarjetaInmueble({ x, ctx }: { x: InmuebleRiesgo; ctx: ContextoTarjeta }
   );
 }
 
+/** Hallazgos de la validación de datos para un inmueble (alertas_calidad). */
+export function DatosCorregidos({ lista }: { lista: string[] }) {
+  return (
+    <details className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm text-amber-950" open>
+      <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-medium"><Wrench className="size-3.5" aria-hidden /> Datos corregidos ({lista.length})</summary>
+      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed">{lista.map((a) => <li key={a}>{a}</li>)}</ul>
+    </details>
+  );
+}
+
 /* ---------- plan de una zona ---------- */
 function BarraCategorias({ por, unidad = 'inmuebles' }: { por: PorCategoria; unidad?: 'inmuebles' | 'personas' }) {
   const total = CATEGORIAS.reduce((a, k) => a + (por[k]?.[unidad] ?? 0), 0) || 1;
@@ -199,6 +219,7 @@ function BarraCategorias({ por, unidad = 'inmuebles' }: { por: PorCategoria; uni
 
 function TarjetaPlan({ z, ctx }: { z: ZonaPlan; ctx: ContextoTarjeta }) {
   const Icono = ICONO[z.tipo_amenaza as keyof typeof ICONO] ?? Waves;
+  const publico = ctx.rol === 'publico';
   const vul = z.personas_vulnerables_criticas;
   return (
     <Card size="sm">
@@ -209,7 +230,7 @@ function TarjetaPlan({ z, ctx }: { z: ZonaPlan; ctx: ContextoTarjeta }) {
       </CardHeader>
       <CardContent className="space-y-4">
         <dl className="grid grid-cols-3 gap-3">
-          <div><dt className="text-xs text-muted-foreground">Críticos</dt><dd className="text-lg font-semibold tabular-nums whitespace-nowrap"><span style={{ color: NIVEL.critico.tinta }}>{z.criticos}</span> <span className="text-muted-foreground">→</span> <span className="text-acento">{z.criticos_post}</span></dd></div>
+          <div><dt className="text-xs text-muted-foreground">{publico ? 'Riesgo muy alto' : 'Críticos'}</dt><dd className="text-lg font-semibold tabular-nums whitespace-nowrap"><span style={{ color: NIVEL.critico.tinta }}>{z.criticos}</span> <span className="text-muted-foreground">→</span> <span className="text-acento">{z.criticos_post}</span></dd></div>
           <div><dt className="text-xs text-muted-foreground">Personas</dt><dd className="text-lg font-semibold tabular-nums">{n(z.personas)}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Costo</dt><dd className="text-lg font-semibold tabular-nums whitespace-nowrap">{cop(z.costo_total_cop)}</dd></div>
         </dl>
@@ -228,7 +249,7 @@ function TarjetaPlan({ z, ctx }: { z: ZonaPlan; ctx: ContextoTarjeta }) {
             </tbody>
           </table>
         )}
-        {z.categorias_oficiales && (
+        {z.categorias_oficiales && !publico && (
           <div>
             <p className="mb-2 text-xs font-medium text-muted-foreground">Categoría oficial (Decreto 1807)</p>
             <BarraCategorias por={z.categorias_oficiales} />
@@ -243,10 +264,12 @@ function TarjetaPlan({ z, ctx }: { z: ZonaPlan; ctx: ContextoTarjeta }) {
           </p>
         )}
         {z.alerta_temprana && <AlertaTemprana a={z.alerta_temprana} />}
-        <details className="text-sm">
-          <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">Regla que justifica el orden</summary>
-          <p className="mt-2 leading-relaxed text-muted-foreground">{z.regla}</p>
-        </details>
+        {!publico && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">Regla que justifica el orden</summary>
+            <p className="mt-2 leading-relaxed text-muted-foreground">{z.regla}</p>
+          </details>
+        )}
       </CardContent>
       <CardFooter className="gap-2 border-t pt-3">
         <Button variant="outline" size="sm" onClick={() => ctx.alAccion({ tipo: 'zona', id_zona: z.id_zona })}>Ver en el mapa</Button>
@@ -275,11 +298,12 @@ const confInd = {
   despues: { label: 'Después del plan', color: 'var(--acento)' },
 } satisfies ChartConfig;
 
-function TarjetaIndicadores({ ind }: { ind: Indicadores }) {
+function TarjetaIndicadores({ ind, rol }: { ind: Indicadores; rol: Rol }) {
+  const publico = rol === 'publico';
   const [unidad, setUnidad] = useState<'inmuebles' | 'personas'>('inmuebles');
   const m = ind.meta;
   const red = m.criticos_antes ? Math.round(((m.criticos_antes - m.criticos_despues) / m.criticos_antes) * 100) : 0;
-  const datos = NIVELES.map((k) => ({ nivel: NIVEL[k].nombre, hoy: ind.por_nivel[k][unidad], despues: ind.por_nivel_post[k][unidad] }));
+  const datos = NIVELES.map((k) => ({ nivel: nombreNivel(k, rol), hoy: ind.por_nivel[k][unidad], despues: ind.por_nivel_post[k][unidad] }));
   return (
     <Card size="sm">
       <CardHeader>
@@ -289,7 +313,7 @@ function TarjetaIndicadores({ ind }: { ind: Indicadores }) {
       <CardContent className="space-y-5">
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <div className="flex items-end gap-3">
-            <div><div className="text-4xl font-semibold tracking-tight tabular-nums" style={{ color: NIVEL.critico.tinta }}>{n(m.criticos_antes)}</div><div className="text-xs text-muted-foreground">críticos hoy</div></div>
+            <div><div className="text-4xl font-semibold tracking-tight tabular-nums" style={{ color: NIVEL.critico.tinta }}>{n(m.criticos_antes)}</div><div className="text-xs text-muted-foreground">{publico ? 'riesgo muy alto hoy' : 'críticos hoy'}</div></div>
             <ArrowRight className="mb-5 size-5 text-muted-foreground" />
             <div><div className="text-4xl font-semibold tracking-tight tabular-nums text-acento">{n(m.criticos_despues)}</div><div className="text-xs text-muted-foreground">después del plan</div></div>
           </div>
@@ -300,7 +324,7 @@ function TarjetaIndicadores({ ind }: { ind: Indicadores }) {
         </div>
         {(m.altos_y_criticos_despues != null || m.costo_total_cop) && (
           <dl className="grid grid-cols-2 gap-3 text-sm">
-            {m.altos_y_criticos_despues != null && <div><dt className="text-xs text-muted-foreground">Altos y críticos</dt><dd className="font-medium tabular-nums">{n(m.altos_y_criticos_antes)} → {n(m.altos_y_criticos_despues)}</dd></div>}
+            {m.altos_y_criticos_despues != null && <div><dt className="text-xs text-muted-foreground">{publico ? 'Riesgo alto o muy alto' : 'Altos y críticos'}</dt><dd className="font-medium tabular-nums">{n(m.altos_y_criticos_antes)} → {n(m.altos_y_criticos_despues)}</dd></div>}
             {m.costo_total_cop ? <div><dt className="text-xs text-muted-foreground">Costo del plan</dt><dd className="font-medium tabular-nums">{cop(m.costo_total_cop)}</dd></div> : null}
           </dl>
         )}
@@ -327,7 +351,7 @@ function TarjetaIndicadores({ ind }: { ind: Indicadores }) {
             </BarChart>
           </ChartContainer>
         </div>
-        {ind.capa_oficial && (
+        {ind.capa_oficial && !publico && (
           <>
             <Separator />
             <div>
@@ -410,6 +434,16 @@ function TarjetaLluvia({ datos, ctx }: { datos: LluviaZona[]; ctx: ContextoTarje
           })}
         </ul>
         {ctx.rol === 'publico' && <p className="mt-2 px-2 text-xs text-muted-foreground">Las notificaciones a hogares solo las gestiona un funcionario.</p>}
+        {ctx.rol === 'funcionario' && (
+          <div className="mt-3 px-2">
+            {/* CAP 1.2 (OASIS): la misma alerta, agregada por zona y sin datos personales. */}
+            <Button asChild variant="outline" size="sm" className="h-9">
+              <a href={`/api/alertas/lluvia/cap${datos?.[0]?.fecha_hora ? `?fecha_hora=${encodeURIComponent(datos[0].fecha_hora)}` : ''}`} download="alerta-cap.xml">
+                <Download /> Descargar alerta CAP
+              </a>
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -480,7 +514,7 @@ function TarjetaPropagacion({ p, ctx }: { p: Propagacion; ctx: ContextoTarjeta }
         {p.expuestas_por_nivel && (
           <div className="flex flex-wrap gap-1.5">
             {NIVELES.filter((k) => (p.expuestas_por_nivel?.[k] ?? 0) > 0).map((k) => (
-              <EtiquetaNivel key={k} nivel={k} tam="sm" sufijo={n(p.expuestas_por_nivel?.[k])} />
+              <EtiquetaNivel key={k} nivel={k} tam="sm" nombre={nombreNivel(k, ctx.rol)} sufijo={n(p.expuestas_por_nivel?.[k])} />
             ))}
           </div>
         )}
@@ -500,7 +534,7 @@ function TarjetaPropagacion({ p, ctx }: { p: Propagacion; ctx: ContextoTarjeta }
         {supuestos.length > 0 && (
           <details className="text-sm">
             <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
-              Supuestos <Badge variant="secondary" className="ml-1 h-4 px-1.5 text-[10px] font-normal">supuesto nuestro</Badge>
+              Supuestos <Badge variant="secondary" className="ml-1 h-4 px-1.5 text-[0.625rem] font-normal">supuesto nuestro</Badge>
             </summary>
             <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">
               {supuestos.map((x) => <li key={x}>{x}</li>)}

@@ -15,7 +15,7 @@ const { messages, sendMessage, status } = useChat<ChatMensaje>({
 ```
 
 - **Petición**: el cuerpo estándar de `useChat`, `{ id, messages: UIMessage[], trigger, messageId }`. El servidor solo lee el **último mensaje `role: 'user'`** (sus partes `type: 'text'`, hasta 500 caracteres). Acepta cuerpos de hasta 4 MB, porque `useChat` reenvía todo el historial con las tarjetas.
-- **Rol**: cabecera `X-Rol: funcionario | publico`. Si falta o no es válida, el rol es `publico`. La respuesta trae `X-Rol-Efectivo`.
+- **Rol**: cabecera `X-Rol: funcionario | campo | publico`. Si falta o no es válida, el rol es `publico`. La respuesta trae `X-Rol-Efectivo`.
 - **Respuesta**: protocolo de stream de mensajes UI del AI SDK v7 (SSE, cabecera `x-vercel-ai-ui-message-stream: v1`), generado con `createUIMessageStream` + `pipeUIMessageStreamToResponse`.
 - **Errores antes del stream**: JSON `{ error }` con 400 (sin mensaje de usuario o JSON inválido) o 413 (cuerpo mayor de 4 MB).
 
@@ -33,7 +33,7 @@ start → data-accion → data-tarjeta → data-fuentes → text-start → text-
 
 ## Intenciones (enrutador determinista, sin LLM)
 
-El texto se normaliza (sin tildes, en minúsculas) y se evalúa en este orden:
+Si el mensaje empieza con **«/»**, se lee como comando antes que cualquier palabra clave (ver «Comandos»). Si no, el texto se normaliza (sin tildes, en minúsculas) y se evalúa en este orden:
 
 | # | Intención | Se activa con | Partes `data-*` | Texto |
 |---|---|---|---|---|
@@ -44,6 +44,10 @@ El texto se normaliza (sin tildes, en minúsculas) y se evalúa en este orden:
 | 4 | `zona` | id `ZI-01`, `zi 1`, `ZD-03`; nombre de zona (`Humedal Norte`) o de barrio (`San Isidro`) | `accion` + `tarjeta` (`plan`) + `fuentes` | Justificación de QVAC (tarea `planZona`). Ambos roles |
 | 5 | `filtrar` | `inundación`, `cauce`, `arroyo`, `río` / `ladera`, `deslizamiento`, `derrumbe` / `incendio`, `forestal`, `cobertura vegetal`; con una palabra como `zonas`, `muestra`, `ver`, `mapa`, `dónde`, o en un mensaje de 4 palabras o menos. `todas las zonas` | `accion` + `tarjeta` (`zonas`) + `fuentes` | Resumen de QVAC |
 | 6 | `indicadores` | `indicadores`, `cómo vamos`, `meta`, `resumen`, `panorama`, `en general`, `balance` | `accion` + `tarjeta` (`indicadores`) + `fuentes` | Resumen de QVAC |
+| 1b | `que_reviso` | `¿qué reviso en INM-00532?`, `checklist`, o cualquier inmueble en el rol campo | `accion` (`inmueble`) + `tarjeta` (`checklist`). publico: `aviso_privacidad` | Reglas: puntos a revisar según la amenaza. **Supuesto nuestro**, no el formato oficial del SGC |
+| 2a | `calidad` | `calidad de datos`, `¿qué errores tenía la data?`, `qué se corrigió` | `tarjeta` (`calidad`, resumen sin ejemplos) | Reglas |
+| 2b | `visitas` | `¿qué visito hoy en ZD-01?`, `visitas pendientes` (zona por id o por barrio) | `accion` (`filtrar`) + `tarjeta` (`visitas`, 10 primeras, con `total`). publico: solo texto | Reglas |
+| 2c | `mi_barrio` | `mi barrio …`; en el rol publico, cualquier barrio nombrado | `accion` (`zona` o `filtrar`) + `tarjeta` (`mi_barrio`) | Reglas, lenguaje simple: viviendas en riesgo alto o muy alto, alerta de lluvia y qué hacer antes y durante |
 | 7 | `preguntar` | Todo lo demás | solo `fuentes` | RAG de QVAC (tarea `preguntar`) con citas `[n]`. En rol publico el contexto solo tiene documentos agregados |
 
 - Si el mensaje nombra un barrio y una amenaza, se elige la zona de esa amenaza (por ejemplo, «incendio en Puerto Nuevo» da `ZF-02`). Si el barrio está en varias zonas, gana la de mayor prioridad del plan.
@@ -225,3 +229,45 @@ data: [DONE]
 | Cualquiera ya en caché | 0–1 ms | 1–2 ms | < 5 ms |
 
 Son tiempos medidos en el servidor (`messageMetadata`). Desde el cliente hay que sumar unos 60–120 ms de conexión. Antes del primer token, la mayor parte del tiempo se va en procesar el prompt (prefill) en CPU. QVAC atiende una generación a la vez, así que dos chats simultáneos se ponen en cola. Para la demo conviene arrancar con `IA_PRECALENTAR=n` o repetir antes las preguntas del guion: desde la segunda vez salen de la caché.
+
+## Roles y lenguaje
+
+- **funcionario** (Prevención): todo lo anterior. La tarjeta de lluvia trae «Descargar alerta CAP».
+- **campo**: `inmueble` se responde como `que_reviso` (sin explicación de puntaje ni hogares). La tarjeta `visitas` trae «Registrar visita» (formulario en Sheet → `POST /api/visitas`).
+- **publico** (Ciudadanía): sin jerga. `zona`, `indicadores` y `lluvia` responden con texto fijo en lenguaje simple (nada de «puntaje», «R1M», «exposición» ni «componentes»; niveles «muy alto», «alto», «medio» y «bajo»). «¿Qué hago…?» da consejos de antes y durante.
+- Si QVAC no da el primer token en **45 s** (`CHAT_LIMITE_IA_MS`), se responde con la plantilla armada con los mismos datos.
+
+### Tarjetas nuevas
+
+```ts
+| { tipo: 'visitas'; datos: (InmuebleCampo & { motivos: string[]; visita_registrada: {...} | null })[]; total: number; id_zona: string | null; nombre_zona: string | null }
+| { tipo: 'checklist'; datos: { inmueble: InmuebleCampo & { motivos }; amenaza: string; items: { tema; pregunta; dato }[]; nota: string; visita_registrada: Visita | null } }
+| { tipo: 'mi_barrio'; datos: { barrio; localidad; viviendas; personas; viviendas_alto_o_muy_alto; nivel: 'muy alto' | 'alto' | 'medio' | 'bajo';
+    por_nivel: { muy_alto; alto; medio; bajo }; zonas: { id_zona; nombre_zona; tipo_amenaza; viviendas; alerta_lluvia; accion_alerta }[];
+    fecha_lluvia; que_hacer: { tipo_amenaza; antes: string[]; durante: string[] }[]; linea_emergencias: '123' } }
+| { tipo: 'ficha'; datos: InmuebleRiesgo }        // /ficha, solo funcionario: la interfaz abre la ficha imprimible
+| { tipo: 'calidad'; datos: ResumenCalidad }      // sin registro ni ejemplos
+```
+
+`data-accion` admite además `{ tipo: 'descargar'; url: string; nombre: string }` (`/alerta-cap`): la interfaz descarga el XML.
+
+El nivel del barrio es **supuesto nuestro**: muy alto si ≥ 50 % de sus viviendas está en riesgo alto o crítico, alto si ≥ 25 %, medio si ≥ 10 % y bajo en otro caso.
+
+## Comandos
+
+| Comando | Roles | Hace |
+|---|---|---|
+| `/zona ZI-01` o `/zona San Isidro` | todos | `zona` |
+| `/inmueble INM-00352` | funcionario, campo | `inmueble` (campo: `que_reviso`) |
+| `/plan [zona]` | todos | sin zona, `filtrar` todas; con zona, `zona` |
+| `/indicadores` | todos | `indicadores` |
+| `/lluvia [mm]` | todos | `lluvia` |
+| `/propagacion [zona]` | todos | `propagacion` |
+| `/ficha INM-00352` | funcionario | Ficha para la familia (tarea `fichaFamilia`) + tarjeta `ficha` |
+| `/alerta-cap [zona]` | todos | `data-accion` `descargar` de `/api/alertas/lluvia/cap` |
+| `/visitas [zona]` | funcionario, campo | `visitas` |
+| `/reviso INM-00532` | funcionario, campo | `que_reviso` |
+| `/calidad` | todos | `calidad` |
+| `/barrio San Isidro` | todos | `mi_barrio` |
+
+Un comando desconocido o no permitido para el rol responde solo con texto y la lista de comandos disponibles. La interfaz muestra un menú de autocompletado al escribir «/» (filtrado por rol) y guarda el historial del chat por rol en `localStorage`.

@@ -60,7 +60,7 @@ function FilaZona({ z, rol, maxCrit, abierta, alAlternar }: { z: ZonaPlan; rol: 
         <span className={cn('titulo num text-4xl leading-none font-semibold', z.orden <= 3 ? 'text-tinta' : 'text-tinta-3')}>{z.orden}</span>
         <span className="min-w-0">
           <span className="flex items-center gap-2 text-xs text-tinta-3"><Icono className="size-3.5" />{AMENAZA[z.tipo_amenaza] ?? z.tipo_amenaza}, {z.localidad.replace('Localidad ', '')}</span>
-          <span className="mt-0.5 block truncate text-[17px] font-semibold">{z.nombre_zona}</span>
+          <span className="mt-0.5 block truncate text-[1.0625rem] font-semibold">{z.nombre_zona}</span>
           <span className="block truncate text-xs text-tinta-3">{z.barrios.join(', ')}</span>
         </span>
         <span className={cn('justify-self-start whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium max-md:hidden', TONO_MEDIDA[z.medida_principal])}>{MEDIDA[z.medida_principal]?.nombre ?? z.medida_principal}</span>
@@ -84,7 +84,7 @@ function FilaZona({ z, rol, maxCrit, abierta, alAlternar }: { z: ZonaPlan; rol: 
           <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
             <div>
               <h3 className="text-xs text-tinta-3">Regla que justifica la medida y el orden</h3>
-              <p className="mt-1 text-[15px] leading-relaxed">{z.regla}</p>
+              <p className="mt-1 text-[0.9375rem] leading-relaxed">{z.regla}</p>
               {(vul.menores_5 + vul.adultos_mayores + vul.discapacidad) > 0 && (
                 <div className="mt-4 flex flex-wrap gap-4 text-sm text-tinta-2">
                   <span className="text-xs text-tinta-3">En viviendas críticas:</span>

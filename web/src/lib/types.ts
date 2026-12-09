@@ -2,7 +2,8 @@
 export type Nivel = 'critico' | 'alto' | 'medio' | 'bajo';
 export type Medida = 'reubicar' | 'mitigar' | 'vigilar' | 'comunicar';
 export type TipoAmenaza = 'inundacion' | 'deslizamiento' | 'incendio_forestal';
-export type Rol = 'funcionario' | 'publico';
+// funcionario = equipo de prevención; campo = funcionario de campo; publico = ciudadanía.
+export type Rol = 'funcionario' | 'campo' | 'publico';
 export type CategoriaOficial = 'alto_no_mitigable' | 'alto_mitigable' | 'medio' | 'bajo';
 export type PorCategoria = Partial<Record<CategoriaOficial, { inmuebles: number; personas: number }>>;
 export interface AlertaTemprana { umbral_lluvia_mm_h: number; accion: string; fuente: string }
@@ -80,3 +81,49 @@ export type EventoIA =
   | { tipo: 'error'; mensaje: string };
 
 export interface Filtros { localidad: string; barrio: string; zona: string; tipo: string; nivel: string }
+
+/** Inmueble como lo ve el rol campo: datos físicos y conteos de personas (sin hogares). */
+export interface InmuebleCampo {
+  id_inmueble: string; barrio: string; localidad: string; id_zona: string; tipo_amenaza: TipoAmenaza; nivel_amenaza: string;
+  lat: number; lon: number; material_predominante: string | null; estado_estructural: string | null;
+  pendiente_terreno_pct: number | null; tiene_muro_contencion: boolean | null; tiene_alcantarillado: boolean | null;
+  distancia_cauce_m: number | null; distancia_vegetacion_m: number | null; anio_construccion_aprox: number | null;
+  fecha_ultima_visita: string | null; uso?: string | null; tipo_ocupacion?: string | null;
+  nivel: Nivel; puntaje: number; posicion: number; medida: Medida; motivo_medida: string | null;
+  num_personas: number; num_vulnerables: number; alertas_calidad?: string[];
+}
+export interface VisitaPendiente extends InmuebleCampo {
+  motivos: string[];
+  visita_registrada: { id_visita: string; fecha: string; estado: string } | null;
+}
+export interface NuevaVisita {
+  id_inmueble: string; estado_estructural: 'Bueno' | 'Regular' | 'Malo'; material: string;
+  tiene_muro: boolean; observaciones: string; requiere_reubicacion: boolean;
+}
+export interface Visita extends NuevaVisita { id_visita: string; fecha: string; registrada_por: Rol; id_zona: string; barrio: string; estado: string; estado_texto: string }
+
+/* ---------- calidad de datos (GET /api/calidad) ---------- */
+export type AccionCalidad = 'corregido' | 'imputado' | 'excluido' | 'marcado';
+export interface ReglaCalidad { tabla: string; regla: string; nombre: string; registros: number; corregidos: number; imputados: number; excluidos: number; marcados: number; ejemplo?: string }
+export interface FilaRegistro { tabla: string; id_registro: string; regla: string; campo: string; valor_original: unknown; valor_corregido: unknown; accion: AccionCalidad; motivo: string }
+export interface Calidad {
+  filas_leidas: Record<string, number>;
+  hallazgos: number; corregidos: number; imputados: number; excluidos: number; marcados: number; inmuebles_con_hallazgos: number;
+  por_regla: ReglaCalidad[];
+  confiabilidad_por_zona: { id_zona: string; nombre_zona?: string; inmuebles: number; con_hallazgos: number; confiable_pct: number; nivel: 'alta' | 'media' | 'baja' }[];
+  nota: string;
+  registro?: FilaRegistro[];
+  total_registro?: number;
+  confiabilidad_global_pct?: number;
+  por_tipo?: Record<string, { registros: number; corregidos: number; imputados: number; excluidos: number; marcados: number }>;
+  impacto?: { sin_validar: CifrasImpacto; validado: CifrasImpacto; diferencia: Partial<CifrasImpacto> };
+}
+export interface CifrasImpacto {
+  inmuebles: number; personas: number; criticos: number; criticos_despues_del_plan: number; personas_criticas: number;
+  altos_y_criticos: number; reubicar: number; mitigar: number; personas_que_bajan: number; costo_total_cop: number; primera_zona?: string;
+}
+/** Errores (lo que se corrigió, imputó o excluyó) frente a observaciones (marcas para revisar en campo). */
+export const erroresYObservaciones = (c: Calidad) => {
+  const obs = c.por_tipo?.observaciones?.registros ?? 0;
+  return { errores: c.hallazgos - obs, observaciones: obs };
+};
