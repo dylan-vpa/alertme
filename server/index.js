@@ -27,6 +27,8 @@ if (auth.demo) console.log('[auth] modo demo: el rol puede venir de la cabecera 
 // Si existe la interfaz compilada (web/dist), se sirve en la misma URL.
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json','.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 async function estatico(res, pathname) {
+  // La landing enlaza «Iniciar sesión» a /login; el login vive en la app.
+  if (pathname === '/login' || pathname === '/login/') { res.writeHead(302, { Location: '/app/login' }); return res.end(); }
   const f = path.resolve(WEB, '.' + path.posix.normalize(pathname));
   if (!f.startsWith(WEB)) return json(res, { error: 'Prohibido' }, 403);
   // Fallback de SPA: /app/* → la app interna (web/app/index.html); lo demás → la landing pública (web/index.html).
