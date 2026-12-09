@@ -5,9 +5,9 @@ import {
   AlertTriangle, BellRing, CheckCircle2, ClipboardCheck, ClipboardPen, Database, FileHeart, HardHat, MapPin, Phone, ShieldCheck, Users,
 } from 'lucide-react';
 import type { Checklist, MiBarrio } from '@/lib/chat';
-import type { Calidad, InmuebleCampo, InmuebleRiesgo, NuevaVisita, VisitaPendiente } from '@/lib/types';
+import { erroresYObservaciones, type Calidad, type InmuebleCampo, type InmuebleRiesgo, type NuevaVisita, type VisitaPendiente } from '@/lib/types';
 import { api } from '@/lib/api';
-import { AMENAZA, MEDIDA, n } from '@/lib/dominio';
+import { AMENAZA, MEDIDA, cop, n } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from '../ui/badge';
@@ -313,13 +313,17 @@ export function TarjetaCalidad({ c }: { c: Calidad }) {
   const tot: [string, number][] = [['Hallazgos', c.hallazgos], ['Corregidos', c.corregidos], ['Imputados', c.imputados], ['Excluidos', c.excluidos], ['Marcados', c.marcados]];
   const reglas = [...c.por_regla].sort((a, b) => b.registros - a.registros).slice(0, 5);
   const baja = c.confiabilidad_por_zona.filter((z) => z.nivel !== 'alta');
+  const eo = erroresYObservaciones(c);
+  const dif = c.impacto?.diferencia;
   return (
     <Card size="sm">
       <CardHeader>
         <CardDescription className="flex items-center gap-1.5"><Database className="size-3.5" aria-hidden /> Calidad de datos</CardDescription>
-        <CardTitle className="text-base">Nada se borra en silencio</CardTitle>
+        <CardTitle className="text-base">{n(eo.errores)} errores y {n(eo.observaciones)} observaciones</CardTitle>
+        {c.confiabilidad_global_pct != null && <CardAction><Badge variant="outline" className="font-normal">Confiabilidad {c.confiabilidad_global_pct.toLocaleString('es-CO')} %</Badge></CardAction>}
       </CardHeader>
       <CardContent className="space-y-4">
+        <p className="text-sm font-medium">Nada se borra en silencio.</p>
         <dl className="grid grid-cols-3 gap-3 sm:grid-cols-5">
           {tot.map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="text-xl font-semibold tabular-nums">{n(v)}</dd></div>)}
         </dl>
@@ -331,6 +335,20 @@ export function TarjetaCalidad({ c }: { c: Calidad }) {
         {baja.length > 0 && (
           <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
             Zonas con confiabilidad media o baja: {baja.map((z) => `${z.id_zona} (${z.confiable_pct} %)`).join(', ')}.</p>
+        )}
+        {dif && c.impacto && (
+          <p className="text-xs text-muted-foreground">
+            Sin validar → validado: {n(c.impacto.sin_validar.inmuebles)} → {n(c.impacto.validado.inmuebles)} inmuebles; costo {cop(c.impacto.sin_validar.costo_total_cop)} → {cop(c.impacto.validado.costo_total_cop)};
+            personas que bajan de nivel {n(c.impacto.sin_validar.personas_que_bajan)} → {n(c.impacto.validado.personas_que_bajan)}.
+          </p>
+        )}
+        {c.registro && c.registro.length > 0 && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">Casos ({n(c.registro.length)})</summary>
+            <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto text-xs">
+              {c.registro.map((f, i) => <li key={i}><span className="font-mono">{f.id_registro}</span> · {f.campo}: <span className="line-through">{String(f.valor_original ?? '—')}</span> → <strong>{String(f.valor_corregido ?? '—')}</strong> <span className="text-muted-foreground">({f.accion})</span></li>)}
+            </ul>
+          </details>
         )}
         <p className="text-xs text-muted-foreground">{c.nota}</p>
       </CardContent>

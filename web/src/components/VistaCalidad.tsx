@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Database, Search } from 'lucide-react';
 import { api } from '@/lib/api';
-import type { AccionCalidad, Calidad, Rol } from '@/lib/types';
-import { n } from '@/lib/dominio';
+import { erroresYObservaciones, type AccionCalidad, type Calidad, type CifrasImpacto, type Rol } from '@/lib/types';
+import { cop, n } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { Badge } from './ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
@@ -39,6 +39,7 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
   if (error) return <p className="p-6 text-sm text-muted-foreground">No se pudo cargar la calidad de datos: {error}</p>;
   if (!c) return <div className="space-y-3 p-6"><Skeleton className="h-24 w-full" /><Skeleton className="h-64 w-full" /></div>;
 
+  const eo = erroresYObservaciones(c);
   const tot: [string, number][] = [['Hallazgos', c.hallazgos], ['Corregidos', c.corregidos], ['Imputados', c.imputados], ['Excluidos', c.excluidos], ['Marcados', c.marcados]];
   return (
     <div className="absolute inset-0 overflow-y-auto">
@@ -48,11 +49,18 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
           <p className="mt-1 text-sm text-muted-foreground"><strong className="text-foreground">Nada se borra en silencio.</strong> {((t) => t.charAt(0).toUpperCase() + t.slice(1))(c.nota.replace(/^.*?Nada se borra en silencio:?\s*/i, ''))}</p>
         </div>
 
+        <p className="text-base">
+          La carga tenía <strong className="tabular-nums">{n(eo.errores)} errores</strong> y <strong className="tabular-nums">{n(eo.observaciones)} observaciones</strong>
+          {c.confiabilidad_global_pct != null && <> · confiabilidad global <strong className="tabular-nums">{c.confiabilidad_global_pct.toLocaleString('es-CO')}&nbsp;%</strong></>}.
+        </p>
+
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {tot.map(([k, v]) => (
             <Card key={k} size="sm"><CardContent><dt className="text-xs text-muted-foreground">{k}</dt><dd className="text-2xl font-semibold tabular-nums">{n(v)}</dd></CardContent></Card>
           ))}
         </dl>
+
+        {c.impacto && <Impacto i={c.impacto} />}
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <Card size="sm">
@@ -86,7 +94,7 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
               <ul className="space-y-2">
                 {c.confiabilidad_por_zona.map((z) => (
                   <li key={z.id_zona} className="grid grid-cols-[3.5rem_minmax(0,1fr)_6.5rem] items-center gap-2 text-sm">
-                    <span className="font-medium">{z.id_zona}</span>
+                    <span className="font-medium" title={z.nombre_zona}>{z.id_zona}</span>
                     <span className="h-2.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${z.id_zona}: ${z.confiable_pct} % confiable, nivel ${CONF[z.nivel]?.texto ?? z.nivel}`}>
                       <span className="block h-full rounded-full" style={{ width: `${z.confiable_pct}%`, background: CONF[z.nivel]?.color }} />
                     </span>
@@ -151,5 +159,42 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
         )}
       </div>
     </div>
+  );
+}
+
+// «Sin validar → validado»: cómo cambian las cifras del modelo por la validación.
+function Impacto({ i }: { i: NonNullable<Calidad['impacto']> }) {
+  const filas: { k: keyof CifrasImpacto; t: string; f: (v: number) => string }[] = [
+    { k: 'inmuebles', t: 'Inmuebles', f: n }, { k: 'personas', t: 'Personas', f: n },
+    { k: 'altos_y_criticos', t: 'Altos y críticos', f: n }, { k: 'personas_que_bajan', t: 'Personas que bajan de nivel', f: n },
+    { k: 'costo_total_cop', t: 'Costo del plan', f: cop },
+  ];
+  const signo = (v: number, f: (v: number) => string) => (v > 0 ? `+${f(v)}` : v < 0 ? `−${f(Math.abs(v))}` : 'igual');
+  return (
+    <Card size="sm">
+      <CardHeader><CardTitle>Sin validar → validado</CardTitle><CardDescription>Las mismas cifras del modelo, calculadas con los datos crudos y con los datos validados.</CardDescription></CardHeader>
+      <CardContent className="overflow-x-auto">
+        <table className="w-full min-w-[30rem] text-sm">
+          <caption className="sr-only">Impacto de la validación en las cifras del modelo</caption>
+          <thead><tr className="text-left text-xs text-muted-foreground">
+            <th scope="col" className="py-1.5 font-normal">Cifra</th><th scope="col" className="py-1.5 text-right font-normal">Sin validar</th>
+            <th scope="col" className="py-1.5 text-right font-normal">Validado</th><th scope="col" className="py-1.5 text-right font-normal">Diferencia</th>
+          </tr></thead>
+          <tbody>
+            {filas.map(({ k, t, f }) => {
+              const a = Number(i.sin_validar[k] ?? 0), b = Number(i.validado[k] ?? 0), d = Number(i.diferencia[k] ?? b - a);
+              return (
+                <tr key={k} className="border-t">
+                  <th scope="row" className="py-2 text-left font-medium">{t}</th>
+                  <td className="py-2 text-right tabular-nums text-muted-foreground">{f(a)}</td>
+                  <td className="py-2 text-right font-medium tabular-nums">{f(b)}</td>
+                  <td className={cn('py-2 text-right tabular-nums', d !== 0 && 'font-medium')}>{signo(d, f)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
   );
 }

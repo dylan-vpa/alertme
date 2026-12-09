@@ -110,7 +110,20 @@ export interface Calidad {
   filas_leidas: Record<string, number>;
   hallazgos: number; corregidos: number; imputados: number; excluidos: number; marcados: number; inmuebles_con_hallazgos: number;
   por_regla: ReglaCalidad[];
-  confiabilidad_por_zona: { id_zona: string; inmuebles: number; con_hallazgos: number; confiable_pct: number; nivel: 'alta' | 'media' | 'baja' }[];
+  confiabilidad_por_zona: { id_zona: string; nombre_zona?: string; inmuebles: number; con_hallazgos: number; confiable_pct: number; nivel: 'alta' | 'media' | 'baja' }[];
   nota: string;
   registro?: FilaRegistro[];
+  total_registro?: number;
+  confiabilidad_global_pct?: number;
+  por_tipo?: Record<string, { registros: number; corregidos: number; imputados: number; excluidos: number; marcados: number }>;
+  impacto?: { sin_validar: CifrasImpacto; validado: CifrasImpacto; diferencia: Partial<CifrasImpacto> };
 }
+export interface CifrasImpacto {
+  inmuebles: number; personas: number; criticos: number; criticos_despues_del_plan: number; personas_criticas: number;
+  altos_y_criticos: number; reubicar: number; mitigar: number; personas_que_bajan: number; costo_total_cop: number; primera_zona?: string;
+}
+/** Errores (lo que se corrigió, imputó o excluyó) frente a observaciones (marcas para revisar en campo). */
+export const erroresYObservaciones = (c: Calidad) => {
+  const obs = c.por_tipo?.observaciones?.registros ?? 0;
+  return { errores: c.hallazgos - obs, observaciones: obs };
+};
