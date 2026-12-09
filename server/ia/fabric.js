@@ -127,7 +127,13 @@ export async function generarFabric({ history, predict = 320, signal, onDelta = 
   const r = agente
     ? await postFijado(endpoint(), { headers, body, signal }, agente)
     : await fetch(endpoint(), { method: 'POST', signal, redirect: 'error', headers, body });
-  if (!r.ok || !r.body) throw Object.assign(new Error(`QVAC Fabric respondió HTTP ${r.status}`), { name: 'FabricError' });
+  if (!r.ok || !r.body) {
+    // El motivo del servidor (p. ej. «sin capacidad») ayuda a diagnosticar; se recorta y nunca incluye el token.
+    let detalle = '';
+    try { for await (const t of r.body ?? []) { detalle += Buffer.from(t).toString('utf8'); if (detalle.length > 300) break; } } catch { /* sin cuerpo */ }
+    detalle = detalle.replace(/\s+/g, ' ').slice(0, 200).trim();
+    throw Object.assign(new Error(`QVAC Fabric respondió HTTP ${r.status}${detalle ? `: ${detalle}` : ''}`), { name: 'FabricError', status: r.status });
+  }
   const dec = new TextDecoder();
   let resto = '', texto = '';
   for await (const trozo of r.body) {
