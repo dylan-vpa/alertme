@@ -315,3 +315,51 @@ test.describe('tarjeta de propagación', () => {
     });
   }
 });
+
+// ---------------- Mapa sin red ----------------
+/** Proporción de píxeles con color (zonas, grupos e íconos por nivel) en la captura del mapa; el fondo es gris o blanco. */
+async function pixelesDeColor(page: Page) {
+  await page.waitForTimeout(2500);
+  const png = (await mapa(page).screenshot()).toString('base64');
+  return page.evaluate(async (b64) => {
+    const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 16) { const r = d[i], v = d[i + 1], a = d[i + 2]; if (Math.max(r, v, a) - Math.min(r, v, a) > 60) n++; }
+    return n / (d.length / 16);
+  }, png);
+}
+
+test.describe('mapa sin red', () => {
+  const escenarios = [
+    { nombre: 'teselas de OSM caídas', offline: false },
+    { nombre: 'navigator.onLine = false', offline: true },
+  ];
+  for (const e of escenarios) {
+    test(`${e.nombre}: se ven zonas y grupos, sin errores en consola`, async ({ page }) => {
+      const errores: string[] = [];
+      const bloqueadas: string[] = [];
+      page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
+      page.on('pageerror', (x) => errores.push(`pageerror: ${x.message}`));
+      // Todo lo externo falla (como sin internet); localhost sigue respondiendo.
+      await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (r) => { bloqueadas.push(new URL(r.request().url()).host); return r.abort('internetdisconnected'); });
+      if (e.offline) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
+      await page.goto('/');
+      await expect(page.getByRole('heading', { name: BIENVENIDA.funcionario })).toBeVisible();
+      await esperarMapa(page);
+      const pct = await pixelesDeColor(page);
+      test.info().annotations.push({ type: 'píxeles de color', description: `${(pct * 100).toFixed(1)} %` }, { type: 'hosts bloqueados', description: [...new Set(bloqueadas)].join(', ') || 'ninguno' });
+      expect(pct, 'el mapa debe pintar zonas y grupos aunque no haya fondo').toBeGreaterThan(0.01);
+      // Con el chat también: la zona se resalta y el mapa reacciona.
+      await preguntar(page, PREGUNTAS.inundacion);
+      expect(await pixelesDeColor(page)).toBeGreaterThan(0.01);
+      // Los «Failed to load resource» de las teselas bloqueadas son del navegador, no de la app: se reportan aparte.
+      const deRed = errores.filter((x) => /Failed to load resource/.test(x));
+      const propios = errores.filter((x) => !/Failed to load resource/.test(x));
+      test.info().annotations.push({ type: 'errores de red del navegador', description: String(deRed.length) });
+      expect(propios, 'errores en consola con la red cortada').toEqual([]);
+    });
+  }
+});
