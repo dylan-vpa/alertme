@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AlertMe</string>
+    <string name="title_activity_main">AlertMe</string>
+    <string name="package_name">co.alertme.ciudadania</string>
+    <string name="custom_url_scheme">co.alertme.ciudadania</string>
+</resources>

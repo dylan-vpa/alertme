@@ -21,7 +21,7 @@ export function json(res, obj, status = 200) {
 }
 
 export class ErrorHttp extends Error {
-  constructor(status, mensaje) { super(mensaje); this.status = status; }
+  constructor(status, mensaje, detalles) { super(mensaje); this.status = status; this.detalles = detalles; }
 }
 
 export function leerBody(req, max = 64 * 1024) {

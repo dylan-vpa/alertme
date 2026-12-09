@@ -164,3 +164,17 @@ test('accesibilidad: sección y enlace en el footer', async ({ page }) => {
   await expect(sec).toContainText('Cómo reportar una barrera');
   await expect(page.locator('footer').getByRole('button', { name: 'Accesibilidad' })).toBeVisible();
 });
+
+test('accesibilidad: a 375 px con texto muy grande se ven las tres formas de buscar', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await abrir(page, { texto: 'muy-grande', quieto: true });
+  const lista = page.getByRole('tablist', { name: 'Cómo quiere buscar' });
+  const caja = (await lista.boundingBox())!;
+  for (const n of ['Mi dirección', 'Mi barrio', 'Tocar en el mapa']) {
+    const b = (await lista.getByRole('tab', { name: n }).boundingBox())!;
+    expect(b.x, n).toBeGreaterThanOrEqual(caja.x - 0.5);
+    expect(b.x + b.width, n).toBeLessThanOrEqual(caja.x + caja.width + 0.5);
+  }
+  const textos = await lista.getByRole('tab').evaluateAll((ts) => ts.map((t) => { const s = t.querySelector('span[aria-hidden]') as HTMLElement; return s.scrollWidth <= s.clientWidth + 1; }));
+  expect(textos).toEqual([true, true, true]);
+});

@@ -29,7 +29,7 @@ El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion
 - **publico**: solo agregados por zona o barrio (indicadores, plan, agregados, alertas, zonas). Las rutas por inmueble u hogar responden **403**. En `/api/ia/preguntar`, el contexto de la IA solo contiene documentos agregados y la Ley 1523.
 - **campo** (funcionario de campo): ve los inmuebles con sus **datos físicos** (material, estado, pendiente, muro, distancia al cauce y a la vegetación, año, visita, nivel, puntaje, medida y motivo) y **solo conteos** de personas (`num_personas`, `num_vulnerables`). No ve hogares, SISBÉN, tenencia ni teléfonos: `/api/hogares` y las rutas de IA por inmueble responden 403. Programa y registra visitas técnicas.
 - **funcionario** (equipo de prevención): además ve inmuebles completos y la composición de sus hogares. En `/api/inmuebles/:id` los hogares van **sin `telefono_enmascarado`**; en `/api/hogares` el teléfono va **siempre enmascarado** (3 primeros y 2 últimos dígitos).
-- Notificaciones: los mensajes individuales solo van (simulados) a hogares con `acepta_notificaciones = True`; los demás se cuentan como omitidos. La alerta general por zona no usa datos personales y no requiere consentimiento.
+- Los avisos individuales se limitan a hogares con `acepta_notificaciones = True`. La alerta general por zona usa datos agregados y no requiere consentimiento.
 
 ## Rutas
 
@@ -46,12 +46,19 @@ El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion
 | `GET /api/hogares?inmueble=&zona=` | funcionario | Hogares con el teléfono enmascarado. campo y publico: 403 |
 | `GET /api/visitas/pendientes?zona=` | funcionario, campo | Inmuebles sin visita técnica o construidos en 2026, de mayor a menor puntaje: `InmuebleCampo & { motivos, visita_registrada }` |
 | `GET /api/visitas` | funcionario, campo | Visitas registradas (`data/visitas/visitas.json`) |
-| `POST /api/visitas` `{ id_inmueble, estado_estructural, material, tiene_muro, observaciones, requiere_reubicacion }` | funcionario, campo | 201 con la visita (`id_visita`, `fecha`, `estado: 'pendiente_revision'`). 400 con todos los errores. **No recalcula el modelo**: queda pendiente de revisión por el equipo de prevención |
+| `POST /api/visitas` `{ id_inmueble, estado_estructural, material, tiene_muro, observaciones, requiere_reubicacion, fotoId? }` | funcionario, campo | 201 con la visita (`id_visita`, `fecha`, `estado: 'pendiente_revision'`). La foto, si se incluye, debe ser de Campo y del mismo inmueble. Queda pendiente de revisión por el equipo de Prevención |
 | `GET /api/inmuebles/:id` | funcionario, campo | funcionario: `InmuebleRiesgo & { hogares: HogarSinTelefono[] }`. campo: `InmuebleCampo` |
-| `GET /api/alertas/lluvia?fecha_hora=2026-09-20 13:00` | todos | `{ id_zona, nombre_zona, tipo_amenaza, estacion, nombre_estacion, fecha_hora, lluvia_mm_h, umbral, en_alerta, pct_umbral }[]`. Sin `fecha_hora` usa la hora más lluviosa de septiembre de 2026 (demo). Las zonas de incendio no tienen umbral (`umbral: null`, `en_alerta: false`) |
+| `GET /api/alertas/lluvia?fecha_hora=2026-09-20 13:00` | todos | `{ id_zona, nombre_zona, tipo_amenaza, estacion, nombre_estacion, fecha_hora, lluvia_mm_h, umbral, en_alerta, pct_umbral, fuente, etiqueta_fuente, pronostico }[]`. **Sin `fecha_hora`** (fuente principal): una fila por zona con la lluvia real de Open-Meteo (`fuente: 'open-meteo'`, `estacion: 'open-meteo'`); `en_alerta` es verdadero si la lluvia de la hora actual o la pronosticada en 24 h alcanza el umbral; trae además `actualizado_en` y `desactualizado`. Sin ningún dato real: 503 `{ error, codigo: 'CLIMA_SIN_DATOS' }`. **Con `fecha_hora`**: la serie de estaciones del reto, etiquetada `fuente: 'historico_reto'` («Histórico del reto»), con el pronóstico real vigente en `pronostico` (o `null` si no hay ningún dato de clima). |
+| `GET /api/clima/zonas` | Prevención y Campo | Clima y pronóstico por zona de amenaza, con el centroide del polígono para el mapa. |
+| `GET /api/publico/clima?barrio=Las%20Garzas` o `?zona=ZI-07` | todos | Clima de las zonas asociadas al barrio, o de una zona por código o nombre. Indique exactamente un filtro (400) y use un barrio o zona con cobertura (404). |
 | `GET /api/propagacion?zona=` | todos | Propagación en cascada por zona (ver abajo). Sin `zona`, todas; con `zona=ZI-01`, una sola (404 si no existe). El rol público recibe solo agregados |
-| `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | todos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Ver abajo |
+| `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | todos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Sin `fecha_hora`: lluvia real de Open-Meteo (`<status>Actual</status>`), con el umbral vigente del flujo «Alerta por lluvia» del agente; sin ningún dato real, 503 `CLIMA_SIN_DATOS`. Con `fecha_hora`: histórico del reto (`<status>Exercise</status>`). Ver abajo |
 | `POST /api/notificaciones/simular` `{ id_zona, niveles? }` | funcionario | `{ simulado, enviados, omitidos_sin_consentimiento, omitidos_por_nivel, canales, por_canal, proveedor, via?, mensaje_individual, alerta_general, nota }`. No envía nada (ver «Notificaciones y canales») |
+| `POST /api/notificaciones/borrador` `{ id_zona, nivel }` | funcionario | 201 con identificador, modo, conteos y vista previa por canal |
+| `POST /api/notificaciones/:id/aprobar` | funcionario con sesión y CSRF | Registra quién aprobó y devuelve el resultado por destinatario |
+| `POST /api/notificaciones/:id/cancelar` | funcionario | Cancela un borrador y devuelve su estado |
+| `GET /api/notificaciones` | funcionario | Bitácora reciente con teléfonos enmascarados |
+| `POST /api/notificaciones/entrante` | Twilio con firma válida | Recibe SMS con formulario y responde con TwiML vacío. Desactivado por defecto |
 | `POST /api/ia/explicar` `{ id_inmueble }` | funcionario | NDJSON: por qué el inmueble tiene ese puntaje (solo con sus contribuciones, componentes y medida) |
 | `POST /api/ia/plan-zona` `{ id_zona }` | funcionario | NDJSON: justificación del orden, la medida, la meta y el costo de la zona |
 | `POST /api/ia/ficha-familia` `{ id_inmueble }` | funcionario | NDJSON: ficha en lenguaje sencillo (nivel, por qué, qué hacer antes y durante), sin datos personales |
@@ -73,14 +80,14 @@ Las rutas `/api/publico/*` se pueden usar sin sesión ni `X-Rol`. Código en [`s
 | `GET /api/publico/barrio?nombre=&fecha_hora=` | Resumen por barrio. `nombre` es obligatorio (400 si falta, 404 si no se encuentra) |
 | `GET /api/publico/zona?id=&fecha_hora=` | Resumen por zona. 404 si `id` falta o no se encuentra |
 | `GET /api/publico/zonas-nivel` | `[{ id_zona, nivel }]` para colorear el mapa |
-| `GET /api/publico/estado` | `{ fecha_hora, zonas_en_alerta, hora_pico, zonas_en_alerta_pico }`. Las listas contienen IDs de zona. `fecha_hora` es la última lectura del conjunto de datos |
+| `GET /api/publico/estado` | `{ fecha_hora, fuente, desactualizado, codigo?, zonas_en_alerta, hora_pico, zonas_en_alerta_pico }`. Las listas contienen IDs de zona. `fecha_hora` es la hora de la descarga de Open-Meteo (`desactualizado: true` si es la última guardada, sin red); sin ningún dato, `codigo: 'CLIMA_SIN_DATOS'` y lista vacía. `hora_pico` es la simulación con el histórico del reto |
 | `GET /api/publico/consejos` | `{ consejos, fuentes, linea_emergencias }`. Cada consejo agrupa `antes`, `durante` y `despues` por tipo de amenaza |
 | `POST /api/publico/direccion` | `{ texto }` → `{ estado, direccion, candidatos, mensaje }`. Busca un barrio nombrado o una vía en el catálogo local. `estado` puede ser `barrio`, `elegir`, `no_entendida` o `sin_coincidencia` |
 | `POST /api/publico/alertas` | `{ barrio, canal, consentimiento, telefono }` → `{ simulado: true, barrio, canal, proveedor, contacto, mensaje }`. Valida barrio, consentimiento explícito, canal `whatsapp`, `sms` o `llamada` y celular colombiano. 400 si falla. Enmascara `contacto` y descarta el número tras la simulación, sin enviar mensajes |
 | `GET /api/publico/reportes/tipos` | `[{ id, nombre }]` de tipos válidos para reportar |
-| `POST /api/publico/reportes` | `{ barrio, tipo, descripcion? }` → **201** `{ radicado, fecha, barrio, tipo, tipo_texto, estado, estado_texto }`. 400 si el barrio o el tipo son inválidos o la descripción supera 400 caracteres |
-| `GET /api/publico/reportes/:radicado` | `{ radicado, fecha, barrio, tipo_texto, estado, estado_texto }`. Consulta sin distinguir mayúsculas. Omite `descripcion`, `localidad` y el código `tipo`. 404 si no existe |
-| `GET /api/reportes` | Prevención y Campo reciben los registros completos, con `descripcion`, `localidad` y `tipo`. Ciudadanía recibe 403 |
+| `POST /api/publico/reportes` | `{ barrio, tipo, descripcion?, foto?, compartir_ubicacion?, ubicacion? }`. Con foto, **201** `{ radicado }`. Sin foto, **201** `{ radicado, fecha, barrio, tipo, tipo_texto, estado, estado_texto }`. La descripción admite hasta 400 caracteres |
+| `GET /api/publico/reportes/:radicado` | `{ radicado, fecha, barrio, tipo_texto, estado, estado_texto }`. Consulta sin distinguir mayúsculas. Omite texto libre, ubicación exacta y datos de la foto. 404 si el radicado no existe |
+| `GET /api/reportes` | Prevención y Campo reciben los registros completos y `fotoId` cuando hay foto. Ciudadanía recibe 403 |
 
 Los resúmenes de barrio y zona incluyen nivel (`muy_alto`, `alto`, `medio`, `bajo` o `null` para una zona sin agregados), cifras, zonas, alertas de lluvia y consejos. `fecha_hora` es opcional y, si falta, se toma la última lectura registrada. Con menos de 5 viviendas se conserva el nivel y se devuelven las cifras del desglose como `null` con `desglose_suprimido: true`.
 
@@ -89,6 +96,8 @@ Cada reporte anónimo se guarda como `recibido` en el JSON local configurado con
 ## Chat (`POST /api/chat`)
 
 Recibe un JSON `{ messages: UIMessage[] }` de `useChat`. Usa el último mensaje con `role: 'user'`, concatena sus partes `type: 'text'` (o acepta `content` si no hay arreglo `parts`) y toma hasta 500 caracteres. El lector limita el cuerpo a `4 * 1024 * 1024` unidades de longitud del texto acumulado. Responde 400 si el JSON es inválido o falta texto de usuario. Al superar el límite, el lector marca 413 y puede cerrar la conexión antes de entregar la respuesta. El rol efectivo determina las intenciones y los datos disponibles.
+
+Campo y Prevención pueden enviar `fotoId` en la raíz del mismo JSON. Basta el identificador si solo quieren comentar la foto. El chat resume el análisis local de la imagen o la revisión humana guardada. Si el análisis sigue en segundo plano, **Detener** cancela la espera del chat. El análisis de la foto continúa para que pueda revisarse después. Ciudadanía recibe 403 al enviar un adjunto.
 
 Responde con `Content-Type: text/event-stream` y `x-vercel-ai-ui-message-stream: v1`. Cada trama `data:` lleva una parte JSON. Según la intención, antes del texto llegan estas partes opcionales con la forma `{ type, id, data }`.
 
@@ -105,6 +114,16 @@ El flujo normal abre con `start`, entrega el texto entre `text-start`, `text-del
 Solo Prevención (incluido `admin`, cuyo rol de datos es `funcionario`). El cuerpo `{ proveedor }` acepta `local`, `fabric` o `null` para volver a la configuración de `QVAC_PROVEEDOR`. El cambio afecta a todo el proceso y vive en memoria. Al reiniciar se aplica la configuración de entorno.
 
 Devuelve el mismo objeto que `GET /api/servicios` → `ia.inferencia`: `{ proveedor, texto, url_configurada, token_configurado, fabric_disponible, motivo_fabric, local_disponible }`. Responde 400 para un proveedor inválido, 403 para un rol insuficiente y 409 al solicitar `fabric` sin una URL válida o sin token configurado. Si se arrancó en modo Fabric, el LLM local no se carga al inicio. [Flujo de inferencia](arquitectura.md#diagrama-ruta-de-datos-e-inferencia).
+
+## Clima por zona
+
+La respuesta de los dos endpoints de clima es `{ fuente, actualizado_en, desactualizado, zona_horaria, zonas }`. `fuente` es siempre `open-meteo`: no hay datos simulados. Cada zona contiene `id_zona`, `nombre_zona`, `barrios`, `fuente`, `actualizado_en`, `desactualizado`, `estado`, `texto` y la última hora disponible en `actual`. Incluye `max_6h_mm_h`, `max_24h_mm_h`, `probabilidad_max_pct`, `hora_pico`, `umbral_mm_h`, `pct_umbral` y `horas` con hasta 24 entradas posteriores a `actual`. Cada hora trae `hora`, `lluvia_mm_h`, `probabilidad_pct`, `temperatura_c`, `viento_km_h` y `codigo_tiempo` (WMO). Las horas de las series y del pico son locales de Colombia. `actualizado_en` es la hora UTC en que el servidor obtuvo el lote o preparó el respaldo.
+
+- `alerta` si el máximo previsto en 24 h alcanza el umbral de lluvia de la zona. `vigilancia` si llega al 70 % del umbral o si alguna hora alcanza 60 % de probabilidad de precipitación. En los demás casos el estado es `normal`. La probabilidad es de precipitación por hora y el umbral puede ser `null` en zonas de incendio. El pico se omite con `null` si no hay lluvia o no hay lecturas.
+- Una consulta HTTPS sin clave envía a `api.open-meteo.com` los centroides de los polígonos del territorio y pide 48 horas en `America/Bogota`. El servidor rechaza redirecciones, espera hasta 10 s y reutiliza el resultado 15 min. [Documentación de Open-Meteo](https://open-meteo.com/en/docs).
+- Cada respuesta válida se guarda en `data/clima/ultima.json` (o `CLIMA_ARCHIVO`). Si Open-Meteo falla, se usa esa última respuesta real con su `actualizado_en` y `desactualizado: true`; se reintenta al minuto. Si no hay ninguna, los endpoints responden 503 `{ error: 'Sin conexión al servicio de clima', codigo: 'CLIMA_SIN_DATOS' }`. Nunca se recurre a la serie de muestra.
+- El centroide se limita a `GET /api/clima/zonas`. La consulta pública y el campo `pronostico` de alertas incluyen únicamente datos meteorológicos y nombres o códigos de zona y barrio. Las consultas GET pasan por el control de sesión y de permisos normal y no requieren token CSRF.
+- En el chat, `/clima Las Garzas`, `/clima ZI-07` o «¿Va a llover fuerte en Las Garzas?» consultan el mismo lote en el servidor. El texto se genera con reglas a partir de esos datos. `/lluvia` sigue sirviendo para la lectura histórica y la simulación con una cantidad en milímetros.
 
 ## Alerta en CAP 1.2 (`GET /api/alertas/lluvia/cap`)
 
@@ -258,7 +277,7 @@ for (;;) {
 ```
 
 ## Notificaciones y canales (`POST /api/notificaciones/simular`)
-**Todo es simulado: no se envía ningún mensaje.** La integración real con ZommIA va después del hackathon. Campos nuevos (los anteriores no cambian):
+El simulador anterior calcula la cobertura y formatea los mensajes sin llamar a proveedores:
 
 - `por_canal`: `[{ canal, nombre, hogares, mensaje_formateado }]`. Siempre los cinco canales (`whatsapp`, `telegram`, `sms`, `llamada`, `app`), aunque tengan 0 hogares, y `sin_canal` si hay hogares cuyo canal no es digital o está vacío (`mensaje_formateado: null`).
 - `proveedor`: `{ id: 'zommia' | 'simulado', nombre, modo: 'simulado' }`.
@@ -269,6 +288,15 @@ Mapeo de `canal_contacto_preferido`: `WhatsApp` → whatsapp, `SMS` → sms, `Ll
 Formato por canal: WhatsApp hasta 1024 caracteres, Telegram 4096, SMS 306 sin tildes (2 segmentos GSM-7), Llamada como guion de voz (600), App como push (178).
 
 Ejemplo ZI-01: 96 enviados (WhatsApp 61, SMS 17, Llamada 18, Telegram 0, App 0), 10 no notificables por mensaje (`no_notificables_sin_canal`: sin canal digital; se les avisa por visita o alerta general) y 25 omitidos sin consentimiento. `por_canal` ya no incluye «sin canal».
+
+### Flujo de avisos con aprobación
+
+- Cree un borrador con `{ "id_zona": "ZI-01", "nivel": "alto" }`. Los niveles disponibles son `critico`, `alto`, `medio` y `bajo`. La respuesta incluye `id`, `modo`, `destinatarios` (hogares con consentimiento), `numeros_prueba` (conteo de números autorizados), `intentos` (solicitudes previstas a Twilio), `limite`, `vence_en`, `requiere_sesion`, `requiere_confirmacion` y `vista_previa[]` con `{ canal, nombre, mensaje, hogares }`. Los textos se construyen con plantillas locales.
+- Apruebe o cancele con un POST sin cuerpo. Use la cookie de sesión y `X-CSRF` en las mutaciones de navegador. La aprobación exige inicio de sesión con rol efectivo de Prevención, que incluye a Admin. Campo, Ciudadanía y el selector de rol de la demo reciben 403 al aprobar. El modo demo permite revisar borradores. Un borrador puede aprobarse una sola vez, vence en 30 minutos y debe generarse de nuevo tras un reinicio o un cambio en el alcance del envío.
+- En `simulado` la aprobación queda registrada y se realizan cero solicitudes a Twilio. En `prueba` se usa exclusivamente la lista E.164 de `NOTIF_NUMEROS_PRUEBA`. En `real` el servidor exige además `NOTIF_REAL_CONFIRMADO=1`. Los hogares de la muestra quedan excluidos de los envíos. La llamada se muestra como guion de voz.
+- Cada aprobación admite hasta 20 solicitudes a Twilio. Los destinos duplicados en el mismo canal y los que exceden el límite quedan como rechazados. El servicio permite hasta 15 borradores y 3 aprobaciones por minuto en total. Al superar el límite devuelve 429 con `Retry-After`. Si el aviso ya se tramitó, si venció o si cambió el plan, responde 409.
+- `GET /api/notificaciones` devuelve `{ avisos, sms_entrantes }`, con hasta 30 registros de cada clase. Cada aviso aprobado registra fecha y usuario, y `resultados[]` incluye `{ canal, telefono, estado, motivo? }`. Los teléfonos están enmascarados. Los estados por destino son `enviado` (Twilio aceptó la solicitud), `rechazado`, `error`, `simulado` y `pendiente` (aprobación en curso). Los envíos inciertos tras una interrupción se muestran como errores y no se reintentan automáticamente.
+- El webhook se habilita con `NOTIF_ENTRANTES=1`, recibe `application/x-www-form-urlencoded` y verifica `X-Twilio-Signature` contra la URL pública exacta. Responde 404 si está apagado y 403 si la firma es inválida. [Configuración de Twilio y del webhook](integracion.md#sms-entrantes).
 
 ## Ejemplos con curl
 
@@ -334,6 +362,7 @@ Consulta las [mediciones de voz, OCR y reranking](arquitectura.md#ia-local-medid
 
 - `estado_estructural`: `Bueno`, `Regular` o `Malo`. `material`: `Bloque/concreto`, `Mixto`, `Bahareque`, `Madera` o `Materiales recuperados`. `tiene_muro` y `requiere_reubicacion`: booleanos. `observaciones`: texto opcional de hasta 1000 caracteres (sin datos personales).
 - Se guarda en `data/visitas/visitas.json` (ignorado por git; otra ruta con `VISITAS_ARCHIVO`). Las escrituras van en cola y se reemplaza el archivo de forma atómica.
+- Incluya `fotoId` en el registro para asociar una foto previamente guardada del mismo inmueble. Las visitas anteriores conservan su formato.
 
 ```bash
 curl -s -H "X-Rol: campo" "$B/api/visitas/pendientes?zona=ZD-01"
@@ -342,6 +371,45 @@ curl -s -X POST -H "X-Rol: campo" -H "Content-Type: application/json" \
 curl -s -H "X-Rol: campo" $B/api/hogares          # 403
 ```
 
+## Fotos de visitas y reportes
+
+| Método y ruta | Resultado |
+|---|---|
+| `POST /api/fotos` | **201** con los metadatos de la foto. Recibe JSON `{ foto, id_inmueble?, compartir_ubicacion?, ubicacion? }`. El análisis se ejecuta en segundo plano |
+| `GET /api/fotos?id_inmueble=INM-00532` | Hasta 20 fotos de Campo del inmueble, ordenadas de más reciente a más antigua. Devuelve `[{ id, fecha }]` |
+| `GET /api/fotos/:id` | Metadatos, `analisis` y `revision`. Incluye el tipo `campo` o `reporte`, dimensiones, tamaño y ubicación si se compartió |
+| `GET /api/fotos/:id/imagen` | Imagen saneada con su tipo MIME |
+| `PATCH /api/fotos/:id/revision` | `{ confirmar: true }` para confirmar un resultado automático, o `{ resultado }` para guardar una corrección o revisión manual. Conserva el resultado automático y registra la persona y la fecha de revisión |
+
+Las cinco rutas son internas para Campo y Prevención, incluido Admin. Las peticiones con sesión a `POST` y `PATCH` requieren `X-CSRF`. La imagen y sus metadatos se sirven con `Cache-Control: no-store`. Una foto inexistente devuelve 404. El adjunto al reporte público usa el mismo formato de foto y las mismas reglas de origen y CSRF del servidor.
+
+Envíe `foto` como base64 puro en un cuerpo JSON. El servidor valida la firma y la estructura de JPEG, PNG o WebP estático. Guarda la imagen con nombre aleatorio en `data/fotos/` y elimina EXIF, GPS y otros bloques de metadatos de la imagen. La foto admite hasta 10 MiB y 40 megapíxeles. Los excesos devuelven 413, los formatos no admitidos 415 y una estructura inválida 400. La ubicación se conserva por separado solo al enviar `compartir_ubicacion: true` con `ubicacion: { lat, lon }` numérica y válida.
+
+`analisis` empieza como `{ estado: 'en_proceso' }`. Si faltan los archivos del modelo o se desactiva la visión, pasa a `{ estado: 'sin_modelo' }`. Si se agota el tiempo, se interrumpe un trabajo o el resultado es inválido, queda `{ estado: 'pendiente_revision' }`. En ambos casos la foto sigue disponible para revisión manual. Un resultado automático válido tiene esta forma.
+
+```ts
+{
+  hallazgos: [{
+    tipo: 'grieta' | 'arroyo_obstruido' | 'basura_en_cauce' | 'erosion' |
+          'agua_acumulada' | 'humo_o_quema' | 'otro',
+    confianza: number // estimación del modelo entre 0 y 1
+  }],
+  descripcion: string,
+  recomendacion: string,
+  requiere_visita: boolean
+}
+```
+
+Visión usa VisionPsy Nano Flash 460M Q4_K_M con proyector Q8_0 en CPU. Sus **411,9 MB** (303,1 MB de pesos y 108,8 MB de proyector) lo colocan entre los pares de visión más pequeños del registro instalado. El ejemplo multimodal del SDK usa SmolVLM2 500M Q8_0, que suma 545,6 MB con su proyector Q8_0. El registro de esta instalación se exporta desde `@qvac/sdk/dist/src/models/registry/index.js`. [Ficha y licencia Apache 2.0 del modelo](https://huggingface.co/qvac/VisionPsy-Nano-460M-Flash).
+
+Los pesos se preparan de forma explícita mediante `node scripts/modelos-qvac.js --descargar visionpsy_nano`. El servidor comprueba ambos archivos en `QVAC_MODELOS_DIR` (por defecto `~/.qvac/models`) y abre rutas locales. Queda por verificar la inferencia real con el modelo descargado, incluida la decodificación de WebP cuando un cliente lo envía directamente por API. El adjuntador web envía JPEG.
+
+- `IA_VISION_MODELO=visionpsy_nano` selecciona el modelo registrado por defecto. Use `off` para desactivar visión. `IA=off` desactiva toda la IA.
+- `IA_VISION_TIMEOUT_MS=120000` limita la operación local, incluida la espera de turno y la carga del modelo.
+- `FOTOS_DIR` cambia la carpeta de almacenamiento privado.
+
+Para probarlo desde la app, inicie con `IA_VISION_MODELO=off`, entre como Campo, abra **Mapa** y seleccione un inmueble. Guarde una foto en **Evidencia de visita** y compruebe el estado «Pendiente de revisión humana». Use **Confirmar o corregir** para registrar lo observado. El navegador conserva la orientación al comprimir la foto a JPEG con un máximo de 2048 px por lado. Para comprobar la inferencia real, repita con el modelo descargado, una foto no sensible y `IA_VISION_MODELO=visionpsy_nano`.
+
 ## GET /api/servicios (solo funcionario)
 
 Estado de servicios e integraciones para la vista **Configuración**. Nunca devuelve el valor de una variable de entorno: solo `{nombre, configurada}`. Campo y público reciben 403.
@@ -349,10 +417,28 @@ Estado de servicios e integraciones para la vista **Configuración**. Nunca devu
 - `servidor`: estado, activo desde, versión de Node.
 - `ia`: motor QVAC, modelos, estado del LLM y de los embeddings, índice, tiempos de carga y `latencia` (media en memoria de las respuestas del chat desde el arranque; `ms_media_ia` solo cuenta las que generó el modelo).
 - `territorio`: id, DIVIPOLA, fuente, última carga, registros, resumen de calidad y capas abiertas del POT declaradas en `territorios/<id>.json`.
-- `adaptadores`: fuentes de la plantilla con `estado` = `conectado` | `disponible` (no conectado) | `convenio`. Hoy ninguna externa está conectada.
-- `notificaciones`: proveedor (ZommIA o simulado), modo y canales.
+- `adaptadores`: fuentes de la plantilla con `estado` = `conectado` | `disponible` | `convenio`. Open-Meteo aparece en uso y publica la `fuente` efectiva y `actualizado_en` después de la primera consulta de clima.
+- `datos_abiertos`: última consulta de cada fuente de datos.gov.co, sin volver a consultar el portal: `estado` = `en_uso` | `sin_datos` | `sin_respuesta` | `requiere_convenio` | `consultando`, con `dataset`, `licencia` y `actualizado_en`.
+- `notificaciones`: modo (`prueba` o `real`), proveedor por canal (ZommIA, Sendblue o Twilio para SMS), si está configurado y los nombres de las variables que faltan (nunca sus valores).
 - `cap`: versión CAP 1.2, `status=Exercise` y endpoint de exportación.
 - `pwa`: manifest y service worker.
+
+## GET /api/datos-abiertos (solo Prevención)
+
+Contexto del municipio activo con datos abiertos de datos.gov.co, siempre agregados (ver la tabla de fuentes en [integracion.md](integracion.md#datos-abiertos-conectados-datosgovco)). Campo y Ciudadanía reciben 403.
+
+```json
+{ "divipola": "08001", "municipio": "Barranquilla", "portal": "https://www.datos.gov.co",
+  "fuentes": [{ "id": "dnp_sisben_grupos", "nombre": "Sisbén IV por grupo (muestra anonimizada)", "entidad": "DNP",
+    "dataset": "hq2v-5umk", "licencia": "CC BY-SA 4.0", "url": "https://www.datos.gov.co/d/hq2v-5umk",
+    "estado": "en_uso", "consultado_en": "…", "actualizado_en": "2022-06-22T08:57:45.000Z", "origen": "portal",
+    "desactualizado": false, "datos": { "corte": "SIV_2022", "personas": 647644, "por_grupo": [{ "grupo": "A", "pct": 14.1 }] } }],
+  "convenio": [{ "id": "sisben_nominal", "estado": "requiere_convenio" }, { "id": "catastro_predio", "estado": "requiere_convenio" }] }
+```
+
+`estado`: `en_uso` (hay dato), `sin_datos` (el portal respondió sin registros del municipio), `sin_respuesta` (no respondió y no hay copia guardada; `datos` es `null`). `origen`: `portal`, `cache` o `cache_vencida` (copia guardada cuando el portal no responde; `desactualizado: true`). Sin DIVIPOLA en el territorio responde 503 `DATOS_ABIERTOS_SIN_TERRITORIO`.
+
+`GET /api/datos-abiertos/:fuente` devuelve una sola fuente con la misma forma (404 si no existe).
 
 ## Login, sesiones y usuarios (`server/auth/`)
 

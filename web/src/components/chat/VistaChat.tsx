@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { motion } from 'motion/react';
 import {
-  ArrowUp, ClipboardCheck, CloudRain, Database, ExternalLink, FileText, HardHat, Map as MapaIcono, MapPin, RotateCcw, Search,
+  ArrowUp, ClipboardCheck, Loader2, Paperclip, CloudRain, Database, ExternalLink, FileText, HardHat, Map as MapaIcono, MapPin, RotateCcw, Search,
   Sparkles, Square, Target, TrendingDown, Waves, type LucideIcon,
 } from 'lucide-react';
 import type { Datos } from '@/App';
@@ -29,6 +29,7 @@ import { ChipIA } from '../BarraSuperior';
 import { FichaFamilia } from '../FichaFamilia';
 import { TarjetaChat, type ContextoTarjeta } from './Tarjetas';
 import { BotonEscuchar, BotonMicrofono } from './BotonesVoz';
+import { comprimirFoto, subirFoto } from '@/lib/fotos';
 
 /* ---------- sugerencias y comandos por rol ---------- */
 type Sugerencia = { texto: string; Icono: LucideIcon; ayuda: string };
@@ -236,6 +237,10 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, inicial, alGu
   });
   const [entrada, setEntrada] = useState('');
   const campo = useRef<HTMLTextAreaElement>(null);
+  const selectorFoto = useRef<HTMLInputElement>(null);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
+  const [errorFoto, setErrorFoto] = useState('');
+  const conFotos = rol === 'campo' || rol === 'funcionario';
   const ocupado = status === 'submitted' || status === 'streaming';
 
   // Guarda la conversación cuando no hay una respuesta en curso.
@@ -261,6 +266,23 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, inicial, alGu
   }, [ocupado, error, stop, clearError, sendMessage, rol, alAbrirPanel]);
   enviarRef.current = enviar;
 
+  // La foto se limpia en el navegador, se guarda en el servidor y el asistente la analiza con el modelo local.
+  const adjuntarFoto = async (archivo?: File) => {
+    if (!archivo || !conFotos) return;
+    setErrorFoto(''); setSubiendoFoto(true);
+    try {
+      const guardada = await subirFoto(await comprimirFoto(archivo), rol);
+      if (ocupado) stop();
+      if (error) clearError();
+      sendMessage({ text: entrada.trim() || 'Analiza esta foto.' }, { body: { fotoId: guardada.id } });
+      setEntrada('');
+    } catch (e) {
+      setErrorFoto(e instanceof Error ? e.message : 'No se pudo adjuntar la foto.');
+    } finally {
+      setSubiendoFoto(false);
+      requestAnimationFrame(() => campo.current?.focus());
+    }
+  };
   const reintentar = () => { if (error) clearError(); regenerate(); };
 
   /* ---------- menú de comandos «/» ---------- */
@@ -415,6 +437,16 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, inicial, alGu
               rows={1}
               className="max-h-36 min-h-10 resize-none border-0 bg-transparent px-2 py-2 text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
             />
+            {conFotos && (
+              <>
+                <input ref={selectorFoto} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+                  onChange={(e) => { const a = e.currentTarget.files?.[0]; e.currentTarget.value = ''; void adjuntarFoto(a); }} />
+                <Button type="button" size="icon" variant="ghost" disabled={subiendoFoto} onClick={() => selectorFoto.current?.click()}
+                  aria-label={subiendoFoto ? 'Subiendo la foto' : 'Adjuntar una foto para analizarla'}>
+                  {subiendoFoto ? <Loader2 className="size-4 animate-spin" /> : <Paperclip className="size-4" />}
+                </Button>
+              </>
+            )}
             {/* Acciones registradas por otros módulos (por ejemplo, adjuntar una foto): registrarAccionEntrada en lib/paneles. */}
             {acciones.map(({ id, componente: A }) => (
               <A key={id} rol={rol} deshabilitado={ocupado} alTexto={(t) => { setEntrada((e) => (e.trim() ? `${e.trimEnd()} ${t}` : t)); requestAnimationFrame(() => campo.current?.focus()); }} />
@@ -427,6 +459,7 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, inicial, alGu
             )}
           </div>
         </form>
+        {errorFoto && <p role="alert" className="mt-1.5 text-center text-xs text-destructive">{errorFoto}</p>}
         <div className="mt-1.5 flex justify-center"><ChipIA rol={rol} /></div>
       </div>
     </section>

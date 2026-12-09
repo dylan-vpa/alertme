@@ -14,6 +14,7 @@ import {
   TTS_T3_MULTILINGUAL_CHATTERBOX_Q4_0, TTS_S3GEN_MULTILINGUAL_CHATTERBOX_Q4_0,
   OCR_DOCTR_RECOGNIZER, OCR_DOCTR_DETECTOR, OCR_LATIN, OCR_CRAFT,
   QWEN3_4B_INST_Q4_K_M, QWEN3_1_7B_INST_Q4, GTE_LARGE_FP16,
+  VISIONPSY_NANO_460M_MULTIMODAL_FLASH_Q4_K_M, MMPROJ_VISIONPSY_NANO_460M_MULTIMODAL_FLASH_Q8_0,
 } from '@qvac/sdk';
 import { NoDisponible } from './errores.js';
 
@@ -75,6 +76,7 @@ const ENTRADAS = [
   { id: 'rerank_bge_m3', funcion: 'rerank', nombre: 'BGE reranker v2 m3 Q4_K_M', archivos: [RERANK_BGE_M3], licencia: 'Apache 2.0 (BAAI)', fuente: 'Hugging Face (gpustack/bge-reranker-v2-m3-GGUF)', experimental: true },
   { id: 'ocr_doctr', funcion: 'ocr', nombre: 'OCR docTR (DBNet + CRNN MobileNet)', archivos: [OCR_DOCTR_RECOGNIZER, OCR_DOCTR_DETECTOR], licencia: 'Apache 2.0 (Mindee docTR)', fuente: 'Registro QVAC (S3)', experimental: true },
   { id: 'ocr_easyocr', funcion: 'ocr', nombre: 'OCR EasyOCR latino (CRAFT + latin_g2)', archivos: [OCR_LATIN, OCR_CRAFT], licencia: 'Apache 2.0 (JaidedAI EasyOCR)', fuente: 'Registro QVAC (S3)', experimental: true },
+  { id: 'visionpsy_nano', funcion: 'vision', nombre: 'VisionPsy Nano Flash 460M Q4_K_M + mmproj Q8_0', archivos: [VISIONPSY_NANO_460M_MULTIMODAL_FLASH_Q4_K_M, MMPROJ_VISIONPSY_NANO_460M_MULTIMODAL_FLASH_Q8_0], licencia: 'Apache 2.0 (Tether Data)', fuente: 'Registro QVAC', experimental: true },
 ];
 
 export const CATALOGO = Object.fromEntries(ENTRADAS.map((e) => [e.id, { ...e, bytes: e.archivos.reduce((s, a) => s + (a.expectedSize || 0), 0) }]));
@@ -119,7 +121,7 @@ export function disponibilidad(id) {
   if (iaApagada()) return { disponible: false, motivo: 'La IA local está apagada en este servidor (IA=off).' };
   const v = fila(id);
   if (v.estado === 'error' && !enCache(m.archivos)) return { disponible: false, motivo: v.error };
-  if (!enCache(m.archivos) && !descargaPermitida())
+  if (!enCache(m.archivos) && (m.funcion === 'vision' || !descargaPermitida()))
     return { disponible: false, motivo: `El modelo ${m.nombre} (${MB(m.bytes)} MB) no está descargado en este equipo. La descarga está pendiente de aprobación.` };
   return { disponible: true, motivo: null };
 }

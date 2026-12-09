@@ -113,16 +113,16 @@ export function BuscadorServicio({ barrios, localidad, cargando, alBuscar, alMap
   return (
     <div className="rounded-[1.75rem] border bg-card p-3 shadow-[0_28px_70px_-30px_rgb(10_22_40/0.38)] sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Cómo quiere buscar" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1">
+        <div role="tablist" aria-label="Cómo quiere buscar" className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-muted p-1 sm:inline-flex sm:w-auto sm:max-w-full sm:rounded-full">
           {MODOS.map(({ k, nombre, corto, icono: Icono }, i) => (
             <button key={k} ref={(el) => { tabs.current[i] = el; }} role="tab" type="button" id={`${id}-tab-${k}`}
               aria-selected={modo === k} aria-controls={`${id}-panel`} tabIndex={modo === k ? 0 : -1}
               onClick={() => cambiarModo(k)} onKeyDown={(e) => teclaTab(e, i)}
-              className={cn('relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors sm:px-5 sm:text-[0.9375rem]',
+              className={cn('relative inline-flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs font-medium transition-colors sm:h-11 sm:min-h-0 sm:shrink-0 sm:flex-row sm:gap-2 sm:rounded-full sm:px-5 sm:py-0 sm:text-[0.9375rem] sm:whitespace-nowrap',
                 modo === k ? 'text-foreground' : 'text-foreground/75 hover:text-foreground')}>
-              {modo === k && <motion.span layoutId={`${id}-pildora`} className="absolute inset-0 rounded-full bg-background shadow-sm" transition={{ type: 'spring', bounce: 0.18, duration: 0.45 }} />}
+              {modo === k && <motion.span layoutId={`${id}-pildora`} className="absolute inset-0 rounded-xl bg-background shadow-sm sm:rounded-full" transition={{ type: 'spring', bounce: 0.18, duration: 0.45 }} />}
               <Icono className="relative size-4" aria-hidden />
-              <span className="relative sm:hidden" aria-hidden>{corto}</span><span className="relative max-sm:sr-only">{nombre}</span>
+              <span className="relative max-w-full truncate sm:hidden" aria-hidden>{corto}</span><span className="relative max-sm:sr-only">{nombre}</span>
             </button>
           ))}
         </div>

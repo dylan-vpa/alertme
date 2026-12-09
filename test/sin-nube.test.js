@@ -46,6 +46,55 @@ test('sin nube: el código no llama a hosts de IA en la nube ni a modelos vía A
   }
 });
 
+test('mensajería: ZommIA, Sendblue y Twilio se usan solo como APIs HTTPS de SMS, sin inferencia ni redirecciones', async () => {
+  const { enviarTwilio, configuracionTwilio } = await import('../server/notificaciones/proveedores/twilio.js');
+  const { enviarZommia } = await import('../server/notificaciones/proveedores/zommia.js');
+  const telefono = '+12025550101';
+  const config = configuracionTwilio({ TWILIO_ACCOUNT_SID: `AC${'a'.repeat(32)}`, TWILIO_AUTH_TOKEN: 'token-de-prueba', TWILIO_FROM_SMS: '+12025550100' });
+  let llamadas = 0;
+  await enviarTwilio({ canal: 'sms', destino: telefono, mensaje: 'Mensaje de prueba' }, config, async (url, init) => {
+    llamadas++;
+    assert.equal(url.origin, 'https://api.twilio.com');
+    assert.match(url.pathname, /^\/2010-04-01\/Accounts\/AC[0-9a-f]{32}\/Messages\.json$/);
+    assert.equal(init.method, 'POST');
+    assert.equal(init.redirect, 'error');
+    assert.deepEqual([...init.body.keys()], ['From', 'To', 'Body']);
+    assert.ok(init.signal instanceof AbortSignal);
+    return Response.json({ sid: 'SM123', status: 'queued' }, { status: 201 });
+  });
+  await enviarZommia({ canal: 'sms', destino: telefono, mensaje: 'Mensaje de prueba' }, { base: 'https://sales.ikoodi.com/api/ext/v1', llave: 'zk_prueba' }, async (url, init) => {
+    llamadas++;
+    assert.equal(url.href, 'https://sales.ikoodi.com/api/ext/v1/message-campaigns');
+    assert.equal(init.redirect, 'error');
+    const cuerpo = JSON.parse(init.body);
+    assert.equal(cuerpo.channel, 'sms');
+    return Response.json({ campaignId: 'mcp_1', queued: 1, skipped: [] }, { status: 201 });
+  });
+  assert.equal(llamadas, 2);
+});
+
+test('Open-Meteo es una API de datos meteorológicos, sin inferencia de IA ni datos de viviendas', async (t) => {
+  const { climaZonas } = await import('../server/clima/openmeteo.js');
+  // Host de DATOS meteorológicos (pronóstico por coordenadas), no de inferencia: solo viajan centroides de zonas.
+  const anterior = process.env.CLIMA_ARCHIVO;
+  process.env.CLIMA_ARCHIVO = (await import('node:path')).join((await import('node:os')).tmpdir(), `clima-sin-nube-${process.pid}.json`);
+  t.after(() => anterior === undefined ? delete process.env.CLIMA_ARCHIVO : process.env.CLIMA_ARCHIVO = anterior);
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }));
+  const datos = {
+    plan: [], estaciones: [], lluvia: [],
+    zonas: { features: [{ properties: { elemento: 'zona', id_zona: 'ZI-01' },
+      geometry: { type: 'Polygon', coordinates: [[[-75, 10], [-74, 10], [-75, 11], [-75, 10]]] } }] },
+  };
+  await assert.rejects(climaZonas(datos), (e) => e.detalles?.codigo === 'CLIMA_SIN_DATOS');
+  assert.equal(fetch.mock.callCount(), 1);
+  const [url, opciones] = fetch.mock.calls[0].arguments;
+  assert.equal(url.origin + url.pathname, 'https://api.open-meteo.com/v1/forecast');
+  assert.equal(url.searchParams.get('latitude'), '10.333333');
+  assert.equal(url.searchParams.get('longitude'), '-74.666667');
+  assert.equal(opciones.body, undefined);
+  assert.equal(opciones.redirect, 'error');
+});
+
 test('QVAC Fabric: solo el servidor del evento, por HTTPS; nunca una API de nube ni datos de hogares', async () => {
   const { destinoFabric, aptaFabric, generarFabric } = await import('../server/ia/fabric.js');
   for (const u of ['https://api.openai.com/v1', 'https://api.anthropic.com', 'https://generativelanguage.googleapis.com',
@@ -70,5 +119,39 @@ test('QVAC Fabric: solo el servidor del evento, por HTTPS; nunca una API de nube
   } finally {
     globalThis.fetch = fetchOriginal;
     for (const [k, v] of [['QVAC_PROVEEDOR', antes.p], ['QVAC_FABRIC_URL', antes.u]]) v === undefined ? delete process.env[k] : (process.env[k] = v);
+  }
+});
+
+test('visión: sin los archivos locales no descarga modelos ni usa Fabric aunque estén habilitados', async (t) => {
+  const { analizarFoto } = await import('../server/ia/vision.js');
+  const variables = { IA: 'on', IA_VISION_MODELO: 'visionpsy_nano', IA_PERMITIR_DESCARGA: '1', QVAC_PROVEEDOR: 'fabric',
+    QVAC_MODELOS_DIR: fs.mkdtempSync(path.join(process.env.TEMP || process.env.TMP || '/tmp', 'vision-sin-nube-')) };
+  const originales = Object.fromEntries(Object.keys(variables).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, variables);
+  t.after(() => {
+    fs.rmdirSync(variables.QVAC_MODELOS_DIR);
+    for (const [k, v] of Object.entries(originales)) v === undefined ? delete process.env[k] : process.env[k] = v;
+  });
+  const peticion = t.mock.method(globalThis, 'fetch', () => { throw new Error('La visión no debe usar HTTP'); });
+  assert.deepEqual(await analizarFoto(Buffer.from('foto simulada'), { tipo: 'reporte' }), { estado: 'sin_modelo' });
+  assert.equal(peticion.mock.callCount(), 0);
+});
+
+test('datos.gov.co es un portal de DATOS abiertos, sin inferencia de IA: solo agregados por DIVIPOLA', async (t) => {
+  const { crearClienteSoda, HOST_SODA } = await import('../server/datos_abiertos/socrata.js');
+  const { FUENTES } = await import('../server/datos_abiertos/index.js');
+  assert.equal(HOST_SODA, 'www.datos.gov.co');
+  const os = await import('node:os');
+  const fs = await import('node:fs');
+  const dir = fs.mkdtempSync((await import('node:path')).join(os.tmpdir(), 'da-sin-nube-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const pedidos = [];
+  const consultar = crearClienteSoda({ directorio: dir, fetch: async (url, opciones) => { pedidos.push({ url: new URL(url), opciones }); return Response.json([]); } });
+  for (const f of FUENTES) await f.cargar(consultar, '08001').catch(() => {});
+  assert.ok(pedidos.length >= FUENTES.length);
+  for (const { url, opciones } of pedidos) {
+    assert.equal(url.origin, 'https://www.datos.gov.co', `solo el portal de datos abiertos: ${url.origin}`);
+    assert.ok(!HOSTS_NUBE.test(url.href));
+    assert.equal(opciones.body, undefined, 'no se envía ningún dato del territorio, solo el filtro de la consulta');
   }
 });

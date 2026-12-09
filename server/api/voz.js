@@ -9,7 +9,7 @@ import { estadoTranscribir, estadoHablar, transcribir, hablar } from '../ia/voz.
 import { NoDisponible, traducirError } from '../ia/errores.js';
 
 const MAX_AUDIO = 4 * 1024 * 1024; // ~60 s de WAV mono 16 kHz cabe holgado
-export const NOTA_LLAMADAS = 'Este es el audio que ZommIA usaría en las llamadas de alerta. Simulado: no se llama ni se envía nada.';
+export const NOTA_LLAMADAS = 'Vista previa local del audio de las llamadas de alerta. Escucharlo aquí no llama ni envía nada.';
 
 const noDisponible = (res, d) => json(res, { disponible: false, motivo: d.motivo, modelo: d.modelo ?? null }, 503);
 

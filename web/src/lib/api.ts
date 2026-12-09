@@ -4,8 +4,8 @@
 // su respaldo usa solo agregados por zona o barrio, el plan y los indicadores.
 import { useSyncExternalStore } from 'react';
 import type {
-  Agregado, AlertaLluvia, Calidad, Estado, EventoIA, Filtros, Indicadores, InmuebleDetalle, InmuebleRiesgo,
-  DocKb, DocKbTexto, EstadoKb, ListaKb, RegistroKb, Modelo, Nivel, NuevaVisita, ResultadoNotificacion, Rol, Servicios, Visita, VisitaPendiente, ZonaPlan,
+  Agregado, AlertaLluvia, Calidad, DatosAbiertos, Estado, EventoIA, Filtros, Indicadores, InmuebleDetalle, InmuebleRiesgo,
+  DocKb, DocKbTexto, EstadoKb, ListaKb, RegistroKb, Modelo, Nivel, NuevaVisita, Rol, Servicios, Visita, VisitaPendiente, ZonaPlan,
 } from './types';
 import { AMENAZA, MEDIDA, NIVEL, NIVELES, n } from './dominio';
 import { avisarSesionVencida, cabecerasCsrf } from './sesion';
@@ -33,7 +33,6 @@ const mocks = {
   zonas: () => import('../mocks/zonas.json').then((m) => m.default as unknown as GeoJSON.FeatureCollection),
   modelo: () => import('../mocks/modelo.json').then((m) => m.default as unknown as Modelo),
   lluvia: () => import('../mocks/lluvia.json').then((m) => m.default as unknown as { estaciones: { id: string; nombre: string; zonas: string[] }[]; horas: string[]; serie: Record<string, number[]> }),
-  notificaciones: () => import('../mocks/notificaciones.json').then((m) => m.default as unknown as Record<string, ResultadoNotificacion>),
 };
 
 const TIEMPO_MAX = 4000;
@@ -111,6 +110,7 @@ export const api = {
 
   calidad: (rol: Rol) => pedirEstricto<Calidad>('/api/calidad', rol),
   servicios: (rol: Rol) => pedirEstricto<Servicios>('/api/servicios', rol),
+  datosAbiertos: (rol: Rol) => pedirEstricto<DatosAbiertos>('/api/datos-abiertos', rol),
   elegirInferencia: (rol: Rol, proveedor: 'local' | 'fabric') =>
     pedirEstricto<NonNullable<Servicios['ia']['inferencia']>>('/api/ia/proveedor', rol, { method: 'POST', body: JSON.stringify({ proveedor }) }),
 
@@ -150,9 +150,6 @@ export const api = {
 
   lluviaSerie: () => mocks.lluvia(),
 
-  simularNotificacion: (id_zona: string) =>
-    pedir<ResultadoNotificacion>('/api/notificaciones/simular', 'funcionario', async () => (await mocks.notificaciones())[id_zona] ?? { enviados: 0, omitidos_sin_consentimiento: 0, canales: {} },
-      { method: 'POST', body: JSON.stringify({ id_zona }) }),
 };
 
 /* ---------- streaming NDJSON de la IA local ---------- */

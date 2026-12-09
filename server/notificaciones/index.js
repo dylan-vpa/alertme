@@ -1,10 +1,10 @@
-// Capa de notificaciones: canales (whatsapp, telegram, sms, llamada, app) + proveedor (zommia | simulado).
-// Todo es simulado: no se envía ningún mensaje.
+// Capa de notificaciones: canales (whatsapp, telegram, sms, llamada, app) y proveedores por canal (ZommIA, Sendblue, Twilio).
+// El envío real solo ocurre tras la aprobación de Prevención (server/api/notificaciones.js).
 import { CANALES, SIN_CANAL, mapearCanal } from './canales.js';
-import { proveedorActivo } from './proveedores.js';
+import { configurarNotificaciones, NOMBRES_PROVEEDOR } from './proveedores.js';
 
 export { CANALES, SIN_CANAL, mapearCanal } from './canales.js';
-export { PROVEEDORES, proveedorActivo, enviar } from './proveedores.js';
+export { configurarNotificaciones, enviar } from './proveedores.js';
 
 /**
  * Agrupa hogares (que ya aceptaron notificaciones) por canal y formatea el mensaje para cada uno.
@@ -22,8 +22,9 @@ export function porCanal(hogares, mensaje) {
   return filas;
 }
 
-/** Datos del proveedor para la respuesta de la API (sin URL ni clave). El endpoint de simulación siempre es 'simulado'. */
+/** Proveedor de SMS y modo de envío para las respuestas de la API (sin URL ni clave). */
 export function infoProveedor(env = process.env) {
-  const p = proveedorActivo(env);
-  return { id: p.id, nombre: p.nombre, modo: 'simulado' };
+  const config = configurarNotificaciones(env);
+  const id = config.proveedores.sms;
+  return { id, nombre: NOMBRES_PROVEEDOR[id] ?? 'Sin proveedor', modo: config.modo };
 }

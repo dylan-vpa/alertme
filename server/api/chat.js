@@ -11,11 +11,16 @@ import { leerBody, ErrorHttp } from './http.js';
 import { normalizarTexto, agregar, inmuebleCampo } from './privacidad.js';
 import { visitasPendientes, leerVisitas, motivosPendiente } from './visitas.js';
 import { checklistVisita, consejosAmenaza, nivelBarrio, NIVEL_SIMPLE } from './campo-ciudadania.js';
-import { alertasLluvia } from './alertas.js';
 import { tareas, transmitir } from '../ia/index.js';
 import { resumenZonas, resumenIndicadores, tareaPropagacion } from '../ia/tareas-chat.js';
 import { explicarCalidad } from '../datos/validacion.js';
 import { propagacionPublica } from '../datos/propagacion.js';
+import { fotoAutorizada } from './fotos.js';
+import { esperarFoto } from '../fotos/almacen.js';
+import { HALLAZGOS_FOTO } from '../ia/vision.js';
+import { alertasLluviaReal, climaZonas, umbralesAgente } from '../clima/openmeteo.js';
+import { ajustesAgente, instruccionesAjustes } from '../agente/flujos.js';
+import { resumenDatosAbiertos } from '../datos_abiertos/index.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
 const MAX_PREGUNTA = 500;
@@ -65,6 +70,7 @@ const RE_INMUEBLE = /\binm-?\s?(\d{1,5})\b|\b(?:inmueble|predio)s?\s*(?:n(?:o|um
 const RE_ZONA_ID = /\bz\s?([idf])\s?-?\s?(\d{1,2})\b/;
 const RE_LLUVIA = /\b(llueve|llover\w*|lluvi\w*|llovi\w*|aguacer\w*|alertas?|precipitac\w*|tormenta\w*)\b|\d\s*(mm|milimetros?)\b/;
 const RE_MM = /(\d+(?:[.,]\d+)?)\s*(?:mm|milimetros?)\b|\b(?:llueve|llueven|lluvia de|caen)\s+(\d+(?:[.,]\d+)?)\b/;
+const RE_CLIMA = /\b(clima|pronostic\w*|temperatura|viento|llover\w*|probabilidad de lluvia|esta lloviendo|se espera lluvia|lluvia (hoy|manana|esta tarde|esta noche))\b/;
 const RE_PROPAGACION = /\b(hasta donde (llega|llegaria|va)|si se (desborda|desbordara|incendia|incendiara|derrumba|viene abajo)|efecto (cascada|domino)|en cascada|propagac\w*|se propaga\w*|que (viviendas|casas|inmuebles) (caen|caerian|se afectan|afecta)|alcance del (desborde|incendio|deslizamiento))\b/;
 // Verbos que delatan la amenaza aunque no se nombre («si se desborda», «si se incendia»).
 const AMENAZA_VERBO = [
@@ -76,6 +82,8 @@ const RE_VISITAS = /\b(visit\w*|que (inspecciono|reviso hoy))\b/;
 const RE_REVISO = /\b(que|q) (reviso|revisar|reviso alli|miro|mirar|verifico|verificar|inspecciono|inspeccionar|chequeo|chequear)\b|\b(checklist|lista de (chequeo|verificacion))\b/;
 const RE_MI_BARRIO = /\bmi (barrio|sector|casa|vivienda|cuadra)\b/;
 const RE_QUE_HAGO = /\bque (hago|hacer|debo hacer|hacemos)\b|\bcomo me (preparo|protejo)\b/;
+// Contexto municipal con datos abiertos: «datos abiertos», «sisbén», «emergencias de la UNGRD», «IDEAM».
+const RE_DATOS_ABIERTOS = /\b(datos abiertos|datos\.gov\.co|contexto (del |de la )?(municipio|ciudad|distrito)|sisben|emergencias (de la |registradas por la )?ungrd|ungrd|ideam|cuantas viviendas (hay|tiene)|poblacion (escolar|del municipio))\b/;
 // Calidad de datos: «¿qué errores tenía la data?», «qué tan confiables son los datos», «qué se corrigió».
 const RE_CALIDAD = /\b(errores|error en (la|los) (data|datos)|errad[oa]s?|calidad (de (los )?datos?|del dato|de la data)|la data|datos (sucios|malos|corregidos|validados|excluidos)|limpieza de (los )?datos|validac\w*|correccion(es)?|que se corrigio|duplicad\w*|confiab\w*|inconsistenc\w*)\b/;
 const RE_INDICADORES =/\b(indicador\w*|como vamos|metas?|resumen|panorama|en general|balance|estadistic\w*|cifras generales)\b/;
@@ -123,6 +131,7 @@ export function crearIndices(datos) {
 
 // Comandos con «/» (se evalúan antes que las palabras clave). `roles`: quién puede usarlos.
 export const COMANDOS = [
+  { cmd: 'clima', arg: 'barrio o zona', descripcion: 'Clima y pronóstico de lluvia por zona', roles: ['funcionario', 'campo', 'publico'] },
   { cmd: 'zona', arg: 'ZI-01 o nombre', descripcion: 'Plan, medidas y costo de una zona', roles: ['funcionario', 'campo', 'publico'] },
   { cmd: 'inmueble', arg: 'INM-00352', descripcion: 'Explicación del puntaje de un inmueble (en campo: qué revisar)', roles: ['funcionario', 'campo'] },
   { cmd: 'plan', arg: 'zona (opcional)', descripcion: 'Plan por zona: todas en orden o una sola', roles: ['funcionario', 'campo', 'publico'] },
@@ -167,6 +176,13 @@ export function detectarComando(texto, idx, rol) {
       return { intencion: cmd === 'reviso' || rol === 'campo' ? 'que_reviso' : 'inmueble', id };
     }
     case 'indicadores': return { intencion: 'indicadores' };
+    case 'clima': {
+      if (!q) return { intencion: 'clima' };
+      const id = q.match(RE_ZONA_ID);
+      const barrio = idx.barrios?.find((b) => contienePalabra(q, b.alias))?.barrio;
+      const id_zona = zonaDeTexto(q, idx);
+      return { intencion: 'clima', id_zona: id || !barrio ? id_zona : null, barrio: !id ? barrio : null, buscar: q };
+    }
     case 'calidad': return { intencion: 'calidad', id_zona: q ? zonaDeTexto(q, idx) : null };
     case 'lluvia': {
       const v = q ? Number((q.match(/(\d+(?:[.,]\d+)?)/)?.[1] ?? '').replace(',', '.')) : NaN;
@@ -201,6 +217,9 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
     : hits.length ? ((amenaza && hits.find((h) => h.tipo === amenaza)) || hits[0]).id_zona : null;
   const barrio = idx.barrios?.find((b) => contienePalabra(q, b.alias))?.barrio ?? null;
 
+  // 1b. Contexto del municipio con datos abiertos (solo Prevención: es un tablero interno).
+  if (rol === 'funcionario' && RE_DATOS_ABIERTOS.test(q)) return { intencion: 'datos_abiertos' };
+
   // 2. Calidad de los datos (validación en cada carga); acepta una zona nombrada
   if (RE_CALIDAD.test(q) || /^\W*calidad\b/.test(q)) return { intencion: 'calidad', id_zona: zonaNombrada };
 
@@ -213,6 +232,9 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
 
   // 2b. Visitas técnicas pendientes («¿qué visito hoy en ZD-01?», «visitas pendientes»)
   if (RE_VISITAS.test(q)) return { intencion: 'visitas', id_zona: mz ? zonaNombrada : null, barrio };
+
+  if ((RE_CLIMA.test(q) || ((zonaNombrada || barrio) && /\b(lluvia|llueve|lloviendo)\b/.test(q))) && !RE_MM.test(q))
+    return { intencion: 'clima', id_zona: mz || !barrio ? zonaNombrada : null, barrio: !mz ? barrio : null, pedirZona: !zonaNombrada && !barrio };
 
   // 2c. Mi barrio: en el rol público, cualquier barrio nombrado; en los demás, solo con «mi barrio».
   if (RE_MI_BARRIO.test(q) || (rol === 'publico' && barrio && !mz)) return { intencion: 'mi_barrio', barrio };
@@ -243,25 +265,36 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
 
 // ---------------- Lluvia ----------------
 
-/** Filas de la tarjeta de lluvia. Solo zonas con umbral (las de incendio no tienen). */
-function filasLluvia(datos, mm) {
-  if (mm !== null) {
-    return datos.plan.filter((z) => z.umbral_lluvia_mm_h !== null && z.umbral_lluvia_mm_h !== undefined).map((z) => {
-      const umbral = Number(z.umbral_lluvia_mm_h);
-      return { id_zona: z.id_zona, nombre_zona: z.nombre_zona, tipo_amenaza: z.tipo_amenaza, umbral, mm, pct_umbral: Math.round((100 * mm) / umbral), en_alerta: umbral <= mm, accion: z.alerta_temprana?.accion ?? null };
-    }).sort((a, b) => b.pct_umbral - a.pct_umbral);
-  }
-  // Sin número: hora de mayor lluvia del mes, como /api/alertas/lluvia. Una fila por zona (la estación más alta).
+/**
+ * Filas de la tarjeta de lluvia. Solo zonas con umbral (las de incendio no tienen). El umbral es el vigente del
+ * flujo «Alerta por lluvia» del agente. Con `mm`: qué pasaría con esa lluvia. Sin `mm`: lluvia real de Open-Meteo
+ * (hora actual y próximas 24 h; si no hay red, la última descarga guardada). Sin ningún dato real: `sin_datos`.
+ */
+async function filasLluvia(datos, mm) {
   const accionDe = (id) => datos.plan.find((z) => z.id_zona === id)?.alerta_temprana?.accion ?? null;
-  const porZona = new Map();
-  for (const f of alertasLluvia(datos)) {
-    if (f.umbral === null) continue;
-    const prev = porZona.get(f.id_zona);
-    if (!prev || (f.lluvia_mm_h ?? -1) > (prev.mm ?? -1)) {
-      porZona.set(f.id_zona, { id_zona: f.id_zona, nombre_zona: f.nombre_zona, tipo_amenaza: f.tipo_amenaza, umbral: f.umbral, mm: f.lluvia_mm_h, pct_umbral: f.pct_umbral, en_alerta: f.en_alerta, accion: accionDe(f.id_zona), estacion: f.estacion, fecha_hora: f.fecha_hora });
-    }
+  if (mm !== null) {
+    const vigentes = await umbralesAgente(datos);
+    const filas = datos.plan.map((z) => {
+      const u = vigentes.has(z.id_zona) ? vigentes.get(z.id_zona) : z.umbral_lluvia_mm_h;
+      return u === null || u === undefined || u === '' ? null : { z, umbral: Number(u) };
+    }).filter(Boolean).map(({ z, umbral }) => ({ id_zona: z.id_zona, nombre_zona: z.nombre_zona, tipo_amenaza: z.tipo_amenaza, umbral, mm, pct_umbral: Math.round((100 * mm) / umbral), en_alerta: umbral <= mm, accion: accionDe(z.id_zona) }))
+      .sort((a, b) => b.pct_umbral - a.pct_umbral);
+    return { filas, fuente: 'usuario' };
   }
-  return [...porZona.values()].sort((a, b) => Number(b.en_alerta) - Number(a.en_alerta) || (b.pct_umbral ?? -1) - (a.pct_umbral ?? -1));
+  let reales;
+  try { reales = await alertasLluviaReal(datos); } catch (e) {
+    if (e?.detalles?.codigo !== 'CLIMA_SIN_DATOS') throw e;
+    return { filas: [], fuente: null, sin_datos: true };
+  }
+  const filas = reales.filter((f) => f.umbral !== null).map((f) => {
+    const max = Math.max(f.lluvia_mm_h ?? 0, f.pronostico?.max_24h_mm_h ?? 0);
+    return {
+      id_zona: f.id_zona, nombre_zona: f.nombre_zona, tipo_amenaza: f.tipo_amenaza, umbral: f.umbral, mm: max,
+      lluvia_actual_mm_h: f.lluvia_mm_h, pct_umbral: f.umbral ? Math.round((100 * max) / f.umbral) : null, en_alerta: f.en_alerta,
+      accion: accionDe(f.id_zona), estacion: 'Open-Meteo', fecha_hora: f.fecha_hora,
+    };
+  }).sort((a, b) => Number(b.en_alerta) - Number(a.en_alerta) || (b.pct_umbral ?? -1) - (a.pct_umbral ?? -1));
+  return { filas, fuente: 'open-meteo', actualizado_en: reales[0]?.actualizado_en ?? null, desactualizado: !!reales[0]?.desactualizado };
 }
 
 // ---------------- Propagación (efecto cascada) ----------------
@@ -328,11 +361,13 @@ export function crearChat(datos) {
   return async function chat(ctx) {
     const t0 = Date.now();
     const body = await leerBody(ctx.req, MAX_BODY);
+    const foto = body.fotoId === undefined ? null : await fotoAutorizada(ctx, body.fotoId);
     const texto = ultimoTextoUsuario(body.messages).slice(0, MAX_PREGUNTA);
-    if (!texto) throw new ErrorHttp(400, 'Falta el mensaje del usuario: se espera { messages: UIMessage[] } con un mensaje role "user" y partes de texto.');
+    if (!texto && !foto) throw new ErrorHttp(400, 'Falta el mensaje del usuario: se espera { messages: UIMessage[] } con un mensaje role "user" y partes de texto.');
     const rol = ctx.rol;
     const publico = rol === 'publico';
-    const int = detectarIntencion(texto, idx, rol);
+    const int = foto ? { intencion: 'foto' } : detectarIntencion(texto, idx, rol);
+    const ajustes = await ajustesAgente(); // tono, citas y máximo de viviendas (Configuración → Agente)
     const meta = { intencion: int.intencion, rol };
     let origen = null, msPrimerData = null, msPrimerTexto = null;
     // «Detener» en la web (stop() de useChat) cierra la conexión: se cancela la generación en QVAC.
@@ -359,7 +394,8 @@ export function crearChat(datos) {
         // `extra(texto)` puede devolver una frase obligatoria que se agrega si el modelo no la dijo.
         // Si QVAC no da el primer token en LIMITE_IA_MS (cola ocupada, modelo caído…), se responde con la
         // plantilla armada con los mismos datos; lo que QVAC genere después se ignora aquí (queda en caché).
-        const ia = async (tarea, extra) => {
+        const ia = async (tareaBase, extra) => {
+          const tarea = { ...tareaBase, sistema: `${tareaBase.sistema}\n${instruccionesAjustes(ajustes)}` };
           abrir();
           let cortado = false, recibio = false;
           const r = await Promise.race([
@@ -386,6 +422,62 @@ ${tarea.plantilla()}`);
         writer.write({ type: 'start', messageMetadata: { ...meta } });
 
         switch (int.intencion) {
+          case 'foto': {
+            const actual = foto.revision ? foto : await esperarFoto(foto, ctl.signal);
+            if (!actual || ctl.signal.aborted) return;
+            const a = actual.revision?.resultado ?? actual.analisis;
+            if ('estado' in a) {
+              textoFijo('La foto quedó pendiente de revisión humana. El análisis automático local no está disponible.');
+              origen = 'reglas';
+              break;
+            }
+            const hallazgos = a.hallazgos.map((h) => {
+              const confianza = actual.revision ? '' : ` (${Math.round(h.confianza * 100)} %)`;
+              return `• ${HALLAZGOS_FOTO[h.tipo]}${confianza}`;
+            });
+            textoFijo([
+              actual.revision ? 'Revisión humana de la foto.' : 'Análisis automático local; requiere verificación humana.',
+              a.descripcion, hallazgos.join('\n'), a.recomendacion, a.requiere_visita ? 'Se recomienda una visita.' : '',
+            ].filter(Boolean).join('\n\n'));
+            origen = actual.revision ? 'reglas' : 'qvac';
+            if (!actual.revision) meta.proveedor = 'local';
+            break;
+          }
+
+          case 'clima': {
+            if (int.pedirZona) {
+              textoFijo('Escriba el barrio o la zona para consultar el pronóstico. Por ejemplo, «/clima Las Garzas».');
+              origen = 'reglas';
+              break;
+            }
+            let clima;
+            try { clima = await climaZonas(datos); } catch (e) {
+              if (e.detalles?.codigo !== 'CLIMA_SIN_DATOS') throw e;
+              textoFijo('Sin conexión al servicio de clima. Todavía no hay un pronóstico real guardado; intente de nuevo en unos minutos.');
+              origen = 'sin_datos';
+              break;
+            }
+            const { zonas, desactualizado, actualizado_en } = clima;
+            const filas = zonas.filter((z) => int.id_zona ? z.id_zona === int.id_zona
+              : int.barrio || int.buscar ? z.barrios.some((b) => normalizarTexto(b) === normalizarTexto(int.barrio ?? int.buscar)) : true);
+            const fuenteTexto = desactualizado
+              ? `Sin conexión al servicio de clima. Último pronóstico de Open-Meteo guardado el ${new Date(actualizado_en).toLocaleString('es-CO', { timeZone: 'America/Bogota' })} (hora de Colombia); puede estar desactualizado.`
+              : 'Pronóstico de Open-Meteo.';
+            const estados = { alerta: 'Alerta por lluvia', vigilancia: 'Vigilancia por lluvia', normal: 'Normal' };
+            const numero = new Intl.NumberFormat('es-CO');
+            textoFijo(filas.length ? `${fuenteTexto}\n\n${filas.map((z) => {
+              const actual = z.actual;
+              const condiciones = [
+                actual?.lluvia_mm_h != null ? `${numero.format(actual.lluvia_mm_h)} mm/h de lluvia` : null,
+                actual?.temperatura_c != null ? `${numero.format(actual.temperatura_c)} °C` : null,
+                actual?.viento_km_h != null ? `viento de ${numero.format(actual.viento_km_h)} km/h` : null,
+              ].filter(Boolean);
+              const lectura = condiciones.length ? ` ${desactualizado ? 'Hora del último dato' : 'Última hora'}: ${condiciones.join(', ')}.` : '';
+              return `**${z.nombre_zona} · ${z.max_24h_mm_h === null ? 'Sin datos de lluvia' : estados[z.estado]}**. ${z.texto}${lectura}`;
+            }).join('\n\n')}` : 'No hay zonas de amenaza con clima para esa consulta. Escriba el nombre del barrio o el código de la zona.');
+            origen = filas.length ? 'reglas' : 'sin_datos';
+            break;
+          }
           case 'filtrar': {
             const zonas = datos.plan.filter((z) => int.amenaza === 'todas' || z.tipo_amenaza === int.amenaza);
             const ids = zonas.map((z) => z.id_zona);
@@ -451,6 +543,14 @@ ${tarea.plantilla()}`);
             break;
           }
 
+          case 'datos_abiertos': {
+            const r = await resumenDatosAbiertos(datos);
+            data('fuentes', r.fuentes.filter((f) => f.estado === 'en_uso').map((f, i) => ({ n: i + 1, fuente: `${f.entidad}: ${f.nombre} (datos.gov.co ${f.dataset}, ${f.licencia})`, url: f.url })));
+            textoFijo(explicarDatosAbiertos(r));
+            origen = 'reglas';
+            break;
+          }
+
           case 'calidad': {
             const c = datos.calidad;
             if (!c) { textoFijo('La validación de datos no está disponible en este servidor.'); origen = 'sin_datos'; break; }
@@ -473,24 +573,33 @@ ${tarea.plantilla()}`);
           }
 
           case 'lluvia': {
-            const filas = filasLluvia(datos, int.mm);
+            const r = await filasLluvia(datos, int.mm);
+            const filas = r.filas;
+            if (r.sin_datos) {
+              data('tarjeta', { tipo: 'lluvia', datos: [] });
+              textoFijo('Sin conexión al servicio de clima (Open-Meteo) y sin una descarga anterior guardada (CLIMA_SIN_DATOS): no puedo decir cuánto llueve ahora. Si quiere saber qué pasaría con una lluvia, escriba por ejemplo «/lluvia 30».' + (publico ? ' Si hay peligro, llame al **123**.' : ''));
+              origen = 'sin_datos';
+              break;
+            }
             const enAlerta = filas.filter((f) => f.en_alerta);
             const mmAccion = int.mm !== null ? int.mm : Math.max(0, ...filas.map((f) => f.mm ?? 0));
-            data('accion', { tipo: 'lluvia', zonas_en_alerta: enAlerta.map((f) => f.id_zona), mm: mmAccion, origen: int.mm !== null ? 'usuario' : 'estaciones', fecha_hora: int.mm !== null ? null : filas[0]?.fecha_hora ?? null });
+            const hora = r.actualizado_en ? new Date(r.actualizado_en).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' }) : 's.d.';
+            const fuenteTxt = `Open-Meteo, actualizado ${hora}${r.desactualizado ? ' (desactualizado: sin conexión, es la última descarga guardada)' : ''}`;
+            data('accion', { tipo: 'lluvia', zonas_en_alerta: enAlerta.map((f) => f.id_zona), mm: mmAccion, origen: int.mm !== null ? 'usuario' : 'open-meteo', fecha_hora: int.mm !== null ? null : filas[0]?.fecha_hora ?? null });
             data('tarjeta', { tipo: 'lluvia', datos: filas });
             const lista = enAlerta.slice(0, 5).map((f) => `${f.nombre_zona} (umbral ${f.umbral} mm/h)`).join(', ');
-            const cab = int.mm !== null ? `Con ${mmAccion} mm/h` : `En la hora de más lluvia registrada (${filas[0]?.fecha_hora ?? 's.d.'}, hasta ${mmAccion} mm/h según las estaciones)`;
+            const cab = int.mm !== null ? `Con ${mmAccion} mm/h` : `Entre la hora actual y las próximas 24 horas (${fuenteTxt}), con hasta ${String(mmAccion).replace('.', ',')} mm/h`;
             if (publico) {
               // Lenguaje simple: sin «umbral» ni porcentajes.
               const nombres = enAlerta.slice(0, 5).map((f) => f.nombre_zona).join(', ');
               textoFijo((int.mm !== null
                 ? (enAlerta.length ? `Con una lluvia de ${mmAccion} mm en una hora, ${enAlerta.length} zonas entrarían en alerta: ${nombres}${enAlerta.length > 5 ? ' y otras' : ''}.` : `Con una lluvia de ${mmAccion} mm en una hora, ninguna zona entraría en alerta.`)
-                : (enAlerta.length ? `Según las estaciones de lluvia (${filas[0]?.fecha_hora ?? 'última lectura'}), hay alerta en ${enAlerta.length} zonas: ${nombres}${enAlerta.length > 5 ? ' y otras' : ''}.` : 'Según las estaciones de lluvia, ninguna zona está en alerta.')) +
+                : (enAlerta.length ? `Según el pronóstico (${fuenteTxt}), hay alerta en ${enAlerta.length} zonas: ${nombres}${enAlerta.length > 5 ? ' y otras' : ''}.` : `Según el pronóstico (${fuenteTxt}), ninguna zona está en alerta.`)) +
                 `\n\n**Si llueve fuerte:**\n${consejosAmenaza('inundacion').durante.concat(consejosAmenaza('deslizamiento').durante.slice(0, 1)).map((c) => `• ${c}`).join('\n')}\n\nLínea de emergencias: **123**.`);
             } else {
               textoFijo(enAlerta.length
                 ? `${cab}, ${enAlerta.length} de ${filas.length} zonas igualan o superan su umbral de alerta: ${lista}${enAlerta.length > 5 ? ' y otras' : ''}. ` +
-                  (rol === 'funcionario' ? 'Puede simular el aviso a los hogares de cada zona y descargar la alerta en CAP 1.2 desde la tarjeta; el aviso solo se envía a quienes aceptaron notificaciones.' : 'Si alguna de sus visitas queda en una zona en alerta, reprográmela y no cruce cauces crecidos.')
+                  (rol === 'funcionario' ? 'Puede preparar el aviso a los hogares de cada zona y descargar la alerta en CAP 1.2 desde la tarjeta; el aviso solo se envía a quienes aceptaron notificaciones y después de su aprobación.' : 'Si alguna de sus visitas queda en una zona en alerta, reprográmela y no cruce cauces crecidos.')
                 : `${cab}, ninguna de las ${filas.length} zonas llega a su umbral de alerta. La más cercana es ${filas[0]?.nombre_zona ?? 's.d.'} (${filas[0]?.pct_umbral ?? 's.d.'} % de su umbral).`);
             }
             origen = 'reglas';
@@ -564,7 +673,7 @@ ${tarea.plantilla()}`);
             }
             if (zona && !idx.porId.get(zona)) { textoFijo(`No encontré la zona ${zona}. Las zonas del plan son: ${datos.plan.map((p) => p.id_zona).join(', ')}.`); origen = 'sin_datos'; break; }
             const todas = visitasPendientes(datos, { zona, registradas: await leerVisitas() });
-            const lista = todas.slice(0, 10);
+            const lista = todas.slice(0, ajustes.max_viviendas);
             const z = zona ? idx.porId.get(zona) : null;
             const ids = z ? [z.id_zona] : datos.plan.map((p) => p.id_zona).filter((id) => lista.some((x) => x.id_zona === id));
             data('accion', { tipo: 'filtrar', amenaza: z ? z.tipo_amenaza : 'todas', zonas: ids, bbox: bboxDe(ids) });
@@ -591,7 +700,7 @@ ${tarea.plantilla()}`);
             const cuenta = new Map();
             for (const x of xs) cuenta.set(x.id_zona, (cuenta.get(x.id_zona) || 0) + 1);
             const zonas = datos.plan.filter((z) => cuenta.has(z.id_zona)).sort((a, b) => cuenta.get(b.id_zona) - cuenta.get(a.id_zona));
-            const lluvia = filasLluvia(datos, null);
+            const lluvia = (await filasLluvia(datos, null)).filas;
             const altas = (ag.por_nivel.critico || 0) + (ag.por_nivel.alto || 0);
             const nivel = nivelBarrio(ag);
             const ids = zonas.map((z) => z.id_zona);
@@ -662,4 +771,32 @@ ${tarea.plantilla()}`);
 
     await pipeUIMessageStreamToResponse({ response: ctx.res, stream });
   };
+}
+
+const fechaCorta = (iso) => iso ? new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bogota' }) : 'sin fecha publicada';
+const miles = (n) => Number(n).toLocaleString('es-CO');
+
+/** Texto del contexto municipal: cada cifra con su fuente y la fecha de actualización del conjunto. */
+export function explicarDatosAbiertos(r) {
+  const lineas = [`Contexto de ${r.municipio ?? `el municipio ${r.divipola}`} con datos abiertos de datos.gov.co:`];
+  for (const f of r.fuentes) {
+    const cita = `(${f.entidad}, conjunto ${f.dataset}, actualizado el ${fechaCorta(f.actualizado_en)}${f.desactualizado ? '; copia guardada, el portal no respondió' : ''})`;
+    const d = f.datos;
+    if (f.estado === 'sin_respuesta') { lineas.push(`• ${f.nombre}: el portal no respondió y no hay copia guardada.`); continue; }
+    if (f.estado === 'sin_datos') { lineas.push(`• ${f.nombre}: el portal no tiene registros de este municipio.`); continue; }
+    if (f.id === 'dnp_sisben_grupos')
+      lineas.push(`• Sisbén IV (muestra anonimizada, corte ${d.corte}): ${d.por_grupo.map((g) => `grupo ${g.grupo} ${String(g.pct).replace('.', ',')} %`).join(', ')}; unas ${miles(d.personas)} personas estimadas ${cita}.`);
+    else if (f.id === 'dane_viviendas')
+      lineas.push(`• Viviendas estimadas en ${d.anio}: ${miles(d.viviendas)}; en ${d.anio_final}, ${miles(d.viviendas_anio_final)} ${cita}.`);
+    else if (f.id === 'men_poblacion_escolar')
+      lineas.push(`• Población de 5 a 16 años en ${d.anio}: ${miles(d.poblacion_5_16)} ${cita}.`);
+    else if (f.id === 'ungrd_emergencias')
+      lineas.push(`• Emergencias registradas por la UNGRD en ${d.desde.slice(0, 4)}: ${d.eventos}${d.por_evento.length ? ` (${d.por_evento.map((e) => `${e.tipo.toLowerCase()}: ${e.cantidad}`).join(', ')})` : ''} ${cita}.`);
+    else if (f.id === 'ideam_precipitacion')
+      lineas.push(`• Lluvia medida por el IDEAM en las últimas 48 horas: máximo ${String(d.maximo_mm).replace('.', ',')} mm en 10 minutos, en ${d.estaciones} estaciones; última lectura ${d.ultima_observacion.replace('T', ' ').slice(0, 16)} ${cita}.`);
+    else if (f.id === 'ideam_estaciones')
+      lineas.push(`• Estaciones del IDEAM en el municipio: ${d.estaciones}, de las cuales ${d.activas} activas ${cita}.`);
+  }
+  lineas.push(`Requieren convenio: ${r.convenio.map((c) => c.nombre.toLowerCase()).join(' y ')}.`);
+  return lineas.join('\n');
 }
