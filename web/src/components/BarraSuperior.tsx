@@ -81,24 +81,26 @@ export function ChipIA({ rol, className }: { rol: Rol; className?: string }) {
 /** Selector de rol tipo «cambio de proyecto»: muestra el rol activo y abre un menú con los 3 roles. */
 function SelectorRol({ rol, setRol, alElegir }: { rol: Rol; setRol: (r: Rol) => void; alElegir: () => void }) {
   const r = ROLES.find((x) => x.id === rol)!;
+  const { state, isMobile } = useSidebar();
+  const collapsed = state === 'collapsed' && !isMobile;
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" tooltip={`Rol: ${r.nombre}`} aria-label={`Rol activo: ${r.nombre}. Cambiar de rol`}
-              className="rounded-xl border bg-background shadow-xs hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:shadow-none">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-acento/10 text-acento group-data-[collapsible=icon]:size-4 group-data-[collapsible=icon]:bg-transparent">
+              className="rounded-xl border bg-background shadow-xs hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:shadow-none">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-acento/10 text-acento group-data-[collapsible=icon]:size-9">
                 <r.Icono className="size-4" />
               </span>
-              <span className="flex min-w-0 flex-1 flex-col leading-tight">
+              <span className="flex min-w-0 flex-1 flex-col leading-tight group-data-[collapsible=icon]:hidden">
                 <span className="truncate text-sm font-medium">{r.nombre}</span>
                 <span className="truncate text-xs text-muted-foreground">{r.detalle}</span>
               </span>
-              <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
+              <ChevronsUpDown className="ml-auto size-4 text-muted-foreground group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" side="bottom" className="w-(--radix-dropdown-menu-trigger-width) min-w-60">
+          <DropdownMenuContent align="start" side={collapsed ? 'right' : 'bottom'} className="w-(--radix-dropdown-menu-trigger-width) min-w-60">
             <DropdownMenuLabel>Cambiar de rol</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={rol} onValueChange={(v) => { setRol(v as Rol); alElegir(); }}>
               {ROLES.map((x) => (
@@ -127,13 +129,13 @@ export function BarraLateral({ rol, setRol, vista, setVista }: { rol: Rol; setRo
   const cerrarMovil = () => { if (isMobile) setOpenMobile(false); };
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="gap-3 px-3 pt-3">
+      <SidebarHeader className="gap-3 px-3 pt-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
         <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
           <span className="group-data-[collapsible=icon]:hidden"><Logo /></span>
           <span className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold tracking-tight group-data-[collapsible=icon]:hidden">Territorio Previene</span>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={toggleSidebar} aria-label="Cerrar o abrir barra lateral">
+              <Button variant="ghost" size="icon" className="size-9 text-muted-foreground [&_svg]:size-[1.125rem]" onClick={toggleSidebar} aria-label="Cerrar o abrir barra lateral">
                 <PanelLeft />
               </Button>
             </TooltipTrigger>
@@ -142,16 +144,16 @@ export function BarraLateral({ rol, setRol, vista, setVista }: { rol: Rol; setRo
         </div>
         <SelectorRol rol={rol} setRol={setRol} alElegir={cerrarMovil} />
       </SidebarHeader>
-      <SidebarContent className="px-1">
+      <SidebarContent className="px-1 group-data-[collapsible=icon]:px-0">
         <SidebarGroup>
-          <SidebarGroupLabel className="text-[0.8125rem] font-normal text-muted-foreground/80">Vistas</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-[0.8125rem] font-normal text-muted-foreground/80 group-data-[collapsible=icon]:hidden">Vistas</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu className="gap-0.5">
+            <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:gap-1">
               {vistas.map((v) => (
                 <SidebarMenuItem key={v.id}>
                   <SidebarMenuButton isActive={vista === v.id} tooltip={v.nombre} aria-current={vista === v.id ? 'page' : undefined}
                     onClick={() => { setVista(v.id); cerrarMovil(); }}
-                    className="h-9 rounded-lg px-2.5 text-[0.9375rem] data-active:bg-black/[0.06] data-active:font-normal [&_svg]:size-[1.125rem] [&_svg]:stroke-[1.75]">
+                    className="h-9 rounded-lg px-2.5 text-[0.9375rem] data-active:bg-black/[0.06] data-active:font-normal [&_svg]:size-[1.125rem] [&_svg]:stroke-[1.75] group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:[&>span]:hidden">
                     <v.Icono /> <span>{v.nombre}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

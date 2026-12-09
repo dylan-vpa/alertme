@@ -231,3 +231,10 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
 }
+/* Scroll del chat: delgado, discreto y pegado al borde derecho de su columna (sin flechas). */
+.scroll-fino, .scroll-fino * { scrollbar-width: auto; scrollbar-color: auto; }
+.scroll-fino ::-webkit-scrollbar, .scroll-fino::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll-fino ::-webkit-scrollbar-button, .scroll-fino::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+.scroll-fino ::-webkit-scrollbar-track, .scroll-fino::-webkit-scrollbar-track { background: transparent; }
+.scroll-fino ::-webkit-scrollbar-thumb, .scroll-fino::-webkit-scrollbar-thumb { background: oklch(0.86 0 0); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+.scroll-fino ::-webkit-scrollbar-thumb:hover, .scroll-fino::-webkit-scrollbar-thumb:hover { background-color: oklch(0.72 0 0); }

@@ -177,9 +177,9 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
   const alPunto = rol === 'campo' ? (id: string) => enviarRef.current(`¿Qué reviso en ${id}?`) : publico ? undefined : alInmueble;
 
   return (
-    <div className="absolute inset-0 flex flex-col md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,45%)] lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_480px]">
-      {/* Mapa: arriba en móvil, a la izquierda del chat en tablet y escritorio (el chat va a la derecha, con su scroll en el borde de la pantalla) */}
-      <div className="relative h-[34dvh] shrink-0 overflow-hidden border-b md:h-auto md:border-b-0 lg:m-3 lg:mt-0 lg:rounded-xl lg:border lg:shadow-xs">
+    <div className="absolute inset-0 flex flex-col md:grid md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]">
+      {/* Mapa: arriba en móvil, a la derecha del chat en tablet y escritorio ; sin borde entre chat y mapa: comparten el mismo lienzo */}
+      <div className="relative h-[34dvh] shrink-0 overflow-hidden md:order-last md:h-auto lg:m-3 lg:mt-0 lg:ml-1 lg:rounded-xl lg:border lg:shadow-xs">
         <Mapa
           zonas={d.zonas}
           inmuebles={inmuebles}
@@ -282,14 +282,14 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef }: {
   const sugerencias = SUGERENCIAS[rol];
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col bg-background md:h-full md:border-l" aria-label="Asistente">
+    <section className="flex min-h-0 flex-1 flex-col bg-background md:h-full" aria-label="Asistente">
       {messages.length > 0 && (
-        <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5">
+        <div className="flex items-center justify-between gap-2 px-3 py-1.5">
           <p className="truncate text-xs text-muted-foreground">Conversación guardada en este equipo para este rol</p>
           <Button variant="ghost" size="sm" onClick={nueva}><SquarePen /> Nueva conversación</Button>
         </div>
       )}
-      <Conversation className="min-h-0 flex-1">
+      <Conversation className="scroll-fino min-h-0 flex-1">
         <ConversationContent className="gap-6 px-4 py-5 sm:px-5" aria-live="polite" aria-relevant="additions text" aria-busy={ocupado}>
           {messages.length === 0 ? (
             <Bienvenida rol={rol} d={d} alElegir={enviar} />
