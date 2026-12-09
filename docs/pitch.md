@@ -65,9 +65,9 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
 - Ejemplo: la zona 1 es ZI-01, San Isidro – La Esperanza. Sus críticos pasan **de 20 a 1**.
 - Comparación de costos:
   - canalizar todos los cauces costaría $252.741 millones;
-  - reubicar todo lo que está en riesgo alto o crítico, $67.770 millones;
+  - reubicar todo lo que está en riesgo alto o crítico, $67.905 millones;
   - **el plan cuesta $34.705 millones**.
-- Alineado con la norma: aplicamos la prueba oficial de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18). Si mitigar no saca al inmueble del riesgo alto, se reubica: 91 reubicaciones.
+- Alineado con la norma: aplicamos una aproximación de la prueba de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18). Si mitigar no saca al inmueble del riesgo alto según el puntaje, se propone reubicar: 91 reubicaciones. La viabilidad técnica, financiera y urbanística que exige el art. 18 la confirma el estudio detallado.
 - Capa oficial: con la matriz MinAmbiente, 419 inmuebles quedan en riesgo alto y 90 son no mitigables. La norma no dice por cuál empezar; **nuestro puntaje ordena dentro de cada categoría** (sus pesos son supuesto nuestro, y lo decimos).
 
 **3:30 – 4:15 · Demo 4: la meta y los más vulnerables**

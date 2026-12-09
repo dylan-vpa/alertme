@@ -7,13 +7,20 @@ const fmtCop = (n) => (Math.abs(n) < 1e6 ? `$${Math.round(n / 1e3).toLocaleStrin
 const fmtN = (n) => n.toLocaleString('es-CO');
 
 // ------------------------------------------------------------------ costos
-/** Lee costos_referencia.csv y devuelve los valores que usa el plan. */
+/**
+ * Lee costos_referencia.csv y devuelve los valores que usa el plan.
+ * Una tarifa que falta (o no es un número positivo) NO se toma como costo 0: eso subestimaría el
+ * presupuesto sin avisar. Se lanza un error que nombra las tarifas que faltan.
+ */
 export function tablaCostos(costos) {
+  const faltan = [];
   const c = (patron) => {
-    const f = costos.find((x) => x.intervencion.toLowerCase().includes(patron));
-    return f ? Number(f.costo_referencia_cop) : 0;
+    const f = costos.find((x) => String(x.intervencion ?? '').toLowerCase().includes(patron));
+    const v = Number(f?.costo_referencia_cop);
+    if (!f || !Number.isFinite(v) || v <= 0) { faltan.push(patron); return 0; }
+    return v;
   };
-  return {
+  const tabla = {
     reubicacion_vivienda: c('reubicación'),
     mejoramiento_vivienda: c('mejoramiento'),
     muro_m: c('muro'),
@@ -23,6 +30,10 @@ export function tablaCostos(costos) {
     cortafuego_ha: c('cortafuego'),
     visita: c('visita'),
   };
+  if (faltan.length) {
+    throw Object.assign(new Error(`Faltan tarifas en costos_referencia.csv (o no son un número positivo): ${faltan.join(', ')}. Sin ellas el costo del plan saldría subestimado.`), { code: 'TARIFA_FALTANTE', faltan });
+  }
+  return tabla;
 }
 
 // Supuestos de cantidades (documentados en docs/modelo.md).
@@ -184,13 +195,16 @@ export function aplicarMedidas(items, ctx, geo, costos) {
     it.costo_cop = costo;
   }
 
-  // Prueba oficial de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18): una medida en
-  // el sitio solo cuenta como mitigación si saca al inmueble del riesgo alto. Un crítico al que
-  // mitigar lo deja en alto o crítico es "no mitigable" y se reubica (regla R1M).
+  // Aproximación de la prueba de mitigabilidad (inspirada en SGC 2016 §6.3 y el Decreto 1807 de 2014,
+  // art. 18). NO es la prueba oficial: el art. 18 exige evaluar la viabilidad técnica, financiera y
+  // urbanística de las alternativas, y aquí solo se mira si la medida simulada (obra + mejoramiento)
+  // saca del riesgo alto según nuestro puntaje. Se aplica solo a críticos asignados a mitigar: un
+  // crítico que seguiría en alto o crítico se reubica (regla R1M). Los altos que siguen altos
+  // conservan "mitigar".
   for (const it of items) {
     if (it.medida !== 'mitigar' || it.nivel !== 'critico' || RANGO_NIVEL[it.nivel_post] < 2) continue;
     const { x } = it;
-    it.motivo = `Riesgo crítico que no se mitiga en el sitio: con obra y mejoramiento seguiría en riesgo ${it.nivel_post === 'critico' ? 'crítico' : 'alto'} (${String(it.puntaje_post).replace('.', ',')} puntos). Según la prueba de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18), es riesgo alto no mitigable: reubicar a la familia.`;
+    it.motivo = `Riesgo crítico que no se mitiga en el sitio según el modelo: con obra y mejoramiento seguiría en riesgo ${it.nivel_post === 'critico' ? 'crítico' : 'alto'} (${String(it.puntaje_post).replace('.', ',')} puntos). Por eso se propone reubicar a la familia. Es una aproximación de la prueba de mitigabilidad (Decreto 1807 de 2014, art. 18; SGC 2016 §6.3), no la prueba oficial: confirmar la viabilidad técnica, financiera y urbanística en el estudio detallado.`;
     it.medida = 'reubicar';
     it.regla = 'R1M';
     const post = calcularRiesgo(x, ctx, { reubicado: true });
@@ -239,7 +253,10 @@ export function planPorZona(items, geo, ev, obra, C) {
       // La obra colectiva se carga a la medida que la ejecuta: mitigar (cauce) o vigilar (cortafuego).
       if (obra.has(id_zona) && m === (p.tipo_amenaza === 'incendio_forestal' ? 'vigilar' : 'mitigar')) costo += obra.get(id_zona).costo_cop;
       return { medida: m, inmuebles: ys.length, personas: per(ys), costo_cop: Math.round(costo) };
-    }).filter((m) => m.inmuebles > 0);
+    // Una fila sin inmuebles se conserva si carga la obra colectiva: si la prueba R1M pasa a reubicar a
+    // todos los candidatos a mitigar, la obra ya se simuló (protege al resto de la zona) y su costo no
+    // puede desaparecer del total.
+    }).filter((m) => m.inmuebles > 0 || m.costo_cop > 0);
 
     // Medida principal: la que cubre más personas entre los inmuebles en riesgo alto o crítico.
     const base = altosYCrit.length ? altosYCrit : xs;
@@ -347,7 +364,8 @@ export function planPorZona(items, geo, ev, obra, C) {
     if (m.reubicar) partes.push(z.tipo_amenaza === 'deslizamiento'
       ? `Reubicar ${m.reubicar.inmuebles} inmuebles (${m.reubicar.personas} personas): riesgo crítico en ladera con ocupación informal o sin muro en pendiente ≥ 30 %.`
       : `Reubicar ${m.reubicar.inmuebles} inmuebles (${m.reubicar.personas} personas): riesgo crítico que no se reduce en el sitio (vivienda informal precaria, ocupación informal dentro de la ronda de 30 m del cauce, o críticos que con obra y mejoramiento seguirían en riesgo alto: riesgo alto no mitigable según SGC 2016 §6.3 y Decreto 1807 art. 18).`);
-    if (m.mitigar) partes.push(`Mitigar ${m.mitigar.inmuebles} inmuebles (${m.mitigar.personas} personas) en riesgo alto o crítico${z._obra ? ` con ${z._obra.descripcion}, que baja la amenaza de toda la zona,` : z.tipo_amenaza === 'deslizamiento' ? ' con muro de contención y drenaje por vivienda' : ''} y mejoramiento de las viviendas en mal estado.`);
+    if (m.mitigar && !m.mitigar.inmuebles && z._obra) partes.push(`Obra colectiva: ${z._obra.descripcion}. Ningún inmueble queda en mitigar (la prueba de mitigabilidad los pasó a reubicar), pero la obra baja la amenaza del resto de la zona y su costo se mantiene en el plan.`);
+    else if (m.mitigar) partes.push(`Mitigar ${m.mitigar.inmuebles} inmuebles (${m.mitigar.personas} personas) en riesgo alto o crítico${z._obra ? ` con ${z._obra.descripcion}, que baja la amenaza de toda la zona,` : z.tipo_amenaza === 'deslizamiento' ? ' con muro de contención y drenaje por vivienda' : ''} y mejoramiento de las viviendas en mal estado.`);
     if (m.vigilar && z.tipo_amenaza === 'incendio_forestal') partes.push(`Vigilar ${m.vigilar.inmuebles} inmuebles (${m.vigilar.personas} personas)${z._obra ? ` con ${z._obra.descripcion}` : ''}, vigilancia en temporada seca y visita técnica${z.construcciones_2026 ? `; incluye ${z.construcciones_2026} ${z.construcciones_2026 === 1 ? 'construcción nueva' : 'construcciones nuevas'} de 2026 (control de ocupación)` : ''}.`);
     else if (m.vigilar) partes.push(`Vigilar ${m.vigilar.inmuebles} inmuebles: ${z.construcciones_2026 ? `${z.construcciones_2026} construcciones nuevas de 2026 (visita técnica y control de ocupación)` : ''}${z.construcciones_2026 && m.vigilar.inmuebles > z.construcciones_2026 ? ' y ' : ''}${m.vigilar.inmuebles > z.construcciones_2026 ? 'riesgo medio en amenaza alta (seguimiento)' : ''}.`);
     const crit2026 = z._crit2026;
