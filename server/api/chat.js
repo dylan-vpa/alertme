@@ -122,7 +122,7 @@ export function detectarIntencion(texto, idx) {
     : hits.length ? ((amenaza && hits.find((h) => h.tipo === amenaza)) || hits[0]).id_zona : null;
 
   // 2. Calidad de los datos (validación en cada carga); acepta una zona nombrada
-  if (RE_CALIDAD.test(q) || /^\/?calidad/.test(q.trim())) return { intencion: 'calidad', id_zona: zonaNombrada };
+  if (RE_CALIDAD.test(q) || /^\W*calidad\b/.test(q)) return { intencion: 'calidad', id_zona: zonaNombrada };
 
   // 3. Propagación (efecto cascada): zona nombrada, o la más prioritaria de la amenaza, o la primera del plan
   if (RE_PROPAGACION.test(q)) {
