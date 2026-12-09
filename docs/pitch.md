@@ -2,6 +2,8 @@
 
 > Las cifras salen del modelo 1.2.0 sobre el sample de los mentores, que son datos sintéticos.
 > Si el modelo cambia, se regeneran con `node scripts/modelo.js`.
+>
+> Material del pitch: láminas en `docs/deck/index.html` (abre sin internet; flechas para avanzar, F pantalla completa, N notas), guion de la demo con plan B en `docs/demo.md`, preguntas del jurado en `docs/pitch-jurado.md` y checklist de entrega en `docs/pitch-entrega.md`.
 
 ## Guion
 
@@ -47,7 +49,7 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
   - reubicar todo lo que está en riesgo alto o crítico, $67.770 millones;
   - **el plan cuesta $34.705 millones**.
 - Alineado con la norma: aplicamos la prueba oficial de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18). Si mitigar no saca al inmueble del riesgo alto, se reubica: 91 reubicaciones.
-- Capa oficial: con la matriz MinAmbiente, 418 inmuebles quedan en riesgo alto y 90 son no mitigables. La norma no dice por cuál empezar; **nuestro puntaje ordena dentro de cada categoría** (sus pesos son supuesto nuestro, y lo decimos).
+- Capa oficial: con la matriz MinAmbiente, 419 inmuebles quedan en riesgo alto y 90 son no mitigables. La norma no dice por cuál empezar; **nuestro puntaje ordena dentro de cada categoría** (sus pesos son supuesto nuestro, y lo decimos).
 
 **3:30 – 4:15 · Demo 4: la meta y los más vulnerables**
 - **Los inmuebles críticos pasan de 110 a 5 (−95 %)** y **1.791 personas bajan al menos un nivel**.
@@ -56,6 +58,7 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
 - «Simular notificación»: se envían mensajes solo a los hogares que aceptaron recibirlos (106 en ZI-01) y se omiten los 25 que no, como exige la Ley 1581.
 
 **4:15 – 4:45 · Privacidad y viabilidad**
+- Tres roles: **prevención** (todo, hogares sin teléfono), **campo** (datos físicos y checklist de visita, sin hogares) y **ciudadanía**.
 - Cambiamos al rol **Consulta pública**: solo se ven agregados por zona, sin inmuebles ni hogares.
 - Costo de la IA para la entidad: **$0 por consulta**. Corre en CPU, con software libre y estándares abiertos (GeoJSON y API REST documentada).
 - La integración con catastro, SISBÉN, POT y atención de emergencias está en el documento de integración.

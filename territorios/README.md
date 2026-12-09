@@ -41,6 +41,21 @@ Cada fuente necesita un **adaptador**: un lector que filtra por el código DIVIP
 | **datos.gov.co** (otros conjuntos del municipio) | Planes comunitarios, otros años de la UNGRD y capas locales | Según el conjunto | Normalmente por municipio o departamento | API Socrata (`/resource/<id>.json`); cada dataset, por verificar |
 | **Alcaldía o POT** (amenaza) | Polígonos de amenaza por inundación, remoción e incendio | `zonas` | Del propio municipio | En Barranquilla: `Inundación2024` y `Remoción2024`, verificados (ver `barranquilla.json`) |
 
+## Llaves de cruce y adaptadores (ver `_plantilla.json`)
+
+| Nivel | Llave |
+|---|---|
+| Municipio | DIVIPOLA (5 dígitos) |
+| Predio | Número predial nacional (30 dígitos; del 1 al 5 es el DIVIPOLA) |
+| Manzana | COD_DANE_A del MGN (22 caracteres), unida al predio por cruce espacial |
+| Hogar | Dirección geocodificada → SISBÉN/RUI y RUD, solo con convenio |
+
+**Con datos abiertos:** catastro IGAC R1 y R2 (destino, área, pisos, tipificación, uso y puntaje: exposición y vulnerabilidad física); DANE MGN + CNPV por manzana (estrato, servicios, tipo de vivienda, edades: vulnerabilidad social agregada); amenaza del POT 1:5.000 o, si falta, SGC SIMMA e IDEAM `vnzc-4d6e`; UNGRD `2343-nuqp` para calibrar eventos.
+
+**Opcionales, por convenio:** SISBÉN/RUI, estrato por predio, RUD y matrícula SNR.
+
+**Segundo territorio de ejemplo:** Cartagena (13001) publica catastro R1 y R2 en datos.gov.co (`szb3-hhbi`, `yk9q-cw89`). Por verificar antes de usarlo. Ningún adaptador está implementado todavía: hoy solo corre el del sample del reto.
+
 ## Datos de vivienda y hogar: catastro y SISBÉN del municipio
 
 Los datos por inmueble y por hogar **no salen de fuentes abiertas** y no deben salir de ellas: los entrega el propio municipio.
