@@ -48,11 +48,13 @@ async function fotoMapa(page: Page) {
   return mapa(page).screenshot({ animations: 'disabled' });
 }
 
-/** Cambia de rol desde la barra lateral (Prevención = funcionario, Campo, Ciudadanía = publico). */
+/** Cambia de rol con el menú de la barra lateral (Prevención = funcionario, Campo, Ciudadanía = publico). */
 async function cambiarRol(page: Page, nombre: 'Prevención' | 'Campo' | 'Ciudadanía') {
-  const radio = page.getByRole('radio', { name: nombre }).filter({ visible: true });
-  if (!(await radio.count())) await page.getByRole('button', { name: 'Abrir barra lateral' }).click();
-  await radio.first().click();
+  const boton = page.getByRole('button', { name: /Cambiar de rol/ }).filter({ visible: true });
+  if (!(await boton.count())) await page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first().click();
+  await boton.first().click();
+  await page.getByRole('menuitemradio', { name: new RegExp(`^${nombre}`) }).click();
+  await expect(page.getByRole('button', { name: new RegExp(`Rol activo: ${nombre}`) }).first()).toBeAttached();
 }
 
 async function sinScrollHorizontal(page: Page) {
