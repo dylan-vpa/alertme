@@ -68,6 +68,17 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 - Corre en CPU: Qwen3 1.7B y GTE-Large, unos 1,5 GB de modelos que se descargan una vez.
 - La IA no decide: puntaje, medida y meta son reglas auditables. La IA redacta sobre esos datos, cita sus fuentes y pide validar con un técnico.
 
+## 7. Jurado de Tether: ¿cómo sé que no hay nube?
+
+**Cero llamadas a IA en la nube: toda la inferencia corre con el SDK de QVAC en este portátil, en CPU.**
+
+- Modelos: `QWEN3_1_7B_INST_Q4` (LLM) y `GTE_LARGE_FP16` (embeddings), cargados con `loadModel` de `@qvac/sdk` (`server/ia/qvac.js`).
+- `test/sin-nube.test.js` falla si aparece un proveedor de IA en la nube en las dependencias o en el código, o si se llama un modelo con otra librería.
+- La demo se hace con el wifi apagado.
+- No usamos el servidor de inferencia compartido del evento: el modelo cabe en un PC de oficina.
+- **Topología:** un solo equipo, sin puertos abiertos hacia internet. Holesail (túnel P2P para el equipo de campo) es el próximo paso: **no está implementado**, no decir que sí.
+- **En camino:** voz a texto, texto a voz, rerank y OCR, también con QVAC. No están en la demo.
+
 ## Otras que pueden salir
 
 - **¿Y si la IA se equivoca?** El puntaje y el plan no dependen de ella. Si la IA no está, sale una plantilla con los mismos datos.

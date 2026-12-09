@@ -6,19 +6,20 @@ Cifras: modelo 1.2.0 sobre el sample sintético, con la validación de datos, co
 
 ## Antes de subir al escenario (T − 30 min)
 
-1. **Sin wifi**: apagar la red del portátil para probar que todo funciona sin internet. Los modelos ya deben estar en `~/.qvac/models`.
+1. **Sin wifi**: apagar la red del portátil para probar que todo funciona sin internet. Los modelos ya deben estar en `~/.qvac/models` y el mapa base offline en `data/basemap` (`node scripts/basemap-offline.mjs`, con red, antes). Correr `node --test test/sin-nube.test.js` y dejar el resultado a mano para mostrarlo si lo piden.
+   - **Decir en voz alta en la demo:** «Esto corre en este portátil, con el wifi apagado. Cero llamadas a IA en la nube.» Es criterio del reto QVAC (presentación, 15 %) y la regla de descalificación.
 2. Generar los entregables y arrancar con la IA precalentada:
 
    ```powershell
    node scripts/modelo.js
-   $env:IA_PRECALENTAR='20'; node server/index.js
+   $env:IA_PRECALENTAR='20'; $env:DEMO='1'; node server/index.js
    ```
 
 3. Esperar a que `http://localhost:4321/api/estado` diga que el LLM y los embeddings están listos (`ia.llm` y `ia.embeddings`).
 4. **Calentar la caché**: hacer una vez cada pregunta del guion, en el mismo orden, con el rol Prevención (y las de Campo y Ciudadanía con su rol). Desde la segunda vez salen de la caché en menos de 5 ms (`docs/chat.md`, «Tiempos medidos»). La caché se guarda en disco (`data/derivados/respuestas_ia.json`) y se sirve **antes** de mirar si QVAC está cargado: sobrevive a un reinicio, incluso con `IA=off`. Se invalida sola si cambian los datos o el prompt, así que hay que calentarla **con la versión final de `main`**. Copiar ese archivo a una memoria USB como respaldo.
    - En la demo **no pulsar «Explicar de nuevo» ni «Reintentar»**: vuelven a generar con QVAC y pueden saltarse la caché.
    - El historial del chat se guarda por rol en el navegador: antes de empezar, pulsar **«Nueva conversación»** en cada rol para que la pantalla arranque limpia.
-5. Abrir dos pestañas: la app (`http://localhost:4321`) y el deck (`docs/deck/index.html`, tecla F para pantalla completa, N para notas).
+5. Abrir dos pestañas: la app interna (`http://localhost:4321/app`; con `DEMO=1` se cambia de rol en la barra lateral sin login) y el deck (`docs/deck/index.html`, tecla F para pantalla completa, N para notas).
 6. Rol inicial: **Prevención**. Vista inicial: **Asistente**.
 7. Tener abierta la carpeta de capturas de respaldo (ver plan B).
 8. Cerrar todo lo demás: QVAC atiende una generación a la vez y en CPU compite con cualquier otro programa.
