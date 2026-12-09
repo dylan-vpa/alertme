@@ -5,7 +5,24 @@
 >
 > Material del pitch: láminas en `docs/deck/index.html` (abre sin internet; flechas para avanzar, F pantalla completa, N notas), guion de la demo con plan B en `docs/demo.md`, preguntas del jurado en `docs/pitch-jurado.md` y checklist de entrega en `docs/pitch-entrega.md`.
 
+## Dos jurados, dos premios (reto QVAC de Tether)
+
+- **Alcaldía, 750 USDT:** el proyecto con más impacto o potencial de implementación real. Lámina «Plan de implementación en la Alcaldía»: quién lo opera, en qué equipo y con qué costo, cada cifra con fuente o marcada «supuesto nuestro».
+- **Tether, 750 USDT:** la mejor implementación tecnológica. Láminas «Todo corre en este portátil» e «IA local con QVAC».
+- **Regla de descalificación:** inferencia enrutada a una API cerrada en la nube. Decir en voz alta: **«0 llamadas a IA en la nube»**. Lo verifica `test/sin-nube.test.js`.
+
+| Criterio del reto QVAC | Peso | Lámina |
+|---|---|---|
+| Problema e impacto | 25 % | Problema, modelo, dónde y por qué, plan y meta |
+| Implementación de QVAC | 25 % | IA local con QVAC: Qwen3 1.7B y GTE-Large en CPU, LLM según la RAM, «Detener», errores con reintento; voz a texto (Whisper), texto a voz (Supertonic), rerank (BGE) y OCR (docTR) implementados, se activan al descargar unos 746 MB; búsqueda semántica top-1 en 11 de 13 preguntas (85 %) |
+| Diseño y experiencia | 15 % | Tres roles, landing `/`, app `/app`, comandos «/», PWA |
+| Creatividad y originalidad | 15 % | Alerta y propagación; qué existe y qué hacemos distinto; mapa offline, IA local y PWA |
+| Presentación | 15 % | «Todo corre en este portátil» y la demo con el wifi apagado |
+| Arquitectura técnica | 5 % | Ruta de datos e inferencia, `docs/arquitectura.md`, README; P2P con Holesail como próximo paso: el SDK 0.26 no trae inferencia delegada (`docs/roadmap.md`) |
+
 ## Guion
+
+**Frase obligatoria en los primeros 40 segundos:** «Todo lo que van a ver corre en este portátil, con el wifi apagado. Cero llamadas a IA en la nube.»
 
 **0:00 – 0:30 · El problema**
 Hoy la información para prevenir está dispersa: fichas de visita, predios, eventos y mapas de amenaza, cada uno en un formato distinto.

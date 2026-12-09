@@ -61,6 +61,10 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 .arrow{font-size:28px;color:var(--muted)}
 .sep{height:1px;background:var(--border)}
 .check{color:var(--bajo);font-weight:700}
+.crit{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;background:var(--primary);color:var(--primary-fg);letter-spacing:0}
+.flow{display:flex;align-items:stretch;gap:10px}
+.flow .card{flex:1}
+.flow .arrow{align-self:center;font-size:22px}
 .notes{display:none}
 #notes{position:fixed;left:0;right:0;bottom:0;max-height:34vh;overflow:auto;background:#18181b;color:#e4e4e7;font-size:15px;line-height:1.5;padding:14px 22px;display:none;z-index:5}
 #notes.on{display:block}
@@ -79,7 +83,7 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 
 <!-- 1 · Portada -->
 <section class="slide" data-t="0:00">
-  <div class="kicker"><span class="dot"></span>Hackatón Territorios Inteligentes · Reto «Territorio Previene» · Barranquilla, diciembre de 2026</div>
+  <div class="kicker"><span class="dot"></span>Tether Caribe Hack · Reto QVAC «Sé tu propio centro de datos» y reto «Territorio Previene» de la Alcaldía · Barranquilla, diciembre de 2026</div>
   <div class="spacer"></div>
   <h1>Territorio Previene</h1>
   <p style="font-size:26px;max-width:900px;color:#3f3f46">¿Qué zonas atiendo primero, con qué medida y por qué? Respondido en minutos, inmueble por inmueble, con una IA que corre en el portátil y no saca ningún dato del equipo.</p>
@@ -90,14 +94,18 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
     <span class="badge">Propagación de 3 amenazas</span>
     <span class="badge dark">IA local QVAC · sin internet</span>
   </div>
+  <div class="row" style="gap:12px;margin-top:6px">
+    <div class="card" style="flex:1;flex-direction:row;align-items:center;gap:14px"><div class="stat sm">0</div><p class="small"><b>llamadas a IA en la nube.</b> Lo verifica una prueba automática: <code>test/sin-nube.test.js</code>.</p></div>
+    <div class="card" style="flex:1;flex-direction:row;align-items:center;gap:14px"><div class="stat sm">1</div><p class="small"><b>portátil con CPU.</b> Todo lo que van a ver corre en este equipo, con el wifi apagado.</p></div>
+  </div>
   <div class="spacer"></div>
   <p class="xs muted">Cifras del modelo 1.2.0 sobre el sample del reto (datos sintéticos de los mentores). Las genera <code>node scripts/modelo.js</code>.</p>
-  <div class="notes">Abrir con la pregunta del reto. No leer las etiquetas: el resto del pitch las demuestra.</div>
+  <div class="notes">Abrir con la pregunta del reto. Decir de una vez: «todo corre en este portátil; 0 llamadas a IA en la nube». No leer las etiquetas.</div>
 </section>
 
 <!-- 2 · Problema -->
-<section class="slide" data-t="0:00–0:30">
-  <div class="kicker"><span class="dot"></span>El problema</div>
+<section class="slide" data-t="0:00–0:20">
+  <div class="kicker"><span class="dot"></span>El problema<span class="spacer"></span><span class="crit">Problema e impacto · 25 %</span></div>
   <h2>La información para prevenir existe, pero está dispersa</h2>
   <div class="grid g4">
     <div class="card"><h3>Fichas de visita</h3><p class="small muted">Papel y hojas de cálculo, sin georreferenciar bien.</p></div>
@@ -116,9 +124,28 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
   <div class="notes">30 segundos. La pregunta del reto, literal. Las tres cifras son del sample.</div>
 </section>
 
+<!-- 2b · Todo corre aquí -->
+<section class="slide" data-t="0:20–0:40">
+  <div class="kicker"><span class="dot"></span>Ejecución en hardware local<span class="spacer"></span><span class="crit">Presentación · 15 % · Arquitectura · 5 %</span></div>
+  <h2>Todo corre en este portátil. Nada sale a la nube</h2>
+  <div class="flow">
+    <div class="card"><span class="badge" style="align-self:flex-start">Navegador</span><p class="small"><code>/</code> landing ciudadana<br><code>/app</code> app interna con roles<br>PWA instalable</p></div>
+    <span class="arrow">→</span>
+    <div class="card"><span class="badge" style="align-self:flex-start">Servidor Node local · :4321</span><p class="small">API REST, sesiones y roles (SQLite local), modelo de riesgo, plan, propagación, alerta CAP y mapa base offline</p></div>
+    <span class="arrow">→</span>
+    <div class="card" style="border-color:var(--fg)"><span class="badge dark" style="align-self:flex-start">QVAC SDK · en el mismo PC</span><p class="small">Qwen3 1.7B (LLM) y GTE-Large (embeddings), en CPU. Caché de respuestas en disco</p></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Ruta de los datos</h3><p class="small">CSV y GeoJSON del territorio → validación (142 hallazgos trazados) → modelo de riesgo → plan por zona → API → mapa, tablas y chat.</p></div>
+    <div class="card"><h3>Ruta de la inferencia</h3><p class="small">Pregunta → enrutador determinista (sin LLM) → datos del modelo → prompt → <b>QVAC local</b> → texto en streaming con sus fuentes. Ningún prompt ni dato sale del equipo.</p></div>
+  </div>
+  <div class="card soft"><p class="small"><b>Topología:</b> un solo equipo, sin puertos abiertos hacia internet. Otro equipo de la red usa la IA abriendo la app que sirve este PC. <b>P2P / Holesail:</b> próximo paso; el SDK 0.26 aún no trae inferencia delegada. QVAC Fabric del evento: opción configurable, apagada. Diagrama completo en <code>docs/arquitectura.md</code>.</p></div>
+  <div class="notes">Decir explícitamente: «lo que ven corre en este portátil, con el wifi apagado; 0 llamadas a IA en la nube». Holesail no está implementado: el SDK 0.26 de QVAC no trae inferencia delegada (el RPC de GGML presta cómputo, no sirve modelos). Detalle en docs/roadmap.md.</div>
+</section>
+
 <!-- 3 · Datos limpios -->
-<section class="slide" data-t="0:30–1:00">
-  <div class="kicker"><span class="dot"></span>Uso de datos y calidad técnica</div>
+<section class="slide" data-t="0:40–0:55">
+  <div class="kicker"><span class="dot"></span>Uso de datos y calidad técnica<span class="spacer"></span><span class="crit">Arquitectura técnica · 5 % · solidez</span></div>
   <h2>Los datos se limpian solos y cada corrección queda trazada</h2>
   <div class="grid g2" style="align-items:start">
     <table>
@@ -139,8 +166,8 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 </section>
 
 <!-- 4 · Modelo -->
-<section class="slide" data-t="1:00–1:30">
-  <div class="kicker"><span class="dot"></span>Modelo de riesgo explicable · versión 1.2.0</div>
+<section class="slide" data-t="0:55–1:15">
+  <div class="kicker"><span class="dot"></span>Modelo de riesgo explicable · versión 1.2.0<span class="spacer"></span><span class="crit">Problema e impacto · 25 %</span></div>
   <h2>Riesgo = Amenaza × Vulnerabilidad × Exposición</h2>
   <div class="formula">puntaje = 100 · A<sup>0,35</sup> · V<sup>0,45</sup> · E<sup>0,20</sup> &nbsp;&nbsp;con&nbsp;&nbsp; V = 0,6 · V<sub>física</sub> + 0,4 · V<sub>social</sub></div>
   <div class="grid g3">
@@ -162,8 +189,8 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 </section>
 
 <!-- 5 · Dónde y por qué -->
-<section class="slide" data-t="1:30–2:15">
-  <div class="kicker"><span class="dot"></span>Dónde y por qué</div>
+<section class="slide" data-t="1:15–1:50">
+  <div class="kicker"><span class="dot"></span>Dónde y por qué<span class="spacer"></span><span class="crit">Problema e impacto · 25 %</span></div>
   <h2>Cada puntaje se explica variable por variable</h2>
   <div class="grid g2" style="align-items:start">
     <div class="grid" style="gap:12px">
@@ -187,8 +214,8 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 </section>
 
 <!-- 6 · Plan y meta -->
-<section class="slide" data-t="2:15–3:00">
-  <div class="kicker"><span class="dot"></span>Plan por zona y meta</div>
+<section class="slide" data-t="1:50–2:30">
+  <div class="kicker"><span class="dot"></span>Plan por zona y meta<span class="spacer"></span><span class="crit">Problema e impacto · 25 %</span></div>
   <h2>Críticos de 110 a 5 (−95 %) por $34.705 millones</h2>
   <div class="grid g4">
     <div class="card"><div class="row"><div class="stat">110</div><span class="arrow">→</span><div class="stat" style="color:var(--bajo)">5</div></div><p class="small muted">inmuebles críticos</p></div>
@@ -218,8 +245,8 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 </section>
 
 <!-- 7 · Alerta y propagación -->
-<section class="slide" data-t="3:00–3:30">
-  <div class="kicker"><span class="dot"></span>Alerta temprana y propagación</div>
+<section class="slide" data-t="2:30–3:00">
+  <div class="kicker"><span class="dot"></span>Alerta temprana y propagación<span class="spacer"></span><span class="crit">Creatividad y originalidad · 15 %</span></div>
   <h2>Dónde empieza el riesgo y hasta dónde llega</h2>
   <div class="grid g2" style="align-items:start">
     <div class="card">
@@ -246,42 +273,51 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 </section>
 
 <!-- 8 · Roles -->
-<section class="slide" data-t="3:30–3:50">
-  <div class="kicker"><span class="dot"></span>Tres roles · Ley 1581 de 2012</div>
+<section class="slide" data-t="3:00–3:25">
+  <div class="kicker"><span class="dot"></span>Tres roles · Ley 1581 de 2012<span class="spacer"></span><span class="crit">Diseño y experiencia · 15 %</span></div>
   <h2>Cada usuario ve solo lo que necesita</h2>
   <div class="grid g3">
     <div class="card"><span class="badge dark" style="align-self:flex-start">Prevención</span><h3>Equipo de gestión del riesgo</h3><ul class="clean small"><li>Inmuebles, puntaje y explicación</li><li>Plan, costo y meta</li><li>Hogares sin teléfono visible</li><li>Simular notificaciones</li></ul></div>
     <div class="card"><span class="badge" style="align-self:flex-start">Campo</span><h3>Funcionario de campo</h3><ul class="clean small"><li>Datos físicos del inmueble</li><li>Checklist de la visita técnica</li><li>Solo conteos de personas</li><li>Nunca hogares, SISBÉN ni teléfonos</li></ul></div>
     <div class="card"><span class="badge" style="align-self:flex-start">Ciudadanía</span><h3>Consulta pública</h3><ul class="clean small"><li>Agregados por zona o barrio</li><li>Nivel del barrio y qué hacer</li><li>Sin inmuebles ni hogares</li><li>Rutas individuales → 403</li></ul></div>
   </div>
-  <div class="card soft"><p class="small">Minimización por rol en la API, no solo en la interfaz. El mapa público no lleva puntos de vivienda. Los mensajes dirigidos solo van a hogares con <code>acepta_notificaciones = True</code>.</p></div>
+  <div class="grid g2">
+    <div class="card soft"><p class="small"><b>Experiencia:</b> landing ciudadana en <code>/</code> con buscador de barrio y la app interna en <code>/app</code>, con inicio de sesión por rol y modo demo para el jurado. Chat con comandos «/», PWA instalable y diseño que funciona a 375 px.</p></div>
+    <div class="card soft"><p class="small"><b>Privacidad:</b> minimización por rol en la API, no solo en la interfaz. El mapa público no lleva puntos de vivienda. Los mensajes dirigidos solo van a hogares con <code>acepta_notificaciones = True</code>.</p></div>
+  </div>
   <div class="notes">En la demo: cambiar a Consulta pública y pedir INM-00352 en el chat → aviso de privacidad.</div>
 </section>
 
 <!-- 9 · QVAC -->
-<section class="slide" data-t="3:50–4:10">
-  <div class="kicker"><span class="dot"></span>IA local con QVAC (Tether)</div>
-  <h2>La IA corre en este portátil. Sin internet, sin costo por consulta</h2>
+<section class="slide" data-t="3:25–3:50">
+  <div class="kicker"><span class="dot"></span>IA local con QVAC (Tether)<span class="spacer"></span><span class="crit">Implementación de QVAC · 25 %</span></div>
+  <h2>Toda la inferencia corre con el SDK de QVAC, en el dispositivo</h2>
   <div class="grid g2" style="align-items:start">
     <div class="grid" style="gap:12px">
-      <div class="card"><h3>Qué hace</h3><ul class="clean small"><li>Chat que maneja el mapa: «zonas de inundación», «ZI-01», «hasta dónde llega si se desborda»</li><li>Explica el puntaje de cada inmueble y justifica el plan de cada zona</li><li>Ficha para la familia en lenguaje sencillo</li><li>Responde con búsqueda semántica (RAG) y cita sus fuentes</li></ul></div>
-      <div class="card soft"><p class="small"><b>La IA no decide.</b> Puntaje, medida y meta son reglas auditables. La IA solo redacta sobre esos datos y cada texto pide validar con un técnico.</p></div>
+      <div class="card">
+        <div class="row"><h3>Hoy, en este portátil</h3><span class="spacer"></span><span class="badge">CPU · sin GPU</span></div>
+        <div class="row"><span class="mono">QWEN3_1_7B_INST_Q4</span><span class="spacer"></span><span class="badge">LLM · contexto 8.192</span></div>
+        <div class="row"><span class="mono">GTE_LARGE_FP16</span><span class="spacer"></span><span class="badge">embeddings · RAG</span></div>
+        <ul class="clean small"><li>Explica puntajes, justifica el plan y redacta la ficha para la familia</li><li>Elige el LLM según la RAM del equipo (<code>getSystemResources</code>, <code>assessModelFit</code>)</li><li>«Detener» cancela la generación; errores tipados con reintento</li><li>Unos 12 s a la primera respuesta en CPU; desde la caché, menos de 5 ms</li></ul>
+      </div>
+      <div class="card soft"><p class="small"><b>Implementado, se activa al descargar el modelo (≈ 746 MB):</b> voz a texto (Whisper), texto a voz (Supertonic), rerank (BGE) y OCR (docTR) para la base de conocimiento. Todo con QVAC.</p></div>
     </div>
     <div class="grid" style="gap:12px">
-      <div class="card"><div class="row"><span class="mono">Qwen3 1.7B</span><span class="spacer"></span><span class="badge">LLM</span></div><div class="row"><span class="mono">GTE-Large</span><span class="spacer"></span><span class="badge">embeddings</span></div><p class="xs muted">≈ 1,5 GB de modelos, en CPU, unos 8 GB de RAM. Se descargan una vez; después todo funciona sin conexión.</p></div>
       <div class="grid g3" style="gap:10px">
+        <div class="card"><div class="stat sm">0</div><p class="xs muted">llamadas a IA en la nube</p></div>
         <div class="card"><div class="stat sm">$0</div><p class="xs muted">por consulta</p></div>
-        <div class="card"><div class="stat sm">0</div><p class="xs muted">datos que salen del equipo</p></div>
-        <div class="card"><div class="stat sm">CPU</div><p class="xs muted">sin GPU</p></div>
+        <div class="card"><div class="stat sm">0</div><p class="xs muted">datos de hogares fuera del equipo</p></div>
       </div>
+      <div class="card"><h3>Cómo lo comprobamos</h3><p class="small"><code>test/sin-nube.test.js</code> falla si aparece un proveedor de IA en la nube en las dependencias o en el código (OpenAI, Anthropic, OpenRouter y otros), o si se llama un modelo fuera de QVAC. La app lo muestra: «Inferencia: 100 % QVAC local».</p><p class="small">Búsqueda semántica con solo GTE: la respuesta correcta sale primera en <b>11 de 13</b> preguntas de prueba (85 %).</p></div>
+      <div class="card soft"><p class="small"><b>La IA no decide.</b> Puntaje, medida y meta son reglas auditables. La IA redacta sobre esos datos y pide validar con un técnico. Si QVAC no está listo, sale una plantilla con los mismos datos.</p></div>
     </div>
   </div>
-  <div class="notes">Por qué local: datos sensibles de hogares (Ley 1581), funciona durante la emergencia cuando cae la conexión y no hay factura por consulta.</div>
+  <div class="notes">Por qué local: datos sensibles de hogares (Ley 1581), funciona durante la emergencia cuando cae la conexión y no hay factura por consulta. Modelos ≈ 1,5 GB, se descargan una vez. Voz, rerank y OCR: el código está; se activan al descargar unos 746 MB de modelos. Si ya se descargaron, mostrarlos y cambiar esta frase.</div>
 </section>
 
 <!-- 10 · Qué existe -->
-<section class="slide" data-t="4:10–4:30">
-  <div class="kicker"><span class="dot"></span>Qué existe y qué hacemos distinto</div>
+<section class="slide" data-t="3:50–4:05">
+  <div class="kicker"><span class="dot"></span>Qué existe y qué hacemos distinto<span class="spacer"></span><span class="crit">Creatividad y originalidad · 15 %</span></div>
   <h2>Las piezas existen sueltas. Nadie las junta</h2>
   <table style="font-size:14.5px">
     <tr><th style="width:24%">Pieza que ya existe</th><th style="width:36%">Qué hace</th><th>Qué sumamos nosotros</th></tr>
@@ -292,12 +328,30 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
     <tr><td><b>ThinkHazard!</b> <span class="xs muted">GFDRR · GPL-3.0</span></td><td>Qué hacer según la amenaza</td><td>Ficha para la familia en lenguaje sencillo</td></tr>
   </table>
   <div class="card soft"><p class="small"><b>Nuestra combinación, que no encontramos junta en ningún proyecto abierto:</b> riesgo por vivienda y hogar + plan normativo colombiano con costo y meta + alerta por umbral + propagación en cascada + chat con IA local sin internet sobre el mapa. En Colombia, lo más cercano es SIAGRD-Meta (solo leímos su descripción).</p></div>
+  <div class="row" style="flex-wrap:wrap;gap:8px"><span class="small muted">Dentro de la restricción local:</span><span class="badge">Mapa offline (Protomaps servido por el propio servidor)</span><span class="badge">IA local QVAC</span><span class="badge">PWA</span><span class="badge">Caché de respuestas en disco</span><span class="badge">Alerta CAP sin servicios externos</span></div>
   <div class="notes">Revisión hecha el 9 de diciembre de 2026 con la API de GitHub y la web. No decir «no existe nada»: decir «no lo encontramos junto».</div>
 </section>
 
+<!-- 10b · Implementación real -->
+<section class="slide" data-t="4:05–4:25">
+  <div class="kicker"><span class="dot"></span>Plan de implementación en la Alcaldía<span class="spacer"></span><span class="crit">Potencial de implementación real</span></div>
+  <h2>Quién lo opera, en qué equipo y con qué costo</h2>
+  <table style="font-size:14.5px">
+    <tr><th style="width:20%">Pregunta</th><th style="width:52%">Respuesta</th><th>Fuente</th></tr>
+    <tr><td><b>Quién lo opera</b></td><td>Oficina de Gestión del Riesgo (prevención); funcionarios de campo; la ciudadanía consulta la landing</td><td><span class="badge ofi">Reto de la Alcaldía: usuarios definidos</span></td></tr>
+    <tr><td><b>En qué equipo</b></td><td>Un PC con CPU y unos 8 GB de RAM, sin GPU; unos 1,5 GB para los modelos</td><td><span class="badge ofi">README, requisitos probados</span></td></tr>
+    <tr><td><b>Que la Alcaldía ya tenga ese PC</b></td><td>No hace falta comprar hardware nuevo</td><td><span class="badge sup">Supuesto nuestro</span></td></tr>
+    <tr><td><b>Licencias e IA</b></td><td>$0 en licencias (software libre), $0 por consulta de IA, $0 de nube</td><td><span class="badge ofi">Código del repositorio</span></td></tr>
+    <tr><td><b>Quién lo mantiene</b></td><td>Un técnico que actualiza los datos y vuelve a correr <code>node scripts/modelo.js</code></td><td><span class="badge sup">Supuesto nuestro</span></td></tr>
+    <tr><td><b>Costo del plan de prevención</b></td><td>$34.705 millones para bajar los críticos de 110 a 5</td><td><span class="badge sup">Costos de referencia ficticios del reto</span></td></tr>
+  </table>
+  <div class="card soft"><p class="small"><b>Pasos:</b> 1) instalar en un PC de la Oficina; 2) cargar las capas oficiales Inundación2024 y Remoción2024, ya probadas en el ArcGIS público de la Alcaldía; 3) piloto con el catastro abierto y los datos por hogar mediante convenio (Ley 1581, art. 10 a); 4) crear usuarios por rol.</p></div>
+  <div class="notes">Para el premio de la Alcaldía. No dar precio del PC ni de personal: no lo calculamos. Lo marcado como supuesto se dice como supuesto.</div>
+</section>
+
 <!-- 11 · Réplica -->
-<section class="slide" data-t="4:30–4:45">
-  <div class="kicker"><span class="dot"></span>Viabilidad e interoperabilidad</div>
+<section class="slide" data-t="4:25–4:35">
+  <div class="kicker"><span class="dot"></span>Viabilidad e interoperabilidad<span class="spacer"></span><span class="crit">Potencial de implementación real</span></div>
   <h2>Cualquier municipio, solo con datos abiertos</h2>
   <div class="grid g2" style="align-items:start">
     <div class="card" style="gap:6px">
@@ -320,8 +374,8 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 </section>
 
 <!-- 12 · Futuro -->
-<section class="slide" data-t="4:45–4:55">
-  <div class="kicker"><span class="dot"></span>Trabajo futuro</div>
+<section class="slide" data-t="4:35–4:45">
+  <div class="kicker"><span class="dot"></span>Trabajo futuro<span class="spacer"></span><span class="crit">Roadmap</span></div>
   <h2>Lo que sigue, con su efecto ya medido</h2>
   <div class="grid g3">
     <div class="card"><h3>Fragilidad SGC en el puntaje</h3><p class="small">SGC 2016, Tablas 4-10 a 4-12. Los críticos pasarían de 110 a <b>97</b>. Hoy solo alimenta la capa oficial.</p></div>
@@ -343,8 +397,23 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
   </div>
 </section>
 
+<!-- 12b · Criterios -->
+<section class="slide" data-t="4:45–4:52">
+  <div class="kicker"><span class="dot"></span>Dónde ver cada criterio del reto QVAC</div>
+  <h2>Criterios de evaluación</h2>
+  <table>
+    <tr><th style="width:28%">Criterio</th><th style="width:10%">Peso</th><th>Dónde lo ven</th></tr>
+    <tr><td><b>Problema e impacto</b></td><td>25 %</td><td>Críticos de 110 a 5, 1.791 personas bajan de nivel, 149 menores de 5 años en riesgo crítico hoy</td></tr>
+    <tr><td><b>Implementación de QVAC</b></td><td>25 %</td><td>Qwen3 y GTE-Large en el dispositivo, LLM según la RAM; voz, rerank y OCR listos para activar; 0 llamadas a IA en la nube, con prueba automática</td></tr>
+    <tr><td><b>Diseño y experiencia</b></td><td>15 %</td><td>Landing ciudadana, app con 3 roles, chat con comandos «/», PWA y móvil a 375 px</td></tr>
+    <tr><td><b>Creatividad y originalidad</b></td><td>15 %</td><td>Riesgo por hogar + plan normativo + alerta + propagación + IA local, todo sin internet</td></tr>
+    <tr><td><b>Presentación</b></td><td>15 %</td><td>Demo en vivo en este portátil con el wifi apagado</td></tr>
+    <tr><td><b>Arquitectura técnica</b></td><td>5 %</td><td>README con instalación, <code>docs/arquitectura.md</code>, pruebas automáticas; P2P con Holesail como próximo paso (el SDK aún no trae inferencia delegada)</td></tr>
+  </table>
+</section>
+
 <!-- 13 · Cierre -->
-<section class="slide" data-t="4:55–5:00">
+<section class="slide" data-t="4:52–5:00">
   <div class="kicker"><span class="dot"></span>Cierre</div>
   <div class="spacer"></div>
   <h1 style="max-width:1000px">Prevenir es decidir antes.</h1>
@@ -353,7 +422,7 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
     <div class="card"><div class="stat sm">110 → 5</div><p class="xs muted">críticos</p></div>
     <div class="card"><div class="stat sm">1.791</div><p class="xs muted">personas bajan de nivel</p></div>
     <div class="card"><div class="stat sm">$34.705 M</div><p class="xs muted">costo del plan</p></div>
-    <div class="card"><div class="stat sm">0</div><p class="xs muted">datos fuera del equipo</p></div>
+    <div class="card"><div class="stat sm">0</div><p class="xs muted">llamadas a IA en la nube</p></div>
   </div>
   <div class="spacer"></div>
   <p class="xs muted">Datos sintéticos del reto. Costos de referencia ficticios. Pesos: supuesto del equipo, versionados y ajustables.</p>

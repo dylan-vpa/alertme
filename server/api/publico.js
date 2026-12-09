@@ -7,12 +7,16 @@
 // GET  /api/publico/zonas-nivel            → [{ id_zona, nivel }] para colorear el mapa
 // GET  /api/publico/consejos               → qué hacer antes, durante y después por amenaza (asistente)
 // POST /api/publico/alertas                → inscripción SIMULADA a alertas (no guarda nada)
+// POST /api/publico/reportes               → reporte ciudadano anónimo (201 con radicado)
+// GET  /api/publico/reportes/:radicado     → estado del reporte (sin el texto libre)
+// GET  /api/reportes                       → lista completa para funcionario y campo
 
 import { ErrorHttp, leerBody } from './http.js';
 import { agregar, normalizarTexto, NIVELES } from './privacidad.js';
 import { alertasLluvia, horaPico } from './alertas.js';
 import { consejosAmenaza, nivelBarrio } from './campo-ciudadania.js';
 import { infoProveedor } from '../notificaciones/index.js';
+import { validarReporte, guardarReporte, leerReportes, TIPOS_REPORTE } from './reportes.js';
 
 /** Con menos viviendas que esto, el desglose por nivel podría señalar a un hogar: solo se da el nivel. */
 export const MINIMO_DESGLOSE = 5;
@@ -184,5 +188,20 @@ export function registrarPublico(r, datos) {
   });
   r.post('/api/publico/alertas', async (ctx) => {
     return inscribirAlertas(datos, await leerBody(ctx.req, 4 * 1024));
+  });
+  r.get('/api/publico/reportes/tipos', () => Object.entries(TIPOS_REPORTE).map(([id, nombre]) => ({ id, nombre })));
+  r.post('/api/publico/reportes', async (ctx) => {
+    const g = await guardarReporte(validarReporte(await leerBody(ctx.req, 4 * 1024), datos));
+    ctx.res.statusCode = 201;
+    return { radicado: g.radicado, fecha: g.fecha, barrio: g.barrio, tipo: g.tipo, tipo_texto: g.tipo_texto, estado: g.estado, estado_texto: g.estado_texto };
+  });
+  r.get('/api/publico/reportes/:radicado', async ({ params }) => {
+    const g = (await leerReportes()).find((x) => x.radicado.toUpperCase() === String(params.radicado).toUpperCase());
+    if (!g) throw new ErrorHttp(404, `No encontramos el radicado ${String(params.radicado).slice(0, 30)}.`);
+    return { radicado: g.radicado, fecha: g.fecha, barrio: g.barrio, tipo_texto: g.tipo_texto, estado: g.estado, estado_texto: g.estado_texto };
+  });
+  r.get('/api/reportes', async ({ rol }) => {
+    if (rol !== 'funcionario' && rol !== 'campo') throw new ErrorHttp(403, 'Solo el equipo de prevención y campo ven los reportes ciudadanos.');
+    return leerReportes();
   });
 }

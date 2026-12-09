@@ -335,6 +335,9 @@ export function crearChat(datos) {
     const int = detectarIntencion(texto, idx, rol);
     const meta = { intencion: int.intencion, rol };
     let origen = null, msPrimerData = null, msPrimerTexto = null;
+    // «Detener» en la web (stop() de useChat) cierra la conexión: se cancela la generación en QVAC.
+    const ctl = new AbortController();
+    ctx.res.on('close', () => { if (!ctx.res.writableFinished) ctl.abort(); });
 
     const stream = createUIMessageStream({
       onError: (e) => { console.error('[chat]', e); return 'No pude responder. Intente de nuevo.'; },
@@ -360,7 +363,7 @@ export function crearChat(datos) {
           abrir();
           let cortado = false, recibio = false;
           const r = await Promise.race([
-            transmitir(tarea, (t) => { if (cortado) return; recibio = true; delta(t); }),
+            transmitir(tarea, (t) => { if (cortado) return; recibio = true; delta(t); }, { signal: ctl.signal }),
             new Promise((ok) => {
               const espera = () => { if (recibio) return; cortado = true; ok({ origen: 'plantilla', modelo: null, texto: null, tarde: true }); };
               setTimeout(espera, LIMITE_IA_MS).unref?.();
@@ -372,7 +375,7 @@ export function crearChat(datos) {
 ${tarea.plantilla()}`);
             else { cortado = false; }
           }
-          const falta = r.texto != null ? extra?.(r.texto) : null;
+          const falta = r.texto != null && !r.cancelado ? extra?.(r.texto) : null;
           if (falta) delta(falta);
           cerrar();
           origen = r.origen;

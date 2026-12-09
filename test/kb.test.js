@@ -369,6 +369,27 @@ test('ocr: sin modelo responde 415 con mensaje claro; un fallo real es 422', asy
   assert.equal(p.titulo, 'plan');
 });
 
-test('ocr: mientras no exista server/ia/ocr.js, el conversor dice que no está instalado', { skip: fs.existsSync(path.join(ROOT, 'server/ia/ocr.js')) && 'ya existe ocr.js' }, async () => {
-  await assert.rejects(aMarkdown('foto.png', PNG), (e) => e.status === 415 && /no está instalado/.test(e.message));
+test('ocr: con el ocr.js real de QVAC (IA=off, sin modelo) el PDF escaneado y la imagen dan 415 con el motivo', async () => {
+  const { usarOCR } = await import('../server/kb/convertir.js');
+  usarOCR(null); // el módulo real: server/ia/ocr.js
+  assert.ok(fs.existsSync(path.join(ROOT, 'server/ia/ocr.js')), 'server/ia/ocr.js está en el repositorio');
+  const { extraerTextoOCR } = await import('../server/ia/ocr.js');
+  const real = await extraerTextoOCR(PNG, { tipo: 'imagen', nombre: 'foto.png' });
+  assert.equal(real.disponible, false, 'sin modelo descargado (o con IA=off) no lanza: responde no disponible');
+  for (const [nombre, buf] of [['escaneo.pdf', pdfSinTexto()], ['foto.png', PNG], ['foto.bmp', PNG]]) {
+    await assert.rejects(aMarkdown(nombre, buf), (e) => e.status === 415 && e.code === 'OCR_NO_DISPONIBLE' && e.message.includes(real.motivo), nombre);
+  }
+});
+
+test('ocr: WEBP, TIFF y otras imágenes se rechazan antes del OCR pidiendo PNG o JPG', async (t) => {
+  const { usarOCR } = await import('../server/kb/convertir.js');
+  t.after(() => usarOCR(null));
+  let llamado = false;
+  usarOCR(async () => { llamado = true; return { disponible: true, paginas: [{ n: 1, texto: 'x' }] }; });
+  for (const nombre of ['mapa.webp', 'plano.tif', 'plano.TIFF', 'foto.heic']) {
+    await assert.rejects(aMarkdown(nombre, PNG), /Convierta la imagen .* a PNG o JPG/, nombre);
+  }
+  assert.equal(llamado, false, 'no se llama al OCR');
+  const r = await pedir('/api/kb/convertir', 'funcionario', { method: 'POST', body: JSON.stringify({ archivo: { nombre: 'mapa.webp', base64: PNG.toString('base64') } }) });
+  assert.equal(r.status, 415);
 });

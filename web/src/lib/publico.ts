@@ -24,6 +24,8 @@ export interface ResumenPublico {
   fuentes: { id: string; nombre: string; url: string }[]; nota: string;
 }
 
+export interface Reporte { radicado: string; fecha: string; barrio: string; tipo_texto: string; estado: string; estado_texto: string }
+
 export interface Inscripcion { simulado: true; barrio: string; canal: string; contacto: string; mensaje: string; proveedor: { id: string; nombre: string } }
 
 async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
@@ -43,6 +45,10 @@ export const publico = {
   zonas: () => pedir<GeoJSON.FeatureCollection>('/api/zonas'),
   consejos: () => pedir<{ consejos: Consejos[]; fuentes: ResumenPublico['fuentes'] }>('/api/publico/consejos'),
   nivelesZona: () => pedir<{ id_zona: string; nivel: NivelPublico }[]>('/api/publico/zonas-nivel'),
+  tiposReporte: () => pedir<{ id: string; nombre: string }[]>('/api/publico/reportes/tipos'),
+  reportar: (body: { barrio: string; tipo: string; descripcion: string }) =>
+    pedir<Reporte>('/api/publico/reportes', { method: 'POST', body: JSON.stringify(body) }),
+  estadoReporte: (radicado: string) => pedir<Reporte>(`/api/publico/reportes/${encodeURIComponent(radicado.trim())}`),
   inscribir: (body: { barrio: string; canal: string; telefono: string; consentimiento: boolean }) =>
     pedir<Inscripcion>('/api/publico/alertas', { method: 'POST', body: JSON.stringify(body) }),
 };

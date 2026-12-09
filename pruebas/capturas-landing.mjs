@@ -54,6 +54,18 @@ for (const w of [1440, 800, 375]) {
   for (const t of ['Punto de encuentro', 'Mochila de emergencia', 'Números a mano']) await prep.getByText(t, { exact: true }).click();
   await p.waitForTimeout(600);
   await prep.screenshot({ path: `${dir}/landing-1440-preparacion.png` });
+  await p.locator('#servicios').scrollIntoViewIfNeeded();
+  await p.waitForTimeout(1200);
+  await p.locator('#servicios').screenshot({ path: `${dir}/landing-1440-servicios.png` });
+  const rep = p.locator('#reportar');
+  await rep.getByLabel('¿En qué barrio?').selectOption('Loma Verde');
+  await rep.getByLabel('Grietas en el terreno o en muros').check();
+  await rep.getByLabel(/Cuéntenos más/).fill('Grieta nueva en la calle principal, cerca de la cancha.');
+  await rep.getByRole('button', { name: 'Enviar reporte' }).click();
+  await rep.getByText('Reporte recibido').waitFor();
+  await rep.getByRole('button', { name: 'Consultar' }).click();
+  await p.waitForTimeout(500);
+  await rep.screenshot({ path: `${dir}/landing-1440-reportar.png` });
   await p.close();
 }
 await b.close();

@@ -37,6 +37,11 @@ test('landing: buscar un barrio muestra solo agregados, alerta y qué hacer', as
 
   expect(await page.locator('body').innerText()).not.toMatch(RE_ID);
   expect(pedidas.filter((p) => /\/api\/(inmuebles|hogares|servicios)/.test(p))).toEqual([]);
+
+  // Ley 1581: el mapa público solo tiene zonas; ningún punto de vivienda.
+  const mapa = page.getByRole('region', { name: 'Mapa de zonas de amenaza', exact: true });
+  await expect(mapa).toHaveAttribute('data-inmuebles', '0');
+  await expect(page.getByText(/no es un sitio oficial/).first()).toBeVisible();
 });
 
 test('landing: inscripción a alertas exige consentimiento y es simulada', async ({ page }) => {
@@ -79,4 +84,26 @@ test('landing: asistente «¿Qué hago ahora?» y calculadora de preparación', 
   await prep.getByText('Ruta de salida', { exact: true }).click();
   await prep.getByText('Mochila de emergencia', { exact: true }).click();
   await expect(prep.locator('output')).toHaveText('50 %');
+});
+
+test('landing: servicios ciudadanos y reporte anónimo con radicado', async ({ page }) => {
+  await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
+  await page.goto('/');
+  const serv = page.locator('#servicios');
+  await expect(serv.getByRole('link')).toHaveCount(4);
+  await serv.getByRole('link', { name: /Reportar una situación de riesgo/ }).click();
+  const rep = page.locator('#reportar');
+  await rep.getByRole('button', { name: 'Enviar reporte' }).click();
+  await expect(rep.getByRole('alert')).toContainText('barrio');
+  await rep.getByLabel('¿En qué barrio?').selectOption('Loma Verde');
+  await rep.getByLabel('Grietas en el terreno o en muros').check();
+  await rep.getByLabel(/Cuéntenos más/).fill('Grieta nueva en la calle; mi celular 3011234567');
+  await rep.getByRole('button', { name: 'Enviar reporte' }).click();
+  const ok = rep.getByRole('status');
+  await expect(ok).toContainText('Reporte recibido');
+  const radicado = (await ok.locator('p.font-mono').innerText()).trim();
+  expect(radicado).toMatch(/^TP-\d{4}-\d{5}$/);
+  await rep.getByRole('button', { name: 'Consultar' }).click();
+  await expect(rep).toContainText('pendiente de revisión por el equipo de prevención');
+  expect(await rep.innerText()).not.toContain('3011234567');
 });
