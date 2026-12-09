@@ -154,7 +154,7 @@ export interface Servicios {
     id: string; municipio: string; departamento: string; divipola: string; fuente: string; ultima_carga: string; modelo: string;
     registros: { inmuebles: number; hogares: number; zonas: number };
     calidad: { hallazgos: number; corregidos: number; imputados: number; excluidos: number; marcados: number; confiabilidad_global_pct: number };
-    capas_abiertas: { id: string; nombre: string; entidad: string; tipo: string; url: string; licencia: string; verificado: string; estado: string }[];
+    capas_abiertas: { id: string; nombre: string; entidad: string; tipo: string; url: string; licencia: string; verificado: string; estado: string; uso: string | null }[];
     variables: VariableEntorno[];
   };
   adaptadores: Adaptador[];

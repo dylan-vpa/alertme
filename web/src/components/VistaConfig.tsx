@@ -161,7 +161,7 @@ export function VistaConfig({ rol }: { rol: Rol }) {
                 <p className="text-sm text-muted-foreground">Fuentes previstas en la plantilla de territorios. Hoy el modelo corre con el sample del reto; ninguna fuente externa está conectada todavía.</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {[...s.adaptadores, ...s.territorio.capas_abiertas.map((c) => ({ id: c.id, nombre: c.nombre, entidad: c.entidad, alimenta: `Capa del POT (${c.tipo}); verificada ${c.verificado}`, estado: 'disponible' as const, licencia: c.licencia, url: c.url }))].map((a) => {
+                {[...s.adaptadores, ...s.territorio.capas_abiertas.map((c) => ({ id: c.id, nombre: c.nombre, entidad: c.entidad, alimenta: `${c.uso ?? c.tipo} · verificada ${c.verificado}`, estado: 'disponible' as const, licencia: c.licencia, url: c.url }))].map((a) => {
                   const e = ESTADO_ADAPTADOR[a.estado];
                   return (
                     <Card key={a.id} className="gap-2 rounded-xl py-4 shadow-xs">
