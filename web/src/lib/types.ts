@@ -3,6 +3,9 @@ export type Nivel = 'critico' | 'alto' | 'medio' | 'bajo';
 export type Medida = 'reubicar' | 'mitigar' | 'vigilar' | 'comunicar';
 export type TipoAmenaza = 'inundacion' | 'deslizamiento' | 'incendio_forestal';
 export type Rol = 'funcionario' | 'publico';
+export type CategoriaOficial = 'alto_no_mitigable' | 'alto_mitigable' | 'medio' | 'bajo';
+export type PorCategoria = Partial<Record<CategoriaOficial, { inmuebles: number; personas: number }>>;
+export interface AlertaTemprana { umbral_lluvia_mm_h: number; accion: string; fuente: string }
 
 export interface Contribucion { variable: string; etiqueta: string; valor: string | number; aporte: number }
 
@@ -19,6 +22,10 @@ export interface InmuebleRiesgo {
   medida: Medida;
   puntaje_post: number; nivel_post: Nivel;
   alertas_calidad: string[];
+  // Modelo 1.2.0 (alineación oficial)
+  categoria_oficial?: CategoriaOficial;
+  fragilidad_sgc?: number;
+  regla_medida?: string;
 }
 
 export interface HogarSinTelefono {
@@ -36,14 +43,17 @@ export interface ZonaPlan {
   inmuebles: number; personas: number; criticos: number; criticos_post: number;
   personas_vulnerables_criticas: { menores_5: number; adultos_mayores: number; discapacidad: number };
   regla: string; costo_total_cop: number; umbral_lluvia_mm_h: number | null;
+  alerta_temprana?: AlertaTemprana | null;
+  categorias_oficiales?: PorCategoria;
 }
 
 export interface Indicadores {
   por_nivel: Record<Nivel, { inmuebles: number; personas: number }>;
   por_nivel_post: Record<Nivel, { inmuebles: number; personas: number }>;
   criticos_vulnerables: { menores_5: number; adultos_mayores: number; discapacidad: number };
-  meta: { criticos_antes: number; criticos_despues: number; personas_que_bajan: number; descripcion?: string; costo_total_cop?: number };
+  meta: { criticos_antes: number; criticos_despues: number; personas_que_bajan: number; descripcion?: string; costo_total_cop?: number; altos_y_criticos_antes?: number; altos_y_criticos_despues?: number };
   calidad_datos: { regla: string; filas: number }[];
+  capa_oficial?: { por_categoria: PorCategoria; criticos_por_categoria?: PorCategoria; nota?: string; fuentes?: { id: string; nombre: string; url: string; aplica: string }[] };
 }
 
 export interface Modelo { version: string; pesos: Record<string, number>; rangos: Record<Nivel, [number, number]>; descripcion: string }

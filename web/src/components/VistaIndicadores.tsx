@@ -22,21 +22,21 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
         <p className="mt-1 max-w-2xl text-tinta-2">{ind.meta.descripcion ?? 'Cómo queda el territorio si se aplica el plan completo.'}</p>
 
         {/* Meta */}
-        <section className="mt-8 overflow-hidden rounded-3xl border border-menta/20 bg-[radial-gradient(120%_140%_at_0%_0%,rgb(94_230_192/.12),transparent_55%),linear-gradient(180deg,var(--color-noche-850),var(--color-noche-900))] p-7 md:p-9">
+        <section className="mt-8 overflow-hidden rounded-xl border bg-card p-7 shadow-xs md:p-9">
           <h2 className="text-[15px] font-medium text-menta">Meta de reducción</h2>
           <div className="mt-3 flex flex-wrap items-end gap-x-10 gap-y-5">
             <div className="flex items-end gap-4">
               <div>
-                <div className="titulo num text-[88px] leading-[.85] font-semibold text-critico" style={{ fontVariationSettings: '"wdth" 85' }}>{meta.criticos_antes}</div>
+                <div className="titulo num text-[88px] leading-[.85] font-semibold text-critico">{meta.criticos_antes}</div>
                 <div className="mt-2 text-sm text-tinta-2">inmuebles críticos hoy</div>
               </div>
               <svg viewBox="0 0 60 20" className="mb-9 w-14 text-tinta-3" aria-hidden><path d="M2 10h52m-8-7 8 7-8 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
               <div>
-                <div className="titulo num text-[88px] leading-[.85] font-semibold text-menta" style={{ fontVariationSettings: '"wdth" 85' }}>{meta.criticos_despues}</div>
+                <div className="titulo num text-[88px] leading-[.85] font-semibold text-menta">{meta.criticos_despues}</div>
                 <div className="mt-2 text-sm text-tinta-2">después del plan</div>
               </div>
             </div>
-            <div className="mb-1 space-y-1 border-l border-white/10 pl-6">
+            <div className="mb-1 space-y-1 border-l border-foreground/10 pl-6">
               <div className="titulo num text-4xl font-semibold">−{Math.round(reduccion * 100)} %</div>
               <div className="text-sm text-tinta-2"><span className="num text-tinta">{n(personasBajan)}</span> personas bajan al menos un nivel de riesgo</div>
             </div>
@@ -47,7 +47,7 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
               const sigue = i < meta.criticos_despues;
               return (
                 <svg key={i} viewBox="0 0 10 10" className="size-3.5" style={{ animation: `aparece 300ms ${i * 12}ms both` }}>
-                  {sigue ? <path d="M5 0.8 9.4 9H0.6Z" fill={NIVEL.critico.color} /> : <path d="M5 0.8 9.4 9H0.6Z" fill="none" stroke="#5ee6c0" strokeWidth="1.2" />}
+                  {sigue ? <path d="M5 0.8 9.4 9H0.6Z" fill={NIVEL.critico.color} /> : <path d="M5 0.8 9.4 9H0.6Z" fill="none" stroke="var(--acento)" strokeWidth="1.2" />}
                 </svg>
               );
             })}
@@ -56,13 +56,13 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
           {/* Antes / después por nivel */}
-          <section className="rounded-2xl border border-white/6 bg-noche-900/60 p-6">
+          <section className="rounded-xl border bg-card p-6 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-[17px] font-semibold">Por nivel, antes y después</h2>
-              <div className="flex rounded-lg bg-noche-950/60 p-1" role="radiogroup" aria-label="Unidad">
+              <div className="flex rounded-lg bg-muted p-1" role="radiogroup" aria-label="Unidad">
                 {(['inmuebles', 'personas'] as const).map((u) => (
                   <button key={u} role="radio" aria-checked={unidad === u} onClick={() => setUnidad(u)}
-                    className={cn('h-7 rounded-md px-3 text-xs capitalize', unidad === u ? 'bg-noche-700 text-tinta' : 'text-tinta-3 hover:text-tinta-2')}>{u}</button>
+                    className={cn('h-7 rounded-md px-3 text-xs capitalize', unidad === u ? 'bg-background text-tinta shadow-sm' : 'text-tinta-3 hover:text-tinta-2')}>{u}</button>
                 ))}
               </div>
             </div>
@@ -95,7 +95,7 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
           </section>
 
           <div className="space-y-6">
-            <section className="rounded-2xl border border-white/6 bg-noche-900/60 p-6">
+            <section className="rounded-xl border bg-card p-6 shadow-xs">
               <h2 className="text-[17px] font-semibold">Personas vulnerables en crítico</h2>
               <p className="mt-0.5 text-xs text-tinta-3">Viven hoy en inmuebles de nivel crítico.</p>
               <ul className="mt-5 grid grid-cols-3 gap-3">
@@ -113,9 +113,9 @@ export function VistaIndicadores({ d }: { rol: Rol; d: Datos }) {
               </ul>
             </section>
 
-            <section className="rounded-2xl border border-white/6 bg-noche-900/60 p-6">
+            <section className="rounded-xl border bg-card p-6 shadow-xs">
               <h2 className="text-[17px] font-semibold">Limpieza de datos</h2>
-              <ul className="mt-3 divide-y divide-white/5">
+              <ul className="mt-3 divide-y divide-foreground/5">
                 {ind.calidad_datos.map((c) => (
                   <li key={c.regla} className="flex items-center gap-3 py-2 text-sm">
                     <CheckCircle2 className="size-4 shrink-0 text-menta" />

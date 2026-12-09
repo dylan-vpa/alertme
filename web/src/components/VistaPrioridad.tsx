@@ -47,7 +47,7 @@ export function VistaPrioridad({ d, sel, alInmueble }: { d: Datos; sel: string |
           </dl>
         </div>
 
-        <div className="sticky top-0 z-10 -mx-5 mt-6 grid grid-cols-2 gap-3 border-b border-white/6 bg-noche-950/95 px-5 py-3 backdrop-blur md:grid-cols-6 lg:-mx-8 lg:px-8">
+        <div className="sticky top-0 z-10 -mx-5 mt-6 grid grid-cols-2 gap-3 border-b border-foreground/6 bg-noche-950/95 px-5 py-3 backdrop-blur md:grid-cols-6 lg:-mx-8 lg:px-8">
           <Selector etiqueta="Localidad" valor={f.localidad} alCambiar={set('localidad')} opciones={localidades.map((v) => ({ valor: v, texto: v.replace('Localidad ', '') }))} />
           <Selector etiqueta="Barrio" valor={f.barrio} alCambiar={set('barrio')} todas="Todos" opciones={barrios.map((v) => ({ valor: v, texto: v }))} />
           <Selector etiqueta="Zona" valor={f.zona} alCambiar={set('zona')} opciones={zonas.map((z) => ({ valor: z.id_zona, texto: `${z.id_zona}, ${z.nombre_zona.replace(/^(Inundación|Ladera|Incendio)\s*/, '')}` }))} />
@@ -55,7 +55,7 @@ export function VistaPrioridad({ d, sel, alInmueble }: { d: Datos; sel: string |
           <Selector etiqueta="Nivel" valor={f.nivel} alCambiar={set('nivel')} todas="Todos" opciones={NIVELES.map((k) => ({ valor: k, texto: NIVEL[k].nombre }))} />
           <div className="flex items-end">
             <button onClick={() => { setF(VACIO); setLimite(PAGINA); }} disabled={!hayFiltros}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-tinta-2 hover:bg-white/5 hover:text-tinta disabled:opacity-0">
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-tinta-2 hover:bg-foreground/5 hover:text-tinta disabled:opacity-0">
               <X className="size-4" /> Quitar filtros
             </button>
           </div>
@@ -79,7 +79,7 @@ export function VistaPrioridad({ d, sel, alInmueble }: { d: Datos; sel: string |
               {filtrados.slice(0, limite).map((x) => (
                 <tr key={x.id_inmueble} tabIndex={0} onClick={() => alInmueble(x.id_inmueble)}
                   onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), alInmueble(x.id_inmueble))}
-                  className={cn('group cursor-pointer outline-none [&>td]:border-t [&>td]:border-white/5 [&>td]:py-2.5 hover:bg-white/[.03] focus-visible:bg-menta/[.06]', sel === x.id_inmueble && 'bg-white/[.05]')}>
+                  className={cn('group cursor-pointer outline-none [&>td]:border-t [&>td]:border-foreground/5 [&>td]:py-2.5 hover:bg-foreground/[.03] focus-visible:bg-menta/[.06]', sel === x.id_inmueble && 'bg-foreground/[.05]')}>
                   <td className="pr-3 text-right text-tinta-3 num">{x.posicion}</td>
                   <td className="pr-3">
                     <div className="flex items-center gap-1.5 font-medium">
@@ -100,7 +100,7 @@ export function VistaPrioridad({ d, sel, alInmueble }: { d: Datos; sel: string |
                   <td className="pr-3">
                     <div className="flex items-center gap-3">
                       <span className="titulo w-10 text-right text-base num">{pt(x.puntaje)}</span>
-                      <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/6">
+                      <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/6">
                         <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${x.puntaje}%`, background: NIVEL[x.nivel].color }} />
                       </span>
                     </div>
@@ -119,7 +119,7 @@ export function VistaPrioridad({ d, sel, alInmueble }: { d: Datos; sel: string |
           )}
           {filtrados.length > limite && (
             <div className="py-6 text-center">
-              <button onClick={() => setLimite((l) => l + PAGINA)} className="rounded-lg border border-white/8 px-4 py-2 text-sm text-tinta-2 hover:bg-white/5 hover:text-tinta">
+              <button onClick={() => setLimite((l) => l + PAGINA)} className="rounded-lg border border-foreground/8 px-4 py-2 text-sm text-tinta-2 hover:bg-foreground/5 hover:text-tinta">
                 Mostrar {Math.min(PAGINA, filtrados.length - limite)} más de {n(filtrados.length - limite)} restantes
               </button>
             </div>

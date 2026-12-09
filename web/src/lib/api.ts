@@ -1,5 +1,7 @@
 // Capa de acceso a la API local (/api, proxy de Vite a :4321).
 // Si la API no responde, cae a los mocks de src/mocks para que la demo nunca quede en blanco.
+// Privacidad (Ley 1581): el rol público nunca pide ni carga inmuebles individuales, ni a la API ni a los mocks;
+// su respaldo usa solo agregados por zona o barrio, el plan y los indicadores.
 import { useSyncExternalStore } from 'react';
 import type {
   Agregado, AlertaLluvia, Estado, EventoIA, Filtros, Indicadores, InmuebleDetalle, InmuebleRiesgo,
@@ -18,9 +20,12 @@ export function useFuente() {
 
 /* ---------- mocks (se cargan bajo demanda, en su propio chunk) ---------- */
 const mocks = {
+  // Solo para el rol funcionario (se carga en su propio chunk y nunca desde el rol público).
   inmuebles: () => import('../mocks/inmuebles.json').then((m) => m.default as unknown as InmuebleRiesgo[]),
   plan: () => import('../mocks/plan.json').then((m) => m.default as unknown as ZonaPlan[]),
   indicadores: () => import('../mocks/indicadores.json').then((m) => m.default as unknown as Indicadores),
+  agregadosZona: () => import('../mocks/agregados-zona.json').then((m) => m.default as unknown as Agregado[]),
+  agregadosBarrio: () => import('../mocks/agregados-barrio.json').then((m) => m.default as unknown as Agregado[]),
   zonas: () => import('../mocks/zonas.json').then((m) => m.default as unknown as GeoJSON.FeatureCollection),
   modelo: () => import('../mocks/modelo.json').then((m) => m.default as unknown as Modelo),
   lluvia: () => import('../mocks/lluvia.json').then((m) => m.default as unknown as { estaciones: { id: string; nombre: string; zonas: string[] }[]; horas: string[]; serie: Record<string, number[]> }),
@@ -57,7 +62,10 @@ export class ErrorPermiso extends Error { constructor() { super('Este rol no tie
 /* ---------- endpoints ---------- */
 export const api = {
   estado: (rol: Rol) =>
-    pedir<Estado>('/api/estado', rol, async () => ({ ia: { llm: false, embeddings: false }, datos: { inmuebles: (await mocks.inmuebles()).length, zonas: 14 } })),
+    pedir<Estado>('/api/estado', rol, async () => {
+      const zonas = await mocks.agregadosZona();
+      return { ia: { llm: false, embeddings: false }, datos: { inmuebles: zonas.reduce((a, z) => a + z.inmuebles, 0), zonas: zonas.length } };
+    }),
 
   zonas: (rol: Rol) => pedir('/api/zonas', rol, mocks.zonas),
   indicadores: (rol: Rol) => pedir('/api/indicadores', rol, mocks.indicadores),
@@ -65,15 +73,16 @@ export const api = {
   modelo: (rol: Rol) => pedir('/api/modelo', rol, mocks.modelo),
 
   agregados: (rol: Rol, por: 'barrio' | 'zona') =>
-    pedir<unknown[]>(`/api/agregados?por=${por}`, rol, async () => agregar(await mocks.inmuebles(), por)).then((xs) => xs.map(normalizarAgregado)),
+    pedir<unknown[]>(`/api/agregados?por=${por}`, rol, por === 'zona' ? mocks.agregadosZona : mocks.agregadosBarrio).then((xs) => xs.map(normalizarAgregado)),
 
-  inmuebles: (f: Partial<Filtros> = {}) => {
+  inmuebles: (rol: Rol, f: Partial<Filtros> = {}) => {
+    if (rol !== 'funcionario') return Promise.reject(new ErrorPermiso());
     const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]);
     return pedir<InmuebleRiesgo[]>(`/api/inmuebles${q.size ? `?${q}` : ''}`, 'funcionario', async () => filtrar(await mocks.inmuebles(), f));
   },
 
-  inmueble: (id: string) =>
-    pedir<InmuebleDetalle>(`/api/inmuebles/${encodeURIComponent(id)}`, 'funcionario', async () => {
+  inmueble: (rol: Rol, id: string) =>
+    rol !== 'funcionario' ? Promise.reject(new ErrorPermiso()) : pedir<InmuebleDetalle>(`/api/inmuebles/${encodeURIComponent(id)}`, 'funcionario', async () => {
       const x = (await mocks.inmuebles()).find((i) => i.id_inmueble === id);
       if (!x) throw new Error('No existe el inmueble');
       return x;
@@ -128,7 +137,7 @@ export async function streamIA(
   } catch (e) {
     if (senal?.aborted) return 'respaldo';
     if (recibioAlgo) { alEvento({ tipo: 'error', mensaje: 'Se cortó la conexión con la IA local.' }); return 'api'; }
-    await textoDeRespaldo(ruta, cuerpo, alEvento, senal);
+    await textoDeRespaldo(ruta, cuerpo, rol, alEvento, senal);
     return 'respaldo';
   }
 }
@@ -138,17 +147,6 @@ function filtrar(xs: InmuebleRiesgo[], f: Partial<Filtros>) {
   return xs.filter((x) =>
     (!f.localidad || x.localidad === f.localidad) && (!f.barrio || x.barrio === f.barrio) &&
     (!f.zona || x.id_zona === f.zona) && (!f.tipo || x.tipo_amenaza === f.tipo) && (!f.nivel || x.nivel === f.nivel));
-}
-
-function agregar(xs: InmuebleRiesgo[], por: 'barrio' | 'zona'): Agregado[] {
-  const m = new Map<string, Agregado>();
-  for (const x of xs) {
-    const k = por === 'barrio' ? x.barrio : x.id_zona;
-    const a = m.get(k) ?? { clave: k, inmuebles: 0, personas: 0, por_nivel: { critico: 0, alto: 0, medio: 0, bajo: 0 } };
-    a.inmuebles++; a.personas += x.num_personas; a.por_nivel[x.nivel]++;
-    m.set(k, a);
-  }
-  return [...m.values()];
 }
 
 // La API puede devolver por_nivel como números o como {inmuebles, personas}; se aceptan ambas formas.
@@ -172,10 +170,10 @@ async function alertasDeRespaldo(fechaHora: string): Promise<AlertaLluvia[]> {
   });
 }
 
-async function textoDeRespaldo(ruta: RutaIA, cuerpo: Record<string, string>, alEvento: (e: EventoIA) => void, senal?: AbortSignal) {
+async function textoDeRespaldo(ruta: RutaIA, cuerpo: Record<string, string>, rol: Rol, alEvento: (e: EventoIA) => void, senal?: AbortSignal) {
   const t0 = performance.now();
   let texto = ruta === 'ficha-familia' ? '' : 'La IA local no está disponible en este momento. Este texto se arma con reglas a partir de los mismos datos del modelo.\n\n';
-  if (ruta === 'explicar' || ruta === 'ficha-familia') {
+  if ((ruta === 'explicar' || ruta === 'ficha-familia') && rol === 'funcionario') {
     const x = (await mocks.inmuebles()).find((i) => i.id_inmueble === cuerpo.id_inmueble);
     if (x) {
       const top = x.contribuciones.slice(0, 3).map((c) => `${c.etiqueta.toLowerCase()} (${c.valor})`).join(', ');

@@ -1,23 +1,18 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
+import { Button } from './button';
 
+// Adaptador de los botones antiguos al Button de shadcn.
 type Variante = 'primario' | 'secundario' | 'fantasma' | 'alerta';
-const estilos: Record<Variante, string> = {
-  primario: 'bg-menta text-noche-950 hover:bg-[#7cf0cf] active:bg-menta-hondo font-semibold',
-  secundario: 'bg-noche-700/70 text-tinta hover:bg-noche-600 border border-white/8',
-  fantasma: 'text-tinta-2 hover:text-tinta hover:bg-white/5',
-  alerta: 'bg-alerta text-noche-950 hover:brightness-110 font-semibold',
-};
+const variante = { primario: 'default', secundario: 'outline', fantasma: 'ghost', alerta: 'default' } as const;
 
 export const Boton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variante?: Variante; tam?: 'sm' | 'md' }>(
-  ({ className, variante = 'secundario', tam = 'md', ...p }, ref) => (
-    <button
+  ({ className, variante: v = 'secundario', tam = 'md', ...p }, ref) => (
+    <Button
       ref={ref}
-      className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-lg transition-colors disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
-        tam === 'sm' ? 'h-8 px-3 text-[13px]' : 'h-10 px-4 text-sm',
-        estilos[variante], className,
-      )}
+      variant={variante[v]}
+      size={tam === 'sm' ? 'default' : 'lg'}
+      className={cn(tam === 'md' && 'h-10 px-4', v === 'alerta' && 'bg-amber-600 text-white hover:bg-amber-700', className)}
       {...p}
     />
   ),

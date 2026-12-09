@@ -34,15 +34,15 @@ export function Medidor({ puntaje, nivel, rangos, tam = 168 }: { puntaje: number
     <div className="relative" style={{ width: tam, height: tam * 0.86 }}>
       <svg viewBox="0 0 100 86" className="absolute inset-0 h-full w-full overflow-visible" role="img" aria-label={`Puntaje ${puntaje} de 100, nivel ${NIVEL[nivel].nombre}`}>
         {franjas.map(([d, h, k]) => (
-          <path key={k} d={arco(c, c, r + 6.5, A0 + (BARRIDO * d) / 100 + 0.8, A0 + (BARRIDO * h) / 100 - 0.8)} stroke={NIVEL[k].color} strokeOpacity={k === nivel ? 0.9 : 0.25} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          <path key={k} d={arco(c, c, r + 6.5, A0 + (BARRIDO * d) / 100 + 0.8, A0 + (BARRIDO * h) / 100 - 0.8)} stroke={NIVEL[k].color} strokeOpacity={k === nivel ? 1 : 0.3} strokeWidth="1.6" fill="none" strokeLinecap="round" />
         ))}
-        <path d={arco(c, c, r, A0, A0 + BARRIDO)} stroke="rgb(255 255 255 / .07)" strokeWidth="7" fill="none" strokeLinecap="round" />
-        {v > 0.5 && <path d={arco(c, c, r, A0, fin)} stroke={NIVEL[nivel].color} strokeWidth="7" fill="none" strokeLinecap="round" style={{ filter: `drop-shadow(0 0 6px ${NIVEL[nivel].color}66)` }} />}
-        {(() => { const [x, y] = punto(c, c, r, a(v) ); return <circle cx={x} cy={y} r="2.2" fill="#06101d" />; })()}
+        <path d={arco(c, c, r, A0, A0 + BARRIDO)} stroke="var(--muted)" strokeWidth="7" fill="none" strokeLinecap="round" />
+        {v > 0.5 && <path d={arco(c, c, r, A0, fin)} stroke={NIVEL[nivel].color} strokeWidth="7" fill="none" strokeLinecap="round"  />}
+        {(() => { const [x, y] = punto(c, c, r, a(v) ); return <circle cx={x} cy={y} r="2.2" fill="#ffffff" />; })()}
       </svg>
       <div className="absolute inset-x-0 top-[34%] text-center">
-        <div className="titulo num text-[52px] leading-none font-semibold" style={{ fontVariationSettings: '"wdth" 90' }}>{v >= puntaje - 0.05 ? puntaje.toLocaleString('es-CO', { maximumFractionDigits: 1 }) : Math.round(v)}</div>
-        <div className="mt-1 text-xs text-tinta-3">de 100</div>
+        <div className="titulo num leading-none font-semibold" style={{ fontSize: Math.round(tam * 0.27) }}>{v >= puntaje - 0.05 ? puntaje.toLocaleString('es-CO', { maximumFractionDigits: 1 }) : Math.round(v)}</div>
+        <div className="mt-0.5 text-[11px] text-tinta-3">de 100</div>
       </div>
     </div>
   );
