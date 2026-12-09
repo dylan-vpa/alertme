@@ -21,6 +21,7 @@ import { HALLAZGOS_FOTO } from '../ia/vision.js';
 import { alertasLluviaReal, climaZonas, umbralesAgente } from '../clima/openmeteo.js';
 import { ajustesAgente, instruccionesAjustes } from '../agente/flujos.js';
 import { resumenDatosAbiertos } from '../datos_abiertos/index.js';
+import { textoHerramienta, usarHerramienta } from '../ia/agente-chat.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
 const MAX_PREGUNTA = 500;
@@ -82,6 +83,10 @@ const RE_VISITAS = /\b(visit\w*|que (inspecciono|reviso hoy))\b/;
 const RE_REVISO = /\b(que|q) (reviso|revisar|reviso alli|miro|mirar|verifico|verificar|inspecciono|inspeccionar|chequeo|chequear)\b|\b(checklist|lista de (chequeo|verificacion))\b/;
 const RE_MI_BARRIO = /\bmi (barrio|sector|casa|vivienda|cuadra)\b/;
 const RE_QUE_HAGO = /\bque (hago|hacer|debo hacer|hacemos)\b|\bcomo me (preparo|protejo)\b/;
+// Acciones para las herramientas del agente (texto ya normalizado, sin tildes).
+const RE_ABRIR = /\b(abr[aei]\w*|llev[ae]\w*)\b/;
+const RE_DESTINO_PANEL = /\b(panel|tablero|vista|plan|mapa|lista|indicadores|lluvia|calidad|configuracion)\b/;
+const RE_PREPARAR_AVISO = /\b(prepar\w*|redact\w*)\b.*\b(aviso|borrador)\b/;
 // Contexto municipal con datos abiertos: «datos abiertos», «sisbén», «emergencias de la UNGRD», «IDEAM».
 const RE_DATOS_ABIERTOS = /\b(datos abiertos|datos\.gov\.co|contexto (del |de la )?(municipio|ciudad|distrito)|sisben|emergencias (de la |registradas por la )?ungrd|ungrd|ideam|cuantas viviendas (hay|tiene)|poblacion (escolar|del municipio))\b/;
 // Calidad de datos: «¿qué errores tenía la data?», «qué tan confiables son los datos», «qué se corrigió».
@@ -201,6 +206,10 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
   if (cmd) return cmd;
   const q = normalizarTexto(texto).replace(/\s+/g, ' ');
   const amenaza = AMENAZAS.find((a) => a.re.test(q))?.amenaza || null;
+
+  // 0. Acciones del agente: «abre el panel…», «llévame al plan de ZI-06», «prepara un aviso por SMS para ZD-01».
+  // Van a las herramientas (server/ia/agente-chat.js) antes que a las respuestas por intención.
+  if ((RE_ABRIR.test(q) && RE_DESTINO_PANEL.test(q)) || RE_PREPARAR_AVISO.test(q)) return { intencion: 'agente' };
 
   // 1. Inmueble concreto. «¿Qué reviso en INM-…?» (o cualquier inmueble en el rol campo) → checklist de visita.
   const mi = q.match(RE_INMUEBLE);
@@ -755,7 +764,20 @@ ${tarea.plantilla()}`);
             break;
           }
 
+          case 'agente':
           default: {
+            // Herramientas del agente (Fabric con tools nativas o el modelo local con JSON validado).
+            const h = await usarHerramienta(texto, { datos, rol, clima: climaParaHerramientas(datos) }, { signal: ctl.signal, reglas: int.intencion === 'agente' });
+            if (ctl.signal.aborted) return;
+            if (h) {
+              const { decision, ejecucion } = h;
+              meta.herramienta = { nombre: ejecucion.herramienta, motor: decision.motor, ms: decision.ms };
+              meta.proveedor = decision.motor;
+              if (ejecucion.ok && ejecucion.resultado?.accion) data('accion', ejecucion.resultado.accion);
+              data('herramienta', { nombre: ejecucion.herramienta, motor: decision.motor, ok: ejecucion.ok, efecto: ejecucion.efecto ?? null, argumentos: ejecucion.argumentos ?? null, resultado: ejecucion.resultado ?? null, error: ejecucion.error ?? null });
+              const t = textoHerramienta(ejecucion);
+              if (t) { textoFijo(t); origen = 'herramienta'; break; }
+            }
             const t = await tareas.preguntar(datos, texto, rol);
             data('fuentes', t.fuentes);
             meta.busqueda = t.busqueda;
@@ -799,4 +821,17 @@ export function explicarDatosAbiertos(r) {
   }
   lineas.push(`Requieren convenio: ${r.convenio.map((c) => c.nombre.toLowerCase()).join(' y ')}.`);
   return lineas.join('\n');
+}
+
+/** Clima de una zona para la herramienta consultar_clima_zona (Open-Meteo real o «no disponible»). */
+function climaParaHerramientas(datos) {
+  return {
+    async zona(id) {
+      let c;
+      try { c = await climaZonas(datos); } catch { return { disponible: false, motivo: 'Sin conexión al servicio de clima y sin un pronóstico real guardado.' }; }
+      const z = c.zonas.find((x) => x.id_zona === id);
+      if (!z) return { disponible: false, motivo: 'Sin pronóstico para esa zona.' };
+      return { nombre_zona: z.nombre_zona, estado: z.estado, max_24h_mm_h: z.max_24h_mm_h, probabilidad_max_pct: z.probabilidad_max_pct, hora_pico: z.hora_pico, texto: z.texto, actualizado_en: c.actualizado_en, desactualizado: c.desactualizado };
+    },
+  };
 }
