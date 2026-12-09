@@ -112,3 +112,18 @@ test.describe('reportes ciudadanos (landing)', () => {
     expect((await request.get('/api/reportes', { headers: H('campo') })).status()).toBe(200);
   });
 });
+
+test.describe('interruptor de inferencia (POST /api/ia/proveedor)', () => {
+  test('403 fuera de Prevención; «local» se acepta y un valor inválido da 400', async ({ request }) => {
+    for (const rol of ['campo', 'publico'] as const) {
+      expect((await request.post('/api/ia/proveedor', { headers: H(rol), data: { proveedor: 'local' } })).status(), rol).toBe(403);
+    }
+    expect((await request.post('/api/ia/proveedor', { data: { proveedor: 'local' } })).status(), 'sin rol').toBe(403);
+    expect((await request.post('/api/ia/proveedor', { headers: F, data: { proveedor: 'nube' } })).status()).toBe(400);
+    const r = await request.post('/api/ia/proveedor', { headers: F, data: { proveedor: 'local' } }); // nunca se pasa a fabric: saldría a la red
+    expect(r.status()).toBe(200);
+    const inf = await r.json();
+    expect(inf).toEqual(expect.objectContaining({ proveedor: 'local', texto: '100 % QVAC local' }));
+    expect(JSON.stringify(inf)).not.toContain(FABRIC_TOKEN);
+  });
+});

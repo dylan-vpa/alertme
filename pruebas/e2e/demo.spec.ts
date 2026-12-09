@@ -278,6 +278,20 @@ test.describe('voz sin modelos', () => {
   });
 });
 
+test.describe('menú colapsado accesible', () => {
+  test('cada botón de vista tiene nombre y el riel está en español', async ({ page }) => {
+    await abrir(page, 'funcionario');
+    const alternar = page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first();
+    if (await page.getByRole('button', { name: 'Configuración', exact: true }).filter({ visible: true }).count()) await alternar.click(); // colapsar
+    const lista = page.locator('[data-sidebar="menu-button"]').filter({ visible: true });
+    await expect.poll(() => lista.count()).toBeGreaterThanOrEqual(7);
+    const sinNombre = await lista.evaluateAll((bs) => bs.filter((b) => !(b.getAttribute('aria-label') || b.textContent || '').trim() || (b.textContent || '').trim() === '' && !b.getAttribute('aria-label')).length);
+    expect(sinNombre, 'botones del menú sin nombre accesible').toBe(0);
+    for (const v of ['Asistente', 'Mapa', 'Configuración']) await expect(page.getByRole('button', { name: v, exact: true }).filter({ visible: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Toggle Sidebar' })).toHaveCount(0);
+  });
+});
+
 test.describe('comandos «/» y calidad', () => {
   test('al escribir / aparece la lista de comandos', async ({ page }) => {
     await abrir(page, 'funcionario');
