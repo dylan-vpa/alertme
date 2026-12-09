@@ -35,7 +35,7 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 
 ## 4. ¿Cuánto cuesta?
 
-**El plan: $34.626 millones con los costos de referencia del reto. La tecnología: $0 en licencias y $0 por consulta.**
+**El plan: $34.705 millones con los costos de referencia del reto. La tecnología: $0 en licencias y $0 por consulta.**
 
 - Plan: reubicar $19.045 M, mitigar con limpieza de cauces $15.482 M, vigilar con franjas cortafuego $99 M, comunicar $0.
 - Comparación: reubicar todo lo alto y crítico costaría $67.770 M; canalizar todos los cauces, $252.741 M. El plan cuesta la mitad de reubicar todo y deja 5 críticos de 110.

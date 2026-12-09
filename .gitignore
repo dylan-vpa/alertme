@@ -1,5 +1,8 @@
 node_modules/
 .env
 *.log
-data/derivados/
+data/derivados/*
+!data/derivados/resultados_riesgo.csv
+!data/derivados/plan_por_zona.csv
+!data/derivados/indicadores.json
 web/dist/
