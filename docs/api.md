@@ -103,7 +103,8 @@ Responde con `Content-Type: text/event-stream` y `x-vercel-ai-ui-message-stream:
 
 | `type` | `id` | Contenido de `data` |
 |---|---|---|
-| `data-accion` | `accion` | Instrucción para la interfaz, como filtrar el mapa, enfocar una zona o descargar una alerta CAP |
+| `data-accion` | `accion` | Instrucción para la interfaz, como filtrar el mapa, enfocar una zona, descargar una alerta CAP o abrir un panel (`{ tipo: 'abrir_panel', panel, id_zona? }`, de la herramienta `abrir_panel`) |
+| `data-herramienta` | `herramienta` | Herramienta que usó el agente: `{ nombre, motor: fabric \| local \| reglas, ok, efecto, argumentos, resultado, error }`. `finish.messageMetadata.herramienta` trae `{ nombre, motor, ms }` (ver [arquitectura.md](arquitectura.md#herramientas-en-el-chat-serveriaagente-chatjs)) |
 | `data-tarjeta` | `tarjeta` | Datos estructurados con `tipo` y `datos`, como un plan, indicadores o un aviso de privacidad |
 | `data-fuentes` | `fuentes` | Referencias numeradas para las citas `[n]`. En preguntas libres pueden incluir extracto y puntaje de búsqueda |
 

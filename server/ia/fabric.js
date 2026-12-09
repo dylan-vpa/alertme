@@ -153,3 +153,32 @@ export async function generarFabric({ history, predict = 320, signal, onDelta = 
   }
   return texto;
 }
+
+/**
+ * Decisión de herramienta con tools nativas (tool_choice auto), sin streaming: { tools, tool_choice } de
+ * paraFabric(rol). Devuelve { tool_calls, texto, modelo }. La pregunta solo sale si aptaFabric la acepta
+ * (sin códigos de inmueble ni datos de hogar): quien llama decide antes.
+ */
+export async function decidirFabric({ history, herramientas, signal, predict = 160 }) {
+  const d = destinoFabric();
+  if (proveedor() !== 'fabric' || !d.ok) throw Object.assign(new Error(`QVAC Fabric no disponible: ${d.motivo || 'QVAC_PROVEEDOR no es fabric'}`), { name: 'FabricError' });
+  signal = signal ? AbortSignal.any([signal, AbortSignal.timeout(TIEMPO_MAX_MS())]) : AbortSignal.timeout(TIEMPO_MAX_MS());
+  const token = String(process.env.QVAC_FABRIC_TOKEN || '').trim();
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  const body = JSON.stringify({
+    ...(process.env.QVAC_FABRIC_MODELO ? { model: process.env.QVAC_FABRIC_MODELO } : {}),
+    messages: history, stream: false, temperature: 0, max_tokens: predict, chat_template_kwargs: { enable_thinking: false },
+    ...herramientas,
+  });
+  const agente = agenteFijado();
+  const r = agente
+    ? await postFijado(endpoint(), { headers, body, signal }, agente)
+    : await fetch(endpoint(), { method: 'POST', signal, redirect: 'error', headers, body });
+  let crudo = '';
+  for await (const t of r.body ?? []) crudo += Buffer.from(t).toString('utf8');
+  if (!r.ok) throw Object.assign(new Error(`QVAC Fabric respondió HTTP ${r.status}: ${crudo.replace(/\s+/g, ' ').slice(0, 200)}`), { name: 'FabricError', status: r.status });
+  const j = JSON.parse(crudo);
+  if (j.model) ultimoModelo = String(j.model);
+  const m = j.choices?.[0]?.message ?? {};
+  return { tool_calls: m.tool_calls ?? [], texto: m.content ?? '', modelo: j.model ?? null };
+}

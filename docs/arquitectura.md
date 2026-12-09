@@ -121,6 +121,25 @@ EasyOCR conserva todas las tildes, pero es entre 17 y 39 veces más lento en est
 
 `node scripts/medir-rerank.js` repite la medición de búsqueda. El reranking queda en `IA_RERANK=auto`: se usa si el modelo está en disco. Whisper small, Chatterbox y Qwen3 4B figuran como sin probar. La suite con QVAC real comprueba el estado y la generación local mediante la API y el chat. [Prerrequisitos de `npm run test:qvac`](../pruebas/README.md).
 
+### Herramientas en el chat (`server/ia/agente-chat.js`)
+
+El chat manda las acciones explícitas («abre el plan de ZI-06», «llévame al panel de alerta por lluvia», «prepara un borrador de aviso por SMS para ZI-01») a las herramientas de `server/ia/herramientas.js`, antes que a las respuestas por intención. Una pregunta general que nombra una zona, el clima o un aviso también pasa por la decisión; el resto sigue como antes.
+
+- **QVAC Fabric del evento** (si es el proveedor elegido): `tools` nativas con `tool_choice: auto` y sin streaming. La llamada se valida con el esquema y el rol. Una pregunta con un código de inmueble o datos de un hogar nunca sale a Fabric.
+- **Modelo local (Qwen3 1.7B en CPU):** `decidirLocal` pide una línea JSON y la valida con el mismo esquema; si no sirve, reintenta una vez.
+- **Sin modelo, o sin una llamada válida, ante una acción explícita:** reglas fijas que abren el panel nombrado o preparan el borrador solo si la zona y el canal están escritos. Nunca adivinan.
+- `abrir_panel` devuelve una acción (`data-accion` `{ tipo: 'abrir_panel', panel, id_zona? }`) que la interfaz ejecuta. `preparar_aviso` solo crea un borrador con `requiere_aprobacion: true`: ninguna herramienta envía mensajes.
+- El tope de la decisión es de 15 s (`AGENTE_CHAT_MS`). Si se pasa, el chat sigue sin herramienta.
+
+Medido el 9 de diciembre de 2026 con el servidor real (`/api/chat`, rol Prevención):
+
+| Pregunta | Fabric del evento | Qwen3 1.7B local (CPU) |
+|---|---|---|
+| «Abre el plan de ZI-06» | `abrir_panel {plan, ZI-06}` en 1,8 s | `abrir_panel {plan, ZI-06}` en 4,0 s |
+| «Llévame al panel de alerta por lluvia» / «de indicadores» | `abrir_panel {lluvia}` en 1,0 s | `abrir_panel {indicadores}` en 8,3 s; con «alerta por lluvia» dio un `id_zona` inválido y respondió la búsqueda normal (desde entonces caen las reglas fijas) |
+| «Prepara un borrador de aviso por SMS para ZI-01» | `preparar_aviso {ZI-01, sms}` en 1,0 s | `preparar_aviso {ZI-01, sms}` en 4,5 s |
+| Pregunta con `INM-00352` | No sale a Fabric: reglas o modelo local | `explicar_vivienda` solo local |
+
 ## Red
 
 - **Cookie de sesión y HTTP.** La demo corre por HTTP en loopback, así que la cookie `tp_sesion` va sin `Secure` (`HttpOnly; SameSite=Lax`). Sobre loopback no viaja por la red. Si el servidor se abre a la LAN o a internet, debe ir detrás de HTTPS (proxy inverso con certificado) y con `COOKIE_SEGURA=1`; sin eso, la cookie viajaría en claro. `COOKIE_SEGURA=1` sobre HTTP simple rompe el login, porque el navegador no devuelve una cookie `Secure` por HTTP.

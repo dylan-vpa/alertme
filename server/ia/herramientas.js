@@ -235,6 +235,7 @@ ${hs.map((h) => `- ${h.nombre}(${firma(h)}): ${h.descripcion}`).join('\n')}
 Responde SOLO con una línea JSON, sin texto antes ni después:
 {"herramienta": "<nombre>", "argumentos": {…}}
 Si ninguna sirve: {"herramienta": null}
+Si piden abrir, mostrar o llevar a un panel o tablero, usa abrir_panel (con id_zona si nombran una zona).
 Usa solo códigos que aparezcan en la pregunta (zonas como ZI-06, inmuebles como INM-00291). No inventes códigos.`;
 }
 
