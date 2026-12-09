@@ -65,10 +65,33 @@ Sin internet siguen funcionando: el mapa (fondo local, zonas, cauces e inmuebles
 | Mapa | `web/src/components/Mapa.tsx`, `scripts/basemap-offline.mjs` | MapLibre con teselas vectoriales locales de Protomaps (© OpenStreetMap, ODbL). Si faltan, usa OSM en línea; si tampoco hay red, queda un fondo liso. |
 | Interfaz | `web/` | Vite + React. Dos entradas: `index.html` (landing) y `app/index.html` (app). PWA con service worker. |
 
+## IA local medida en este equipo (CPU, Ryzen 7, 13,7 GB de RAM)
+
+Medido el 9-dic-2026 con los modelos reales de QVAC, sin GPU:
+
+| Función | Modelo | Resultado |
+|---|---|---|
+| Texto a voz | Supertonic 2 Q8_0 | 9,8 s de audio generados en 0,57 s |
+| Voz a texto | Whisper tiny español Q8_0 | ese audio transcrito en 1,7 s, con un error de una palabra |
+| OCR | docTR | imagen de 4 líneas leída sin errores en 1,9 s |
+| Búsqueda en la base de conocimiento (13 preguntas, 309 fragmentos) | GTE-Large | top-1 12/13 (92 %) |
+| ídem con reranking | GTE-Large + BGE reranker v2 m3 | top-1 13/13 (100 %), +1,8 s por pregunta |
+
+**OCR: docTR frente a EasyOCR latino** (muestras sintéticas de Validación: foto tipo celular de 21 palabras y PDF escaneado de 3 páginas con 103 palabras; tiempo con el modelo ya cargado):
+
+| Motor | Foto: palabras · tildes · tiempo | PDF 3 páginas: palabras · tildes · tiempo por página |
+|---|---|---|
+| docTR (por defecto) | 20/21 · 0/1 · 2,6 s | 97/103 · 2/8 · 2,4 s |
+| EasyOCR latino (`IA_OCR_MODELO=easyocr`) | 21/21 · 1/1 · 45 s | 103/103 · 8/8 · 94 s |
+
+EasyOCR conserva todas las tildes, pero es entre 17 y 39 veces más lento en este CPU y en la foto desordena las palabras de algunas líneas. Por eso docTR sigue por defecto, con el aviso «puede perder tildes», y EasyOCR queda como opción experimental de precisión.
+
+`node scripts/medir-rerank.js` repite la medición de búsqueda. El reranking queda en `IA_RERANK=auto`: se usa si el modelo está en disco.
+
 ## Red
 
 - Todo el tráfico es **HTTP dentro del equipo o de la red local** (`http://<ip-del-pc>:4321`). No hay servicios en la nube en la ruta de datos ni de inferencia.
-- Para acceder desde otra red sin abrir puertos, la opción prevista es un túnel P2P (**Holesail**, de Holepunch) hacia `:4321`. **Pendiente: no está configurado ni probado** (ver `docs/roadmap.md`).
+- Para acceder desde otra red sin abrir puertos, la opción prevista es un túnel P2P (**Holesail**, de Holepunch) hacia `:4321`. **Evaluado, no habilitado:** en este PC lo bloquea Smart App Control, el celular necesita la app Holesail Go y el túnel dejaría abierto el modo demo. Detalle y plan en `docs/roadmap.md`.
 - Inferencia delegada P2P de QVAC (el PC sirve los modelos y otro equipo infiere contra él): **en evaluación**, ver `docs/roadmap.md`.
 
 ## Datos y licencias
