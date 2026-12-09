@@ -8,6 +8,7 @@
     "mocks": "node scripts/generar-mocks.js"
   },
   "dependencies": {
-    "@qvac/sdk": "^0.26.0"
+    "@qvac/sdk": "^0.26.0",
+    "ai": "^7.1.3"
   }
 }

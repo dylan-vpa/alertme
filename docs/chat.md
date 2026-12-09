@@ -1,0 +1,225 @@
+# Chat que maneja el mapa: `POST /api/chat`
+
+Contrato entre el servidor (`server/api/chat.js`) y la interfaz. El cliente usa `useChat` de `@ai-sdk/react`:
+
+```ts
+import { useChat } from '@ai-sdk/react';
+import { DefaultChatTransport } from 'ai';
+
+const { messages, sendMessage, status } = useChat<ChatMensaje>({
+  transport: new DefaultChatTransport({ api: '/api/chat', headers: { 'X-Rol': rol } }),
+  onData: (parte) => {            // llega ANTES que el texto: mover el mapa aquí
+    if (parte.type === 'data-accion') aplicarAccion(parte.data);
+  },
+});
+```
+
+- **Petición**: el cuerpo estándar de `useChat`, `{ id, messages: UIMessage[], trigger, messageId }`. El servidor solo lee el **último mensaje `role: 'user'`** (sus partes `type: 'text'`, hasta 500 caracteres). Acepta cuerpos de hasta 4 MB, porque `useChat` reenvía todo el historial con las tarjetas.
+- **Rol**: cabecera `X-Rol: funcionario | publico`. Si falta o no es válida, el rol es `publico`. La respuesta trae `X-Rol-Efectivo`.
+- **Respuesta**: protocolo de stream de mensajes UI del AI SDK v7 (SSE, cabecera `x-vercel-ai-ui-message-stream: v1`), generado con `createUIMessageStream` + `pipeUIMessageStreamToResponse`.
+- **Errores antes del stream**: JSON `{ error }` con 400 (sin mensaje de usuario o JSON inválido) o 413 (cuerpo mayor de 4 MB).
+
+## Orden de las partes
+
+```
+start → data-accion → data-tarjeta → data-fuentes → text-start → text-delta… → text-end → finish → [DONE]
+```
+
+- Las partes `data-*` salen **antes** del texto, en los primeros milisegundos. El mapa debe reaccionar en `onData`.
+- No todas las intenciones emiten las tres partes `data-*` (ver la tabla).
+- Cada parte `data-*` lleva `id` fijo (`'accion'`, `'tarjeta'`, `'fuentes'`), así que hay como máximo una de cada tipo por mensaje.
+- El texto es de QVAC (Qwen3 1.7B, local) y llega token a token. Si la respuesta ya está en caché, llega completa en milisegundos. Si QVAC aún carga o falla, se usa el texto de plantilla con los mismos datos.
+- El texto puede traer **negritas en Markdown** (`**así**`) y citas `[n]` que apuntan a `data-fuentes`.
+
+## Intenciones (enrutador determinista, sin LLM)
+
+El texto se normaliza (sin tildes, en minúsculas) y se evalúa en este orden:
+
+| # | Intención | Se activa con | Partes `data-*` | Texto |
+|---|---|---|---|---|
+| 1 | `inmueble` | `INM-00352`, `inm 352`, `inmueble 352`, `predio 352` | funcionario: `accion` + `tarjeta` (`inmueble`) + `fuentes`. publico: solo `tarjeta` (`aviso_privacidad`) | funcionario: explicación de QVAC (tarea `explicar`). publico: aviso de la Ley 1581 |
+| 2 | `propagacion` | `hasta dónde llega`, `si se desborda`, `si se incendia`, `si se derrumba`, `efecto cascada`, `en cascada`, `propagación`, `qué viviendas caen…` | `accion` + `tarjeta` (`propagacion`) + `fuentes`. Sin cálculo: solo `accion` de tipo `zona` | QVAC: dónde empieza, hasta dónde llega y qué medida corta la cadena. Sin cálculo: «Cálculo no disponible…» |
+| 3 | `lluvia` | `llueve`, `lluvia`, `aguacero`, `alerta`, `precipitación`, `tormenta`, `47 mm`, `30 milímetros` | `accion` + `tarjeta` (`lluvia`) | Texto fijo con reglas (sin LLM) |
+| 4 | `zona` | id `ZI-01`, `zi 1`, `ZD-03`; nombre de zona (`Humedal Norte`) o de barrio (`San Isidro`) | `accion` + `tarjeta` (`plan`) + `fuentes` | Justificación de QVAC (tarea `planZona`). Ambos roles |
+| 5 | `filtrar` | `inundación`, `cauce`, `arroyo`, `río` / `ladera`, `deslizamiento`, `derrumbe` / `incendio`, `forestal`, `cobertura vegetal`; con una palabra como `zonas`, `muestra`, `ver`, `mapa`, `dónde`, o en un mensaje de 4 palabras o menos. `todas las zonas` | `accion` + `tarjeta` (`zonas`) + `fuentes` | Resumen de QVAC |
+| 6 | `indicadores` | `indicadores`, `cómo vamos`, `meta`, `resumen`, `panorama`, `en general`, `balance` | `accion` + `tarjeta` (`indicadores`) + `fuentes` | Resumen de QVAC |
+| 7 | `preguntar` | Todo lo demás | solo `fuentes` | RAG de QVAC (tarea `preguntar`) con citas `[n]`. En rol publico el contexto solo tiene documentos agregados |
+
+- Si el mensaje nombra un barrio y una amenaza, se elige la zona de esa amenaza (por ejemplo, «incendio en Puerto Nuevo» da `ZF-02`). Si el barrio está en varias zonas, gana la de mayor prioridad del plan.
+- Inmueble o zona inexistente: solo texto, sin partes `data-*`.
+- Propagación: la zona sale del mensaje (id, nombre o barrio). Si no se nombra ninguna, se usa la zona más prioritaria de la amenaza deducida del mensaje («si se desborda» → inundación, «si se incendia» → incendio, «si se derrumba» → deslizamiento) o, en último caso, la primera del plan.
+- El cálculo de propagación viene de `datos.propagacion` (`server/datos/propagacion.js`, en construcción en main). Mientras no exista, la intención responde «Cálculo no disponible» y mueve el mapa a la zona.
+
+## Formato de cada parte
+
+### `data-accion`: qué hace el mapa
+
+```ts
+type Bbox = [minLon: number, minLat: number, maxLon: number, maxLat: number]; // WGS84, 5 decimales
+
+type Accion =
+  | { tipo: 'filtrar'; amenaza: 'inundacion' | 'deslizamiento' | 'incendio_forestal' | 'todas'; zonas: string[]; bbox: Bbox | null }
+  | { tipo: 'inmueble'; id: string; lat: number; lon: number; id_zona: string }   // solo rol funcionario
+  | { tipo: 'zona'; id_zona: string; bbox: Bbox | null }
+  | { tipo: 'general' }                                                              // vista general, sin filtro
+  | { tipo: 'propagacion'; id_zona: string; geojson: GeoJSON.FeatureCollection | null; bbox: Bbox | null }
+  | { tipo: 'lluvia'; zonas_en_alerta: string[]; mm: number;
+      origen: 'usuario' | 'estaciones';   // 'usuario': el mm vino en el mensaje; 'estaciones': hora de más lluvia del mes
+      fecha_hora: string | null };        // 'YYYY-MM-DD HH:mm' cuando origen = 'estaciones'
+```
+
+- `zonas` en `filtrar` va en orden de prioridad del plan.
+- `bbox` cubre los polígonos y cauces de las zonas (de `GET /api/zonas`).
+- En `propagacion`, `bbox` cubre el `geojson` (o la zona si no hay geometría). En rol publico el `geojson` llega **sin** elementos `Point`/`MultiPoint` ni elementos con `id_inmueble`; a las propiedades restantes se les quitan `id_inmueble`, `lat`, `lon`, `latitud`, `longitud` y teléfonos.
+- En `lluvia` con origen `estaciones`, `mm` es la lluvia más alta entre las estaciones en esa hora.
+
+### `data-tarjeta`: tarjeta que se pinta en el chat
+
+```ts
+type Tarjeta =
+  | { tipo: 'zonas'; datos: TarjetaZona[] }
+  | { tipo: 'inmueble'; datos: InmuebleRiesgo }          // completo, sin `hogares`; solo rol funcionario
+  | { tipo: 'aviso_privacidad'; datos: { mensaje: string } }
+  | { tipo: 'plan'; datos: ZonaPlan }                    // completo, igual que en GET /api/plan
+  | { tipo: 'indicadores'; datos: Indicadores }          // completo, igual que en GET /api/indicadores
+  | { tipo: 'lluvia'; datos: FilaLluvia[] }
+  | { tipo: 'propagacion'; datos: TarjetaPropagacion };
+
+interface TarjetaZona {
+  id_zona: string; nombre_zona: string; tipo_amenaza: string;
+  criticos: number; inmuebles: number; personas: number;
+  medida_principal: 'reubicar' | 'mitigar' | 'vigilar' | 'comunicar'; orden: number;
+}
+
+interface FilaLluvia {
+  id_zona: string; nombre_zona: string; tipo_amenaza: string;
+  umbral: number;            // mm/h de la zona (umbral_lluvia_mm_h)
+  mm: number | null;         // lluvia comparada (null: la estación no tiene dato en esa hora)
+  pct_umbral: number | null; // 100 * mm / umbral, redondeado
+  en_alerta: boolean;        // mm >= umbral
+  accion: string | null;     // ZonaPlan.alerta_temprana.accion (modelo 1.2.0)
+  estacion?: string;         // solo si origen = 'estaciones'
+  fecha_hora?: string;       // solo si origen = 'estaciones'
+}
+
+// Resultado de server/datos/propagacion.js más tres agregados que calcula el chat.
+interface TarjetaPropagacion {
+  id_zona: string; tipo_amenaza: string;
+  origen: unknown;                       // tal cual lo entrega datos.propagacion
+  expuestas?: { id_inmueble: string; lat: number; lon: number; salto: number; distancia_m: number; nivel: Nivel }[]; // SOLO funcionario
+  viviendas_expuestas: number; personas_expuestas: number;
+  vulnerables_expuestos: unknown; fuera_de_la_zona: unknown; historico: unknown;
+  corta_la_cadena: { medida: string; descripcion: string; fuente: string };
+  supuestos: unknown;
+  geojson: GeoJSON.FeatureCollection | null; // en publico, el mismo filtrado que data-accion
+  // agregados del chat (ambos roles):
+  expuestas_por_salto: { salto: number; viviendas: number }[];
+  expuestas_por_nivel: Partial<Record<Nivel, number>>;
+  distancia_max_m: number;
+}
+```
+
+- En rol publico la tarjeta de propagación no trae `expuestas`, y de cualquier objeto anidado se quitan `id_inmueble`, `id_hogar`, `lat`, `lon`, `latitud`, `longitud` y teléfonos. Para pintar el avance, usar `expuestas_por_salto` y `expuestas_por_nivel`.
+- `InmuebleRiesgo`, `ZonaPlan` e `Indicadores` son los del contrato (`contrato/CONTRATO.md`), con los campos del modelo 1.2.0 (`categoria_oficial`, `fragilidad_sgc`, regla `R1M`, `alerta_temprana`, `categorias_oficiales` y `capa_oficial`).
+- La tarjeta de lluvia solo trae zonas con umbral: las de incendio no lo tienen. Las filas en alerta van primero y, dentro de cada grupo, de mayor a menor `pct_umbral`.
+- **Botón de notificaciones**: la tarjeta de lluvia puede mostrar, por zona, un botón que llame a `POST /api/notificaciones/simular` con `{ id_zona }` y la cabecera `X-Rol: funcionario`. El chat no simula nada. En rol publico ese endpoint responde 403: ocultar el botón.
+
+### `data-fuentes`: fuentes del texto
+
+```ts
+type Fuentes = {
+  n: number;          // número de la cita [n] en el texto
+  fuente: string;     // nombre legible
+  id?: string;        // solo en `preguntar` (id del documento del corpus)
+  extracto?: string;  // solo en `preguntar` (primeros 200 caracteres)
+  score?: number;     // solo en `preguntar` con embeddings (similitud coseno)
+}[];
+```
+
+### Metadatos del mensaje (`message.metadata`)
+
+`start` y `finish` llevan `messageMetadata`. El cliente los ve fusionados en `message.metadata`:
+
+```ts
+interface ChatMetadata {
+  intencion: 'filtrar' | 'inmueble' | 'zona' | 'indicadores' | 'lluvia' | 'propagacion' | 'preguntar';
+  rol: 'funcionario' | 'publico';
+  // los siguientes llegan con `finish`:
+  origen?: 'qvac' | 'cache' | 'plantilla' | 'reglas' | 'privacidad' | 'sin_datos' | null;
+  modelo?: string | null;        // 'Qwen3 1.7B Instruct Q4 (QVAC, CPU)' o null si fue plantilla
+  busqueda?: 'embeddings' | 'palabras'; // solo en `preguntar`
+  ms?: number;                   // tiempo total en el servidor
+  ms_primer_data?: number | null;
+  ms_primer_texto?: number | null;
+}
+```
+
+### Tipo del mensaje para `useChat`
+
+```ts
+import type { UIMessage } from 'ai';
+
+export type ChatMensaje = UIMessage<ChatMetadata, {
+  accion: Accion;
+  tarjeta: Tarjeta;
+  fuentes: Fuentes;
+}>;
+// En message.parts: { type: 'data-accion', id: 'accion', data: Accion }, { type: 'data-tarjeta', ... }, { type: 'text', text }
+```
+
+## Privacidad (Ley 1581 de 2012)
+
+En rol `publico`:
+
+- Nunca se envía `InmuebleRiesgo`, hogares ni coordenadas de inmuebles. Una pregunta por un inmueble responde solo con `aviso_privacidad`, sin decir si el inmueble existe ni en qué zona está.
+- `zonas`, `plan`, `indicadores` y `lluvia` son agregados por zona, los mismos que ya expone la API pública.
+- En `preguntar`, el contexto de QVAC solo incluye documentos agregados (`publico: true`) y la instrucción de no dar datos de una vivienda concreta.
+
+Los hogares nunca van en el chat, ni siquiera al funcionario: para ellos está `GET /api/inmuebles/:id`.
+
+## Ejemplos
+
+```bash
+curl -N http://localhost:4321/api/chat -H 'Content-Type: application/json' -H 'X-Rol: funcionario' \
+  -d '{"messages":[{"id":"1","role":"user","parts":[{"type":"text","text":"muéstrame las zonas de inundación"}]}]}'
+```
+
+```
+data: {"type":"start","messageMetadata":{"intencion":"filtrar","rol":"funcionario"}}
+data: {"type":"data-accion","id":"accion","data":{"tipo":"filtrar","amenaza":"inundacion","zonas":["ZI-01","ZI-07","ZI-05","ZI-04","ZI-02","ZI-03","ZI-06"],"bbox":[-74.86528,10.9282,-74.76737,11.04368]}}
+data: {"type":"data-tarjeta","id":"tarjeta","data":{"tipo":"zonas","datos":[{"id_zona":"ZI-01","nombre_zona":"Inundación San Isidro - La Esperanza","tipo_amenaza":"inundacion","criticos":20,"inmuebles":95,"personas":497,"medida_principal":"mitigar","orden":1}, …]}}
+data: {"type":"data-fuentes","id":"fuentes","data":[{"n":1,"fuente":"Plan por zona (modelo de riesgo)"}]}
+data: {"type":"text-start","id":"texto-0"}
+data: {"type":"text-delta","id":"texto-0","delta":"En el mapa quedan 7 zonas"}
+…
+data: {"type":"text-end","id":"texto-0"}
+data: {"type":"finish","messageMetadata":{"intencion":"filtrar","rol":"funcionario","modelo":"Qwen3 1.7B Instruct Q4 (QVAC, CPU)","origen":"qvac","ms":12146,"ms_primer_data":3,"ms_primer_texto":4013}}
+data: [DONE]
+```
+
+Rol publico preguntando por un inmueble:
+
+```
+data: {"type":"start","messageMetadata":{"intencion":"inmueble","rol":"publico"}}
+data: {"type":"data-tarjeta","id":"tarjeta","data":{"tipo":"aviso_privacidad","datos":{"mensaje":"Por la Ley 1581 de 2012 (protección de datos personales), en el rol público solo se muestran cifras agregadas por zona o barrio. …"}}}
+data: {"type":"text-start","id":"texto-0"}
+data: {"type":"text-delta","id":"texto-0","delta":"Por la Ley 1581 de 2012 … Puedo mostrarle, en cambio, el plan y las cifras de una zona o de un barrio …"}
+data: {"type":"text-end","id":"texto-0"}
+data: {"type":"finish","messageMetadata":{"intencion":"inmueble","rol":"publico","origen":"privacidad", …}}
+data: [DONE]
+```
+
+## Tiempos medidos (CPU, QVAC listo, en `localhost`)
+
+| Intención | Primera parte `data-*` | Primer token de texto | Total |
+|---|---|---|---|
+| `filtrar` (QVAC) | 3–16 ms | 4,0–8,0 s | 12–19 s |
+| `zona` (QVAC) | 4 ms | 11,7 s | 31 s |
+| `indicadores` (QVAC) | 1 ms | 2,6 s | 14 s |
+| `inmueble` (QVAC) | 1 ms | 5,2 s | 23 s |
+| `preguntar` (QVAC + embeddings) | 90–200 ms | 6,7–8,9 s | 10–12 s |
+| `lluvia` (reglas) | 1–3 ms | 1–3 ms | < 5 ms |
+| `propagacion` sin cálculo (respaldo) | 7 ms | 7 ms | < 10 ms |
+| Cualquiera ya en caché | 0–1 ms | 1–2 ms | < 5 ms |
+
+Son tiempos medidos en el servidor (`messageMetadata`). Desde el cliente hay que sumar unos 60–120 ms de conexión. Antes del primer token, la mayor parte del tiempo se va en procesar el prompt (prefill) en CPU. QVAC atiende una generación a la vez, así que dos chats simultáneos se ponen en cola. Para la demo conviene arrancar con `IA_PRECALENTAR=n` o repetir antes las preguntas del guion: desde la segunda vez salen de la caché.

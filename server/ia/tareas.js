@@ -20,9 +20,13 @@ function componenteMayor(c) {
 }
 
 // ---------- Explicar el puntaje de un inmueble ----------
+// Regla R1M (modelo 1.2.0): crítico que con obra y mejoramiento seguiría en riesgo alto → reubicar.
+const R1M_TEXTO = 'riesgo alto no mitigable (SGC 2016 §6.3, Decreto 1807 art. 18)';
+
 export function explicar(datos, x) {
   const total = datos.inmuebles.length;
   const contrib = x.contribuciones.slice(0, 6);
+  const r1m = x.regla_medida === 'R1M';
   const ctx = [
     `Inmueble ${x.id_inmueble}, barrio ${x.barrio}, zona ${x.id_zona}. Amenaza por ${amenazaTexto(x.tipo_amenaza)}, nivel de amenaza del sitio: ${x.nivel_amenaza}.`,
     `Puntaje de riesgo: ${x.puntaje}/100, nivel ${nivelTexto(x.nivel)}, posición ${x.posicion} de ${total}.`,
@@ -31,6 +35,7 @@ export function explicar(datos, x) {
     `Factores que más aportan (en puntos del puntaje):`,
     ...contrib.map((c, i) => `${i + 1}. ${c.etiqueta} = ${c.valor ?? 'sin dato'}: ${pts(c.aporte)} puntos`),
     `Medida recomendada: ${x.medida}. Con esa medida el puntaje PASA DE ${x.puntaje} A ${x.puntaje_post} (nivel ${nivelTexto(x.nivel)} → ${nivelTexto(x.nivel_post)}).`,
+    r1m ? `La medida es reubicar porque es ${R1M_TEXTO}: con obra y mejoramiento seguiría en riesgo alto o crítico.` : '',
     x.alertas_calidad?.length ? `Alertas de calidad del dato: ${x.alertas_calidad.join('; ')}.` : '',
   ].filter(Boolean).join('\n');
   const [cMax, vMax] = componenteMayor(x.componentes) || [];
@@ -39,13 +44,13 @@ export function explicar(datos, x) {
     fuentes: [{ n: 1, fuente: `Modelo de riesgo, inmueble ${x.id_inmueble}` }, { n: 2, fuente: `Modelo ${datos.modelo.version}` }],
     sistema: `Eres analista de gestión del riesgo de desastres. Explicas en español, en 4 a 6 líneas de texto corrido (sin títulos ni viñetas), por qué un inmueble tiene su puntaje de riesgo.
 Usa SOLO las cifras del CONTEXTO, tal como aparecen. No inventes cifras, nombres ni causas.
-Menciona: el puntaje y el nivel, los 2 o 3 factores que más aportan con sus puntos, el componente más alto, la medida recomendada y su efecto con la frase "con esa medida el puntaje pasa de X a Y" usando los dos valores del CONTEXTO. No digas "reduce en". No menciones pesos ni exponentes.`,
+Menciona: el puntaje y el nivel, los 2 o 3 factores que más aportan con sus puntos, el componente más alto, la medida recomendada y su efecto con la frase "con esa medida el puntaje pasa de X a Y" usando los dos valores del CONTEXTO. No digas "reduce en". No menciones pesos ni exponentes.${r1m ? `\nAl explicar la reubicación di que es «${R1M_TEXTO}», con esas palabras.` : ''}`,
     usuario: `CONTEXTO:\n${ctx}\n\nExplica el puntaje de este inmueble.`,
     predict: 300,
     plantilla: () => `El inmueble ${x.id_inmueble} (${x.barrio}) tiene ${x.puntaje}/100 puntos, nivel ${nivelTexto(x.nivel)}, y ocupa la posición ${x.posicion} de ${total}. ` +
       `Lo que más suma: ${contrib.slice(0, 3).map((c) => `${c.etiqueta.toLowerCase()} (${c.valor ?? 'sin dato'}, ${pts(c.aporte)} pts)`).join('; ')}. ` +
       (cMax ? `El componente más alto es ${COMPONENTES[cMax] || cMax} (${n2(vMax)}). ` : '') +
-      `Medida recomendada: ${x.medida}; con ella el puntaje bajaría a ${x.puntaje_post} (${nivelTexto(x.nivel_post)}).`,
+      `Medida recomendada: ${x.medida}${r1m ? `, porque es ${R1M_TEXTO}` : ''}; con ella el puntaje bajaría a ${x.puntaje_post} (${nivelTexto(x.nivel_post)}).`,
   };
 }
 
