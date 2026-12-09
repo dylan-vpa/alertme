@@ -37,7 +37,7 @@
   --color-bajo: var(--riesgo-bajo);
 
   --color-amenaza: oklch(0.55 0 0);
-  --color-cauce: oklch(0.62 0.13 237);
+  --color-cauce: #3d8fd1; /* = CAUCE en lib/mapa-estilo.ts */
 
   --animate-aparece: aparece 420ms cubic-bezier(.2,.8,.2,1) both;
   --animate-pulso: pulso 1.8s ease-in-out infinite;
