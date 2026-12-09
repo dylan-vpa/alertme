@@ -12,6 +12,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Territorio Previene" />
     <title>Territorio Previene · App</title>
+    <!-- Solo en /app/login: tema claro/oscuro antes del primer pintado (misma clave «tema» que la landing). -->
+    <script>
+      try {
+        if (/^\/(app\/)?login\/?$/.test(location.pathname)) {
+          var t = localStorage.getItem('tema');
+          var o = t === 'oscuro' || t === 'dark' || (t !== 'claro' && t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', o);
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
