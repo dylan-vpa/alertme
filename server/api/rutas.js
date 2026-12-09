@@ -12,6 +12,8 @@ import { estadoServicios } from './servicios.js';
 import { elegirProveedor } from '../ia/fabric.js';
 import { rutasVoz } from './voz.js';
 import { registrarPublico } from './publico.js';
+import { exigir } from './permisos.js';
+import { alertasLluviaReal, climaPublico, climaZonas } from '../clima/openmeteo.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -132,7 +134,20 @@ export function crearRutas(datos) {
     return vista(z);
   });
 
-  r.get('/api/alertas/lluvia', ({ url }) => alertasLluvia(datos, url.searchParams.get('fecha_hora')));
+  r.get('/api/clima/zonas', (ctx) => { exigir(ctx, 'clima_zonas'); return climaZonas(datos); });
+  // Fuente principal: lluvia real de Open-Meteo (hora actual + 24 h). Con `fecha_hora`, el histórico del reto,
+  // etiquetado así, con el pronóstico real vigente en `pronostico` (o null si no hay ningún dato de clima).
+  r.get('/api/alertas/lluvia', async ({ url }) => {
+    const fechaHora = url.searchParams.get('fecha_hora');
+    if (!fechaHora) return alertasLluviaReal(datos);
+    let pronosticos = new Map();
+    try {
+      pronosticos = new Map((await climaZonas(datos)).zonas.map((z) => [z.id_zona, climaPublico(z)]));
+    } catch (e) {
+      if (e.detalles?.codigo !== 'CLIMA_SIN_DATOS') throw e;
+    }
+    return alertasLluvia(datos, fechaHora).map((fila) => ({ ...fila, pronostico: pronosticos.get(fila.id_zona) ?? null }));
+  });
 
   // CAP 1.2 (OASIS): alerta agregada por zona, sin datos personales → ambos roles.
   r.get('/api/alertas/lluvia/cap', ({ url, res }) => {

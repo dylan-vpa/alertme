@@ -46,6 +46,28 @@ test('sin nube: el código no llama a hosts de IA en la nube ni a modelos vía A
   }
 });
 
+test('Open-Meteo es una API de datos meteorológicos, sin inferencia de IA ni datos de viviendas', async (t) => {
+  const { climaZonas } = await import('../server/clima/openmeteo.js');
+  // Host de DATOS meteorológicos (pronóstico por coordenadas), no de inferencia: solo viajan centroides de zonas.
+  const anterior = process.env.CLIMA_ARCHIVO;
+  process.env.CLIMA_ARCHIVO = (await import('node:path')).join((await import('node:os')).tmpdir(), `clima-sin-nube-${process.pid}.json`);
+  t.after(() => anterior === undefined ? delete process.env.CLIMA_ARCHIVO : process.env.CLIMA_ARCHIVO = anterior);
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }));
+  const datos = {
+    plan: [], estaciones: [], lluvia: [],
+    zonas: { features: [{ properties: { elemento: 'zona', id_zona: 'ZI-01' },
+      geometry: { type: 'Polygon', coordinates: [[[-75, 10], [-74, 10], [-75, 11], [-75, 10]]] } }] },
+  };
+  await assert.rejects(climaZonas(datos), (e) => e.detalles?.codigo === 'CLIMA_SIN_DATOS');
+  assert.equal(fetch.mock.callCount(), 1);
+  const [url, opciones] = fetch.mock.calls[0].arguments;
+  assert.equal(url.origin + url.pathname, 'https://api.open-meteo.com/v1/forecast');
+  assert.equal(url.searchParams.get('latitude'), '10.333333');
+  assert.equal(url.searchParams.get('longitude'), '-74.666667');
+  assert.equal(opciones.body, undefined);
+  assert.equal(opciones.redirect, 'error');
+});
+
 test('QVAC Fabric: solo el servidor del evento, por HTTPS; nunca una API de nube ni datos de hogares', async () => {
   const { destinoFabric, aptaFabric, generarFabric } = await import('../server/ia/fabric.js');
   for (const u of ['https://api.openai.com/v1', 'https://api.anthropic.com', 'https://generativelanguage.googleapis.com',

@@ -16,6 +16,7 @@ import { tareas, transmitir } from '../ia/index.js';
 import { resumenZonas, resumenIndicadores, tareaPropagacion } from '../ia/tareas-chat.js';
 import { explicarCalidad } from '../datos/validacion.js';
 import { propagacionPublica } from '../datos/propagacion.js';
+import { climaZonas } from '../clima/openmeteo.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
 const MAX_PREGUNTA = 500;
@@ -65,6 +66,7 @@ const RE_INMUEBLE = /\binm-?\s?(\d{1,5})\b|\b(?:inmueble|predio)s?\s*(?:n(?:o|um
 const RE_ZONA_ID = /\bz\s?([idf])\s?-?\s?(\d{1,2})\b/;
 const RE_LLUVIA = /\b(llueve|llover\w*|lluvi\w*|llovi\w*|aguacer\w*|alertas?|precipitac\w*|tormenta\w*)\b|\d\s*(mm|milimetros?)\b/;
 const RE_MM = /(\d+(?:[.,]\d+)?)\s*(?:mm|milimetros?)\b|\b(?:llueve|llueven|lluvia de|caen)\s+(\d+(?:[.,]\d+)?)\b/;
+const RE_CLIMA = /\b(clima|pronostic\w*|temperatura|viento|llover\w*|probabilidad de lluvia|esta lloviendo|se espera lluvia|lluvia (hoy|manana|esta tarde|esta noche))\b/;
 const RE_PROPAGACION = /\b(hasta donde (llega|llegaria|va)|si se (desborda|desbordara|incendia|incendiara|derrumba|viene abajo)|efecto (cascada|domino)|en cascada|propagac\w*|se propaga\w*|que (viviendas|casas|inmuebles) (caen|caerian|se afectan|afecta)|alcance del (desborde|incendio|deslizamiento))\b/;
 // Verbos que delatan la amenaza aunque no se nombre («si se desborda», «si se incendia»).
 const AMENAZA_VERBO = [
@@ -123,6 +125,7 @@ export function crearIndices(datos) {
 
 // Comandos con «/» (se evalúan antes que las palabras clave). `roles`: quién puede usarlos.
 export const COMANDOS = [
+  { cmd: 'clima', arg: 'barrio o zona', descripcion: 'Clima y pronóstico de lluvia por zona', roles: ['funcionario', 'campo', 'publico'] },
   { cmd: 'zona', arg: 'ZI-01 o nombre', descripcion: 'Plan, medidas y costo de una zona', roles: ['funcionario', 'campo', 'publico'] },
   { cmd: 'inmueble', arg: 'INM-00352', descripcion: 'Explicación del puntaje de un inmueble (en campo: qué revisar)', roles: ['funcionario', 'campo'] },
   { cmd: 'plan', arg: 'zona (opcional)', descripcion: 'Plan por zona: todas en orden o una sola', roles: ['funcionario', 'campo', 'publico'] },
@@ -167,6 +170,13 @@ export function detectarComando(texto, idx, rol) {
       return { intencion: cmd === 'reviso' || rol === 'campo' ? 'que_reviso' : 'inmueble', id };
     }
     case 'indicadores': return { intencion: 'indicadores' };
+    case 'clima': {
+      if (!q) return { intencion: 'clima' };
+      const id = q.match(RE_ZONA_ID);
+      const barrio = idx.barrios?.find((b) => contienePalabra(q, b.alias))?.barrio;
+      const id_zona = zonaDeTexto(q, idx);
+      return { intencion: 'clima', id_zona: id || !barrio ? id_zona : null, barrio: !id ? barrio : null, buscar: q };
+    }
     case 'calidad': return { intencion: 'calidad', id_zona: q ? zonaDeTexto(q, idx) : null };
     case 'lluvia': {
       const v = q ? Number((q.match(/(\d+(?:[.,]\d+)?)/)?.[1] ?? '').replace(',', '.')) : NaN;
@@ -213,6 +223,9 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
 
   // 2b. Visitas técnicas pendientes («¿qué visito hoy en ZD-01?», «visitas pendientes»)
   if (RE_VISITAS.test(q)) return { intencion: 'visitas', id_zona: mz ? zonaNombrada : null, barrio };
+
+  if ((RE_CLIMA.test(q) || ((zonaNombrada || barrio) && /\b(lluvia|llueve|lloviendo)\b/.test(q))) && !RE_MM.test(q))
+    return { intencion: 'clima', id_zona: mz || !barrio ? zonaNombrada : null, barrio: !mz ? barrio : null, pedirZona: !zonaNombrada && !barrio };
 
   // 2c. Mi barrio: en el rol público, cualquier barrio nombrado; en los demás, solo con «mi barrio».
   if (RE_MI_BARRIO.test(q) || (rol === 'publico' && barrio && !mz)) return { intencion: 'mi_barrio', barrio };
@@ -386,6 +399,40 @@ ${tarea.plantilla()}`);
         writer.write({ type: 'start', messageMetadata: { ...meta } });
 
         switch (int.intencion) {
+          case 'clima': {
+            if (int.pedirZona) {
+              textoFijo('Escriba el barrio o la zona para consultar el pronóstico. Por ejemplo, «/clima Las Garzas».');
+              origen = 'reglas';
+              break;
+            }
+            let clima;
+            try { clima = await climaZonas(datos); } catch (e) {
+              if (e.detalles?.codigo !== 'CLIMA_SIN_DATOS') throw e;
+              textoFijo('Sin conexión al servicio de clima. Todavía no hay un pronóstico real guardado; intente de nuevo en unos minutos.');
+              origen = 'sin_datos';
+              break;
+            }
+            const { zonas, desactualizado, actualizado_en } = clima;
+            const filas = zonas.filter((z) => int.id_zona ? z.id_zona === int.id_zona
+              : int.barrio || int.buscar ? z.barrios.some((b) => normalizarTexto(b) === normalizarTexto(int.barrio ?? int.buscar)) : true);
+            const fuenteTexto = desactualizado
+              ? `Sin conexión al servicio de clima. Último pronóstico de Open-Meteo guardado el ${new Date(actualizado_en).toLocaleString('es-CO', { timeZone: 'America/Bogota' })} (hora de Colombia); puede estar desactualizado.`
+              : 'Pronóstico de Open-Meteo.';
+            const estados = { alerta: 'Alerta por lluvia', vigilancia: 'Vigilancia por lluvia', normal: 'Normal' };
+            const numero = new Intl.NumberFormat('es-CO');
+            textoFijo(filas.length ? `${fuenteTexto}\n\n${filas.map((z) => {
+              const actual = z.actual;
+              const condiciones = [
+                actual?.lluvia_mm_h != null ? `${numero.format(actual.lluvia_mm_h)} mm/h de lluvia` : null,
+                actual?.temperatura_c != null ? `${numero.format(actual.temperatura_c)} °C` : null,
+                actual?.viento_km_h != null ? `viento de ${numero.format(actual.viento_km_h)} km/h` : null,
+              ].filter(Boolean);
+              const lectura = condiciones.length ? ` ${desactualizado ? 'Hora del último dato' : 'Última hora'}: ${condiciones.join(', ')}.` : '';
+              return `**${z.nombre_zona} · ${z.max_24h_mm_h === null ? 'Sin datos de lluvia' : estados[z.estado]}**. ${z.texto}${lectura}`;
+            }).join('\n\n')}` : 'No hay zonas de amenaza con clima para esa consulta. Escriba el nombre del barrio o el código de la zona.');
+            origen = filas.length ? 'reglas' : 'sin_datos';
+            break;
+          }
           case 'filtrar': {
             const zonas = datos.plan.filter((z) => int.amenaza === 'todas' || z.tipo_amenaza === int.amenaza);
             const ids = zonas.map((z) => z.id_zona);

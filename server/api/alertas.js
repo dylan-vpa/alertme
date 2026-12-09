@@ -4,7 +4,8 @@ import { infoProveedor, porCanal } from '../notificaciones/index.js';
 import { mapearCanal } from '../notificaciones/canales.js';
 
 const lista = (s) => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-const zonaProps = (datos) => {
+export const zonasCubiertas = (estacion) => lista(estacion.zonas_cubiertas);
+export const zonaProps = (datos) => {
   const m = new Map();
   for (const f of datos.zonas.features || []) {
     const p = f.properties || {};
@@ -12,6 +13,14 @@ const zonaProps = (datos) => {
   }
   return m;
 };
+
+export function umbralesLluvia(datos, zonas = zonaProps(datos)) {
+  const plan = new Map(datos.plan.map((z) => [z.id_zona, z.umbral_lluvia_mm_h]));
+  return new Map([...new Set([...zonas.keys(), ...plan.keys()])].map((id) => {
+    const valor = plan.get(id) ?? zonas.get(id)?.umbral_lluvia_mm_h;
+    return [id, valor == null || valor === '' ? null : Number(valor)];
+  }));
+}
 
 /** Hora con más lluvia registrada en el mes (en cualquier estación): valor por defecto para la demo. */
 export function horaPico(datos) {
@@ -24,7 +33,8 @@ export function horaPico(datos) {
 }
 
 /**
- * Compara la lluvia de cada estación en `fecha_hora` con el umbral de las zonas que cubre.
+ * Histórico del reto: compara la lluvia de la serie de estaciones del reto en `fecha_hora` con el umbral
+ * de las zonas que cubre. La alerta vigente usa la lluvia real (`alertasLluviaReal` en server/clima/openmeteo.js).
  * Devuelve una fila por zona cubierta.
  */
 export function alertasLluvia(datos, fechaHora) {
@@ -32,20 +42,20 @@ export function alertasLluvia(datos, fechaHora) {
   const fh = normalizarFecha(fechaHora) || pico?.fecha_hora;
   const lluviaEn = new Map(datos.lluvia.filter((r) => r.fecha_hora === fh).map((r) => [r.id_estacion, Number(r.lluvia_mm)]));
   const zonas = zonaProps(datos);
-  const umbralPlan = new Map(datos.plan.map((z) => [z.id_zona, z.umbral_lluvia_mm_h]));
+  const umbrales = umbralesLluvia(datos, zonas);
   const filas = [];
   for (const est of datos.estaciones) {
     const mm = lluviaEn.has(est.id_estacion) ? lluviaEn.get(est.id_estacion) : null;
-    for (const id of lista(est.zonas_cubiertas)) {
+    for (const id of zonasCubiertas(est)) {
       const p = zonas.get(id) || {};
-      const u = umbralPlan.get(id) ?? p.umbral_lluvia_mm_h ?? null;
-      const umbral = u === null || u === '' || u === undefined ? null : Number(u);
+      const umbral = umbrales.get(id) ?? null;
       filas.push({
         id_zona: id, nombre_zona: p.nombre_zona ?? null, tipo_amenaza: p.tipo_amenaza ?? null,
         estacion: est.id_estacion, nombre_estacion: est.nombre, fecha_hora: fh,
         lluvia_mm_h: mm, umbral,
         en_alerta: umbral !== null && mm !== null && mm >= umbral,
         pct_umbral: umbral && mm !== null ? Math.round((100 * mm) / umbral) : null,
+        fuente: 'historico_reto', etiqueta_fuente: 'Histórico del reto',
       });
     }
   }

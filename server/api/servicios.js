@@ -1,6 +1,6 @@
 // Estado de servicios e integraciones para la vista «Configuración» (solo rol funcionario).
 // Nunca devuelve valores de variables de entorno: solo su nombre y si están configuradas.
-// Los adaptadores se declaran aquí con su estado real hoy: ninguno de los externos está conectado todavía.
+// Los adaptadores se declaran aquí con su estado de integración.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,6 +12,7 @@ import { CATALOGO, estadoModelo, elegido } from '../ia/catalogo.js';
 import { recursos, eleccion } from '../ia/recursos.js';
 import { estadoRerank } from '../ia/rerank.js';
 import { estadoFabric } from '../ia/fabric.js';
+import { estadoClima } from '../clima/openmeteo.js';
 
 const env = (nombres) => nombres.map((n) => ({ nombre: n, configurada: Boolean(process.env[n] && String(process.env[n]).trim()) }));
 
@@ -34,7 +35,7 @@ const ADAPTADORES = [
   { id: 'ideam_incendio', nombre: 'IDEAM incendio diario', entidad: 'IDEAM · datos.gov.co', alimenta: 'Amenaza por incendio de cobertura vegetal', estado: 'disponible', licencia: 'CC BY-SA 4.0', url: 'https://www.datos.gov.co/resource/vnzc-4d6e.json' },
   { id: 'barrios_barranquilla', nombre: 'Barrios de Barranquilla', entidad: 'Alcaldía de Barranquilla · datos.gov.co', alimenta: 'Límites de barrio para la consulta ciudadana', estado: 'disponible', licencia: 'CC BY-SA 4.0', url: 'https://www.datos.gov.co/resource/qui6-qeux.json' },
   { id: 'datos_gov_co', nombre: 'datos.gov.co (catálogo)', entidad: 'MinTIC', alimenta: 'Catastro abierto de otros municipios (p. ej. Cartagena)', estado: 'disponible', licencia: 'Según cada conjunto de datos', url: 'https://www.datos.gov.co/' },
-  { id: 'open_meteo', nombre: 'Open-Meteo (pronóstico de lluvia)', entidad: 'Open-Meteo', alimenta: 'Lluvia pronosticada para la alerta temprana', estado: 'disponible', licencia: 'Por verificar', url: 'https://api.open-meteo.com/v1/forecast', nota: 'No requiere clave.' },
+  { id: 'open_meteo', nombre: 'Open-Meteo (pronóstico de lluvia)', entidad: 'Open-Meteo', alimenta: 'Lluvia pronosticada para la alerta temprana', estado: 'conectado', licencia: 'Por verificar', url: 'https://api.open-meteo.com/v1/forecast' },
   { id: 'sisben_rui', nombre: 'SISBÉN IV / RUI', entidad: 'DNP · municipio', alimenta: 'Vulnerabilidad social por hogar', estado: 'convenio', licencia: 'Datos personales (Ley 1581 de 2012)', url: null },
   { id: 'rud', nombre: 'Registro Único de Damnificados', entidad: 'UNGRD', alimenta: 'Historial de afectación por hogar', estado: 'convenio', licencia: 'Datos personales (Ley 1581 de 2012)', url: null },
   { id: 'snr', nombre: 'Matrícula inmobiliaria (SNR)', entidad: 'Superintendencia de Notariado y Registro', alimenta: 'Tenencia del predio', estado: 'convenio', licencia: 'Por convenio', url: null },
@@ -68,6 +69,13 @@ export function estadoServicios(datos) {
   const prov = proveedorActivo();
   const t = datos.territorio || {};
   const c = datos.calidad || {};
+  const clima = estadoClima(datos);
+  const horaClima = clima.actualizado_en && new Date(clima.actualizado_en).toLocaleString('es-CO', { timeZone: 'America/Bogota' });
+  const notaClima = !clima.actualizado_en
+    ? 'En uso. Fuente y hora de actualización disponibles después de la primera consulta de clima.'
+    : clima.desactualizado
+      ? `En uso, sin conexión. Se muestra el último pronóstico real guardado (Open-Meteo, ${horaClima}, hora de Colombia).`
+      : `En uso. Fuente actual: Open-Meteo. Última actualización: ${horaClima} (hora de Colombia).`;
   const dirSw = path.resolve(import.meta.dirname, '../../web/dist/sw.js');
   return {
     generado: new Date().toISOString(),
@@ -106,7 +114,7 @@ export function estadoServicios(datos) {
         licencia: /no declarada/i.test(licencia || '') ? 'Sin licencia declarada; citar Alcaldía de Barranquilla' : licencia })),
       variables: env(['TERRITORIO']),
     },
-    adaptadores: ADAPTADORES,
+    adaptadores: ADAPTADORES.map((a) => a.id === 'open_meteo' ? { ...a, ...clima, nota: notaClima } : a),
     notificaciones: {
       proveedor: prov.id, nombre: prov.nombre, modo: prov.modo,
       canales: Object.values(CANALES).map((x) => ({ id: x.id, nombre: x.nombre })),

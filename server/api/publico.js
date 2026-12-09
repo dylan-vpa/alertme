@@ -6,6 +6,7 @@
 // GET  /api/publico/zona?id=&fecha_hora=   → lo mismo para una zona (clic en el mapa)
 // GET  /api/publico/zonas-nivel            → [{ id_zona, nivel }] para colorear el mapa
 // GET  /api/publico/estado                → lluvia vigente: última lectura y cuántas zonas están en alerta
+// GET  /api/publico/clima                 → pronóstico para un barrio o zona
 // GET  /api/publico/consejos               → qué hacer antes, durante y después por amenaza (asistente)
 // POST /api/publico/direccion             → { texto } → barrio(s) de la vía (sin geocodificador; ver direcciones.js)
 // POST /api/publico/alertas                → inscripción SIMULADA a alertas (no guarda nada)
@@ -16,6 +17,7 @@
 import { ErrorHttp, leerBody } from './http.js';
 import { agregar, normalizarTexto, NIVELES } from './privacidad.js';
 import { alertasLluvia, horaPico } from './alertas.js';
+import { climaPublico, climaZonas } from '../clima/openmeteo.js';
 import { consejosAmenaza, nivelBarrio } from './campo-ciudadania.js';
 import { infoProveedor } from '../notificaciones/index.js';
 import { cargarVias, ubicarDireccion } from './direcciones.js';
@@ -189,6 +191,17 @@ export function inscribirAlertas(datos, body) {
 }
 
 export function registrarPublico(r, datos) {
+  r.get('/api/publico/clima', async ({ url }) => {
+    const barrio = url.searchParams.get('barrio')?.trim();
+    const zona = url.searchParams.get('zona')?.trim();
+    if (Boolean(barrio) === Boolean(zona)) throw new ErrorHttp(400, 'Indique un barrio o una zona para consultar el clima.');
+    const clima = await climaZonas(datos);
+    const zonas = clima.zonas.filter((z) => barrio
+      ? z.barrios.some((b) => normalizarTexto(b) === normalizarTexto(barrio))
+      : [z.id_zona, z.nombre_zona].some((v) => normalizarTexto(v) === normalizarTexto(zona)));
+    if (!zonas.length) throw new ErrorHttp(404, 'No hay zonas de amenaza con clima para esa consulta.');
+    return { ...clima, zonas: zonas.map(climaPublico) };
+  });
   r.get('/api/publico/barrios', () => listaBarrios(datos));
   r.get('/api/publico/zonas-nivel', () => nivelesZona(datos));
   r.get('/api/publico/estado', () => estadoLluvia(datos));

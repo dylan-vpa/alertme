@@ -82,8 +82,8 @@ const server = http.createServer(async (req, res) => {
     return await estatico(res, url.pathname);
   } catch (e) {
     const status = e.status || 500;
-    if (status >= 500) console.error(e);
-    if (!res.headersSent) json(res, { error: e.message }, status);
+    if (status >= 500 && !e.detalles?.codigo) console.error(e);
+    if (!res.headersSent) json(res, { error: e.message, ...e.detalles }, status);
     else res.end();
   }
 });

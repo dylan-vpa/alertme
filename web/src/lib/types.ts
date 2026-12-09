@@ -62,7 +62,7 @@ export interface Modelo { version: string; pesos: Record<string, number>; rangos
 // personas es null si el grupo tiene menos de 5 viviendas (supresión de celdas pequeñas).
 export interface Agregado { clave: string; inmuebles: number; personas: number | null; por_nivel: Record<Nivel, number> }
 
-export interface AlertaLluvia { id_zona: string; estacion: string; nombre_estacion?: string; lluvia_mm_h: number; umbral: number | null; en_alerta: boolean }
+export interface AlertaLluvia { id_zona: string; estacion: string; nombre_estacion?: string; lluvia_mm_h: number; umbral: number | null; en_alerta: boolean; fuente?: 'open-meteo' | 'historico_reto'; etiqueta_fuente?: string }
 
 export interface ResultadoNotificacion {
   enviados: number; omitidos_sin_consentimiento: number; no_notificables_sin_canal?: number; canales: Record<string, number>; sin_canal_por_valor?: Record<string, number>;
