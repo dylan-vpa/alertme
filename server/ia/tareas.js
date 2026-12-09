@@ -5,6 +5,7 @@ import { amenazaTexto, nivelTexto, fmt, cop } from './corpus.js';
 import * as qvac from './qvac.js';
 import { normalizarTexto } from '../api/privacidad.js';
 import { puedeVerDoc } from '../api/permisos.js';
+import { activo as rerankActivo, config as rerankConfig, reordenar } from './rerank.js';
 
 const n2 = (x) => (x === null || x === undefined ? 's.d.' : Number(x).toFixed(2));
 const pts = (x) => `${x >= 0 ? '+' : ''}${Number(x).toLocaleString('es-CO', { maximumFractionDigits: 1 })}`;
@@ -154,7 +155,14 @@ function buscarPorPalabras(pregunta, k, filtro) {
 export async function preguntar(datos, pregunta, rol) {
   const filtro = (d) => puedeVerDoc(rol, d); // Ciudadanía: solo documentos públicos (permisos.js)
   const indiceListo = qvac.estado.embeddings === 'listo';
-  let contexto = indiceListo ? await qvac.buscar(pregunta, 4, filtro) : buscarPorPalabras(pregunta, 4, filtro);
+  // Con reranker (si ya está descargado): GTE trae k candidatos y el cross-encoder deja los 4 mejores.
+  const conRerank = indiceListo && rerankActivo();
+  let contexto = indiceListo ? await qvac.buscar(pregunta, conRerank ? rerankConfig().k : 4, filtro) : buscarPorPalabras(pregunta, 4, filtro);
+  let busqueda = indiceListo ? 'embeddings' : 'palabras';
+  if (conRerank) {
+    const r = await reordenar(pregunta, contexto, 4);
+    if (r) { contexto = r; busqueda = 'embeddings+rerank'; } else contexto = contexto.slice(0, 4);
+  }
 
   // Si la pregunta nombra una zona, un barrio o (para funcionarios) un inmueble, se asegura su ficha.
   const q = normalizarTexto(pregunta);
@@ -168,8 +176,8 @@ export async function preguntar(datos, pregunta, rol) {
   const ctx = contexto.map((d, i) => `[${i + 1}] (${d.fuente}) ${d.texto}`).join('\n\n');
   return {
     tipo: 'preguntar', id: `${rol}:${normalizarTexto(pregunta)}`,
-    busqueda: indiceListo ? 'embeddings' : 'palabras',
-    fuentes: contexto.map((d, i) => ({ n: i + 1, fuente: d.fuente, id: d.id, tipo: d.tipo, extracto: d.texto.slice(0, 200), ...(d.kb_id ? { kb_id: d.kb_id, url: d.url, entidad: d.entidad } : {}), ...(d.score !== undefined ? { score: d.score } : {}) })),
+    busqueda,
+    fuentes: contexto.map((d, i) => ({ n: i + 1, fuente: d.fuente, id: d.id, tipo: d.tipo, extracto: d.texto.slice(0, 200), ...(d.kb_id ? { kb_id: d.kb_id, url: d.url, entidad: d.entidad } : {}), ...(d.score !== undefined ? { score: d.score } : {}), ...(d.score_rerank !== undefined ? { score_rerank: d.score_rerank } : {}) })),
     sistema: `Eres "Territorio Previene", asistente de gestión del riesgo de desastres. Respondes en español, claro y breve (máximo 6 líneas).
 Usa SOLO la información del CONTEXTO. Cada frase que use un dato termina con el número de su documento entre corchetes, por ejemplo: "En la zona hay 66 personas en riesgo crítico [1]." Si el dato no está en el CONTEXTO, responde: "Ese dato no está en la información disponible".
 Si la pregunta es sobre normas, guías o protocolos, responde con lo que dice el documento del CONTEXTO y cítalo con su número; no agregues artículos que no estén en el CONTEXTO.

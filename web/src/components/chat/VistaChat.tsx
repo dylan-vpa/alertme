@@ -27,6 +27,7 @@ import { Mapa } from '../Mapa';
 import { ChipIA } from '../BarraSuperior';
 import { FichaFamilia } from '../FichaFamilia';
 import { TarjetaChat, type ContextoTarjeta } from './Tarjetas';
+import { BotonEscuchar, BotonMicrofono } from './BotonesVoz';
 
 /* ---------- sugerencias y comandos por rol ---------- */
 type Sugerencia = { texto: string; Icono: LucideIcon; ayuda: string };
@@ -110,6 +111,9 @@ function bboxDe(fc: GeoJSON.FeatureCollection | null, ids?: string[]): BBox | un
   }
   return b;
 }
+
+// Texto visible de un mensaje (para leerlo en voz alta).
+const textoDe = (m: MensajeChat) => m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n').trim();
 
 function descargar(url: string, nombre?: string) {
   const a = document.createElement('a');
@@ -330,10 +334,12 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
                         }
                         return null;
                       })}
+                      {m.role === 'assistant' && !esUltimo && <div><BotonEscuchar rol={rol} texto={textoDe(m)} /></div>}
                       {m.role === 'assistant' && esUltimo && esperandoTexto && <Esperando alDetener={stop} alReintentar={reintentar} />}
                       {m.role === 'assistant' && esUltimo && (
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           {m.metadata?.origen && !ocupado && <ChipOrigen meta={m.metadata} />}
+                          {!ocupado && <BotonEscuchar rol={rol} texto={textoDe(m)} />}
                           {ocupado ? (
                             <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => stop()}><Square className="size-3 fill-current" /> Detener</Button>
                           ) : (
@@ -399,6 +405,7 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa }: {
               rows={1}
               className="max-h-36 min-h-10 resize-none border-0 bg-transparent px-2 py-2 text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
             />
+            <BotonMicrofono rol={rol} deshabilitado={ocupado} alTexto={(t) => { setEntrada((e) => (e.trim() ? `${e.trimEnd()} ${t}` : t)); requestAnimationFrame(() => campo.current?.focus()); }} />
             {ocupado && !entrada.trim() ? (
               <Button type="button" size="icon" variant="secondary" onClick={() => stop()} aria-label="Detener la respuesta"><Square className="size-3.5 fill-current" /></Button>
             ) : (
