@@ -268,3 +268,17 @@ test('público (sin login): nunca recibe inmuebles, hogares ni ids de vivienda',
     assert.doesNotMatch(r.texto, RE_INMUEBLE, `${ruta} filtra datos por inmueble`);
   }
 });
+
+// ---------- base de conocimiento (permisos.js): rol y usuario desde la sesión
+test('base de conocimiento: prevención y admin con sesión; campo y público no; el registro usa el usuario de la sesión', async () => {
+  const { usuarioDe } = await import('../server/api/permisos.js');
+  const campo = cliente(), prev = cliente(), anon = cliente();
+  await Promise.all([campo.login(F.campo), prev.login(F.prevencion)]);
+  assert.equal((await prev.pedir('/api/kb')).status, 200);
+  assert.equal((await campo.pedir('/api/kb')).status, 403);
+  assert.equal((await anon.pedir('/api/kb', { headers: { 'X-Rol': 'funcionario' } })).status, 403);
+  // X-Usuario no suplanta al usuario de la sesión.
+  const req = { headers: { 'x-usuario': 'otra.persona' }, usuario: { usuario: F.prevencion.usuario } };
+  assert.equal(usuarioDe(req, 'funcionario').usuario, F.prevencion.usuario);
+  assert.equal(usuarioDe({ headers: { 'x-usuario': 'jurado' } }, 'funcionario').usuario, 'jurado', 'sin sesión (modo demo) sigue igual');
+});

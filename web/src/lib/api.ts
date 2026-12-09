@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import type {
   Agregado, AlertaLluvia, Calidad, Estado, EventoIA, Filtros, Indicadores, InmuebleDetalle, InmuebleRiesgo,
-  Modelo, Nivel, NuevaVisita, ResultadoNotificacion, Rol, Servicios, Visita, VisitaPendiente, ZonaPlan,
+  DocKb, DocKbTexto, EstadoKb, ListaKb, RegistroKb, Modelo, Nivel, NuevaVisita, ResultadoNotificacion, Rol, Servicios, Visita, VisitaPendiente, ZonaPlan,
 } from './types';
 import { AMENAZA, MEDIDA, NIVEL, NIVELES, n } from './dominio';
 import { avisarSesionVencida, cabecerasCsrf } from './sesion';
@@ -108,6 +108,21 @@ export const api = {
 
   calidad: (rol: Rol) => pedirEstricto<Calidad>('/api/calidad', rol),
   servicios: (rol: Rol) => pedirEstricto<Servicios>('/api/servicios', rol),
+
+  /* Base de conocimiento del chat (solo Prevención). Sin respaldo: si la API no está, se muestra el error. */
+  kb: {
+    listar: (rol: Rol) => pedirEstricto<ListaKb>('/api/kb', rol),
+    estado: (rol: Rol) => pedirEstricto<EstadoKb>('/api/kb/estado', rol),
+    obtener: (rol: Rol, id: string) => pedirEstricto<DocKbTexto>(`/api/kb/${encodeURIComponent(id)}`, rol),
+    registro: (rol: Rol, id?: string) => pedirEstricto<{ registro: RegistroKb[] }>(`/api/kb/registro${id ? `?id=${encodeURIComponent(id)}` : ''}`, rol),
+    crear: (rol: Rol, cuerpo: Partial<DocKb> & { texto?: string; archivo?: { nombre: string; base64: string } }) =>
+      pedirEstricto<{ documento: DocKbTexto; indice: EstadoKb }>('/api/kb', rol, { method: 'POST', body: JSON.stringify(cuerpo) }),
+    editar: (rol: Rol, id: string, cambios: Partial<DocKb> & { texto?: string }) =>
+      pedirEstricto<{ documento: DocKbTexto; indice: EstadoKb }>(`/api/kb/${encodeURIComponent(id)}`, rol, { method: 'PUT', body: JSON.stringify(cambios) }),
+    eliminar: (rol: Rol, id: string) =>
+      pedirEstricto<{ eliminado: string; indice: EstadoKb }>(`/api/kb/${encodeURIComponent(id)}`, rol, { method: 'DELETE' }),
+    reindexar: (rol: Rol) => pedirEstricto<EstadoKb>('/api/kb/reindexar', rol, { method: 'POST' }),
+  },
 
   visitasPendientes: (rol: Rol, zona?: string) =>
     pedirEstricto<VisitaPendiente[]>(`/api/visitas/pendientes${zona ? `?zona=${encodeURIComponent(zona)}` : ''}`, rol),

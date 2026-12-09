@@ -106,6 +106,27 @@ curl -s localhost:4321/api/calidad                                              
 curl -s -H 'X-Rol: funcionario' 'localhost:4321/api/calidad?zona=ZI-06&accion=imputado' # casos de una zona
 ```
 
+## Base de conocimiento del chat (`/api/kb`, solo Prevención)
+
+Normas, guías, planes y protocolos con los que responde el chat. Cada documento es un Markdown con metadatos en `data/kb/` (carpeta configurable con `kb` en el territorio). Todas las rutas exigen `X-Rol: funcionario` (403 para `campo` y `publico`); el permiso vive en `server/api/permisos.js`. `X-Usuario` (opcional) es el nombre que queda en el registro; sin login se anota el rol.
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/kb` | Lista con metadatos, `hash`, `fragmentos`, `indexado` y el estado del índice. Filtros: `tipo`, `visibilidad`, `activo`, `q` |
+| `GET /api/kb/:id` | Documento con su `texto` en Markdown |
+| `POST /api/kb` | Crea. JSON con `titulo`, `tipo` (norma, guia, plan, protocolo, metodologia, otro), `fuente`, `url`, `fecha`, `vigencia` (vigente, derogada, en_revision), `visibilidad` (publica, interna; por defecto **interna**), `resumen` y `texto`; o `archivo: { nombre, base64 }` (PDF, DOCX, MD o TXT, hasta 15 MB) que se convierte a Markdown en el servidor. 201 |
+| `PUT /api/kb/:id` | Edita texto y/o metadatos; `activo: false` desactiva (el chat deja de usarlo) |
+| `DELETE /api/kb/:id` | Mueve el archivo a `data/kb/_papelera/` (no borra) |
+| `GET /api/kb/registro` | Quién, cuándo y qué: `{ fecha, accion: crear|editar|desactivar|activar|eliminar, id, usuario, rol, campos? }`. Filtros: `id`, `limite` |
+| `GET /api/kb/estado` · `POST /api/kb/reindexar` | Estado del índice (`al_dia`, `indexando`, `esperando_modelo`, `solo_palabras`, `error`) y reindexado manual |
+
+Tras cada cambio se reindexa solo: los fragmentos de la base se reemplazan en el corpus y GTE-Large calcula embeddings **solo para el texto nuevo o cambiado** (caché por hash en `data/derivados/embeddings_cache.json`). Los errores de validación son 400 y un formato no admitido, 415.
+
+```bash
+curl -s -H 'X-Rol: funcionario' localhost:4321/api/kb?tipo=norma
+curl -s -X PUT -H 'X-Rol: funcionario' -H 'X-Usuario: Ana' -H 'Content-Type: application/json'   -d '{"visibilidad":"publica"}' localhost:4321/api/kb/protocolo-evacuacion
+```
+
 ## Propagación en cascada (`GET /api/propagacion`)
 
 Dónde empieza el riesgo y hasta dónde puede llegar en cada zona. **No cambia el puntaje ni la meta.** Método y supuestos: `docs/modelo.md`, sección «Propagación en cascada».

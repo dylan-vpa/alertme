@@ -13,10 +13,11 @@ export function useAnchoPanel(clave: string, { min = 320, max = 760, mapaMin = 3
   });
   const contenedor = useRef<HTMLDivElement>(null);
 
-  const limitar = useCallback((v: number, total = contenedor.current?.getBoundingClientRect().width ?? Infinity) => {
+  // `piso`: si el panel arrancó por debajo del mínimo (pantallas angostas), no salta de golpe al mínimo.
+  const limitar = useCallback((v: number, total = contenedor.current?.getBoundingClientRect().width ?? Infinity, piso = min) => {
     // En pantallas angostas el mapa conserva al menos el 40 % del ancho, aunque el panel quede bajo su mínimo.
     const tope = Math.min(max, total - Math.min(mapaMin, total * 0.4));
-    return Math.round(Math.max(Math.min(min, tope), Math.min(v, tope)));
+    return Math.round(Math.max(Math.min(min, piso, tope), Math.min(v, tope)));
   }, [min, max, mapaMin]);
 
   const fijar = useCallback((v: number | null) => {
@@ -65,7 +66,7 @@ export function DivisorPanel({ panel, etiqueta = 'Ancho del panel', className }:
   };
   const alMover = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!inicio.current) return;
-    panel.fijar(panel.limitar(inicio.current.ancho + e.clientX - inicio.current.x, inicio.current.total));
+    panel.fijar(panel.limitar(inicio.current.ancho + e.clientX - inicio.current.x, inicio.current.total, inicio.current.ancho));
   };
   const alSoltar = () => {
     inicio.current = null;
@@ -77,8 +78,8 @@ export function DivisorPanel({ panel, etiqueta = 'Ancho del panel', className }:
     const paso = e.shiftKey ? 64 : 16;
     const actual = panel.ancho ?? anchoActual(e.currentTarget);
     const total = totalDe(e.currentTarget);
-    if (e.key === 'ArrowLeft') { e.preventDefault(); panel.fijar(panel.limitar(actual - paso, total)); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); panel.fijar(panel.limitar(actual + paso, total)); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); panel.fijar(panel.limitar(actual - paso, total, actual)); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); panel.fijar(panel.limitar(actual + paso, total, actual)); }
     else if (e.key === 'Home') { e.preventDefault(); panel.fijar(panel.limitar(panel.min, total)); }
     else if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); panel.fijar(null); }
   };

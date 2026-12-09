@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Bot, Database, CloudRain, HardHat, ListOrdered, Map as MapaIcono, ChevronsUpDown, PanelLeft, ShieldCheck, Users, ClipboardList, Settings, UserCog, LogIn, LogOut, KeyRound, type LucideIcon } from 'lucide-react';
+import { BarChart3, BookOpen, Bot, Database, CloudRain, HardHat, ListOrdered, Map as MapaIcono, ChevronsUpDown, PanelLeft, ShieldCheck, Users, ClipboardList, Settings, UserCog, LogIn, LogOut, KeyRound, type LucideIcon } from 'lucide-react';
 import { api, useFuente } from '@/lib/api';
 import type { Estado, Rol } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { auth, ROL_USUARIO, RUTA_LOGIN, type Sesion } from '@/lib/sesion';
 
-export type Vista = 'chat' | 'mapa' | 'prioridad' | 'plan' | 'indicadores' | 'lluvia' | 'calidad' | 'config' | 'usuarios';
+export type Vista = 'chat' | 'mapa' | 'prioridad' | 'plan' | 'indicadores' | 'lluvia' | 'calidad' | 'kb' | 'config' | 'usuarios';
 export const VISTAS: { id: Vista; nombre: string; Icono: LucideIcon; soloFuncionario?: boolean; soloAdmin?: boolean }[] = [
   { id: 'chat', nombre: 'Asistente', Icono: Bot },
   { id: 'mapa', nombre: 'Mapa', Icono: MapaIcono },
@@ -21,6 +21,7 @@ export const VISTAS: { id: Vista; nombre: string; Icono: LucideIcon; soloFuncion
   { id: 'lluvia', nombre: 'Alerta por lluvia', Icono: CloudRain },
   { id: 'prioridad', nombre: 'Lista priorizada', Icono: ListOrdered, soloFuncionario: true },
   { id: 'calidad', nombre: 'Calidad de datos', Icono: Database },
+  { id: 'kb', nombre: 'Base de conocimiento', Icono: BookOpen, soloFuncionario: true },
   { id: 'config', nombre: 'Configuración', Icono: Settings, soloFuncionario: true },
   { id: 'usuarios', nombre: 'Usuarios', Icono: UserCog, soloAdmin: true },
 ];

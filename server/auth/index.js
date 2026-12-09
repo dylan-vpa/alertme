@@ -60,7 +60,9 @@ export function crearAuth({
       if (u && u.activo) {
         // Con la clave temporal pendiente de cambio solo puede cambiarla: mientras tanto ve lo público.
         const rol = u.debe_cambiar ? 'publico' : ROL_DATOS[u.rol];
-        return { rol, usuario: almacen.publico(u), sesion: s, token: t, vencida: false };
+        const usuario = almacen.publico(u);
+        req.usuario = usuario; // para el registro de cambios de otras rutas (permisos.js → usuarioDe)
+        return { rol, usuario, sesion: s, token: t, vencida: false };
       }
       if (s) almacen.cerrarSesion(t);
       return { rol: 'publico', usuario: null, sesion: null, vencida: true };
