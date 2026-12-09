@@ -26,7 +26,7 @@ let ocrInyectado = null;
 /** Solo para pruebas: reemplaza el OCR (null = volver al de QVAC). */
 export function usarOCR(fn) { ocrInyectado = fn; }
 
-async function ocr(buffer, tipo, nombre) {
+async function ocr(buffer, tipo, nombre, total = null) {
   let fn = ocrInyectado;
   if (!fn) {
     try { fn = (await import('../ia/ocr.js')).extraerTextoOCR; } catch (e) {
@@ -48,7 +48,13 @@ async function ocr(buffer, tipo, nombre) {
   const md = paginas.length === 1 && tipo === 'imagen'
     ? texto(paginas[0])
     : paginas.map((p) => (texto(p) ? `## Página ${p.n}\n\n${texto(p)}` : '')).filter(Boolean).join('\n\n');
-  return { markdown: md, ocr: { motor: r.motor ?? 'QVAC', ms: r.ms ?? null, paginas: paginas.length } };
+  // El OCR lee como mucho OCR_MAX_PAGINAS (20): se avisa en el texto para que no quede incompleto sin saberlo.
+  const leidas = paginas.length ? Math.max(...paginas.map((p) => p.n)) : 0;
+  const incompleto = total && leidas < total;
+  const nota = incompleto ? `
+
+> Nota: el OCR leyó ${leidas} de ${total} páginas. Las páginas ${leidas + 1} a ${total} no están en este documento.` : '';
+  return { markdown: md + nota, ocr: { motor: r.motor ?? 'QVAC', ms: r.ms ?? null, paginas: paginas.length, ...(total ? { total } : {}) } };
 }
 export const MAX_BYTES = 15 * 1024 * 1024;
 export const MAX_FILAS = 2000; // por hoja; el resto se anota y no se copia
@@ -206,7 +212,7 @@ export async function aMarkdown(nombre, buffer) {
     const { text } = await extractText(pdf, { mergePages: false });
     markdown = pdfAMarkdown(Array.isArray(text) ? text : [text]);
     try { titulo = (await getMeta(pdf)).info?.Title?.trim() || null; } catch {}
-    if (!markdown.trim()) ({ markdown, ocr: conOcr } = await ocr(buffer, 'pdf', nombre)); // escaneo: OCR local
+    if (!markdown.trim()) ({ markdown, ocr: conOcr } = await ocr(buffer, 'pdf', nombre, pdf.numPages)); // escaneo: OCR local
   } else if (IMAGENES.includes(ext)) {
     ({ markdown, ocr: conOcr } = await ocr(buffer, 'imagen', nombre));
   } else if (ext === '.docx') {

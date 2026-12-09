@@ -304,9 +304,10 @@ test('reindexado: al editar el Markdown, el chat usa el texto nuevo y olvida el 
 
 // ------------------------------------------------------------------ OCR (QVAC) para escaneos e imágenes
 /** PDF de una página sin texto (como un escaneo). */
-function pdfSinTexto() {
-  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R >>', '<< /Length 0 >>\nstream\n\nendstream'];
+function pdfSinTexto(n = 1) {
+  const kids = Array.from({ length: n }, (_, i) => `${4 + i} 0 R`).join(' ');
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${kids}] /Count ${n} >>`, '<< /Length 0 >>\nstream\n\nendstream',
+    ...Array.from({ length: n }, () => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 3 0 R >>')];
   let s = '%PDF-1.4\n'; const off = [];
   objs.forEach((o, i) => { off.push(s.length); s += `${i + 1} 0 obj\n${o}\nendobj\n`; });
   const x = s.length;
@@ -327,7 +328,7 @@ test('ocr: PDF escaneado e imágenes pasan por el OCR local y quedan por página
   });
   const pdf = await aMarkdown('acta.pdf', pdfSinTexto());
   assert.equal(pdf.markdown, '## Página 1\n\nActa del comité\n\n## Página 2\n\nRuta de evacuación B');
-  assert.deepEqual(pdf.ocr, { motor: 'QVAC OCR', ms: 12, paginas: 2 });
+  assert.deepEqual(pdf.ocr, { motor: 'QVAC OCR', ms: 12, paginas: 2, total: 1 });
   const img = await aMarkdown('aviso.JPG', PNG);
   assert.equal(img.markdown, 'Aviso: albergue en el colegio');
   assert.deepEqual(llamadas, [{ tipo: 'pdf', nombre: 'acta.pdf' }, { tipo: 'imagen', nombre: 'aviso.JPG' }]);
@@ -392,4 +393,14 @@ test('ocr: WEBP, TIFF y otras imágenes se rechazan antes del OCR pidiendo PNG o
   assert.equal(llamado, false, 'no se llama al OCR');
   const r = await pedir('/api/kb/convertir', 'funcionario', { method: 'POST', body: JSON.stringify({ archivo: { nombre: 'mapa.webp', base64: PNG.toString('base64') } }) });
   assert.equal(r.status, 415);
+});
+test('ocr: si el OCR lee menos páginas que el PDF (tope OCR_MAX_PAGINAS), el texto lo avisa', async (t) => {
+  const { usarOCR } = await import('../server/kb/convertir.js');
+  t.after(() => usarOCR(null));
+  usarOCR(async () => ({ disponible: true, motor: 'QVAC OCR', ms: 3, paginas: [{ n: 1, texto: 'Uno' }, { n: 2, texto: 'Dos' }] }));
+  const r = await aMarkdown('largo.pdf', pdfSinTexto(3));
+  assert.deepEqual(r.ocr, { motor: 'QVAC OCR', ms: 3, paginas: 2, total: 3 });
+  assert.match(r.markdown, /> Nota: el OCR leyó 2 de 3 páginas\. Las páginas 3 a 3 no están en este documento\.$/);
+  const completo = await aMarkdown('corto.pdf', pdfSinTexto(2));
+  assert.doesNotMatch(completo.markdown, /Nota:/);
 });
