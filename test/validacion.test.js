@@ -287,3 +287,15 @@ test('cargarTodo: el modelo corre solo sobre datos validados y reporta el impact
   assert.equal(d.calidad.impacto.sin_validar.inmuebles, 915);
   assert.ok(d.indicadores.calidad_datos.every((c) => typeof c.regla === 'string' && Number.isInteger(c.filas)));
 });
+
+test('chat: «¿qué errores tenía la data?» y /calidad van a la intención calidad; «limpieza del cauce» no', async () => {
+  const { crearIndices, detectarIntencion } = await import('../server/api/chat.js');
+  const { cargarTodo } = await import('../server/datos/index.js');
+  const idx = crearIndices(await cargarTodo());
+  assert.equal(detectarIntencion('¿Qué errores tenía la data?', idx).intencion, 'calidad');
+  assert.equal(detectarIntencion('/calidad', idx).intencion, 'calidad');
+  assert.deepEqual(detectarIntencion('/calidad ZI-06', idx), { intencion: 'calidad', id_zona: 'ZI-06' });
+  assert.equal(detectarIntencion('qué tan confiables son los datos de San Isidro', idx).id_zona, 'ZI-01');
+  assert.notEqual(detectarIntencion('cuánto cuesta la limpieza del cauce', idx).intencion, 'calidad');
+  assert.equal(detectarIntencion('plan para San Isidro', idx).intencion, 'zona');
+});
