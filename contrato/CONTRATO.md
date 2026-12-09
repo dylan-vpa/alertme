@@ -1,0 +1,119 @@
+# Contrato común: Territorio Previene
+
+Este documento es la base compartida para trabajar en paralelo. **Solo lo cambia el integrador.**
+Si un worktree necesita un cambio, lo pide en su informe final y no lo edita.
+
+## Reto (resumen de lo que exige el jurado)
+- Cargar y limpiar el sample: duplicados, lat/lon invertidas, barrios en MAYÚSCULAS, vacíos en `material_predominante` y `estado_estructural`, y construcciones de 2026 sin visita técnica.
+- Mapa con las zonas (polígonos alta/media y cauces) y los inmuebles coloreados por nivel de riesgo.
+- Modelo explicable: Riesgo = Amenaza × (w1·VulnFísica + w2·VulnSocial) × Exposición, con puntaje de 0 a 100 y nivel crítico, alto, medio o bajo.
+- Lista priorizada de inmuebles, con filtros por localidad, barrio, zona y tipo de amenaza, y explicación de cada inmueble.
+- Plan por zona: medida (`mitigar`, `reubicar`, `vigilar`, `comunicar`), inmuebles y personas que cubre, orden, regla que lo justifica y meta de reducción.
+- Indicadores: inmuebles y personas por nivel; menores de 5 años, adultos mayores y personas con discapacidad en riesgo crítico; meta de reducción.
+- Privacidad (Ley 1581): rol `publico` solo ve agregados por zona o barrio; rol `funcionario` ve inmuebles. A un hogar concreto solo se le envían mensajes si `acepta_notificaciones = True`.
+- Bonus: alerta por lluvia según el umbral de la zona, ficha para la familia, costeo mitigar vs. reubicar, notificaciones simuladas, interfaz estética.
+- Requisito propio del equipo: usar **QVAC** (IA local de Tether).
+
+## Estructura y dueños
+
+| Ruta | Dueño |
+|---|---|
+| `contrato/` | integrador |
+| `data/sample/` | nadie: es de solo lectura (datos sintéticos de los mentores) |
+| `server/datos/`, `scripts/`, `docs/modelo.md` | worktree **datos-modelo** |
+| `server/ia/`, `server/api/`, `server/index.js` | worktree **qvac-api** |
+| `web/` | worktree **interfaz** |
+| `docs/integracion.md`, `docs/pitch.md`, `README.md` | integrador |
+
+## Módulo de datos (`server/datos/index.js`)
+Exporta `cargarTodo(): Promise<Datos>`. Lo implementa datos-modelo; hay un stub con datos de ejemplo para que nadie se bloquee.
+
+```ts
+type Nivel = 'critico' | 'alto' | 'medio' | 'bajo';
+type Medida = 'reubicar' | 'mitigar' | 'vigilar' | 'comunicar';
+
+interface Contribucion { variable: string; etiqueta: string; valor: string | number; aporte: number } // aporte en puntos del puntaje
+
+interface InmuebleRiesgo {
+  id_inmueble: string; barrio: string; localidad: string; id_zona: string;
+  tipo_amenaza: 'inundacion' | 'deslizamiento' | 'incendio_forestal';
+  nivel_amenaza: 'alta' | 'media' | 'baja';
+  lat: number; lon: number;
+  num_personas: number; menores_5: number; adultos_mayores: number; personas_discapacidad: number;
+  tipo_ocupacion: string; material_predominante: string | null; estado_estructural: string | null;
+  anio_construccion_aprox: number; fecha_ultima_visita: string | null;
+  puntaje: number;              // 0-100
+  nivel: Nivel;
+  posicion: number;             // 1 = más urgente
+  componentes: { amenaza: number; vuln_fisica: number; vuln_social: number; exposicion: number }; // 0-1
+  contribuciones: Contribucion[];   // de mayor a menor aporte
+  medida: Medida;                    // medida recomendada para el inmueble
+  puntaje_post: number; nivel_post: Nivel; // después de aplicar la medida
+  alertas_calidad: string[];         // p. ej. "coordenadas invertidas corregidas", "construcción 2026 sin visita"
+}
+
+interface ZonaPlan {
+  id_zona: string; nombre_zona: string; tipo_amenaza: string; localidad: string; barrios: string[];
+  orden: number; medida_principal: Medida;
+  medidas: { medida: Medida; inmuebles: number; personas: number; costo_cop: number }[];
+  inmuebles: number; personas: number; criticos: number; criticos_post: number;
+  personas_vulnerables_criticas: { menores_5: number; adultos_mayores: number; discapacidad: number };
+  regla: string;            // texto que justifica la medida y el orden
+  costo_total_cop: number;
+  umbral_lluvia_mm_h: number | null;
+}
+
+interface Indicadores {
+  por_nivel: Record<Nivel, { inmuebles: number; personas: number }>;
+  por_nivel_post: Record<Nivel, { inmuebles: number; personas: number }>;
+  criticos_vulnerables: { menores_5: number; adultos_mayores: number; discapacidad: number };
+  meta: { criticos_antes: number; criticos_despues: number; personas_que_bajan: number };
+  calidad_datos: { regla: string; filas: number }[];
+}
+
+interface Datos {
+  inmuebles: InmuebleRiesgo[];         // ya limpios y ordenados por posicion
+  hogares: Hogar[];                    // filas de hogares.csv (datos sensibles: nunca van al rol publico)
+  zonas: GeoJSON.FeatureCollection;    // zonas_amenaza.geojson tal cual
+  plan: ZonaPlan[];                    // ordenado por orden
+  indicadores: Indicadores;
+  eventos: any[]; estaciones: any[]; lluvia: any[]; costos: any[];
+  modelo: { version: string; pesos: Record<string, number>; rangos: Record<Nivel, [number, number]>; descripcion: string };
+}
+```
+
+## API REST local (`server/index.js`, puerto **4321**)
+Para elegir el rol se envía la cabecera `X-Rol: funcionario | publico`. Si no se envía, el rol es `publico`. En la demo no hay login real; así se documenta.
+
+| Método y ruta | Rol | Respuesta |
+|---|---|---|
+| `GET /api/estado` | ambos | `{ ia: {llm, embeddings}, modelos, datos: {inmuebles, zonas} }` |
+| `GET /api/zonas` | ambos | GeoJSON de zonas y cauces |
+| `GET /api/indicadores` | ambos | `Indicadores` |
+| `GET /api/plan` | ambos | `ZonaPlan[]` |
+| `GET /api/agregados?por=barrio\|zona` | ambos | `{ clave, inmuebles, personas, por_nivel }[]`: lo que ve el público en el mapa |
+| `GET /api/inmuebles?zona=&barrio=&localidad=&tipo=&nivel=` | funcionario | `InmuebleRiesgo[]` sin hogares |
+| `GET /api/inmuebles/:id` | funcionario | `InmuebleRiesgo & { hogares: HogarSinTelefono[] }` |
+| `GET /api/modelo` | ambos | `Datos['modelo']` |
+| `GET /api/alertas/lluvia?fecha_hora=` | ambos | `{ id_zona, estacion, lluvia_mm_h, umbral, en_alerta }[]` |
+| `POST /api/notificaciones/simular` `{id_zona}` | funcionario | `{ enviados, omitidos_sin_consentimiento, canales }`: simulado, no envía nada |
+| `POST /api/ia/explicar` `{id_inmueble}` | funcionario | NDJSON en streaming (ver abajo) |
+| `POST /api/ia/plan-zona` `{id_zona}` | funcionario | NDJSON |
+| `POST /api/ia/ficha-familia` `{id_inmueble}` | funcionario | NDJSON (texto en lenguaje sencillo para la familia) |
+| `POST /api/ia/preguntar` `{pregunta}` | ambos* | NDJSON. *Para el rol público, el contexto solo lleva agregados |
+
+**NDJSON en streaming** (una línea JSON por evento):
+`{"tipo":"fuentes","fuentes":[{n,fuente}]}` → `{"tipo":"texto","t":"..."}`… → `{"tipo":"fin","ms":1234}`
+
+## QVAC
+- `@qvac/sdk` 0.26. En este equipo hay que forzar la CPU (`modelConfig: { gpuLayers: 0, device: 'cpu' }`), porque la Radeon 780M hace caer el worker.
+- Modelos: `QWEN3_1_7B_INST_Q4` (texto, ctxSize 8192) y `GTE_LARGE_FP16` (embeddings, modelType `'embeddings'`, entrada de 512 tokens como máximo, unos 700 caracteres).
+- QVAC acepta **una sola petición de embeddings a la vez por modelo**, así que las llamadas van en cola.
+- Hay una implementación probada en `C:\Users\dylan\repos\barranquilla-previene\server\ia.js`.
+- Los modelos ya están descargados en `~/.qvac/models`.
+- Si npm falla por la red, se instala con `npm i --maxsockets=2 --fetch-retries=6 --prefer-offline`.
+
+## Interfaz (`web/`)
+- Vite + React + TypeScript + Tailwind + shadcn/ui. El mapa va con MapLibre GL o Leaflet.
+- En desarrollo, el puerto 5173 hace proxy de `/api` a `http://localhost:4321`.
+- Mientras la API no exista, se usan mocks generados desde el stub (`web/src/mocks/*.json`).
