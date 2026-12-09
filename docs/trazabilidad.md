@@ -38,9 +38,9 @@ Rutas de la evidencia relativas al repo. «E2E» = Playwright en `pruebas/` (no 
 
 | Estado | Conteo |
 |---|---|
-| Cumple | 71 |
+| Cumple | 74 |
 | Parcial | 6 (R-41, R-51, R-53, R-55, R-56, R-57) |
-| En desarrollo | 4 (R-77 a R-80) |
+| En desarrollo | 1 (R-77) |
 | No cumple | 0 |
 | **Total** | **81** |
 
@@ -151,7 +151,7 @@ R-62 y R-64 cuentan como Cumple porque el reto acepta lo simulado; sus mejoras r
 | R-77 | Chat como centro con paneles e historial (soporte de R-03 y R-04 en la demo) | En desarrollo | Rama `claude/chat-centro-564a5b` | Hoy el chat de `main` ya responde las 6 preguntas (E2E `demo.spec.ts:126`) |
 | R-78 | Ajustes del agente con flujos editables (facilidad de uso, R-57) | Cumple | `server/agente/` (flujos, motor, conectores); `GET/PUT /api/agente/*` solo Prevención; bandeja con aprobación humana obligatoria (`POST /api/agente/ejecuciones/:id/aprobar` exige sesión); Unit `test/agente.test.js` (403 Campo y Ciudadanía, vista previa no envía, validación); probado con el servidor real (DEMO, puerto 4401) | Integrado en `main` (tarea 1, `docs/avance-codex.md`) |
 | R-79 | Clima con Open-Meteo (pronóstico para R-64) | Cumple | `server/clima/openmeteo.js` (14 zonas en un lote, caché 15 min, última descarga guardada); `GET /api/clima/zonas`, `/api/alertas/lluvia`, `/api/alertas/lluvia/cap` (status Actual), `/api/publico/estado`, chat `/lluvia`; umbral vigente del agente (`umbralesVigentes`); Unit `test/clima.test.js`; probado contra Open-Meteo real (puerto 4402, respuesta en 1,0 s) | Sin red: último dato con «desactualizado»; sin datos: `CLIMA_SIN_DATOS` |
-| R-80 | Fotos con visión local (apoyo a R-66 y R-67) | En desarrollo | Worktree `tp-codex/fotos` (`server/fotos/`, `server/ia/vision.js`, sin commit) | — |
+| R-80 | Fotos con visión local (apoyo a R-66 y R-67) | Cumple | `server/fotos/` (EXIF y GPS borrados, tipo real del archivo, 10 MB y 40 MP), `server/ia/vision.js`, `server/api/fotos.js`; foto en la visita (`TarjetasRoles.tsx`), en el chat (`VistaChat.tsx`) y en el reporte ciudadano (`Reportar.tsx`); `test/fotos.test.js` (7 pruebas) | Commit `19c3d10`. Servidor real: reporte con foto → 201 sin foto ni ubicación en la respuesta; análisis local «Grieta 80 %, se recomienda visita»; chat de Campo con `fotoId`; visita con `fotoId` |
 
 ## Notas de método
 
@@ -206,7 +206,7 @@ Verificación ejecutada: `node --test test/sin-nube.test.js test/herramientas.te
 | Q-18 | Criterio Arquitectura (5 %): «topología de red limpia (p. ej., tunelización con Holesail)» | Parcial | `server/index.js:16-29` (`HOST` por defecto 127.0.0.1, DEMO bloqueado fuera de loopback); `docs/arquitectura.md`, sección «Red» (cookie, `COOKIE_SEGURA=1`, Holesail evaluado y no habilitado); `docs/roadmap.md:69-75` | Holesail no viable (Smart App Control). Acción: alternativa honesta = LAN con `HOST=0.0.0.0` + proxy HTTPS local (Caddy o `mkcert`) + login + `COOKIE_SEGURA=1`, con pasos en el README y una prueba de humo. |
 | Q-19 | Premios: «750 USDT … impacto» y «750 USDT … mejor implementación tecnológica» | Cumple (alineación) | `docs/pitch.md:10-12` apunta a ambos jurados | Ninguna; las brechas Q-02 y Q-08 son las que mueven cada premio. |
 | Q-20 | Juego limpio: «enrutando cargas de inferencia a API en la nube cerradas serán descalificadas» | Cumple | Allowlist + HTTPS + `redirect:'error'` (`fabric.js:20,34-36,129`); prueba de no-fetch con destino prohibido (`test/sin-nube.test.js:63-72`); grep limpio en `main` y worktrees | Ver riesgos: blindar `@ai-sdk/gateway` y mensajería. |
-| Q-21 | En desarrollo: visión local con VisionPsy Nano | En desarrollo | `rama codex/fotos\server\ia\vision.js` (usa `loadModel/completion` de `@qvac/sdk`), `server/api/fotos.js`, `test/fotos.test.js` (sin commit); modelos en disco: `visionpsy-nano-460m-flash-q4_k_m-imat.gguf` + `mmproj-…-q8.gguf` | Acción: commit y fusión, medir latencia por foto en este CPU, añadirlo a `sin-nube` y al diagrama. |
+| Q-21 | Visión local con VisionPsy Nano | Cumple | `server/ia/vision.js` (`loadModel`/`completion` de `@qvac/sdk`, rutas de disco, sin descarga en la solicitud); `test/sin-nube.test.js` cubre `analizarFoto`; mediciones en `docs/arquitectura.md` (22 a 25 s por foto en CPU) | Commit `19c3d10`. Calidad limitada del modelo de 460M: por eso todo análisis exige revisión humana |
 | Q-22 | En desarrollo: PWA | En desarrollo | Commit 23c9c00 en `main` local (sin subir): manifiestos, íconos, service worker, `pruebas/e2e/pwa.spec.ts`; `README.md:118-138` | Instalar en celular exige HTTPS (`README.md:131`), ligado a Q-18. Subir y verificar en un teléfono real por la LAN con HTTPS. |
 | Q-23 | En desarrollo: worktrees `clima`, `mensajeria`, `nativas`, `datos-abiertos` | En desarrollo | Cambios sin commit sobre ramas `codex/*`; `clima` (`server/clima/`, `test/clima.test.js`), `mensajeria` (proveedores ZommIA, Twilio, Sendblue), `nativas` (`apps/escritorio`, `apps/movil`, `web/movil.html`), `datos-abiertos` (`server/datos_abiertos/`) | Acción: fusionar solo lo que se vaya a mostrar; correr `npm test` (incluye `sin-nube`) en cada worktree antes de fusionar. |
 
