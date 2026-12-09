@@ -1,0 +1,15 @@
+{
+  "name": "territorio-previene-pruebas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test --project=api --project=escritorio-1440 --project=compacto-800",
+    "test:api": "playwright test --project=api",
+    "test:e2e": "playwright test --project=escritorio-1440 --project=compacto-800",
+    "test:qvac": "playwright test --project=qvac-real",
+    "reporte": "playwright show-report reporte"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}
