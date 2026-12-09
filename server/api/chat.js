@@ -457,7 +457,7 @@ ${tarea.plantilla()}`);
               textoFijo((int.mm !== null
                 ? (enAlerta.length ? `Con una lluvia de ${mmAccion} mm en una hora, ${enAlerta.length} zonas entrarían en alerta: ${nombres}${enAlerta.length > 5 ? ' y otras' : ''}.` : `Con una lluvia de ${mmAccion} mm en una hora, ninguna zona entraría en alerta.`)
                 : (enAlerta.length ? `Según las estaciones de lluvia (${filas[0]?.fecha_hora ?? 'última lectura'}), hay alerta en ${enAlerta.length} zonas: ${nombres}${enAlerta.length > 5 ? ' y otras' : ''}.` : 'Según las estaciones de lluvia, ninguna zona está en alerta.')) +
-                `\n\n**Si llueve fuerte:**\n${consejosAmenaza('inundacion').durante.concat(consejosAmenaza('deslizamiento').durante.slice(0, 1)).map((c) => `- ${c}`).join('\n')}\n\nLínea de emergencias: **123**.`);
+                `\n\n**Si llueve fuerte:**\n${consejosAmenaza('inundacion').durante.concat(consejosAmenaza('deslizamiento').durante.slice(0, 1)).map((c) => `• ${c}`).join('\n')}\n\nLínea de emergencias: **123**.`);
             } else {
               textoFijo(enAlerta.length
                 ? `${cab}, ${enAlerta.length} de ${filas.length} zonas igualan o superan su umbral de alerta: ${lista}${enAlerta.length > 5 ? ' y otras' : ''}. ` +
@@ -601,7 +601,7 @@ ${tarea.plantilla()}`);
             const c = consejosAmenaza(tipos[0]);
             textoFijo(`En **${ag.clave}**, ${altas} de ${ag.inmuebles} viviendas tienen riesgo alto o muy alto. El nivel de riesgo del barrio es **${nivel}**. ` +
               (enAlerta.length ? `Su zona tiene **alerta por lluvia** según la última lectura de las estaciones (${lluvia[0]?.fecha_hora ?? ''}). ` : tipos.some((t) => t !== 'incendio_forestal') ? 'Su zona no tiene alerta por lluvia en la última lectura de las estaciones. ' : '') +
-              `\n\n**Qué hacer antes:**\n${c.antes.slice(0, 3).map((t) => `- ${t}`).join('\n')}\n\n**Qué hacer durante:**\n${c.durante.slice(0, 3).map((t) => `- ${t}`).join('\n')}\n\nLínea de emergencias: **123**.`);
+              `\n\n**Qué hacer antes:**\n${c.antes.slice(0, 3).map((t) => `• ${t}`).join('\n')}\n\n**Qué hacer durante:**\n${c.durante.slice(0, 3).map((t) => `• ${t}`).join('\n')}\n\nLínea de emergencias: **123**.`);
             origen = 'reglas';
             break;
           }

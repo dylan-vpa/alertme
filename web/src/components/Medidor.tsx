@@ -42,7 +42,7 @@ export function Medidor({ puntaje, nivel, rangos, tam = 168 }: { puntaje: number
       </svg>
       <div className="absolute inset-x-0 top-[34%] text-center">
         <div className="titulo num leading-none font-semibold" style={{ fontSize: Math.round(tam * 0.27) }}>{v >= puntaje - 0.05 ? puntaje.toLocaleString('es-CO', { maximumFractionDigits: 1 }) : Math.round(v)}</div>
-        <div className="mt-0.5 text-[11px] text-tinta-3">de 100</div>
+        <div className="mt-0.5 text-[0.6875rem] text-tinta-3">de 100</div>
       </div>
     </div>
   );

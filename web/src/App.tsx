@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { BarraSuperior, type Vista } from './components/BarraSuperior';
+import { BarraLateral, BarraSuperior, type Vista } from './components/BarraSuperior';
+import { SidebarInset, SidebarProvider } from './components/ui/sidebar';
 import { VistaMapa } from './components/VistaMapa';
 import { VistaChat } from './components/chat/VistaChat';
 import { VistaPrioridad } from './components/VistaPrioridad';
@@ -7,6 +8,7 @@ import { VistaPlan } from './components/VistaPlan';
 import { VistaIndicadores } from './components/VistaIndicadores';
 import { VistaLluvia } from './components/VistaLluvia';
 import { DetalleInmueble } from './components/DetalleInmueble';
+import { VistaCalidad } from './components/VistaCalidad';
 import { api } from './lib/api';
 import type { Agregado, Indicadores, InmuebleRiesgo, Modelo, Rol, ZonaPlan } from './lib/types';
 
@@ -20,7 +22,10 @@ export interface Datos {
 }
 
 export default function App() {
-  const [rol, setRol] = useState<Rol>(() => (localStorage.getItem('rol') as Rol) || 'funcionario');
+  const [rol, setRol] = useState<Rol>(() => {
+    const r = localStorage.getItem('rol');
+    return r === 'funcionario' || r === 'campo' || r === 'publico' ? r : 'funcionario';
+  });
   const [vista, setVista] = useState<Vista>('chat');
   const [sel, setSel] = useState<string | null>(null);
   const [modelo, setModelo] = useState<Modelo | null>(null);
@@ -32,12 +37,13 @@ export default function App() {
   useEffect(() => {
     let vivo = true;
     setSel(null);
-    // Al pasar a consulta pública se descartan de inmediato los inmuebles que hubiera en memoria.
-    if (rol !== 'funcionario') setD((p) => ({ ...p, inmuebles: [] }));
-    if (rol === 'publico' && vista === 'prioridad') setVista('chat');
+    // Al cambiar de rol se descartan de inmediato los inmuebles en memoria: cada rol recibe solo lo que puede ver
+    // (campo: datos físicos y conteos; ciudadanía: nada por inmueble).
+    setD((p) => ({ ...p, inmuebles: [] }));
+    if (rol !== 'funcionario' && vista === 'prioridad') setVista('chat');
     Promise.all([
       api.zonas(rol), api.plan(rol), api.indicadores(rol), api.agregados(rol, 'zona'), api.agregados(rol, 'barrio'),
-      rol === 'funcionario' ? api.inmuebles(rol) : Promise.resolve([] as InmuebleRiesgo[]),
+      rol !== 'publico' ? api.inmuebles(rol) : Promise.resolve([] as InmuebleRiesgo[]),
     ]).then(([zonas, plan, indicadores, agregadosZona, agregadosBarrio, inmuebles]) => {
       if (vivo) setD({ zonas, plan: [...plan].sort((a, b) => a.orden - b.orden), indicadores, agregadosZona, agregadosBarrio, inmuebles });
     });
@@ -47,8 +53,10 @@ export default function App() {
   const abrir = rol === 'funcionario' ? setSel : undefined;
 
   return (
-    <div className="flex h-full flex-col">
-      <BarraSuperior rol={rol} setRol={setRol} vista={vista} setVista={setVista} />
+    <SidebarProvider defaultOpen={typeof window === 'undefined' || window.innerWidth >= 1024} className="h-full min-h-0">
+      <BarraLateral rol={rol} setRol={setRol} vista={vista} setVista={setVista} />
+      <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
+      <BarraSuperior rol={rol} vista={vista} />
       <main className="relative min-h-0 flex-1">
         {vista === 'chat' && <VistaChat rol={rol} d={d} alInmueble={abrir} />}
         {vista === 'mapa' && <VistaMapa rol={rol} d={d} sel={sel} alInmueble={abrir} />}
@@ -56,8 +64,10 @@ export default function App() {
         {vista === 'plan' && <VistaPlan rol={rol} d={d} />}
         {vista === 'indicadores' && <VistaIndicadores rol={rol} d={d} />}
         {vista === 'lluvia' && <VistaLluvia rol={rol} d={d} />}
+        {vista === 'calidad' && <VistaCalidad rol={rol} />}
       </main>
       {rol === 'funcionario' && <DetalleInmueble rol={rol} id={sel} modelo={modelo} alCerrar={() => setSel(null)} />}
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

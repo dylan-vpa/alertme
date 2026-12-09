@@ -18,7 +18,7 @@ export function RespuestaIA({ ia, className }: { ia: EstadoIA; className?: strin
           {[92, 78, 60].map((w) => <div key={w} className="h-3 animate-pulso rounded bg-foreground/6" style={{ width: `${w}%` }} />)}
         </div>
       ) : (
-        <p className="text-[15px] leading-relaxed whitespace-pre-wrap text-tinta">
+        <p className="text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-tinta">
           {ia.texto}
           {vivo && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-cursor bg-menta" />}
         </p>

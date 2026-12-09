@@ -74,14 +74,14 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
 
         {/* Calendario hora a hora */}
         <div className="mt-5">
-          <div className="mb-1 grid grid-cols-[2rem_repeat(24,minmax(0,1fr))] gap-[2px] text-[9px] text-tinta-3">
+          <div className="mb-1 grid grid-cols-[2rem_repeat(24,minmax(0,1fr))] gap-[2px] text-[0.5625rem] text-tinta-3">
             <span />
             {Array.from({ length: 24 }, (_, h) => <span key={h} className="text-center num">{h % 6 === 0 ? h : ''}</span>)}
           </div>
           <div className="space-y-[2px]" role="grid" aria-label="Lluvia máxima por hora">
             {dias.map((fila) => (
               <div key={fila[0].h} role="row" className="grid grid-cols-[2rem_repeat(24,minmax(0,1fr))] gap-[2px]">
-                <span className="pr-1 text-right text-[10px] leading-[10px] text-tinta-3 num">{Number(fila[0].h.slice(8, 10))}</span>
+                <span className="pr-1 text-right text-[0.625rem] leading-[10px] text-tinta-3 num">{Number(fila[0].h.slice(8, 10))}</span>
                 {fila.map((c) => (
                   <button key={c.h} role="gridcell" onClick={() => setHora(c.h)} aria-label={`${c.h}: ${c.max} mm`} aria-selected={hora === c.h}
                     title={`${c.h}, ${c.max.toLocaleString('es-CO')} mm/h${c.enAlerta ? `, ${c.enAlerta} zonas en alerta` : ''}`}
@@ -91,7 +91,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
               </div>
             ))}
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-tinta-3">
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-[0.6875rem] text-tinta-3">
             {[[0.1, 'Seco'], [3, '< 5'], [10, '5 a 12'], [15, '12 a 20'], [25, '20 a 30'], [35, '30 o más']].map(([v, t]) => (
               <span key={t as string} className="flex items-center gap-1"><span className="size-2.5 rounded-[2px]" style={{ background: colorLluvia(v as number) }} />{t}</span>
             ))}
@@ -110,7 +110,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
         </div>
 
         <div className="mt-7 flex items-baseline justify-between gap-3 border-t border-foreground/6 pt-5">
-          <h2 className="text-[15px] font-semibold first-letter:uppercase">{fechaLarga}</h2>
+          <h2 className="text-[0.9375rem] font-semibold first-letter:uppercase">{fechaLarga}</h2>
           <span className={cn('shrink-0 text-sm num', enAlerta.length ? 'text-alerta' : 'text-tinta-3')}>{enAlerta.length} en alerta</span>
         </div>
 
@@ -124,7 +124,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
                   {a.en_alerta ? <BellRing className="mt-0.5 size-4 shrink-0 animate-pulso text-alerta" /> : <CloudRain className="mt-0.5 size-4 shrink-0 text-tinta-3" />}
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{nombre.get(a.id_zona) ?? a.id_zona}</div>
-                    <div className="text-[11px] text-tinta-3">{a.nombre_estacion ?? a.estacion}</div>
+                    <div className="text-[0.6875rem] text-tinta-3">{a.nombre_estacion ?? a.estacion}</div>
                   </div>
                   <div className="text-right text-sm num"><span className={a.en_alerta ? 'text-alerta' : ''}>{a.lluvia_mm_h.toLocaleString('es-CO')}</span><span className="text-tinta-3"> / {a.umbral ?? '—'} mm/h</span></div>
                 </div>
@@ -142,17 +142,17 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
                       <div className="animate-aparece grid grid-cols-2 gap-2">
                         <div className="rounded-lg bg-menta/10 p-2.5">
                           <div className="titulo num text-2xl text-menta">{n(r.enviados)}</div>
-                          <div className="text-[11px] text-tinta-2">enviados (simulado)</div>
-                          <div className="mt-1 text-[11px] text-tinta-3">{Object.entries(r.canales).map(([c, v]) => `${c} ${v}`).join(', ')}</div>
+                          <div className="text-[0.6875rem] text-tinta-2">enviados (simulado)</div>
+                          <div className="mt-1 text-[0.6875rem] text-tinta-3">{Object.entries(r.canales).map(([c, v]) => `${c} ${v}`).join(', ')}</div>
                         </div>
                         <div className="rounded-lg bg-foreground/[.04] p-2.5">
                           <div className="titulo num flex items-center gap-1.5 text-2xl"><ShieldOff className="size-4 text-tinta-3" />{n(r.omitidos_sin_consentimiento)}</div>
-                          <div className="text-[11px] text-tinta-2">omitidos: no dieron consentimiento</div>
+                          <div className="text-[0.6875rem] text-tinta-2">omitidos: no dieron consentimiento</div>
                         </div>
                         {r.mensaje_individual && (
                           <blockquote className="col-span-2 rounded-lg border-l-2 border-menta/60 bg-foreground/[.03] px-3 py-2 text-xs leading-relaxed text-tinta-2">{r.mensaje_individual}</blockquote>
                         )}
-                        <p className="col-span-2 text-[11px] text-tinta-3">{r.nota ?? 'Simulación: no se envió ningún mensaje. Solo se notifica a hogares que aceptaron (Ley 1581 de 2012).'}</p>
+                        <p className="col-span-2 text-[0.6875rem] text-tinta-3">{r.nota ?? 'Simulación: no se envió ningún mensaje. Solo se notifica a hogares que aceptaron (Ley 1581 de 2012).'}</p>
                       </div>
                     )}
                   </div>

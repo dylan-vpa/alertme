@@ -48,3 +48,7 @@ export const CATEGORIA: Record<CategoriaOficial, { nombre: string; color: string
   bajo: { nombre: 'Bajo', color: '#3b82f6', clase: 'bg-blue-50 border-blue-200 text-blue-800' },
 };
 export const CATEGORIAS: CategoriaOficial[] = ['alto_no_mitigable', 'alto_mitigable', 'medio', 'bajo'];
+
+// Ciudadanía: sin jerga. «Crítico» se dice «Muy alto» (nivel de riesgo: muy alto, alto, medio, bajo).
+export const NIVEL_PUBLICO: Record<Nivel, string> = { critico: 'Muy alto', alto: 'Alto', medio: 'Medio', bajo: 'Bajo' };
+export const nombreNivel = (k: Nivel, rol?: string) => (rol === 'publico' ? NIVEL_PUBLICO[k] : NIVEL[k].nombre);

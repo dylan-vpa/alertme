@@ -65,6 +65,22 @@
   }
 }
 
+/* Accesibilidad: foco visible en todo lo navegable con teclado. */
+@layer base {
+  :where(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="radio"], [role="option"]):focus-visible {
+    outline: 2px solid var(--acento);
+    outline-offset: 2px;
+  }
+}
+
+/* Objetivo táctil de al menos 44 px en móvil (WCAG 2.5.5). */
+@media (max-width: 767px) {
+  [data-slot="button"], [data-slot="select-trigger"], [data-slot="sidebar-menu-button"], [data-slot="toggle-group-item"], summary {
+    min-height: 2.75rem;
+  }
+  [data-slot="button"][data-size^="icon"] { min-width: 2.75rem; }
+}
+
 @utility num { font-variant-numeric: tabular-nums; }
 @utility titulo { font-family: var(--font-display); letter-spacing: -0.025em; }
 
@@ -72,7 +88,7 @@
 .panel-sheet[data-state="closed"] { animation: sale-derecha 180ms ease-in; }
 .velo[data-state="open"] { animation: velo-entra 200ms ease-out; }
 
-.maplibregl-ctrl-attrib { background: rgb(255 255 255 / .8) !important; color: var(--muted-foreground) !important; font-size: 10px; }
+.maplibregl-ctrl-attrib { background: rgb(255 255 255 / .8) !important; color: var(--muted-foreground) !important; font-size: 0.625rem; }
 .maplibregl-ctrl-group { background: var(--card) !important; border: 1px solid var(--border); border-radius: var(--radius) !important; box-shadow: 0 1px 2px rgb(0 0 0 / .05) !important; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -165,7 +181,8 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --acento: #0d9488;
+  /* Contraste AA sobre blanco (4,5:1 en texto): teal-700 #0f766e da 5,47:1; el teal-600 anterior daba 3,74:1. */
+  --acento: #0f766e;
   --acento-foreground: oklch(0.985 0 0);
   --riesgo-critico: #b91c1c;
   --riesgo-alto: #ea580c;

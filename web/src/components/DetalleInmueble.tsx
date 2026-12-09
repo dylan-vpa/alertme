@@ -45,7 +45,7 @@ export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: s
         abierto={abierto}
         alCerrar={() => { ia.detener(); alCerrar(); }}
         titulo={<h2 className="titulo truncate text-2xl font-semibold">{listo ? x.barrio : 'Cargando…'}</h2>}
-        descripcion={listo && <p className="mt-0.5 text-[13px] text-tinta-3">{x.id_inmueble}, zona {x.id_zona}, {x.localidad}. Puesto {n(x.posicion)} en la lista.</p>}
+        descripcion={listo && <p className="mt-0.5 text-[0.8125rem] text-tinta-3">{x.id_inmueble}, zona {x.id_zona}, {x.localidad}. Puesto {n(x.posicion)} en la lista.</p>}
       >
         {error && <p className="p-6 text-alerta">{error}</p>}
         {listo && (
@@ -66,19 +66,19 @@ export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: s
                 </dl>
               </div>
             </section>
-            <p className="px-6 text-[11px] text-tinta-3">Riesgo = Amenaza × ({modelo?.pesos.w1_vuln_fisica != null ? pt(modelo.pesos.w1_vuln_fisica) : 'w₁'} · Vuln. física + {modelo?.pesos.w2_vuln_social != null ? pt(modelo.pesos.w2_vuln_social) : 'w₂'} · Vuln. social) × Exposición{modelo?.version ? `. Modelo ${modelo.version}.` : ''}</p>
+            <p className="px-6 text-[0.6875rem] text-tinta-3">Riesgo = Amenaza × ({modelo?.pesos.w1_vuln_fisica != null ? pt(modelo.pesos.w1_vuln_fisica) : 'w₁'} · Vuln. física + {modelo?.pesos.w2_vuln_social != null ? pt(modelo.pesos.w2_vuln_social) : 'w₂'} · Vuln. social) × Exposición{modelo?.version ? `. Modelo ${modelo.version}.` : ''}</p>
 
             <div ref={zonaIA} className="scroll-mt-4 px-6"><RespuestaIA ia={ia} className="mt-5" /></div>
 
             {/* Contribuciones */}
             <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
-              <h3 className="text-[15px] font-semibold">Qué sube el puntaje</h3>
+              <h3 className="text-[0.9375rem] font-semibold">Qué sube el puntaje</h3>
               <p className="mt-0.5 text-xs text-tinta-3">Puntos que aporta cada variable, de mayor a menor.</p>
               <ul className="mt-4 space-y-3">
                 {x.contribuciones.map((c) => (
                   <li key={c.variable} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
-                    <div className="min-w-0 text-[13px]"><span className="text-tinta">{c.etiqueta}</span> <span className="text-tinta-3">{String(c.valor)}</span></div>
-                    <span className={cn('num text-[13px] font-medium', c.aporte >= 0 ? 'text-tinta' : 'text-bajo')}>{c.aporte >= 0 ? '+' : '−'}{Math.abs(c.aporte).toLocaleString('es-CO', { maximumFractionDigits: 1 })}</span>
+                    <div className="min-w-0 text-[0.8125rem]"><span className="text-tinta">{c.etiqueta}</span> <span className="text-tinta-3">{String(c.valor)}</span></div>
+                    <span className={cn('num text-[0.8125rem] font-medium', c.aporte >= 0 ? 'text-tinta' : 'text-bajo')}>{c.aporte >= 0 ? '+' : '−'}{Math.abs(c.aporte).toLocaleString('es-CO', { maximumFractionDigits: 1 })}</span>
                     <div className="col-span-2 mt-1 h-2 overflow-hidden rounded-sm bg-foreground/[.04]">
                       <div className="h-full rounded-sm" style={{ width: `${(Math.abs(c.aporte) / maxAporte) * 100}%`, background: c.aporte >= 0 ? NIVEL[x.nivel].color : NIVEL.bajo.color, opacity: 0.85 }} />
                     </div>
@@ -89,7 +89,7 @@ export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: s
 
             {/* Medida y antes/después */}
             <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
-              <h3 className="text-[15px] font-semibold">Medida recomendada</h3>
+              <h3 className="text-[0.9375rem] font-semibold">Medida recomendada</h3>
               <div className="mt-3 rounded-xl border border-menta/20 bg-menta/[.05] p-4">
                 <div className="titulo text-xl font-semibold text-menta">{MEDIDA[x.medida].nombre}</div>
                 <p className="mt-1 text-sm text-tinta-2">{MEDIDA[x.medida].descripcion}</p>
@@ -117,7 +117,7 @@ export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: s
             {/* Calidad de datos */}
             {(x.alertas_calidad.length > 0 || !x.material_predominante || !x.estado_estructural) && (
               <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
-                <h3 className="text-[15px] font-semibold">Calidad de los datos</h3>
+                <h3 className="text-[0.9375rem] font-semibold">Calidad de los datos</h3>
                 <ul className="mt-3 space-y-2">
                   {[...x.alertas_calidad, ...(!x.material_predominante ? ['Falta el material predominante'] : []), ...(!x.estado_estructural ? ['Falta el estado estructural'] : [])]
                     .filter((v, i, a) => a.indexOf(v) === i)
@@ -132,7 +132,7 @@ export function DetalleInmueble({ rol, id, modelo, alCerrar }: { rol: Rol; id: s
 
             {/* Vivienda y hogar */}
             <section className="mt-6 border-t border-foreground/6 px-6 pt-5">
-              <h3 className="text-[15px] font-semibold">Vivienda y hogar</h3>
+              <h3 className="text-[0.9375rem] font-semibold">Vivienda y hogar</h3>
               <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
                 {([
                   ['Personas', n(x.num_personas)], ['Menores de 5', n(x.menores_5)], ['Adultos mayores', n(x.adultos_mayores)],
