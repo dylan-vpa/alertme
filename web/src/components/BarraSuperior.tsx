@@ -84,13 +84,13 @@ function SelectorRol({ rol, setRol, alElegir }: { rol: Rol; setRol: (r: Rol) => 
   const { state, isMobile } = useSidebar();
   const collapsed = state === 'collapsed' && !isMobile;
   return (
-    <SidebarMenu>
+    <SidebarMenu className="group-data-[collapsible=icon]:items-center">
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" tooltip={`Rol: ${r.nombre}`} aria-label={`Rol activo: ${r.nombre}. Cambiar de rol`}
-              className="rounded-xl border bg-background shadow-xs hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:shadow-none">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-acento/10 text-acento group-data-[collapsible=icon]:size-9">
+              className="rounded-xl border bg-background shadow-xs hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:shadow-none">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-acento/10 text-acento group-data-[collapsible=icon]:size-8">
                 <r.Icono className="size-4" />
               </span>
               <span className="flex min-w-0 flex-1 flex-col leading-tight group-data-[collapsible=icon]:hidden">
@@ -135,7 +135,7 @@ export function BarraLateral({ rol, setRol, vista, setVista }: { rol: Rol; setRo
           <span className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold tracking-tight group-data-[collapsible=icon]:hidden">Territorio Previene</span>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-9 text-muted-foreground [&_svg]:size-[1.125rem]" onClick={toggleSidebar} aria-label="Cerrar o abrir barra lateral">
+              <Button variant="ghost" size="icon" className="size-9 text-muted-foreground [&_svg]:size-[1.125rem] group-data-[collapsible=icon]:size-8" onClick={toggleSidebar} aria-label="Cerrar o abrir barra lateral">
                 <PanelLeft />
               </Button>
             </TooltipTrigger>
@@ -145,15 +145,15 @@ export function BarraLateral({ rol, setRol, vista, setVista }: { rol: Rol; setRo
         <SelectorRol rol={rol} setRol={setRol} alElegir={cerrarMovil} />
       </SidebarHeader>
       <SidebarContent className="px-1 group-data-[collapsible=icon]:px-0">
-        <SidebarGroup>
+        <SidebarGroup className="group-data-[collapsible=icon]:px-0">
           <SidebarGroupLabel className="text-[0.8125rem] font-normal text-muted-foreground/80 group-data-[collapsible=icon]:hidden">Vistas</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:gap-1">
+            <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:gap-1.5">
               {vistas.map((v) => (
                 <SidebarMenuItem key={v.id}>
                   <SidebarMenuButton isActive={vista === v.id} tooltip={v.nombre} aria-current={vista === v.id ? 'page' : undefined}
                     onClick={() => { setVista(v.id); cerrarMovil(); }}
-                    className="h-9 rounded-lg px-2.5 text-[0.9375rem] data-active:bg-black/[0.06] data-active:font-normal [&_svg]:size-[1.125rem] [&_svg]:stroke-[1.75] group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:[&>span]:hidden">
+                    className="h-9 rounded-lg px-2.5 text-[0.9375rem] data-active:bg-black/[0.06] data-active:font-normal [&_svg]:size-[1.125rem] [&_svg]:stroke-[1.75] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:[&>span]:hidden">
                     <v.Icono /> <span>{v.nombre}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
