@@ -13,7 +13,7 @@ type Rol = keyof typeof BIENVENIDA;
 async function abrir(page: Page, rol: Rol = 'funcionario') {
   await page.addInitScript((r) => { try { if (!sessionStorage.getItem('tp-init')) { localStorage.setItem('rol', r); sessionStorage.setItem('tp-init', '1'); } } catch {} }, rol);
   await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
-  await page.goto('/');
+  await page.goto('/app/');
   await expect(page.getByRole('heading', { name: BIENVENIDA[rol] })).toBeVisible();
   await esperarMapa(page);
 }
@@ -348,7 +348,7 @@ test.describe('mapa sin red', () => {
       const basemap: number[] = [];
       page.on('response', (r) => { if (new URL(r.url()).pathname.startsWith('/basemap/')) basemap.push(r.status()); });
       if (e.offline) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
-      await page.goto('/');
+      await page.goto('/app/');
       await expect(page.getByRole('heading', { name: BIENVENIDA.funcionario })).toBeVisible();
       await esperarMapa(page);
       const pct = await pixelesDeColor(page);

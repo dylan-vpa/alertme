@@ -43,6 +43,8 @@ interface Props {
   propagacion?: { geojson: GeoJSON.FeatureCollection; n: number } | null;
   /** Leyenda propia del mapa (abajo a la izquierda). */
   leyenda?: boolean;
+  /** false en páginas con scroll (landing): la rueda no hace zoom y en móvil se arrastra con dos dedos. */
+  zoomConRueda?: boolean;
 }
 
 type Hover =
@@ -53,7 +55,7 @@ type Hover =
 
 const NIVEL_DE_RANGO: Nivel[] = ['bajo', 'medio', 'alto', 'critico'];
 
-export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona, encuadre, zonasResaltadas, colorAlerta = '#f59e0b', pulsoCriticos, seguirSeleccion = true, rellenoIzquierdo, propagacion, leyenda = true }: Props) {
+export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona, encuadre, zonasResaltadas, colorAlerta = '#f59e0b', pulsoCriticos, seguirSeleccion = true, rellenoIzquierdo, propagacion, leyenda = true, zoomConRueda = true }: Props) {
   const movReducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<maplibregl.Map | null>(null);
@@ -79,6 +81,14 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     const m = new maplibregl.Map({
       container: div.current, style: estilo, center: [-74.8, 10.965], zoom: 12.3,
       attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+      ...(zoomConRueda ? {} : {
+        cooperativeGestures: true,
+        locale: {
+          'CooperativeGesturesHandler.WindowsHelpText': 'Use Ctrl + rueda para acercar el mapa',
+          'CooperativeGesturesHandler.MacHelpText': 'Use ⌘ + rueda para acercar el mapa',
+          'CooperativeGesturesHandler.MobileHelpText': 'Use dos dedos para mover el mapa',
+        },
+      }),
     });
     m.touchZoomRotate.disableRotation();
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');

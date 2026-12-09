@@ -1,0 +1,43 @@
+// Capturas de la landing a 1440, 800 y 375 px (uso: node pruebas/capturas-landing.mjs http://localhost:4321 carpeta).
+import { createRequire } from 'node:module';
+const require = createRequire(process.env.PW_DESDE || import.meta.url);
+const { chromium } = require('@playwright/test');
+const [base = 'http://localhost:4321', dir = '.'] = process.argv.slice(2);
+const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+for (const w of [1440, 800, 375]) {
+  const p = await b.newPage({ viewport: { width: w, height: w === 375 ? 812 : 900 } });
+  await p.goto(base + '/', { waitUntil: 'networkidle' });
+  await p.screenshot({ path: `${dir}/landing-${w}-hero.png` });
+  await p.locator('input[role=combobox]').fill('villa pa');
+  await p.keyboard.press('Enter');
+  await p.locator('#resultado-titulo').waitFor();
+  await p.waitForTimeout(900);
+  await p.locator('#resultado').screenshot({ path: `${dir}/landing-${w}-resultado.png` });
+  // Recorre la página para disparar las animaciones al entrar en vista, y vuelve arriba.
+  for (let y = 0; y < await p.evaluate(() => document.body.scrollHeight); y += 400) { await p.mouse.wheel(0, 400); await p.waitForTimeout(60); }
+  await p.waitForTimeout(700);
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.screenshot({ path: `${dir}/landing-${w}-completa.png`, fullPage: true });
+  await p.close();
+}
+// Alerta simulada (hora de más lluvia del mes) e inscripción simulada, a 1440 px.
+{
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  await p.goto(base + '/', { waitUntil: 'networkidle' });
+  await p.locator('input[role=combobox]').fill('Las Garzas');
+  await p.keyboard.press('Enter');
+  await p.locator('#resultado-titulo').waitFor();
+  await p.getByLabel('Simular la lluvia más fuerte del mes').check();
+  await p.getByText('En alerta').first().waitFor();
+  await p.waitForTimeout(500);
+  await p.locator('#resultado').screenshot({ path: `${dir}/landing-1440-alerta.png` });
+  await p.getByRole('button', { name: /Recibir alertas/ }).click();
+  await p.getByLabel('Celular').fill('300 123 4567');
+  await p.getByRole('checkbox', { name: /Autorizo/ }).check();
+  await p.getByRole('button', { name: 'Quiero recibir alertas' }).click();
+  await p.getByText('Listo (simulación)').waitFor();
+  await p.locator('#alertas').screenshot({ path: `${dir}/landing-1440-inscripcion.png` });
+  await p.close();
+}
+await b.close();
+console.log('ok');

@@ -1,0 +1,186 @@
+// API pública de la landing (sin login, sin cabecera X-Rol). Ley 1581 de 2012: solo cifras agregadas
+// por barrio o zona. Nunca devuelve ids de inmueble (INM-), hogares, teléfonos ni coordenadas de vivienda.
+//
+// GET  /api/publico/barrios                → [{ nombre, localidad }] para el autocompletar
+// GET  /api/publico/barrio?nombre=&fecha_hora=  → resumen del barrio (nivel, cifras, alerta de lluvia y consejos)
+// GET  /api/publico/zona?id=&fecha_hora=   → lo mismo para una zona (clic en el mapa)
+// GET  /api/publico/zonas-nivel            → [{ id_zona, nivel }] para colorear el mapa
+// POST /api/publico/alertas                → inscripción SIMULADA a alertas (no guarda nada)
+
+import { ErrorHttp, leerBody } from './http.js';
+import { agregar, normalizarTexto, NIVELES } from './privacidad.js';
+import { alertasLluvia, horaPico } from './alertas.js';
+import { consejosAmenaza, nivelBarrio } from './campo-ciudadania.js';
+import { infoProveedor } from '../notificaciones/index.js';
+
+/** Con menos viviendas que esto, el desglose por nivel podría señalar a un hogar: solo se da el nivel. */
+export const MINIMO_DESGLOSE = 5;
+
+/** «Después» por amenaza (lo que falta en consejosAmenaza). Frases cortas, sin jerga. */
+const DESPUES = {
+  inundacion: [
+    'No vuelva a la casa hasta que las autoridades digan que es seguro.',
+    'No toque cables ni aparatos mojados; revise la luz con un técnico.',
+    'No tome agua ni coma alimentos que tocaron el agua de la creciente.',
+    'Limpie y desinfecte; reporte daños a la Alcaldía.',
+  ],
+  deslizamiento: [
+    'No regrese a la vivienda hasta que la revise un técnico.',
+    'Aléjese de la zona: puede haber más movimientos de tierra.',
+    'Reporte grietas nuevas o tuberías rotas a la Alcaldía.',
+  ],
+  incendio_forestal: [
+    'No regrese hasta que los bomberos lo autoricen.',
+    'Cuidado con brasas y árboles debilitados.',
+    'Ventile la casa y busque atención si le cuesta respirar.',
+  ],
+};
+
+export const FUENTES = [
+  { id: 'ungrd_plan_familiar', nombre: 'UNGRD: formato del Plan Familiar de Emergencias', url: 'https://portal.gestiondelriesgo.gov.co/simulacro/Documents/FORMATO-PLAN-FAMILIAR.pdf' },
+  { id: 'ungrd_portal', nombre: 'Unidad Nacional para la Gestión del Riesgo de Desastres (UNGRD)', url: 'https://portal.gestiondelriesgo.gov.co/' },
+];
+
+const NIVEL_PUBLICO = { critico: 'muy_alto', alto: 'alto', medio: 'medio', bajo: 'bajo' };
+const TEXTO_NIVEL = { muy_alto: 'Muy alto', alto: 'Alto', medio: 'Medio', bajo: 'Bajo' };
+
+const consejos = (tipo) => ({ tipo_amenaza: tipo, ...consejosAmenaza(tipo), despues: DESPUES[tipo] ?? DESPUES.inundacion });
+
+/** Última hora con lectura en las estaciones (lo «vigente» en el sample). */
+export function ultimaLectura(datos) {
+  let max = null;
+  for (const r of datos.lluvia) if (!max || r.fecha_hora > max) max = r.fecha_hora;
+  return max;
+}
+
+/** Lluvia por zona en una hora: la estación con más lluvia de las que cubren la zona. */
+function lluviaPorZona(datos, fechaHora) {
+  const m = new Map();
+  for (const f of alertasLluvia(datos, fechaHora)) {
+    if (f.umbral === null) continue;
+    const prev = m.get(f.id_zona);
+    if (!prev || (f.lluvia_mm_h ?? -1) > (prev.lluvia_mm_h ?? -1)) m.set(f.id_zona, f);
+  }
+  return m;
+}
+
+function zonaPublica(datos, z, lluvia, viviendas) {
+  const f = lluvia.get(z.id_zona);
+  return {
+    id_zona: z.id_zona, nombre_zona: z.nombre_zona, tipo_amenaza: z.tipo_amenaza,
+    ...(viviendas != null ? { viviendas } : {}),
+    medida_principal: z.medida_principal,
+    lluvia: f ? {
+      lluvia_mm_h: f.lluvia_mm_h, umbral_mm_h: f.umbral, pct_umbral: f.pct_umbral, en_alerta: f.en_alerta,
+      estacion: f.nombre_estacion, accion: f.en_alerta ? (z.alerta_temprana?.accion ?? null) : null,
+    } : null,
+  };
+}
+
+/** Cifras agregadas de un grupo de viviendas (barrio o zona), con supresión si es muy pequeño. */
+function cifras(ag) {
+  const altas = (ag.por_nivel.critico || 0) + (ag.por_nivel.alto || 0);
+  const nivel = nivelBarrio(ag).replace(' ', '_'); // 'muy alto' → 'muy_alto'
+  const base = { nivel, nivel_texto: TEXTO_NIVEL[nivel] };
+  if (ag.inmuebles < MINIMO_DESGLOSE) return { ...base, viviendas: null, personas: null, viviendas_alto_o_muy_alto: null, por_nivel: null, desglose_suprimido: true };
+  return {
+    ...base,
+    viviendas: ag.inmuebles, personas: ag.personas, viviendas_alto_o_muy_alto: altas,
+    por_nivel: Object.fromEntries(NIVELES.map((k) => [NIVEL_PUBLICO[k], ag.por_nivel[k] || 0])),
+    desglose_suprimido: false,
+  };
+}
+
+function contexto(datos, fechaHora) {
+  const fh = fechaHora || ultimaLectura(datos);
+  return { fh, lluvia: lluviaPorZona(datos, fh), pico: horaPico(datos)?.fecha_hora ?? null };
+}
+
+const pie = (ctx) => ({
+  lluvia_fecha_hora: ctx.fh,
+  lluvia_hora_pico: ctx.pico,
+  linea_emergencias: '123',
+  fuentes: FUENTES,
+  nota: 'Datos sintéticos del reto (no son un mapa oficial). Solo cifras por barrio o zona: nunca datos de una vivienda o un hogar (Ley 1581 de 2012).',
+});
+
+export function listaBarrios(datos) {
+  return agregar(datos, 'barrio').map((a) => ({ nombre: a.clave, localidad: a.localidad })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+export function nivelesZona(datos) {
+  return agregar(datos, 'zona').map((a) => ({ id_zona: a.clave, nivel: cifras(a).nivel }));
+}
+
+export function resumenBarrio(datos, nombre, fechaHora) {
+  const buscado = normalizarTexto(nombre);
+  if (!buscado) throw new ErrorHttp(400, 'Falta el nombre del barrio (?nombre=).');
+  const ag = agregar(datos, 'barrio').find((a) => normalizarTexto(a.clave) === buscado);
+  if (!ag) return null;
+  const ctx = contexto(datos, fechaHora);
+  const cuenta = new Map();
+  for (const x of datos.inmuebles) if (x.barrio === ag.clave) cuenta.set(x.id_zona, (cuenta.get(x.id_zona) || 0) + 1);
+  const zonas = datos.plan.filter((z) => cuenta.has(z.id_zona) || z.barrios.includes(ag.clave))
+    .sort((a, b) => (cuenta.get(b.id_zona) || 0) - (cuenta.get(a.id_zona) || 0))
+    .map((z) => zonaPublica(datos, z, ctx.lluvia, ag.inmuebles >= MINIMO_DESGLOSE ? (cuenta.get(z.id_zona) || 0) : null));
+  const tipos = [...new Set(zonas.map((z) => z.tipo_amenaza))];
+  return {
+    tipo: 'barrio', barrio: ag.clave, localidad: ag.localidad, ...cifras(ag),
+    zonas, en_alerta: zonas.some((z) => z.lluvia?.en_alerta), consejos: tipos.map(consejos), ...pie(ctx),
+  };
+}
+
+export function resumenZona(datos, id, fechaHora) {
+  const z = datos.plan.find((p) => normalizarTexto(p.id_zona) === normalizarTexto(id));
+  if (!z) return null;
+  const ag = agregar(datos, 'zona').find((a) => a.clave === z.id_zona);
+  const ctx = contexto(datos, fechaHora);
+  const zona = zonaPublica(datos, z, ctx.lluvia, null);
+  return {
+    tipo: 'zona', id_zona: z.id_zona, nombre_zona: z.nombre_zona, localidad: z.localidad, barrios: z.barrios,
+    ...(ag ? cifras(ag) : { nivel: null, nivel_texto: null, viviendas: 0, personas: 0, viviendas_alto_o_muy_alto: 0, por_nivel: null, desglose_suprimido: false }),
+    zonas: [zona], en_alerta: !!zona.lluvia?.en_alerta, consejos: [consejos(z.tipo_amenaza)], ...pie(ctx),
+  };
+}
+
+const CANALES = ['whatsapp', 'sms', 'llamada'];
+
+/** Inscripción a alertas: simulada. Valida el consentimiento y NO guarda ni devuelve el número. */
+export function inscribirAlertas(datos, body) {
+  const { barrio, canal, consentimiento, telefono } = body || {};
+  const errores = [];
+  if (consentimiento !== true) errores.push('Debe aceptar el tratamiento de datos (Ley 1581 de 2012) para recibir alertas.');
+  if (!CANALES.includes(canal)) errores.push(`canal debe ser uno de: ${CANALES.join(', ')}.`);
+  const b = listaBarrios(datos).find((x) => normalizarTexto(x.nombre) === normalizarTexto(barrio));
+  if (!b) errores.push('Elija un barrio del territorio.');
+  const digitos = String(telefono ?? '').replace(/\D/g, '');
+  if (!/^3\d{9}$/.test(digitos)) errores.push('Escriba un celular colombiano de 10 dígitos que empiece por 3.');
+  if (errores.length) throw new ErrorHttp(400, errores.join(' '));
+  const proveedor = infoProveedor(); // NOTIF_PROVEEDOR; aquí siempre en modo simulado
+  const via = proveedor.id === 'zommia' ? ' vía ZommIA' : '';
+  return {
+    simulado: true,
+    barrio: b.nombre, canal, proveedor,
+    contacto: `${digitos.slice(0, 3)}*****${digitos.slice(-2)}`,
+    mensaje: `Simulación: no se guardó su número ni se envió ningún mensaje. En operación real, recibiría por ${canal === 'sms' ? 'SMS' : canal === 'llamada' ? 'llamada' : 'WhatsApp'} las alertas de lluvia de ${b.nombre}${via}. Puede darse de baja cuando quiera respondiendo BAJA.`,
+  };
+}
+
+export function registrarPublico(r, datos) {
+  r.get('/api/publico/barrios', () => listaBarrios(datos));
+  r.get('/api/publico/zonas-nivel', () => nivelesZona(datos));
+  r.get('/api/publico/barrio', ({ url }) => {
+    const nombre = url.searchParams.get('nombre');
+    const out = resumenBarrio(datos, nombre, url.searchParams.get('fecha_hora'));
+    if (!out) throw new ErrorHttp(404, `No encontramos el barrio «${String(nombre).slice(0, 60)}» en el territorio.`);
+    return out;
+  });
+  r.get('/api/publico/zona', ({ url }) => {
+    const out = resumenZona(datos, url.searchParams.get('id') || '', url.searchParams.get('fecha_hora'));
+    if (!out) throw new ErrorHttp(404, 'No existe esa zona.');
+    return out;
+  });
+  r.post('/api/publico/alertas', async (ctx) => {
+    return inscribirAlertas(datos, await leerBody(ctx.req, 4 * 1024));
+  });
+}

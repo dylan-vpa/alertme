@@ -24,7 +24,9 @@ const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 async function estatico(res, pathname) {
   const f = path.resolve(WEB, '.' + path.posix.normalize(pathname));
   if (!f.startsWith(WEB)) return json(res, { error: 'Prohibido' }, 403);
-  for (const c of [f, path.join(WEB, 'index.html')]) {
+  // Fallback de SPA: /app/* → la app interna (web/app/index.html); lo demás → la landing pública (web/index.html).
+  const shell = /^\/app(\/|$)/.test(pathname) ? 'app/index.html' : 'index.html';
+  for (const c of [f, path.join(WEB, shell)]) {
     try {
       const st = await fs.stat(c);
       if (!st.isFile()) continue;

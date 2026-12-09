@@ -6,7 +6,8 @@ import path from 'node:path';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
-  build: { chunkSizeWarningLimit: 2500 },
+  // Dos entradas: la landing pública en / (index.html) y la app interna en /app/ (app/index.html).
+  build: { chunkSizeWarningLimit: 2500, rollupOptions: { input: { landing: path.resolve(import.meta.dirname, 'index.html'), app: path.resolve(import.meta.dirname, 'app/index.html') } } },
   server: {
     port: 5173,
     proxy: { '/api': { target: `http://localhost:${process.env.API_PORT ?? 4321}`, changeOrigin: true }, '/basemap': { target: `http://localhost:${process.env.API_PORT ?? 4321}`, changeOrigin: true } },
