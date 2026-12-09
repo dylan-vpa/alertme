@@ -19,7 +19,24 @@
     }
   },
   "modelo": {
-    "rangos": { "critico": [75, 100], "alto": [65, 75], "medio": [50, 65], "bajo": [0, 50] },
+    "rangos": {
+      "critico": [
+        75,
+        100
+      ],
+      "alto": [
+        65,
+        75
+      ],
+      "medio": [
+        50,
+        65
+      ],
+      "bajo": [
+        0,
+        50
+      ]
+    },
     "supuestos_costeo": {
       "metros_muro_por_vivienda": 12,
       "metros_drenaje_por_vivienda": 12,
@@ -37,5 +54,100 @@
       "licencia": "por verificar",
       "verificado": "no"
     }
-  ]
+  ],
+  "llaves_cruce": {
+    "municipio": "DIVIPOLA (5 dígitos)",
+    "predio": "Número predial nacional (30 dígitos; posiciones 1–5 = DIVIPOLA)",
+    "manzana": "COD_DANE_A del MGN (22 caracteres); se une con el predio por cruce espacial",
+    "hogar": "Dirección geocodificada → SISBÉN/RUI y RUD, solo con convenio"
+  },
+  "adaptadores": [
+    {
+      "id": "catastro_igac",
+      "fuente": "IGAC, registros R1 y R2 (datos abiertos, CC BY-SA)",
+      "campos": [
+        "destino",
+        "area_construida",
+        "pisos",
+        "tipificacion",
+        "uso",
+        "puntaje_construccion"
+      ],
+      "alimenta": "exposición y vulnerabilidad física",
+      "llave": "número predial nacional",
+      "acceso": "abierto",
+      "estado": "plantilla, sin implementar"
+    },
+    {
+      "id": "dane_mgn_cnpv",
+      "fuente": "DANE, Marco Geoestadístico Nacional + Censo 2018 por manzana",
+      "campos": [
+        "estrato",
+        "servicios",
+        "tipo_vivienda",
+        "poblacion_por_edad"
+      ],
+      "alimenta": "vulnerabilidad social agregada (si no hay SISBÉN)",
+      "llave": "COD_DANE_A",
+      "acceso": "abierto",
+      "estado": "plantilla, sin implementar"
+    },
+    {
+      "id": "amenaza_pot",
+      "fuente": "POT del municipio (amenaza a escala 1:5.000)",
+      "alimenta": "amenaza (polígonos alta/media/baja)",
+      "acceso": "varía por municipio",
+      "respaldo": "SGC SIMMA (FeatureServer público) para movimientos en masa e IDEAM vnzc-4d6e (incendio diario) en datos.gov.co",
+      "estado": "plantilla, sin implementar"
+    },
+    {
+      "id": "ungrd_emergencias",
+      "fuente": "UNGRD, emergencias (datos.gov.co 2343-nuqp)",
+      "alimenta": "calibración de eventos históricos",
+      "llave": "DIVIPOLA",
+      "acceso": "abierto",
+      "estado": "plantilla, sin implementar"
+    },
+    {
+      "id": "sisben_rui",
+      "fuente": "SISBÉN IV / RUI (paredes viv002, pisos viv003, grupo)",
+      "alimenta": "vulnerabilidad social y física por hogar",
+      "acceso": "opcional, solo por convenio (Ley 1581)",
+      "estado": "plantilla"
+    },
+    {
+      "id": "estrato_predio",
+      "fuente": "Estrato por predio (municipio)",
+      "acceso": "opcional, por convenio",
+      "estado": "plantilla"
+    },
+    {
+      "id": "rud",
+      "fuente": "Registro Único de Damnificados (UNGRD)",
+      "acceso": "opcional, por convenio",
+      "estado": "plantilla"
+    },
+    {
+      "id": "snr_matricula",
+      "fuente": "Matrícula inmobiliaria (SNR), para la tenencia",
+      "acceso": "opcional, por convenio",
+      "estado": "plantilla"
+    }
+  ],
+  "validacion": {
+    "caja_municipio": "[minLon, minLat, maxLon, maxLat] o polígono del MGN",
+    "anio_min": 1900,
+    "personas_max_inmueble": 60,
+    "pendiente_max_pct": 100,
+    "categorias": "opcional: sobreescribe los catálogos por defecto de server/datos/validacion.js"
+  },
+  "ejemplo_segundo_territorio": {
+    "municipio": "Cartagena",
+    "divipola": "13001",
+    "catastro_abierto": [
+      "datos.gov.co szb3-hhbi (R1)",
+      "datos.gov.co yk9q-cw89 (R2, con estrato)"
+    ],
+    "verificado": "según investigación del 9-dic-2026; por verificar antes de usar"
+  }
 }
