@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Bot, Database, CloudRain, HardHat, ListOrdered, Map as MapaIcono, PanelLeft, ShieldCheck, Users, ClipboardList, type LucideIcon } from 'lucide-react';
+import { BarChart3, Bot, Database, CloudRain, HardHat, ListOrdered, Map as MapaIcono, ChevronsUpDown, PanelLeft, ShieldCheck, Users, ClipboardList, type LucideIcon } from 'lucide-react';
 import { api, useFuente } from '@/lib/api';
 import type { Estado, Rol } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -9,6 +9,7 @@ import {
 } from './ui/sidebar';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 
 export type Vista = 'chat' | 'mapa' | 'prioridad' | 'plan' | 'indicadores' | 'lluvia' | 'calidad';
 export const VISTAS: { id: Vista; nombre: string; Icono: LucideIcon; soloFuncionario?: boolean }[] = [
@@ -77,31 +78,80 @@ export function ChipIA({ rol, className }: { rol: Rol; className?: string }) {
   );
 }
 
-/** Barra lateral: vistas y rol. Fija en escritorio (colapsa a iconos); en móvil se abre como hoja. */
+/** Selector de rol tipo «cambio de proyecto»: muestra el rol activo y abre un menú con los 3 roles. */
+function SelectorRol({ rol, setRol, alElegir }: { rol: Rol; setRol: (r: Rol) => void; alElegir: () => void }) {
+  const r = ROLES.find((x) => x.id === rol)!;
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarMenuButton size="lg" tooltip={`Rol: ${r.nombre}`} aria-label={`Rol activo: ${r.nombre}. Cambiar de rol`}
+              className="rounded-xl border bg-background shadow-xs hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:shadow-none">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-acento/10 text-acento group-data-[collapsible=icon]:size-4 group-data-[collapsible=icon]:bg-transparent">
+                <r.Icono className="size-4" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                <span className="truncate text-sm font-medium">{r.nombre}</span>
+                <span className="truncate text-xs text-muted-foreground">{r.detalle}</span>
+              </span>
+              <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" side="bottom" className="w-(--radix-dropdown-menu-trigger-width) min-w-60">
+            <DropdownMenuLabel>Cambiar de rol</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={rol} onValueChange={(v) => { setRol(v as Rol); alElegir(); }}>
+              {ROLES.map((x) => (
+                <DropdownMenuRadioItem key={x.id} value={x.id}>
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md border bg-background"><x.Icono className="size-3.5" /></span>
+                  <span className="flex min-w-0 flex-col leading-tight">
+                    <span className="font-medium">{x.nombre}</span>
+                    <span className="truncate text-xs text-muted-foreground">{x.detalle}</span>
+                  </span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <p className="px-2 pb-1 text-xs leading-snug text-muted-foreground">Demo sin login: cada rol ve solo lo que le corresponde.</p>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
+
+/** Barra lateral estilo ChatGPT: marca y botón de cerrar arriba, selector de rol, vistas y pie discreto. */
 export function BarraLateral({ rol, setRol, vista, setVista }: { rol: Rol; setRol: (r: Rol) => void; vista: Vista; setVista: (v: Vista) => void }) {
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile, toggleSidebar } = useSidebar();
   const vistas = VISTAS.filter((v) => rol === 'funcionario' || !v.soloFuncionario);
   const cerrarMovil = () => { if (isMobile) setOpenMobile(false); };
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <div className="flex items-center gap-2.5 p-1 group-data-[collapsible=icon]:p-0">
-          <Logo />
-          <div className="min-w-0 leading-tight group-data-[collapsible=icon]:hidden">
-            <div className="truncate text-[0.9375rem] font-semibold tracking-tight">Territorio Previene</div>
-            <div className="truncate text-xs text-muted-foreground">Prevención del riesgo, Barranquilla</div>
-          </div>
+      <SidebarHeader className="gap-3 px-3 pt-3">
+        <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+          <span className="group-data-[collapsible=icon]:hidden"><Logo /></span>
+          <span className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold tracking-tight group-data-[collapsible=icon]:hidden">Territorio Previene</span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={toggleSidebar} aria-label="Cerrar o abrir barra lateral">
+                <PanelLeft />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Barra lateral</TooltipContent>
+          </Tooltip>
         </div>
+        <SelectorRol rol={rol} setRol={setRol} alElegir={cerrarMovil} />
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="px-1">
         <SidebarGroup>
-          <SidebarGroupLabel>Vistas</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-[0.8125rem] font-normal text-muted-foreground/80">Vistas</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="gap-0.5">
               {vistas.map((v) => (
                 <SidebarMenuItem key={v.id}>
                   <SidebarMenuButton isActive={vista === v.id} tooltip={v.nombre} aria-current={vista === v.id ? 'page' : undefined}
-                    onClick={() => { setVista(v.id); cerrarMovil(); }}>
+                    onClick={() => { setVista(v.id); cerrarMovil(); }}
+                    className="h-9 rounded-lg px-2.5 text-[0.9375rem] data-active:bg-black/[0.06] data-active:font-normal [&_svg]:size-[1.125rem] [&_svg]:stroke-[1.75]">
                     <v.Icono /> <span>{v.nombre}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -109,29 +159,12 @@ export function BarraLateral({ rol, setRol, vista, setVista }: { rol: Rol; setRo
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel id="etiqueta-rol">Rol</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu role="radiogroup" aria-labelledby="etiqueta-rol">
-              {ROLES.map((r) => (
-                <SidebarMenuItem key={r.id}>
-                  <SidebarMenuButton role="radio" aria-checked={rol === r.id} aria-label={r.nombre} isActive={rol === r.id} tooltip={`${r.nombre}: ${r.detalle}`}
-                    size="lg" onClick={() => { setRol(r.id); cerrarMovil(); }}
-                    className="data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:hover:bg-primary/90 data-[active=true]:hover:text-primary-foreground">
-                    <r.Icono />
-                    <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
-                      <span className="font-medium">{r.nombre}</span>
-                      <span className="truncate text-xs opacity-80">{r.detalle}</span>
-                    </span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="group-data-[collapsible=icon]:hidden">
-        <p className="px-2 text-xs leading-snug text-muted-foreground">Demo sin login: el rol viaja en la cabecera X-Rol. Datos sintéticos del reto.</p>
+      <SidebarFooter className="px-3 pb-3 group-data-[collapsible=icon]:hidden">
+        <div className="rounded-xl px-2 py-2 text-xs leading-snug text-muted-foreground">
+          <p className="font-medium text-foreground/80">Barranquilla · DIVIPOLA 08001</p>
+          <p>Datos sintéticos del reto. IA local, sin internet.</p>
+        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
@@ -144,8 +177,9 @@ export function BarraSuperior({ rol, vista }: { rol: Rol; vista: Vista }) {
   const r = ROLES.find((x) => x.id === rol)!;
   const abierta = isMobile ? openMobile : open;
   return (
-    <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-2 sm:px-3">
-      <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label={abierta ? 'Cerrar barra lateral' : 'Abrir barra lateral'} aria-expanded={abierta}>
+    <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 bg-background px-3 sm:px-4">
+      <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label={abierta ? 'Cerrar barra lateral' : 'Abrir barra lateral'} aria-expanded={abierta}
+        className={cn(!isMobile && 'hidden')}>
         <PanelLeft />
       </Button>
       <span className="md:hidden"><Logo /></span>

@@ -177,9 +177,9 @@ export function VistaChat({ rol, d, alInmueble }: { rol: Rol; d: Datos; alInmueb
   const alPunto = rol === 'campo' ? (id: string) => enviarRef.current(`¿Qué reviso en ${id}?`) : publico ? undefined : alInmueble;
 
   return (
-    <div className="absolute inset-0 flex flex-col md:grid md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)] xl:grid-cols-[460px_minmax(0,1fr)]">
-      {/* Mapa: arriba en móvil, a la derecha del chat en tablet y escritorio */}
-      <div className="relative h-[34dvh] shrink-0 overflow-hidden border-b md:order-last md:h-auto md:border-b-0 lg:m-3 lg:rounded-xl lg:border lg:shadow-xs">
+    <div className="absolute inset-0 flex flex-col md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,45%)] lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_480px]">
+      {/* Mapa: arriba en móvil, a la izquierda del chat en tablet y escritorio (el chat va a la derecha, con su scroll en el borde de la pantalla) */}
+      <div className="relative h-[34dvh] shrink-0 overflow-hidden border-b md:h-auto md:border-b-0 lg:m-3 lg:mt-0 lg:rounded-xl lg:border lg:shadow-xs">
         <Mapa
           zonas={d.zonas}
           inmuebles={inmuebles}
@@ -282,7 +282,7 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef }: {
   const sugerencias = SUGERENCIAS[rol];
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col border-r bg-background md:h-full" aria-label="Asistente">
+    <section className="flex min-h-0 flex-1 flex-col bg-background md:h-full md:border-l" aria-label="Asistente">
       {messages.length > 0 && (
         <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5">
           <p className="truncate text-xs text-muted-foreground">Conversación guardada en este equipo para este rol</p>
