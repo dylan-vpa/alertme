@@ -138,6 +138,30 @@ test.describe('ventanas sobre el chat y el mapa', () => {
 });
 
 test.describe('ventanas: mover, tamaño, minimizar y maximizar', () => {
+  test('el contenido largo de cada ventana se recorre con la rueda', async ({ page }) => {
+    test.setTimeout(120_000);
+    await abrir(page);
+    const iconos = page.getByRole('navigation', { name: 'Vistas' }).getByRole('button', { name: /^Abrir / });
+    test.skip(!(await iconos.first().isVisible()), 'el encabezado muestra los íconos desde 1024 px');
+    for (const nombre of await iconos.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')!.replace(/^Abrir /, '')))) {
+      await page.getByRole('navigation', { name: 'Vistas' }).getByRole('button', { name: `Abrir ${nombre}`, exact: true }).click();
+      const v = ventana(page, nombre);
+      await expect(v).toBeVisible();
+      await page.waitForTimeout(600); // datos y animación de entrada
+      // Lo que se desplaza dentro de la ventana (su contenedor o el de la vista) debe bajar con la rueda si no cabe.
+      const largo = await v.evaluate((el) => [...el.querySelectorAll<HTMLElement>('*')].some((e) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)));
+      if (largo) {
+        const b = await caja(v);
+        // A la izquierda: en las ventanas amplias la derecha es un mapa, donde la rueda hace zoom.
+        await page.mouse.move(b.x + b.width * 0.2, b.y + b.height / 2);
+        await page.mouse.wheel(0, 600);
+        await expect.poll(() => v.evaluate((el) => [...el.querySelectorAll<HTMLElement>('*')].some((e) => e.scrollTop > 0)), `«${nombre}» se desplaza`).toBe(true);
+      }
+      await v.getByRole('button', { name: /^Cerrar «/ }).click();
+      await expect(v).toHaveCount(0);
+    }
+  });
+
   test('se mueven arrastrando la barra y con teclado; cambian de tamaño y lo recuerdan', async ({ page }) => {
     await abrir(page);
     await abrirPorPaleta(page, 'Indicadores');
