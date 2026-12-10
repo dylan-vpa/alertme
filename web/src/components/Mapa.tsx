@@ -3,12 +3,14 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, ExpressionSpecification, MapLayerMouseEvent } from 'maplibre-gl';
 import type { InmuebleRiesgo, Nivel } from '@/lib/types';
 import { AMENAZA, NIVEL, NIVELES, n, pt } from '@/lib/dominio';
-import { ACENTO, CAUCE, COLOR_AMENAZA, COLOR_AMENAZA_OTRA, ESTILO_MAPA, RANGO, agregarIconosNivel, agregarTrama, cifraGrupo, colorAmenaza, colorRango, estiloLocal } from '@/lib/mapa-estilo';
+import { ACENTO, CAUCE, COLOR_AMENAZA, COLOR_AMENAZA_OTRA, ESTILO_MAPA, RANGO, estiloEnLinea, agregarIconosNivel, agregarTrama, cifraGrupo, colorAmenaza, colorRango, estiloLocal } from '@/lib/mapa-estilo';
 import type { StyleSpecification } from 'maplibre-gl';
 
-// Si el servidor tiene el fondo de calles local (data/basemap), el mapa funciona sin internet; si no, usa OSM en línea.
-const fondoLocal: Promise<boolean> = typeof window === 'undefined' ? Promise.resolve(false)
-  : fetch('/basemap/fuente.json', { cache: 'no-store' }).then((r) => r.ok).catch(() => false);
+// Fondo del mapa: si el servidor tiene el fondo de calles local (data/basemap), se usa ese y el mapa funciona sin internet;
+// si no, un estilo en línea sin llave (OpenFreeMap); y si tampoco hay red, un fondo liso (zonas y puntos son locales).
+const fondoMapa: Promise<StyleSpecification> = typeof window === 'undefined' ? Promise.resolve(ESTILO_MAPA)
+  : fetch('/basemap/fuente.json', { cache: 'no-store' }).then((r) => r.ok).catch(() => false)
+    .then((local) => (local ? estiloLocal(window.location.origin) : estiloEnLinea()));
 import { EtiquetaNivel, MarcaNivel } from './ui/nivel';
 import { CapaClima } from './clima/CapaClima';
 import type { ClimaZonaMapa } from '@/lib/clima';
@@ -109,7 +111,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
   const izqLeyenda = rellenoIzquierdo != null ? Math.max(12, rellenoIzquierdo - 28) : alZona && ancho >= 768 ? 352 : 12;
 
   const [estilo, setEstilo] = useState<StyleSpecification | null>(null);
-  useEffect(() => { let vivo = true; fondoLocal.then((l) => { if (vivo) setEstilo(l ? estiloLocal(window.location.origin) : ESTILO_MAPA); }); return () => { vivo = false; }; }, []);
+  useEffect(() => { let vivo = true; fondoMapa.then((e) => { if (vivo) setEstilo(e); }); return () => { vivo = false; }; }, []);
 
   // Crear el mapa una sola vez (cuando se sabe qué fondo usar)
   useEffect(() => {

@@ -3,26 +3,27 @@ import { layers as capasProtomaps, namedFlavor } from '@protomaps/basemaps';
 import type { Nivel } from './types';
 import { NIVEL } from './dominio';
 
-// Fondo claro tipo Positron. Las teselas raster de CARTO (light_all) hoy devuelven una imagen «API KEY REQUIRED»
-// con código 200, así que se usa OpenStreetMap (libre, sin clave) desaturado y aclarado para que se parezca.
-// Sin internet queda la capa de fondo lisa y las zonas e inmuebles se siguen viendo (son capas locales).
+// Fondo liso: lo que queda sin internet y sin fondo local. Las zonas e inmuebles se siguen viendo (son capas locales).
 // Sin glifos remotos: la cifra de los grupos se dibuja en canvas (cifraGrupo), así funciona sin internet.
 export const ESTILO_MAPA: StyleSpecification = {
   version: 8,
-  sources: {
-    base: {
-      type: 'raster', tileSize: 256, maxzoom: 19,
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    },
-  },
-  layers: [
-    { id: 'fondo', type: 'background', paint: { 'background-color': '#eaeff4' } },
-    { id: 'base', type: 'raster', source: 'base',
-      // Fondo calmado y un poco frío: las calles quedan de referencia y las zonas son las que se leen.
-      paint: { 'raster-saturation': -1, 'raster-contrast': -0.3, 'raster-brightness-min': 0.5, 'raster-brightness-max': 1, 'raster-opacity': 0.8 } },
-  ],
+  sources: {},
+  layers: [{ id: 'fondo', type: 'background', paint: { 'background-color': '#eaeff4' } }],
 };
+
+/** Fondo en línea sin llave: estilo claro de OpenFreeMap (datos de OpenStreetMap). No se usan las teselas de
+ *  tile.openstreetmap.org: su política de uso bloquea a las aplicaciones (403 «Access blocked»).
+ *  Si no responde en 4 s (sin red), queda el fondo liso. Se cambia con VITE_MAPA_ESTILO_URL al compilar. */
+const URL_ESTILO = (import.meta.env?.VITE_MAPA_ESTILO_URL as string | undefined) || 'https://tiles.openfreemap.org/styles/positron';
+export async function estiloEnLinea(): Promise<StyleSpecification> {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return ESTILO_MAPA;
+    const r = await fetch(URL_ESTILO, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return ESTILO_MAPA;
+    const e = await r.json() as StyleSpecification;
+    return e?.version === 8 && Array.isArray(e.layers) ? e : ESTILO_MAPA;
+  } catch { return ESTILO_MAPA; }
+}
 
 
 /** Fondo de calles local (sin internet): teselas de Protomaps (OSM) servidas por el propio servidor en /basemap.
