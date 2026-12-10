@@ -216,3 +216,20 @@ test('WhatsApp entrante por Meta: verificación, firma y respuesta solo al núme
   assert.equal(enviados[0].to, '573001110002');
   assert.equal(enviados[0].text.body, '¡Hola! Soy AlertMe.');
 });
+
+test('Telegram: contesta como agente solo a los chats de prueba y manda la alerta del ciclo', async () => {
+  const { atenderTelegram, configuracionTelegram, alertaTelegram } = await import('../server/canales/telegram.js');
+  const env = { ...ENV, TELEGRAM_BOT_TOKEN: '123456789:' + 'A'.repeat(35), TELEGRAM_CHATS_PRUEBA: '111' };
+  const c = configuracionTelegram(env);
+  assert.ok(c.activo);
+  const llamadas = [];
+  const fetchImpl = async (url, o) => { llamadas.push({ metodo: String(url).split('/').pop(), body: JSON.parse(o.body) }); return new Response(JSON.stringify({ ok: true, result: {} })); };
+  const agente = async ({ conversar, canal }) => (conversar && canal === 'telegram' ? '¡Hola! Soy AlertMe.' : 'x');
+  const r = await atenderTelegram({ message: { chat: { id: 111, type: 'private' }, text: '/start' } }, { c, agente, fetchImpl });
+  assert.equal(r, '¡Hola! Soy AlertMe.');
+  assert.equal(await atenderTelegram({ message: { chat: { id: 222, type: 'private' }, text: 'hola' } }, { c, agente, fetchImpl }), null);
+  const envios = llamadas.filter((x) => x.metodo === 'sendMessage');
+  assert.deepEqual(envios.map((x) => x.body.chat_id), [111]);
+  assert.equal(await alertaTelegram('PRUEBA. Lluvia', { env, fetchImpl }), 1);
+  assert.equal(await alertaTelegram('x', { env: { ...env, NOTIF_MODO: 'real' }, fetchImpl }), 0);
+});

@@ -50,7 +50,7 @@ export function formatoCanal(canal, texto) {
   const limpio = String(texto ?? '').replace(/\s*\[\d+(?:,\s*\d+)*\]/g, '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
   if (canal === 'sms') return CANALES.sms.formatear(limpio.replace(/\*/g, ''));
   // Chat por Sendblue (iMessage o SMS largo): con tildes y sin el formato *negrita* de WhatsApp.
-  if (canal === 'chat') { const c = limpio.replace(/\*/g, ''); return c.length <= 1200 ? c : `${c.slice(0, 1199)}…`; }
+  if (canal === 'chat' || canal === 'telegram') { const c = limpio.replace(/\*/g, ''); return c.length <= 1200 ? c : `${c.slice(0, 1199)}…`; }
   if (canal === 'llamada') return limpio.replace(/[*_•]/g, '').replace(/\n+/g, '. ').replace(/\.\s*\./g, '.').slice(0, 600);
   return limpio.length <= 1024 ? limpio : `${limpio.slice(0, 1023)}…`;
 }
@@ -156,7 +156,7 @@ export async function responderCiudadano(datos, { texto, canal = 'sms', barrioIn
     const r = await preguntar(datos, crudo || 'hola', canal, ms, turnos, apoyo);
     return r ? fin({ texto: r.texto, intencion: ['menu', 'no_entendido'].includes(base.intencion) ? 'conversacion' : base.intencion, origen: r.origen, modelo: r.modelo }) : base;
   }
-  if (!t || RE_MENU.test(t) && t.split(' ').length <= 3) return fin({ texto: MENU[canal] ?? (canal === 'chat' ? MENU.whatsapp : MENU.sms), intencion: 'menu' });
+  if (!t || RE_MENU.test(t) && t.split(' ').length <= 3) return fin({ texto: MENU[canal] ?? (['chat', 'telegram'].includes(canal) ? MENU.whatsapp : MENU.sms), intencion: 'menu' });
   if (RE_BAJA.test(t)) return fin({ texto: 'Listo: no le enviaremos más alertas a este número. Para volver a inscribirse, entre a la página de AlertMe.', intencion: 'baja' });
   const tipo = amenazaDe(t);
   if (RE_EMERGENCIA.test(t)) {
