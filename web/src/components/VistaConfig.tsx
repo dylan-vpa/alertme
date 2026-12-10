@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
+import { VistaCalidad } from './VistaCalidad';
 import { PanelKB } from './kb/PanelKB';
 import { PanelAgente } from './agente/PanelAgente';
 import { PanelIntegraciones } from './ciudadania/PanelIntegraciones';
@@ -319,11 +320,14 @@ export function VistaConfig({ rol }: { rol: Rol }) {
           <TabsTrigger value="integraciones"><PlugZap /> Integraciones</TabsTrigger>
           <TabsTrigger value="kb"><BookOpen /> Base de conocimiento</TabsTrigger>
           <TabsTrigger value="agente"><Workflow /> Agente</TabsTrigger>
+          <TabsTrigger value="calidad"><Database /> Calidad de datos</TabsTrigger>
         </TabsList>
         <TabsContent value="servicios"><PanelServicios rol={rol} /></TabsContent>
         <TabsContent value="integraciones"><PanelIntegraciones /></TabsContent>
         <TabsContent value="kb"><PanelKB rol={rol} /></TabsContent>
         <TabsContent value="agente"><PanelAgente rol={rol} /></TabsContent>
+        {/* Tema técnico: qué errores tenía la data y qué se corrigió (también se abre desde el chat con /calidad). */}
+        <TabsContent value="calidad" className="relative h-[calc(100dvh-12rem)] min-h-96 overflow-hidden rounded-xl border"><VistaCalidad rol={rol} /></TabsContent>
       </Tabs>
     </div>
   );

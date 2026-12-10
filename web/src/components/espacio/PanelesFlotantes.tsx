@@ -271,7 +271,8 @@ function Ventana({ id, def, params, base, p, geo, area, z, alFrente, fijar }: {
         <Button variant="ghost" size="icon-sm" onClick={() => p.cerrar(id)} aria-label={`Cerrar «${titulo}»`} title="Cerrar (Esc)"><X /></Button>
       </div>
       <div className="relative min-h-0 flex-1 @container">
-        <div className="absolute inset-0"><C {...base} params={params} /></div>
+        {/* Cada ventana se desplaza por su cuenta (el contenido largo no se corta). */}
+        <div className="scroll-fino absolute inset-0 overflow-y-auto overscroll-contain"><C {...base} params={params} /></div>
       </div>
       {!geo.max && (
         <>
@@ -344,7 +345,7 @@ function PanelesMovil({ p, lista, base }: { p: EstadoPaneles; lista: Item[]; bas
         </div>
         <div className="relative min-h-0 flex-1 @container">
           {lista.map(({ a, def }) => (
-            <div key={a.id} id={`panel-${a.id}`} role="tabpanel" aria-labelledby={`pestana-${a.id}`} hidden={a.id !== activo.a.id} className="absolute inset-0">
+            <div key={a.id} id={`panel-${a.id}`} role="tabpanel" aria-labelledby={`pestana-${a.id}`} hidden={a.id !== activo.a.id} className="scroll-fino absolute inset-0 overflow-y-auto overscroll-contain">
               <def.componente {...base} params={a.params} />
             </div>
           ))}

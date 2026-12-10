@@ -28,7 +28,7 @@ const ESTADO_ENVIO: Record<string, string> = {
 };
 const CANAL: Record<string, string> = { sms: 'SMS', whatsapp: 'WhatsApp', llamada: 'Llamada' };
 
-function PanelCiclo({ rol }: PropsPanel) {
+export function PanelCiclo({ rol }: PropsPanel) {
   const [estado, setEstado] = useState<EstadoMonitoreo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [corriendo, setCorriendo] = useState(false);
@@ -187,7 +187,7 @@ function PanelPredio({ rol, params, alInmueble }: PropsPanel) {
 /* ---------------------------------------------------------------- plan territorial */
 const COLOR_PRIORIDAD: Record<string, string> = { 'muy alta': 'bg-critico/15 text-critico', alta: 'bg-amber-500/15 text-amber-700', media: 'bg-muted text-tinta-2', baja: 'bg-muted text-muted-foreground' };
 
-function PanelPlanTerritorial({ rol, alZona }: PropsPanel) {
+export function PanelPlanTerritorial({ rol, alZona }: PropsPanel) {
   const [plan, setPlan] = useState<PlanTerritorial | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<string | null>(null);
@@ -272,20 +272,22 @@ function PanelPlanTerritorial({ rol, alZona }: PropsPanel) {
 }
 
 registrarPanel({
-  id: 'ciclo', titulo: 'Ciclo de alertas', icono: Activity, orden: 7, roles: ['funcionario'],
+  // Vive como pestaña de la ventana «Alertas» (App la abre ahí); aquí queda para la paleta y el chat.
+  id: 'ciclo', titulo: 'Ciclo de alertas', icono: Activity, orden: 7, roles: ['funcionario'], accion: true, secundario: true,
   descripcion: 'Analizar, medir, alertar y avisar: qué hizo AlertMe en la última corrida',
   palabras: ['monitoreo', 'ciclo', 'automatico', 'avisos', 'sms', 'whatsapp', 'notificar', 'prueba', 'metricas'],
-  componente: PanelCiclo,
+  componente: () => null,
 });
 registrarPanel({
-  id: 'predio', titulo: 'Predio por dirección', icono: Home, orden: 8, roles: ['funcionario', 'campo'],
+  id: 'predio', titulo: 'Predio por dirección', icono: Home, orden: 8, roles: ['funcionario', 'campo'], secundario: true,
   descripcion: 'Tarjeta del predio y sus hogares buscando por dirección',
   palabras: ['direccion', 'predio', 'ciudadano', 'tarjeta', 'ficha', 'buscar', 'vivienda', 'hogar'],
   componente: PanelPredio,
 });
 registrarPanel({
-  id: 'plan-territorial', titulo: 'Plan territorial', icono: CalendarRange, orden: 3, roles: ['funcionario', 'campo'],
+  // Vive como pestaña de la ventana «Plan» (App la abre ahí); aquí queda para la paleta y el chat.
+  id: 'plan-territorial', titulo: 'Plan territorial', icono: CalendarRange, orden: 3, roles: ['funcionario', 'campo'], accion: true, secundario: true,
   descripcion: 'Qué puede pasar en cada zona y el plan de prevención y acción',
   palabras: ['prevencion', 'proyeccion', 'escenario', 'temporada', 'accion', 'pmgrd', 'ley 1523', 'futuro'],
-  componente: PanelPlanTerritorial,
+  componente: () => null,
 });

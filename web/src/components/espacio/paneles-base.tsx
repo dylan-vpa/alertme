@@ -1,12 +1,14 @@
 // Los paneles que antes eran páginas de la barra lateral. Envuelven las vistas tal cual.
 // Para sumar otro (clima, avisos…): registrarPanel({ id, titulo, icono, componente }) desde su propio módulo.
-import { BarChart3, ClipboardList, CloudRain, Database, ListOrdered, Map as MapaIcono } from 'lucide-react';
+import { Activity, BarChart3, CalendarRange, ClipboardList, CloudRain, Database, ListOrdered, Map as MapaIcono, MapPinned } from 'lucide-react';
 import { registrarPanel, type PropsPanel } from '@/lib/paneles';
 import { VistaPlan } from '../VistaPlan';
 import { VistaIndicadores } from '../VistaIndicadores';
 import { VistaLluvia } from '../VistaLluvia';
 import { VistaPrioridad } from '../VistaPrioridad';
 import { VistaCalidad } from '../VistaCalidad';
+import { PanelCiclo, PanelPlanTerritorial } from '../monitoreo/paneles-monitoreo';
+import { VentanaPestanas } from './VentanaPestanas';
 
 const zonaDe = (p: PropsPanel) => (typeof p.params.zona === 'string' ? p.params.zona : null);
 
@@ -18,10 +20,15 @@ registrarPanel({
   componente: () => null,
 });
 registrarPanel({
-  id: 'plan', titulo: 'Plan por zona', icono: ClipboardList, orden: 2,
-  descripcion: 'Zonas en orden de intervención, medidas y costo',
-  palabras: ['zonas', 'medidas', 'costo', 'orden'],
-  componente: (p) => <VistaPlan rol={p.rol} d={p.d} zona={zonaDe(p)} alZona={p.alZona} />,
+  id: 'plan', titulo: 'Plan', icono: ClipboardList, orden: 2,
+  descripcion: 'Por zona (orden de intervención, medidas y costo) y territorial (qué puede pasar y qué hacer)',
+  palabras: ['zonas', 'medidas', 'costo', 'orden', 'territorial', 'escenario', 'temporada', 'pmgrd'],
+  componente: (p) => (
+    <VentanaPestanas params={p.params} etiqueta="Vistas del plan" pestanas={[
+      { id: 'zona', titulo: 'Por zona', icono: MapPinned, contenido: <VistaPlan rol={p.rol} d={p.d} zona={zonaDe(p)} alZona={p.alZona} /> },
+      ...(p.rol === 'funcionario' || p.rol === 'campo' ? [{ id: 'territorial', titulo: 'Territorial', icono: CalendarRange, contenido: <PanelPlanTerritorial {...p} /> }] : []),
+    ]} />
+  ),
 });
 registrarPanel({
   id: 'indicadores', titulo: 'Indicadores', icono: BarChart3, orden: 3,
@@ -30,10 +37,15 @@ registrarPanel({
   componente: (p) => <VistaIndicadores rol={p.rol} d={p.d} />,
 });
 registrarPanel({
-  id: 'lluvia', titulo: 'Alerta por lluvia', icono: CloudRain, orden: 4, tamano: 'amplio',
-  descripcion: 'Zonas en alerta según la lluvia y la alerta CAP',
-  palabras: ['lluvia', 'alerta', 'cap', 'mm', 'estaciones'],
-  componente: (p) => <VistaLluvia rol={p.rol} d={p.d} />,
+  id: 'lluvia', titulo: 'Alertas', icono: CloudRain, orden: 4, tamano: 'amplio',
+  descripcion: 'Alerta por lluvia (zonas que superan su umbral) y el ciclo de alertas (qué se avisó)',
+  palabras: ['lluvia', 'alerta', 'cap', 'mm', 'estaciones', 'ciclo', 'monitoreo', 'avisos'],
+  componente: (p) => (
+    <VentanaPestanas params={p.params} etiqueta="Vistas de alertas" pestanas={[
+      { id: 'lluvia', titulo: 'Por lluvia', icono: CloudRain, contenido: <VistaLluvia rol={p.rol} d={p.d} /> },
+      ...(p.rol === 'funcionario' ? [{ id: 'ciclo', titulo: 'Ciclo de alertas', icono: Activity, contenido: <PanelCiclo {...p} /> }] : []),
+    ]} />
+  ),
 });
 registrarPanel({
   id: 'prioridad', titulo: 'Lista priorizada', icono: ListOrdered, orden: 5, roles: ['funcionario'],
@@ -42,7 +54,8 @@ registrarPanel({
   componente: (p) => <VistaPrioridad d={p.d} sel={p.sel} alInmueble={p.alInmueble ?? (() => {})} />,
 });
 registrarPanel({
-  id: 'calidad', titulo: 'Calidad de datos', icono: Database, orden: 6,
+  // También está en Configuración; como ventana se abre desde el chat (/calidad, tarjeta) o la paleta.
+  id: 'calidad', titulo: 'Calidad de datos', icono: Database, orden: 6, secundario: true,
   descripcion: 'Qué errores tenía la data y qué se corrigió',
   palabras: ['errores', 'datos', 'validacion'],
   componente: (p) => <VistaCalidad rol={p.rol} />,

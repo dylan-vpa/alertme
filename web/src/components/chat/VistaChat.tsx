@@ -579,7 +579,7 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, alCapa, inici
 
 function Bienvenida({ rol, d, alElegir, alPanel }: { rol: Rol; d: Datos; alElegir: (t: string) => void; alPanel: (id: string) => void }) {
   const lista = SUGERENCIAS[rol];
-  const paneles = usePaneles(rol);
+  const paneles = usePaneles(rol).filter((p) => !p.secundario);
   const atajos = (
     <div>
       <p className="mb-2 text-xs text-muted-foreground">O abra una vista sobre el mapa <kbd className="ml-1 rounded border bg-muted px-1 font-sans text-[0.6875rem]">Ctrl K</kbd></p>
