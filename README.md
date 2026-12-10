@@ -120,6 +120,8 @@ La página pública (`/`) responde «¿Su dirección está en riesgo?»: la pers
 
 Rutas y detalle en [docs/api.md](docs/api.md) («Direcciones y exposición del punto» y «Ciudadanía e integraciones»).
 
+**Flujo de alertas de punta a punta.** Cada 15 minutos AlertMe analiza los datos, calcula las métricas, compara la lluvia con el umbral de cada zona y avisa. En modo prueba el aviso sale solo, por SMS (SendBlue o ZommIA) o WhatsApp, y solo a los números de prueba. En la app están los paneles **Ciclo de alertas**, **Predio por dirección** (la tarjeta de cada predio) y **Plan territorial** (qué puede pasar y qué hacer en cada zona). Ver [docs/flujo-alertas.md](docs/flujo-alertas.md).
+
 ### Variables de entorno
 
 Consulta los valores por defecto en [`.env.example`](.env.example). `npm start` carga `.env` antes de los módulos. Para aplicar el mismo archivo a un script que lee estas variables, invócalo como `node --env-file-if-exists=.env scripts/<archivo>`.

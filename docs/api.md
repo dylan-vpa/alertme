@@ -325,6 +325,18 @@ Destinatarios: los hogares del territorio con `acepta_notificaciones` y teléfon
 - `GET /api/notificaciones` devuelve `{ avisos, sms_entrantes }`, con hasta 30 registros de cada clase. Cada aviso aprobado registra fecha y usuario, y `resultados[]` incluye `{ canal, telefono, estado, motivo? }`. Los teléfonos están enmascarados. Los estados por destino son `enviado` (Twilio aceptó la solicitud), `rechazado`, `error`, `simulado` y `pendiente` (aprobación en curso). Los envíos inciertos tras una interrupción se muestran como errores y no se reintentan automáticamente.
 - El webhook se habilita con `NOTIF_ENTRANTES=1`, recibe `application/x-www-form-urlencoded` y verifica `X-Twilio-Signature` contra la URL pública exacta. Responde 404 si está apagado y 403 si la firma es inválida. [Configuración de Twilio y del webhook](integracion.md#sms-entrantes).
 
+## Ciclo de alertas, predios y plan territorial
+
+| Ruta | Rol | Qué hace |
+|---|---|---|
+| `GET /api/monitoreo` | Prevención | Último ciclo: pasos (analizar, medir, alertar, avisar), zonas en alerta y resultado de cada aviso |
+| `POST /api/monitoreo/ciclo` | Prevención | Corre el ciclo ahora. En modo prueba envía solo a `NOTIF_NUMEROS_PRUEBA`; en modo real no envía |
+| `GET /api/predios?direccion=` | Prevención y Campo | Predios de una dirección (`exacta` o `cercana`), para abrir su tarjeta |
+| `GET /api/plan/territorial` | Prevención y Campo | Proyección por zona y plan de acción por proceso de la Ley 1523 |
+| `POST /api/canales/sendblue/entrante` | SendBlue (cabecera `sb-signing-secret`) | Chat ciudadano por SendBlue: el agente responde por la misma línea |
+
+Detalle y cómo probarlo en [flujo-alertas.md](flujo-alertas.md).
+
 ## Campañas, alerta temprana urgente y agente ciudadano
 
 Solo Prevención. Código en `server/campanas/` y `server/canales/`.

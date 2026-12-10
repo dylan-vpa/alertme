@@ -144,6 +144,7 @@ export async function correrCiclo(datos, { env = process.env, fetchImpl = global
     const nuevos = avisos.filter((x) => x.id_aviso).length;
     paso('avisar', 'Notificar', !zonasAlerta.length ? 'Sin zonas en alerta: no hay nada que avisar.'
       : config.modo === 'real' ? 'Modo real: los avisos esperan la aprobación de Prevención.'
+        : !nuevos && avisos.some((x) => x.estado === 'sin_configurar') ? `No salió ningún aviso: ${avisos.find((x) => x.estado === 'sin_configurar').motivo}.`
         : `${nuevos} aviso${nuevos === 1 ? '' : 's'} de prueba nuevo${nuevos === 1 ? '' : 's'}, ${enviados} mensaje${enviados === 1 ? '' : 's'} aceptado${enviados === 1 ? '' : 's'} por los proveedores (solo a los números de prueba)${avisos.some((x) => x.estado === 'ya_avisado') ? '; las zonas ya avisadas para esta hora no se repiten' : ''}.`,
     { datos: { modo: config.modo, numeros_prueba: config.numeros.size, avisos } });
 

@@ -1,0 +1,61 @@
+# Flujo de alertas de punta a punta
+
+AlertMe no solo muestra el mapa. Cada 15 minutos, y al arrancar, corre un ciclo con cuatro pasos:
+
+1. **Analizar.** Toma los datos del reto ya validados y limpios: 910 inmuebles, 1.220 hogares, 14 zonas, 139 emergencias y 2.880 lecturas de lluvia.
+2. **Medir.** Calcula las métricas del modelo R = A × V × E: inmuebles y personas por nivel, vulnerables en riesgo crítico y meta del plan.
+3. **Alertar.** Compara la lluvia de la hora con el umbral de cada zona. La lluvia viene de Open-Meteo o, si el clima en tiempo real está apagado, de los datos de muestra en la fecha de la demo (por defecto el pico, 2026-09-20 13:00).
+4. **Avisar.** Para cada zona en alerta prepara el aviso a hogares con la plantilla local y la envía:
+   - **Modo prueba** (`NOTIF_MODO=prueba`): el aviso sale solo, pero **solo** a `NOTIF_NUMEROS_PRUEBA`, por cada canal configurado (SMS, WhatsApp, llamada). Ningún hogar recibe nada. No se repite la misma zona para la misma hora de lluvia, y cuenta en el tope diario (`NOTIF_TOPE_DIARIO`).
+   - **Modo real:** nunca sale solo. El aviso queda para que una persona de Prevención lo apruebe, como siempre.
+
+Código: [server/monitoreo/ciclo.js](../server/monitoreo/ciclo.js). En la app: panel **Ciclo de alertas**, con el botón «Correr el ciclo ahora».
+
+## Canales y llaves
+
+| Canal | Proveedor | Variables en `.env` | Dónde se sacan |
+|---|---|---|---|
+| SMS / iMessage | SendBlue | `NOTIF_PROVEEDOR_SMS=sendblue`, `SENDBLUE_API_KEY_ID`, `SENDBLUE_API_SECRET`, `SENDBLUE_FROM_NUMBER` | [dashboard.sendblue.com](https://dashboard.sendblue.com/company-signup) → Settings → API keys. La línea sale en el dashboard o con `GET https://api.sendblue.co/api/lines` |
+| SMS y WhatsApp | ZommIA | `ZOMMIA_API_KEY` (empieza por `zk_`), `NOTIF_WHATSAPP_PLANTILLA` para WhatsApp | Cuenta de ZommIA (zommia.com). Su API se identifica como «Voice API» en `sales.ikoodi.com` |
+| WhatsApp de prueba | Twilio (sandbox) | `NOTIF_PROVEEDOR_WHATSAPP=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_WHATSAPP=+14155238886` | Consola de Twilio → Messaging → Try it out → Send a WhatsApp message. Desde el celular, envíe `join <código>` al +1 415 523 8886 (dura 3 días). [Docs](https://www.twilio.com/docs/whatsapp/sandbox) |
+| Llamada entrante | Twilio | `TWILIO_*` y `NOTIF_VOZ_URL` | Número de prueba de Twilio; «A call comes in» → `<origen>/api/canales/voz/entrante` |
+
+Limitaciones de SendBlue en el plan gratis: `from_number` es obligatorio y solo se puede escribir a quien ya le escribió a la línea (y quedó como contacto). Si el destino no tiene iMessage, SendBlue cae a SMS. Su documentación no confirma la entrega a números de Colombia (+57); hay que probarla con el número real.
+
+## Chat ciudadano por SendBlue
+
+La persona le escribe a la línea de SendBlue y el agente ciudadano de AlertMe le responde por la misma línea. Usa QVAC: Fabric del evento o el modelo local.
+
+1. Defina `SENDBLUE_WEBHOOK_SECRET` en `.env` con un texto largo al azar.
+2. Exponga el servidor por HTTPS (por ejemplo con el proxy de la entidad o un túnel) y registre el webhook «receive» en SendBlue (Developer → Webhooks) con la URL `https://<origen>/api/canales/sendblue/entrante` y ese mismo secreto. SendBlue lo envía en la cabecera `sb-signing-secret`.
+3. En modo prueba solo se contesta a `NOTIF_NUMEROS_PRUEBA`. El texto de la persona no se guarda y el número queda enmascarado en la bitácora.
+
+Código: [server/notificaciones/sendblue-entrante.js](../server/notificaciones/sendblue-entrante.js).
+
+## Tarjeta del predio por dirección
+
+Panel **Predio por dirección**, solo para Prevención y Campo: se escribe «Calle 52 # 28-26» (también «cl 52 no 28-26») y salen los predios de esa dirección. Si no hay uno exacto, salen los más cercanos sobre la misma vía. «Abrir la tarjeta del predio» muestra el puntaje, qué lo sube, los hogares y la **ficha para la familia**, que se imprime. La web pública nunca muestra un predio: solo el barrio y la zona (Ley 1581). API: `GET /api/predios?direccion=`.
+
+## Plan de prevención y acción territorial
+
+Panel **Plan territorial** y `GET /api/plan/territorial`. Para cada zona:
+
+- **Qué puede pasar.** Emergencias por año en 2015–2026 y la probabilidad de al menos una el próximo año, con un modelo de Poisson (P = 1 − e^−λ). También la lluvia mediana del día en que ocurrieron, las horas de septiembre de 2026 por encima del umbral y la población en riesgo crítico o alto.
+- **Cuándo.** Emergencias por mes. En los datos se ven las dos temporadas de lluvias del Caribe: abril a junio y septiembre a noviembre.
+- **Qué hacer.** Acciones con horizonte, responsable, meta e indicador, ordenadas por los tres procesos de la Ley 1523: conocimiento (visitas, monitoreo y umbral), reducción (mitigar y reasentar, con los costos del plan) y manejo (censo de evacuación de vulnerables, puntos de encuentro, avisos, simulacro, línea 123).
+
+Fuentes: la Ley 1523 de 2012, la guía PMGRD de la UNGRD (2025), el Decreto 1807 de 2014, SGC 2016 e IDEAM 2017 (todas en `data/kb`). También la rendición de cuentas 2021 de Gestión del Riesgo de la Alcaldía de Barranquilla y notas de prensa sobre el plan de la temporada de lluvias y la alerta por arroyos. La proyección usa los datos sintéticos del reto y no es un pronóstico oficial.
+
+## Cómo probarlo
+
+```powershell
+npm start
+```
+
+1. En `.env`: `NOTIF_MODO=prueba`, `NOTIF_NUMEROS_PRUEBA=+57XXXXXXXXXX` (su celular) y las llaves de al menos un canal (ver la tabla).
+2. Si usa SendBlue, escriba primero desde su celular a la línea de SendBlue.
+3. Abra la app, entre con Prevención y abra **Ciclo de alertas** → «Correr el ciclo ahora». Con la fecha de la demo, dos zonas pasan el umbral (ZI-06 y ZI-07) y le llega un aviso de prueba por cada canal configurado. Al volver a correrlo no se repite.
+4. Abra **Predio por dirección** y escriba `Calle 52 # 28-26`.
+5. Abra **Plan territorial**.
+
+Pruebas automáticas: `node --test test/monitoreo.test.js`. Usan proveedores simulados y nunca envían nada.
