@@ -91,6 +91,7 @@ export function planZona(datos, z) {
     fuentes: [{ fuente: `Plan por zona ${z.id_zona}` }, { fuente: 'Costos de referencia' }, ...(proy ? [{ fuente: 'Plan de prevención y acción territorial (proyección 2015-2026)' }] : []), ...(entorno ? [{ fuente: FUENTE_ABIERTOS }] : []), ...(municipal ? [{ fuente: 'datos.gov.co (agregados del municipio)' }] : [])].map((f, i) => ({ n: i + 1, ...f })),
     sistema: `Eres asesor técnico de la Oficina de Gestión del Riesgo. Redactas en español una justificación del plan de una zona en 5 a 8 líneas de texto corrido, para presentarla a un comité.
 Usa SOLO las cifras del CONTEXTO. No inventes cifras ni obras.
+${CONTEXTO_ALCALDIA}
 Explica: por qué la zona va en ese orden, por qué esa medida principal, a cuántas personas protege (destaca la población vulnerable), cuánto cuesta y cuál es la meta de reducción de inmuebles críticos.${proy ? ' Si el CONTEXTO trae la proyección, di la probabilidad de emergencia del próximo año y cuántas viviendas en riesgo faltan por visitar.' : ''}${entorno ? `\nCierra con una frase sobre el entorno real: el arroyo principal que la cruza y su estado, y, si un barrio tiene plan comunitario, su punto de encuentro. ${REGLA_ABIERTOS}` : ''}`,
     usuario: `CONTEXTO:\n${ctxCompleto}\n\nRedacta la justificación del plan de esta zona.`,
     predict: entorno ? 400 : 340,
@@ -137,6 +138,7 @@ export function analisisBarrio(datos, b) {
     fuentes: [...(b.muestra ? [{ fuente: `Agregado por barrio ${b.muestra.barrio}` }] : []), ...(zonas.length ? [{ fuente: 'Plan por zona y plan de prevención (proyección 2015-2026)' }] : []), ...(b.texto_pot ? [{ fuente: FUENTE_ABIERTOS }] : [])].map((f, i) => ({ n: i + 1, ...f })),
     sistema: `Eres analista de la Oficina de Gestión del Riesgo de Barranquilla. En español y en 4 a 6 líneas de texto corrido, analizas el riesgo de un barrio para decidir qué hacer.
 Usa SOLO el CONTEXTO. No inventes cifras, obras ni lugares.
+${CONTEXTO_ALCALDIA}
 Di: qué tan expuesto está (viviendas críticas y altas, zonas y su probabilidad de emergencia), qué lo amenaza en el terreno (arroyos y su estado, suelo de protección, ciénagas), qué ya existe (plan comunitario y punto de encuentro) y las 2 o 3 acciones que priorizarías, empezando por las visitas pendientes y la medida principal de su zona. ${REGLA_ABIERTOS}`,
     usuario: `CONTEXTO:\n${ctx}\n\nAnaliza el riesgo de este barrio y qué priorizar.`,
     predict: 360,
@@ -182,6 +184,7 @@ export function analisisEscenario(datos, herramienta, r) {
     fuentes: [{ n: 1, fuente: 'Plan de prevención por zona y modelo de riesgo (muestra del reto)' }, { n: 2, fuente: 'Costos de referencia del reto (costos_referencia.csv)' }],
     sistema: `Eres asesor de planeación de la Oficina de Gestión del Riesgo de Barranquilla. En español, en 3 a 5 líneas de texto corrido, recomiendas qué hacer con este escenario del plan de prevención.
 Usa SOLO las cifras del CONTEXTO; no inventes montos, zonas ni obras.
+${CONTEXTO_ALCALDIA}
 ${presupuesto ? 'Di si el monto alcanza para lo más urgente, qué criterio conviene (y por qué, mirando críticos y personas vulnerables), qué zona queda pendiente y cuánto faltaría para completarla.' : 'Di qué cambia para la gente (críticos y vulnerables), qué medida pesa más en la reducción y qué riesgo queda después del plan.'}`,
     usuario: `CONTEXTO:\n${lineas.join('\n')}\n\n${presupuesto ? '¿Qué recomiendas hacer con este presupuesto?' : '¿Qué significa este escenario y qué recomiendas?'}`,
     predict: 300,
@@ -272,8 +275,16 @@ function buscarPorPalabras(pregunta, k, filtro) {
 
 // El agente cambia según quién pregunta: Prevención decide (estratégico), Campo ejecuta en la calle (práctico),
 // la ciudadanía necesita saber qué hacer (simple y solo agregados).
+/**
+ * Para quién trabaja el agente (Dylan, 10-dic-2026): la Alcaldía Distrital de Barranquilla, con presupuesto limitado.
+ * Por eso el plan es de prevención: medidas costo-efectivas primero y cada peso justificado.
+ */
+export const CONTEXTO_ALCALDIA = 'Trabajas para la Alcaldía Distrital de Barranquilla (Oficina de Gestión del Riesgo), que tiene presupuesto limitado. ' +
+  'Por eso el enfoque es prevención costo-efectiva: primero lo que protege a más personas por cada peso (vigilar, comunicar y mitigar en el sitio), ' +
+  'y reubicar solo cuando el riesgo no se puede reducir en el lugar. Cuando hables de costos, di a cuántas personas protege y si conviene priorizar por etapas.';
+
 export const ENFOQUE_ROL = {
-  funcionario: 'Hablas con el equipo de Prevención, que decide: enfoque estratégico. Cuando aplique, di prioridad, medida, meta de reducción, costo y personas vulnerables; para presupuestos sugiere «/presupuesto» y para escenarios «/proyeccion».',
+  funcionario: CONTEXTO_ALCALDIA + ' Hablas con el equipo de Prevención, que decide: enfoque estratégico. Cuando aplique, di prioridad, medida, meta de reducción, costo y personas vulnerables; para presupuestos sugiere «/presupuesto» y para escenarios «/proyeccion».',
   campo: 'Hablas con un funcionario de Campo que está en la calle: enfoque práctico, frases cortas y en orden de acción (a quién visitar primero, qué revisar, cuidados de seguridad). Para organizar su jornada sugiere «/ruta» con su capacidad de visitas por día.',
   publico: 'Hablas con ciudadanía: lenguaje sencillo, qué hacer antes y durante. Da solo cifras agregadas por zona o barrio; nunca datos de una vivienda o un hogar concreto.',
 };

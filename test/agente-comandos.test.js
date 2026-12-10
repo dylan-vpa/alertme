@@ -187,3 +187,14 @@ test('/api/chat: «¿qué zonas atiendo primero?» nombra las zonas del plan sin
   assert.match(r.texto, /1\. \*\*.+\(ZI-01\)\*\*/);
   assert.equal(r.de('accion')[0].zonas.length, 5);
 });
+
+test('/api/chat: «¿es rentable?» argumenta con el presupuesto de la Alcaldía y la réplica en otros municipios', async () => {
+  for (const t of ['¿este modelo es rentable?', '¿sirve para otros municipios?', '¿cuánto cuesta implementar AlertMe?']) {
+    assert.equal(herr(t).intencion, 'rentabilidad', t);
+  }
+  const r = await chat('¿este modelo es rentable para la alcaldía?', 'funcionario');
+  assert.match(r.texto, /Alcaldía de Barranquilla/);
+  assert.match(r.texto, /la mitad de esa meta/);
+  assert.match(r.texto, /otros distritos y municipios/);
+  assert.equal(herr('¿es rentable?', 'publico').intencion, 'preguntar');
+});

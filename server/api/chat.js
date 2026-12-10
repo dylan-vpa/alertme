@@ -25,7 +25,7 @@ import { resumenDatosAbiertos, explicarDatosAbiertos } from '../datos_abiertos/i
 export { explicarDatosAbiertos };
 import { textoHerramienta, usarHerramienta, decidirPorReglas } from '../ia/agente-chat.js';
 import { ejecutar as ejecutarHerramienta, datosBarrio, documentoPlan, herramienta, PANELES } from '../ia/herramientas.js';
-import { leerMonto } from '../datos/escenarios.js';
+import { leerMonto, montoParaMeta, proyectarPlan } from '../datos/escenarios.js';
 
 const ESCENARIOS = new Set(['simular_presupuesto', 'proyectar_plan', 'plan_visitas']);
 const ZONA_OPCIONAL = new Set(['proyectar_plan', 'plan_visitas', 'descargar_plan_pdf']);
@@ -94,6 +94,7 @@ const RE_QUE_HAGO = /\bque (hago|hacer|debo hacer|hacemos)\b|\bcomo me (preparo|
 // Acciones para las herramientas del agente (texto ya normalizado, sin tildes).
 const RE_ABRIR = /\b(abr[aei]\w*|llev[ae]\w*)\b/;
 const RE_PRIORIDADES = /\b(que|cuales?) (zonas?|barrios?|sectores?) .*(primero|priorit\w*|prioridad\w*|urgen\w*|antes)|\borden de (atencion|prioridad|intervencion)|\b(por donde|donde) (empiezo|empezamos|invierto|intervengo|intervenimos|arranco)|\b(cuales son )?(las )?prioridades\b|\bzonas? (mas )?(prioritari\w*|urgentes?)|\b(que|cual) (zona|barrio) (es |va )?(primero|mas (prioritari\w*|urgente|critic\w*))/;
+const RE_RENTABILIDAD = /\b(rentab\w*|costo.?efectiv\w*|costo.?benefici\w*|vale la pena|retorno de (la )?inversion|replica\w*|escalab\w*)\b|\b(otros?|cualquier) (municipios?|distritos?|ciudad\w*)\b|\bcuanto (cuesta|vale|sale) (implementar|el sistema|alertme|la plataforma|usar)|\bpor que (invertir|prevenir)\b/;
 const RE_DESTINO_PANEL = /\b(panel|tablero|vista|plan|mapa|lista|indicadores|lluvia|calidad|configuracion|escenarios?|simulador|casos)\b/;
 const RE_PREPARAR_AVISO = /\b(prepar\w*|redact\w*)\b.*\b(aviso|borrador)\b/;
 // Contexto municipal con datos abiertos: «datos abiertos», «sisbén», «emergencias de la UNGRD», «IDEAM».
@@ -270,6 +271,8 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
   if (fija && ESCENARIOS.has(fija.herramienta) && herramienta(fija.herramienta)?.roles.includes(rol)) return { intencion: 'herramienta', llamada: fija };
   // «¿Qué zonas atiendo primero?»: las zonas en el orden del plan, con cifras, sin esperar a la IA.
   if (rol !== 'publico' && RE_PRIORIDADES.test(q) && !RE_ZONA_ID.test(q)) return { intencion: 'prioridades' };
+  // «¿Es rentable?», «¿sirve para otro municipio?», «¿cuánto cuesta implementar AlertMe?».
+  if (rol !== 'publico' && RE_RENTABILIDAD.test(q)) return { intencion: 'rentabilidad' };
   // «Quiero subir una muestra nueva», «compara los casos»: el panel de casos o de escenarios, sin decir «abre».
   if (fija?.herramienta === 'abrir_panel' && ['casos', 'escenarios'].includes(fija.argumentos.panel) && PANELES[fija.argumentos.panel].includes(rol)) return { intencion: 'herramienta', llamada: fija };
   if ((RE_ABRIR.test(q) && RE_DESTINO_PANEL.test(q)) || RE_PREPARAR_AVISO.test(q)) return { intencion: 'agente' };
@@ -619,6 +622,26 @@ ${tarea.plantilla()}`);
             break;
           }
 
+          case 'rentabilidad': {
+            // Por qué el modelo es rentable para la Alcaldía y replicable en otros distritos y municipios: cifras del plan
+            // (costos de referencia del reto) y del sistema (docs/integracion.md §6), sin pasar por la IA.
+            const mill = (x) => `${Math.round(x / 1e6).toLocaleString('es-CO')} millones`;
+            const mt = datos.indicadores.meta;
+            const porMedida = (m) => { const xs = datos.inmuebles.filter((x) => x.medida === m); const per = xs.reduce((a, x) => a + x.num_personas, 0); return per ? xs.reduce((a, x) => a + x.costo_medida_cop, 0) / per : null; };
+            const mit = porMedida('mitigar'), reu = porMedida('reubicar');
+            const mitad = montoParaMeta(datos, 50, { criterio: 'eficiencia' });
+            const p = proyectarPlan(datos, {});
+            textoFijo(`**Por qué AlertMe es rentable para la Alcaldía de Barranquilla**\n\n` +
+              `- **Prevenir por etapas:** el plan completo cuesta ${mill(mt.costo_total_cop)} y baja los inmuebles críticos de ${mt.criticos_antes} a ${mt.criticos_despues}. No hay que tener toda la plata: con unos ${mill(mitad.monto_cop)}, priorizando por eficiencia, se logra la mitad de esa meta.\n` +
+              `- **Costo por persona:** con el plan completo, ${mt.personas_que_bajan.toLocaleString('es-CO')} personas bajan de nivel de riesgo, a unos ${mill(mt.costo_total_cop / mt.personas_que_bajan)} por persona.` +
+              (mit && reu ? ` Mitigar en el sitio cuesta unos ${mill(mit)} por persona y reubicar unos ${mill(reu)}: por eso el modelo reubica solo cuando el riesgo no se puede reducir en el lugar.` : '') + `\n` +
+              `- **Menos emergencias que atender:** se esperan ${p.por_anio.emergencias_esperadas.toLocaleString('es-CO', { maximumFractionDigits: 1 })} emergencias al año; con el plan, las personas afectadas por año pasan de unas ${Math.round(p.por_anio.personas_afectadas_hoy)} a unas ${Math.round(p.por_anio.personas_afectadas_con_plan)}. Como referencia internacional, el estudio «Natural Hazard Mitigation Saves» (NIBS, EE. UU., 2019) estima que cada dólar de los fondos federales de mitigación ahorra unos 6 dólares.\n` +
+              `- **El sistema casi no cuesta:** 0 pesos en licencias y en consultas de IA (software libre y modelos que corren en el equipo de la Alcaldía). Basta un PC de 16 GB sin GPU, de unos 2 millones de pesos. Los avisos se pagan por envío: un SMS cuesta unos 207 pesos.\n` +
+              `- **Replicable en otros distritos y municipios:** cada territorio es un archivo de configuración (territorios/<municipio>.json) y una muestra con el formato del reto. Al subir una muestra nueva se arman sus propias zonas y su propio plan; si no trae mapa de amenazas, AlertMe propone las zonas. No hay que cambiar código.\n\n` +
+              `_Cifras con los costos de referencia del reto (muestra sintética); con los costos reales de la Alcaldía se recalculan solas._`);
+            origen = 'reglas';
+            break;
+          }
           case 'prioridades': {
             const top = datos.plan.slice(0, 5);
             data('accion', { tipo: 'filtrar', amenaza: 'todas', zonas: top.map((z) => z.id_zona) });

@@ -21,7 +21,7 @@ export const pideHerramienta = (texto) => RE_ACCION.test(String(texto || ''));
 const NOMBRE_PANEL = { chat: 'Asistente', mapa: 'Mapa', plan: 'Plan por zona', indicadores: 'Indicadores', lluvia: 'Alerta por lluvia', calidad: 'Calidad de datos', prioridad: 'Lista priorizada', config: 'Configuración',
   'plan-territorial': 'Plan territorial de prevención', ciclo: 'Ciclo de alertas', campanas: 'Campañas y alertas', ciudadania: 'Ciudadanía', 'agente-ciudadano': 'Agente ciudadano', predio: 'Predio por dirección', escenarios: 'Escenarios del plan', casos: 'Casos por muestra' };
 
-const SISTEMA_FABRIC = 'Eres el agente de AlertMe (gestión del riesgo en Barranquilla). Si la pregunta necesita una herramienta, llama UNA. Usa solo códigos de zona que aparezcan en la pregunta. ' +
+const SISTEMA_FABRIC = 'Eres el agente de AlertMe para la Alcaldía Distrital de Barranquilla (gestión del riesgo, presupuesto limitado: prevención costo-efectiva). Si la pregunta necesita una herramienta, llama UNA. Usa solo códigos de zona que aparezcan en la pregunta. ' +
   'Si piden abrir, mostrar o llevar a un panel, ventana o tablero, usa abrir_panel. Si piden el PDF o descargar un plan, usa descargar_plan_pdf. Si nombran un lugar, usa consultar_direccion; si nombran un barrio, consultar_barrio. ' +
   'Si piden ver una zona o un tipo de amenaza en el mapa, usa mostrar_en_mapa. Si hablan de presupuesto, plata o cuánto alcanza, usa simular_presupuesto; si preguntan qué pasa si se aplica el plan, usa proyectar_plan. ' +
   'Si ninguna sirve, responde sin herramienta.';

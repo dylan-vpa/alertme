@@ -331,3 +331,20 @@ Al cargar la caché se descartan las respuestas guardadas a medias (`pareceCorta
 - medida principal;
 - críticos con el plan;
 - costo.
+
+## La Alcaldía y su presupuesto
+
+El agente sabe que trabaja para la Alcaldía Distrital de Barranquilla y que el presupuesto es limitado. `CONTEXTO_ALCALDIA` en [`server/ia/tareas.js`](../server/ia/tareas.js) se suma a las respuestas de Prevención, al análisis del plan de una zona, al de un barrio, al de presupuesto y a la decisión de herramientas en Fabric. Les pide:
+
+- prevención costo-efectiva: lo que protege a más personas por cada peso;
+- reubicar solo cuando el riesgo no se puede reducir en el sitio;
+- decir a cuántas personas protege cada costo.
+
+«¿Es rentable?», «¿sirve para otros municipios?» o «¿cuánto cuesta implementar AlertMe?» (intención `rentabilidad`, Prevención y Campo) responden al instante, sin IA. La respuesta trae:
+
+- el costo del plan y cuánto se logra por etapas (la mitad de la meta con unos 15.227 millones);
+- el costo por persona y la diferencia entre mitigar y reubicar;
+- las emergencias por año que se evitan;
+- la referencia internacional: NIBS 2019 estima que cada dólar de fondos federales de mitigación en EE. UU. ahorra unos 6 dólares;
+- el costo del sistema: 0 pesos en licencias y en IA, un PC de unos 2 millones de pesos y unos 207 pesos por SMS;
+- cómo se replica: un archivo en `territorios/` y una muestra nueva.
