@@ -174,7 +174,8 @@ export async function responderCiudadano(datos, { texto, canal = 'sms', barrioIn
     // Si la IA no encuentra el dato, sirve más decir qué hacer que «no hay información».
     if (r && !/no est[aá] en la informaci[oó]n/i.test(r.texto)) return fin({ texto: r.texto, intencion: 'pregunta', origen: r.origen, modelo: r.modelo });
   }
-  if (tipo && !RE_RIESGO.test(t)) return fin(respuestaConsejos(canal, tipo, t));
+  // «¿qué hago si el arroyo se crece frente a mi casa?» pide qué hacer, aunque diga «mi casa».
+  if (tipo && (!RE_RIESGO.test(t) || /(que (hago|hacemos|hacer|debo)|como me protejo)/.test(t))) return fin(respuestaConsejos(canal, tipo, t));
   if (barrioTexto || (RE_RIESGO.test(t) && barrio)) {
     const r = await respuestaBarrio(datos, canal, barrio);
     if (r) return fin(r);
