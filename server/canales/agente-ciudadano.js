@@ -175,7 +175,7 @@ export async function responderCiudadano(datos, { texto, canal = 'sms', barrioIn
     if (r && !/no est[aá] en la informaci[oó]n/i.test(r.texto)) return fin({ texto: r.texto, intencion: 'pregunta', origen: r.origen, modelo: r.modelo });
   }
   // «¿qué hago si el arroyo se crece frente a mi casa?» pide qué hacer, aunque diga «mi casa».
-  if (tipo && (!RE_RIESGO.test(t) || /(que (hago|hacemos|hacer|debo)|como me protejo)/.test(t))) return fin(respuestaConsejos(canal, tipo, t));
+  if (tipo && (!RE_RIESGO.test(t) || /\b(que (hago|hacemos|hacer|debo)|como me protejo)\b/.test(t))) return fin(respuestaConsejos(canal, tipo, t));
   if (barrioTexto || (RE_RIESGO.test(t) && barrio)) {
     const r = await respuestaBarrio(datos, canal, barrio);
     if (r) return fin(r);

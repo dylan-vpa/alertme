@@ -175,3 +175,9 @@ test('chat: con una alerta previa, «¿sí?» va a la IA con la conversación, n
   const menu = await responderCiudadano(datos, { texto: 'hola', canal: 'chat' }, { preguntar: async () => null });
   assert.equal(menu.intencion, 'menu');
 });
+
+test('«qué hago si el arroyo se crece frente a mi casa» da qué hacer', async () => {
+  const { responderCiudadano } = await import('../server/canales/agente-ciudadano.js');
+  const r = await responderCiudadano(await cargarTodo(), { texto: 'que hago si el arroyo se crece frente a mi casa', canal: 'chat' }, { ia: false });
+  assert.match(r.intencion, /^consejos_inundacion/);
+});
