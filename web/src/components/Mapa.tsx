@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, ExpressionSpecification, MapLayerMouseEvent } from 'maplibre-gl';
 import type { InmuebleRiesgo, Nivel } from '@/lib/types';
 import { AMENAZA, NIVEL, NIVELES, n, pt } from '@/lib/dominio';
-import { ACENTO, CAUCE, COLOR_AMENAZA, COLOR_AMENAZA_OTRA, ESTILO_MAPA, RANGO, estiloEnLinea, agregarIconosNivel, pinturaCalor, puntosCalor, cifraGrupo, colorAmenaza, colorRango, estiloLocal, ATRIBUCION_SATELITE, ControlSatelite, URL_SATELITE, fondoSatelital } from '@/lib/mapa-estilo';
+import { ACENTO, CAUCE, COLOR_AMENAZA, COLOR_AMENAZA_OTRA, ESTILO_MAPA, RANGO, estiloEnLinea, agregarIconosNivel, pinturaCalor, puntosCalor, cifraGrupo, colorAmenaza, colorRango, estiloLocal, ATRIBUCION_SATELITE, ControlArroyos, ControlSatelite, arroyosVisibles, mostrarArroyos, URL_SATELITE, fondoSatelital } from '@/lib/mapa-estilo';
 import type { StyleSpecification } from 'maplibre-gl';
 
 // Fondo del mapa: si el servidor tiene el fondo de calles local (data/basemap), se usa ese y el mapa funciona sin internet;
@@ -131,6 +131,17 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     m.touchZoomRotate.disableRotation();
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     m.addControl(new ControlSatelite() as unknown as maplibregl.IControl, 'bottom-right');
+    m.addControl(new ControlArroyos() as unknown as maplibregl.IControl, 'bottom-right');
+    // Arroyo real bajo el cursor: nombre, estado y cuenca.
+    m.on('click', 'arroyos-reales', (e) => {
+      const p = e.features?.[0]?.properties as Record<string, string> | undefined;
+      if (!p) return;
+      const caja = document.createElement('div');
+      const titulo = document.createElement('strong'); titulo.textContent = p.nombre || 'Arroyo sin nombre';
+      const detalle = document.createElement('div'); detalle.textContent = [p.estado && p.estado !== 'null' ? p.estado.toLowerCase() : 'estado sin dato', p.cuenca && `cuenca ${p.cuenca}`].filter(Boolean).join(' · ');
+      caja.append(titulo, detalle);
+      new maplibregl.Popup({ closeButton: false, maxWidth: '260px' }).setLngLat(e.lngLat).setDOMContent(caja).addTo(m);
+    });
     // Cifras de los grupos bajo demanda (sin glifos remotos).
     m.on('styleimagemissing', (e) => { const id = e.id; if (id.startsWith('cifra-')) cifraGrupo(m, id); });
     // Sin internet: si el fondo de OpenStreetMap no carga, se oculta y queda el fondo liso; zonas, cauces e inmuebles son locales.
@@ -269,6 +280,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
         cb.current.alPunto(e.lngLat.lng, e.lngLat.lat);
       });
       m.on('movestart', () => setHover(null));
+      if (arroyosVisibles()) mostrarArroyos(m as never, true);
       setListo(true);
     });
     mapa.current = m;
