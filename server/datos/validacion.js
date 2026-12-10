@@ -325,7 +325,8 @@ export function validarInmuebles(filas, zonas, reglas, registro) {
     const num = (c) => (vacio(f[c]) ? null : Number(f[c]));
     // Coherencia con la zona declarada: tipo de amenaza y localidad salen de la zona.
     const z = props.get(f.id_zona);
-    for (const c of spec.heredar_de_zona ?? []) {
+    // Una zona propuesta (server/datos/casos.js) sale de las mismas viviendas: no les corrige nada.
+    for (const c of z?.propuesta ? [] : spec.heredar_de_zona ?? []) {
       if (z?.[c] && f[c] !== z[c]) { anota('inconsistente_con_zona', c, f[c], z[c], 'corregido', `${c} "${f[c]}" no coincide con su zona ${f.id_zona} ("${z[c]}"): se usa el de la zona`); f[c] = z[c]; }
     }
     if (num('num_personas') > reglas.personas_max_inmueble) anota('valor_atipico', 'num_personas', f.num_personas, null, 'marcado', `más de ${reglas.personas_max_inmueble} personas en un inmueble: verificar`);
@@ -360,6 +361,8 @@ export function validarUbicacion(inmuebles, zonas, reglas, registro) {
   };
   for (const x of inmuebles) {
     const propios = polis.filter((f) => f.properties.id_zona === x.id_zona);
+    // Zona propuesta: su contorno se dibujó alrededor de estas viviendas y no es un polígono de amenaza.
+    if (propios.some((f) => f.properties.propuesta)) continue;
     const dentro = (nivel) => propios.some((f) => f.properties.nivel_amenaza === nivel && pip([x.lon, x.lat], f.geometry.coordinates[0]));
     const enPoligono = dentro('alta') ? 'alta' : dentro('media') ? 'media' : null;
     // Prevención: si el polígono de su zona dice más amenaza que el campo, manda el polígono.

@@ -77,11 +77,20 @@ function cifras({ items, plan, ind }) {
   };
 }
 
-let cache;
+let cacheGlobal;
 export async function cargarTodo() {
-  if (cache) return cache;
+  if (cacheGlobal) return cacheGlobal;
   const terr = await cargarTerritorio();
-  const dir = path.resolve(ROOT, terr.datos.directorio);
+  cacheGlobal = await construirDatos(terr, path.resolve(ROOT, terr.datos.directorio));
+  return cacheGlobal;
+}
+
+/**
+ * Valida, limpia y modela una carga completa (los 7 archivos de `terr.datos.archivos` en `dir`).
+ * La usa la carga del territorio y cada caso subido desde la app (server/datos/casos.js).
+ */
+export async function construirDatos(terr, dir) {
+  let cache;
   const A = terr.datos.archivos;
   const leerCsv = async (f) => parseCsv(await fs.readFile(path.join(dir, f), 'utf8'));
   // Rangos de nivel y supuestos de costeo del territorio (mismos valores por defecto que el código).

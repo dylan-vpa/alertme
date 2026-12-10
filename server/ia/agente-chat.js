@@ -19,7 +19,7 @@ const RE_ACCION = /\b(abr[aei]\w*|muestr\w*|ens[eé][nñ]\w*|ll[eé]v\w*|prepar\
 export const pideHerramienta = (texto) => RE_ACCION.test(String(texto || ''));
 
 const NOMBRE_PANEL = { chat: 'Asistente', mapa: 'Mapa', plan: 'Plan por zona', indicadores: 'Indicadores', lluvia: 'Alerta por lluvia', calidad: 'Calidad de datos', prioridad: 'Lista priorizada', config: 'Configuración',
-  'plan-territorial': 'Plan territorial de prevención', ciclo: 'Ciclo de alertas', campanas: 'Campañas y alertas', ciudadania: 'Ciudadanía', 'agente-ciudadano': 'Agente ciudadano', predio: 'Predio por dirección' };
+  'plan-territorial': 'Plan territorial de prevención', ciclo: 'Ciclo de alertas', campanas: 'Campañas y alertas', ciudadania: 'Ciudadanía', 'agente-ciudadano': 'Agente ciudadano', predio: 'Predio por dirección', escenarios: 'Escenarios del plan', casos: 'Casos por muestra' };
 
 const SISTEMA_FABRIC = 'Eres el agente de AlertMe (gestión del riesgo en Barranquilla). Si la pregunta necesita una herramienta, llama UNA. Usa solo códigos de zona que aparezcan en la pregunta. ' +
   'Si piden abrir, mostrar o llevar a un panel, ventana o tablero, usa abrir_panel. Si piden el PDF o descargar un plan, usa descargar_plan_pdf. Si nombran un lugar, usa consultar_direccion; si nombran un barrio, consultar_barrio. ' +
@@ -61,7 +61,7 @@ export async function decidir(texto, rol, { signal, generarLocal, fabric = decid
 
 const PANEL_DE = [[/configuracion/, 'config'], [/lista|priorizad/, 'prioridad'], [/indicadores|meta/, 'indicadores'], [/ciclo/, 'ciclo'], [/lluvia|alertas/, 'lluvia'],
   [/calidad/, 'calidad'], [/campan/, 'campanas'], [/agente ciudadano/, 'agente-ciudadano'], [/ciudadan/, 'ciudadania'], [/predio/, 'predio'],
-  [/territorial|prevencion/, 'plan-territorial'], [/plan/, 'plan'], [/mapa/, 'mapa']];
+  [/\bcasos?\b.*\bmuestras?\b|\bmuestras? nuevas?\b|subir (una )?muestra|comparar (los )?casos/, 'casos'], [/escenario|simulador/, 'escenarios'], [/territorial|prevencion/, 'plan-territorial'], [/plan/, 'plan'], [/mapa/, 'mapa']];
 const RE_DIRECCION = /\b(?:avenida calle|avenida carrera|calle|cll?|carrera|cra|kr|diagonal|dg|transversal|tv|avenida|av)\.?\s*\d{1,3}\s*[a-z]?(?:\s*bis)?\s*(?:#|n[o°º]\.?|-|\s)\s*\d{1,3}[a-z]?(?:\s*-\s*\d{1,3})?/i;
 const AMENAZA_DE = [[/inundac/, 'inundacion'], [/desliz|ladera|remocion/, 'deslizamiento'], [/incendio|forestal|cobertura/, 'incendio_forestal']];
 const sinTildes = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -70,20 +70,32 @@ const sinTildes = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, 
  * Respaldo sin modelo (IA apagada o sin respuesta) para una acción explícita: abre el panel nombrado o prepara
  * el borrador con la zona escrita. No adivina: sin panel o sin zona y canal claros, no hay herramienta.
  */
-export function decidirPorReglas(texto) {
+export function decidirPorReglas(texto, rol = null) {
   const q = sinTildes(texto);
   const zona = String(texto).toUpperCase().match(/\bZ[A-Z]-\d{2}\b/)?.[0];
   const inm = String(texto).toUpperCase().match(/\bINM-\d{3,5}\b/)?.[0];
   // PDF del plan: «descarga el PDF del plan de ZI-01», «imprime el plan de gestión».
-  if (/\b(pdf|descarg\w*|imprim\w*)\b/.test(q) && /\bplan\b|prevencion|gestion/.test(q)) return { herramienta: 'descargar_plan_pdf', argumentos: zona ? { id_zona: zona } : {} };
+  if ((/\b(pdf|descarg\w*|imprim\w*)\b/.test(q) || /\b(genera\w*|arma\w*|dame|manda\w*)\b.*\bdocumento\b/.test(q)) && /\bplan\b|prevencion|gestion/.test(q)) return { herramienta: 'descargar_plan_pdf', argumentos: zona ? { id_zona: zona } : {} };
   // Ficha de un inmueble: «abre la ficha de INM-00291».
   if (inm && /\b(abr\w*|ficha|detalle|muestr\w*)\b/.test(q)) return { herramienta: 'abrir_inmueble', argumentos: { id_inmueble: inm } };
   // Dirección con nomenclatura: «¿cómo está la Calle 72 # 46-30?».
   const dir = String(texto).match(RE_DIRECCION)?.[0];
   if (dir && !/\bpredio\b/.test(q)) return { herramienta: 'consultar_direccion', argumentos: { texto: dir.trim() } };
   // Presupuesto: «¿qué alcanzo a hacer con 5.000 millones?», «presupuesto de 12 mil millones, prioriza vulnerables».
-  const monto = /presupuest|millones|\bplata\b|recursos|\balcanz|\$\s?\d/.test(q) ? leerMonto(texto) : null;
-  const pideProyeccion = /que pasa(ria)? si|si se (aplica|ejecuta|hace)|si aplic|si ejecut|proyecc|escenario|antes y despues|que cambia/.test(q);
+  // «alcanzamos 12 visitas diarias» habla de visitas, no de dinero.
+  const deVisitas = /\bvisitas?\b|\bcasas\b/.test(q) && !/presupuest|millones|\bplata\b|\$/.test(q);
+  const monto = !deVisitas && /presupuest|millones|\bplata\b|recursos|\balcanz|invier|\$\s?\d/.test(q) ? leerMonto(texto) : null;
+  const pideProyeccion = /que pasa(ria)? (si|con)|si se (aplica|ejecuta|hace)|si (aplic|ejecut|hacemos|invier)|proyecc|escenario|antes y despues|que cambia|impacto del plan|baja(ria)? el riesgo|reduce el riesgo|dejan? de estar en riesgo|salen? del riesgo/.test(q);
+  // Monto para una meta: «¿cuánta plata necesito para bajar los críticos a la mitad?», «presupuesto para lograr el 80 %».
+  const pideMonto = /(cuant[oa]s?|que) (plata|dinero|presupuesto|recursos|plata)?\s*(necesito|necesitamos|se necesita|hace falta|requiere|requerimos)|presupuesto para (lograr|bajar|reducir|cumplir)/.test(q);
+  if (pideMonto && !monto) {
+    const meta = /mitad/.test(q) ? 50 : /tercera parte|un tercio/.test(q) ? 33 : /cuarta parte/.test(q) ? 25 : Number(q.match(/(\d{1,3})\s*(%|por ?ciento)/)?.[1]) || (/todo|completo|toda la meta/.test(q) ? 100 : 50);
+    return { herramienta: 'simular_presupuesto', argumentos: { meta: String(Math.min(100, meta)) } };
+  }
+  // Costo del plan: «¿cuánto cuesta el plan completo?», «¿cuánto vale ejecutar todo el plan en ZI-01?».
+  if (/cuanto (cuesta|vale|sale)|costo (total )?del plan|presupuesto (total )?del plan/.test(q) && /\bplan\b/.test(q)) {
+    return { herramienta: 'proyectar_plan', argumentos: zona ? { id_zona: zona } : {} };
+  }
   if (monto && !pideProyeccion) {
     const criterio = /eficien|rinde|costo.?benefic|por peso/.test(q) ? 'eficiencia' : /vulnerab|nin[oa]s|menores|adultos mayores|discapac/.test(q) ? 'vulnerables' : 'orden';
     return { herramienta: 'simular_presupuesto', argumentos: { monto: String(monto), criterio } };
@@ -93,13 +105,16 @@ export function decidirPorReglas(texto) {
     return { herramienta: 'proyectar_plan', argumentos: { ...(zona ? { id_zona: zona } : {}), ...(monto ? { monto: String(monto) } : {}) } };
   }
   // Plan de visitas de Campo: «arma mi ruta de la semana con 10 visitas por día», «plan de visitas en ZD-01».
-  if (/\bruta\b|\bjornada|plan de visitas|visitas (al|por) dia|capacidad|cuantas visitas|organiza(r)? (las|mis) visitas|mi semana/.test(q) && !/evacuac/.test(q)) {
-    const porDia = q.match(/(\d{1,2})\s*(visitas|casas|viviendas)?\s*(al|por|cada)\s*dia/)?.[1];
+  const deCampo = rol === 'campo' && /\b(mi plan|recorrido|esta semana|manana|la semana|visitas diarias|por donde empiezo|que visito)\b/.test(q);
+  if ((deCampo || /\bruta\b|\bjornada|\brecorrido|plan de visitas|visitas (al|por) dia|visitas diarias|capacidad|cuantas visitas|organiza(r)? (las|mis) visitas|mi semana/.test(q)) && !/evacuac/.test(q)) {
+    const porDia = q.match(/(\d{1,2})\s*(visitas|casas|viviendas)?\s*(al|por|cada)\s*dia/)?.[1] ?? q.match(/(\d{1,2})\s*(visitas|casas|viviendas)\s*diarias/)?.[1];
     const dias = q.match(/(\d{1,2})\s*dias/)?.[1] ?? (/semana/.test(q) ? '5' : null);
     return { herramienta: 'plan_visitas', argumentos: { ...(zona ? { id_zona: zona } : {}), ...(porDia ? { visitas_dia: porDia } : {}), ...(dias ? { dias } : {}) } };
   }
   // Barrio del POT nombrado con la palabra «barrio».
   if (/\bbarrio\b/.test(q)) { const b = buscarBarrioPot(texto); if (b) return { herramienta: 'consultar_barrio', argumentos: { nombre: b } }; }
+  // «Háblame de Rebolo», «información de La Luz»: un barrio del POT sin la palabra «barrio» (el chat decide si es zona).
+  if (/\b(hablame|cuentame|informacion|info|datos) (de|del|sobre)\b/.test(q) && !zona && !inm) { const b = buscarBarrioPot(texto); if (b && b.length >= 4) return { herramienta: 'consultar_barrio', argumentos: { nombre: b } }; }
   // Mapa: «muéstrame en el mapa las zonas de deslizamiento», «centra el mapa en ZI-03».
   if (/\bmapa\b/.test(q) && /\b(muestr\w*|mostr\w*|centr\w*|enfoc\w*|llev\w*|ver)\b/.test(q) && (zona || AMENAZA_DE.some(([re]) => re.test(q)))) {
     return { herramienta: 'mostrar_en_mapa', argumentos: zona ? { id_zona: zona } : { amenaza: AMENAZA_DE.find(([re]) => re.test(q))[1] } };
@@ -118,7 +133,7 @@ export async function usarHerramienta(texto, ctx, op = {}) {
   let decision = await decidir(texto, ctx.rol, op);
   // Acción explícita sin llamada válida (sin modelo, o el modelo no dio un JSON válido): reglas fijas.
   if (!decision.llamada && op.reglas) {
-    const llamada = decidirPorReglas(texto);
+    const llamada = decidirPorReglas(texto, ctx.rol);
     if (llamada) decision = { motor: 'reglas', llamada, ms: decision.ms, ...(decision.motor ? { intento: decision.motor } : {}) };
   }
   if (decision.error) console.warn(`[agente-chat] sin herramienta (${decision.motor ?? 'sin motor'}): ${decision.error}`);

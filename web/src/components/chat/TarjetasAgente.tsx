@@ -167,7 +167,7 @@ export function TarjetaBarrio({ b, ctx }: { b: BarrioChat; ctx: ContextoTarjeta 
 }
 
 /* ---------- antes y después (barras apiladas por nivel) ---------- */
-function BarraNiveles({ c, total, etiqueta }: { c: ConteoEscenario; total: number; etiqueta: string }) {
+export function BarraNiveles({ c, total, etiqueta }: { c: ConteoEscenario; total: number; etiqueta: string }) {
   return (
     <div className="space-y-1">
       <div className="flex justify-between text-xs text-muted-foreground"><span>{etiqueta}</span><span className="tabular-nums">{n(c.criticos)} críticos</span></div>
@@ -177,10 +177,10 @@ function BarraNiveles({ c, total, etiqueta }: { c: ConteoEscenario; total: numbe
     </div>
   );
 }
-const Cifra = ({ valor, texto, tono }: { valor: string; texto: string; tono?: string }) => (
+export const Cifra = ({ valor, texto, tono }: { valor: string; texto: string; tono?: string }) => (
   <div className="rounded-lg border p-2 text-center"><p className={cn('text-lg font-semibold tabular-nums', tono)}>{valor}</p><p className="text-xs leading-tight text-muted-foreground">{texto}</p></div>
 );
-const totalDe = (c: ConteoEscenario) => NIVELES.reduce((a, k) => a + c.por_nivel[k].inmuebles, 0);
+export const totalDe = (c: ConteoEscenario) => NIVELES.reduce((a, k) => a + c.por_nivel[k].inmuebles, 0);
 
 /* ---------- presupuesto ---------- */
 export function TarjetaPresupuesto({ p, ctx }: { p: Presupuesto; ctx: ContextoTarjeta }) {

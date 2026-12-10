@@ -89,3 +89,39 @@ En la tarjeta:
 - «Empezar» abre la lista de qué revisar en la primera visita.
 
 El plan de visitas lleva códigos `INM-`. Por eso solo corre en este equipo y nunca va a Fabric.
+
+## Panel «Escenarios» (junto al mapa)
+
+[`web/src/components/escenarios/paneles-escenarios.tsx`](../web/src/components/escenarios/paneles-escenarios.tsx) · `GET /api/escenarios?monto=&criterio=&zona=&caso=`.
+
+- **Prevención** mueve el presupuesto con un control deslizante, con atajos al 10, 25, 50 y 75 % del plan y al plan completo. Al instante ve:
+  - qué zonas se financian;
+  - cuántos inmuebles críticos y personas vulnerables bajan;
+  - la comparación de los tres criterios;
+  - la curva de críticos según el monto. Tocar la curva elige ese monto.
+- **Campo** ve solo la proyección («qué pasa si se aplica el plan») de su zona o de todo el territorio, sin montos.
+- **El agente abre el panel solo.** Basta preguntar por presupuesto o proyección, por ejemplo «¿qué alcanzo con 8 mil millones priorizando vulnerables?». El panel abre con el mismo monto, criterio y zona: la herramienta devuelve `panel` y el chat emite `{tipo: 'abrir_panel', panel: 'escenarios', params}`.
+- **Monto para una meta.** «¿Cuánta plata necesito para bajar los críticos a la mitad?» llama a `simular_presupuesto` con `meta: 50`. `montoParaMeta` busca por bisección el menor monto que logra ese porcentaje de la meta: con el orden del plan, unos 15.201 millones.
+
+## Casos por muestra y zonas propuestas
+
+[`server/datos/casos.js`](../server/datos/casos.js) · [`server/api/casos.js`](../server/api/casos.js) · pruebas: [`test/casos.test.js`](../test/casos.test.js).
+
+Cada muestra nueva crea su propio caso, con sus zonas y su plan. No reutiliza el plan de la muestra del reto.
+
+1. **Subir.** Prevención sube un `.zip` o los CSV sueltos en el panel «Casos por muestra», o pregunta en el chat «quiero subir una muestra nueva». Los archivos se reconocen por su nombre. Solo `inmuebles.csv` es obligatorio:
+   - si faltan `costos`, `estaciones`, `lluvia` o `eventos`, se usan los de la muestra base como referencia y se avisa;
+   - si faltan `hogares`, la tabla queda vacía.
+2. **Modelar.** El caso se guarda en `data/casos/<id>/`, que es local y no va al repositorio. Pasa por el mismo flujo que la muestra del territorio (`construirDatos`): validación, riesgo, medidas, costeo, plan por zona e indicadores. Un caso subido nunca habilita avisos a teléfonos reales.
+3. **Zonas propuestas.** Se crean cuando la muestra no trae `zonas_amenaza.geojson`, o trae viviendas cuya zona no está en el mapa:
+   - se agrupan las viviendas del mismo tipo de amenaza que están a menos de 400 m entre sí;
+   - un grupo de menos de 3 viviendas se suma al grupo más cercano;
+   - el contorno es la envolvente de un círculo de 60 m alrededor de cada vivienda;
+   - cada zona lleva `propuesta: true`, el umbral de lluvia de referencia de su amenaza y un id con el formato de siempre (`ZI-01`, `ZD-02`…);
+   - los eventos históricos pasan a la zona de la vivienda más cercana con la misma amenaza (a 600 m o menos) y cada zona queda cubierta por la estación más cercana;
+   - la validación no corrige el nivel de amenaza ni la localidad de una vivienda con el contorno de una zona propuesta, porque ese contorno sale de las mismas viviendas.
+4. **Comparar.** La tabla pone lado a lado inmuebles, críticos antes y después, vulnerables, medidas, costo, confiabilidad y primera zona. «Ver su plan» muestra el orden de las zonas y un mapa con el contorno de cada una; las propuestas van punteadas. «Escenarios» abre el panel de presupuesto con ese caso.
+
+Prueba con la misma muestra del reto sin su mapa de amenazas. Salen 11 zonas propuestas, 109 críticos (110 con el mapa oficial) y un plan que los baja a 3. Con el mapa, el caso reproduce exactamente la muestra base: 110 → 5 críticos y 34.705 millones.
+
+**Límite:** las zonas propuestas de inundación no tienen el trazado del cauce, así que la limpieza del cauce no se costea hasta tener esa capa. Una zona propuesta sirve para priorizar mientras llega el estudio de amenaza oficial; no lo reemplaza.

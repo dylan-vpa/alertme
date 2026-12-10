@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { buscarDireccion } from '../api/ubicacion.js';
 import { agregar } from '../api/privacidad.js';
 import { buscarBarrioPot, entornoBarrio, textoBarrio } from '../datos_abiertos/barranquilla.js';
-import { CRITERIOS, compararCriterios, leerMonto, planVisitas, proyectarPlan, simularPresupuesto } from '../datos/escenarios.js';
+import { CRITERIOS, compararCriterios, leerMonto, montoParaMeta, planVisitas, proyectarPlan, simularPresupuesto } from '../datos/escenarios.js';
 
 const RE_ZONA = '^Z[A-Z]-\\d{2}$';
 const RE_INMUEBLE = '^INM-\\d{3,5}$';
@@ -39,6 +39,8 @@ export const PANELES = {
   ciudadania: ['funcionario'],
   'agente-ciudadano': ['funcionario'],
   predio: ['funcionario', 'campo'],
+  escenarios: ['funcionario', 'campo'],
+  casos: ['funcionario'],
 };
 export const AMENAZAS_MAPA = ['inundacion', 'deslizamiento', 'incendio_forestal', 'todas'];
 const archivo = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
@@ -251,19 +253,23 @@ export const HERRAMIENTAS = [
       type: 'object',
       properties: {
         monto: { type: 'string', maxLength: 40, description: 'Presupuesto en pesos, como lo dijo la persona: «5.000 millones», «12 mil millones»' },
+        meta: { type: 'string', pattern: '^\\d{1,3}$', description: 'En vez de monto: % de la meta de reducción de críticos que se quiere lograr; responde cuánto dinero hace falta' },
         criterio: { type: 'string', enum: Object.keys(CRITERIOS), description: 'orden (del plan), eficiencia (más críticos por peso) o vulnerables (más niños, adultos mayores y personas con discapacidad)' },
       },
-      required: ['monto'], additionalProperties: false,
+      required: [], additionalProperties: false,
     },
     roles: ['funcionario'],
     efecto: 'lectura',
-    ejecutar({ monto, criterio = 'orden' }, { datos }) {
-      const m = leerMonto(monto);
-      if (!m) return { calculado: false, motivo: `No entendí el monto «${monto}». Escríbalo así: 5.000 millones.` };
+    ejecutar({ monto, meta, criterio = 'orden' }, { datos }) {
+      let m = monto ? leerMonto(monto) : null, objetivo = null;
+      if (!m && meta) { objetivo = montoParaMeta(datos, meta, { criterio }); m = objetivo.monto_cop; }
+      if (!m) return { calculado: false, motivo: monto ? `No entendí el monto «${monto}». Escríbalo así: 5.000 millones.` : 'Diga el monto (por ejemplo, 5.000 millones) o la meta (por ejemplo, la mitad de los críticos).' };
       const s = simularPresupuesto(datos, m, { criterio });
       const comparacion = compararCriterios(datos, m);
       const zonas = s.zonas.filter((z) => z.asignado_cop > 0).map((z) => z.id_zona);
-      return { calculado: true, ...s, comparacion, accion: zonas.length ? { tipo: 'filtrar', amenaza: 'todas', zonas } : null, tarjeta: { tipo: 'presupuesto', datos: { ...s, comparacion } } };
+      const d = { ...s, comparacion, ...(objetivo ? { meta_pedida_pct: objetivo.meta_pct } : {}) };
+      return { calculado: true, ...d, accion: zonas.length ? { tipo: 'filtrar', amenaza: 'todas', zonas } : null,
+        panel: { panel: 'escenarios', monto: String(m), criterio }, tarjeta: { tipo: 'presupuesto', datos: d } };
     },
   },
   {
@@ -283,7 +289,8 @@ export const HERRAMIENTAS = [
       const m = monto ? leerMonto(monto) : null;
       const p = proyectarPlan(datos, { idZona: id_zona ?? null, monto: m });
       if (!p) return { calculado: false, motivo: `No existe la zona ${id_zona}` };
-      return { calculado: true, ...p, accion: id_zona ? { tipo: 'zona', id_zona } : { tipo: 'general' }, tarjeta: { tipo: 'proyeccion', datos: p } };
+      return { calculado: true, ...p, accion: id_zona ? { tipo: 'zona', id_zona } : { tipo: 'general' },
+        panel: { panel: 'escenarios', ...(id_zona ? { zona: id_zona } : {}), ...(m ? { monto: String(m) } : {}) }, tarjeta: { tipo: 'proyeccion', datos: p } };
     },
   },
   {

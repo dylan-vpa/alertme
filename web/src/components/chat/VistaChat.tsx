@@ -209,7 +209,7 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
         break;
       }
       case 'abrir_panel':
-        abrirPanelRef.current(a.panel, { ...(a.id_zona ? { zona: a.id_zona } : {}), ...(a.direccion ? { direccion: a.direccion } : {}) });
+        abrirPanelRef.current(a.panel, { ...(a.params ?? {}), ...(a.id_zona ? { zona: a.id_zona } : {}), ...(a.direccion ? { direccion: a.direccion } : {}) });
         return;
       case 'punto':
         setMarca({ lon: a.lon, lat: a.lat, etiqueta: a.etiqueta ?? 'Punto consultado' }); setFoco(null); setEnAlerta([]);

@@ -24,6 +24,7 @@ import { rutasAgente } from '../agente/rutas.js';
 import { rutasCampanas } from '../campanas/rutas.js';
 import { rutasCanales } from '../canales/rutas.js';
 import { fuenteDatosAbiertos, resumenDatosAbiertos } from '../datos_abiertos/index.js';
+import { rutasCasos } from './casos.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -42,6 +43,7 @@ export function crearRutas(datos, opcionesNotificaciones) {
   rutasNotificaciones(r, datos, opcionesNotificaciones);
   rutasMonitoreo(r, datos, opcionesNotificaciones);
   rutasDocumentos(r, datos, opcionesNotificaciones);
+  rutasCasos(r);
   const inmueble = (id) => datos.inmuebles.find((x) => x.id_inmueble.toUpperCase() === String(id).toUpperCase());
   const zonaIds = new Set(datos.plan.map((z) => z.id_zona));
 

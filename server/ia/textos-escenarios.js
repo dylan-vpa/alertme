@@ -13,6 +13,7 @@ export function textoPresupuesto(r) {
   const completas = r.zonas.filter((z) => z.completa);
   const parciales = r.zonas.filter((z) => !z.completa && z.asignado_cop > 0);
   const lineas = [
+    ...(r.meta_pedida_pct ? [`Para lograr el **${r.meta_pedida_pct} % de la meta** de reducción de críticos hacen falta unos **${millones(r.monto_cop)}**.`] : []),
     `Con **${millones(r.monto_cop)}** (criterio: ${CRIT[r.criterio]}) se financia el ${r.cubre_pct} % del plan, que cuesta ${millones(r.costo_plan_completo_cop)}.`,
     `**Efecto:** los inmuebles en riesgo crítico pasan de ${r.antes.criticos} a ${r.con_presupuesto.criticos} (con el plan completo serían ${r.plan_completo.criticos}): ${r.logro_de_la_meta_pct} % de la meta. Salen de riesgo crítico ${fmt(r.personas_que_salen_de_critico)} personas, ${fmt(r.vulnerables_que_salen_de_critico)} de ellas menores de 5, adultos mayores o con discapacidad.`,
     completas.length ? `**Zonas completas:** ${completas.map((z) => `${z.nombre_zona} (${z.id_zona})`).join(', ')}.` : '',

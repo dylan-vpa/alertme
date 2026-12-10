@@ -21,7 +21,7 @@ export type Accion =
   | { tipo: 'propagacion'; id_zona: string; geojson: GeoJSON.FeatureCollection | null; bbox?: BBox | null }
   | { tipo: 'descargar'; url: string; nombre?: string }
   /** Herramienta abrir_panel del agente (server/ia/herramientas.js). */
-  | { tipo: 'abrir_panel'; panel: string; id_zona?: string; direccion?: string }
+  | { tipo: 'abrir_panel'; panel: string; id_zona?: string; direccion?: string; params?: Record<string, string> }
   /** Enfoca un punto (una dirección consultada o el centro de un barrio) y lo marca en el mapa. */
   | { tipo: 'punto'; lon: number; lat: number; zoom?: number; bbox?: BBox | null; etiqueta?: string }
   /** Descarga un documento en PDF de /api/documentos (plan por zona o plan territorial). */

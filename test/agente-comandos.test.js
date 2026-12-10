@@ -171,3 +171,13 @@ test('/api/chat: /presupuesto para Prevención y /plan de visitas para Campo', a
   const pub = await chat('/presupuesto 5.000 millones', 'publico');
   assert.ok(!pub.de('tarjeta').some((t) => t.tipo === 'presupuesto'));
 });
+
+test('/api/chat: presupuesto y proyección abren el panel Escenarios con el mismo monto', async () => {
+  const p = await chat('¿qué alcanzo a hacer con 8 mil millones priorizando vulnerables?', 'funcionario');
+  const panel = p.de('accion').find((a) => a.tipo === 'abrir_panel');
+  assert.deepEqual(panel, { tipo: 'abrir_panel', panel: 'escenarios', params: { monto: '8000000000', criterio: 'vulnerables' } });
+  const c = await chat('qué cambia en ZD-01 si se aplica el plan', 'campo');
+  assert.equal(c.de('accion').find((a) => a.tipo === 'abrir_panel')?.params.zona, 'ZD-01');
+  const m = await chat('¿cuánta plata necesito para bajar los críticos a la mitad?', 'funcionario');
+  assert.match(m.texto, /Para lograr el \*\*50 % de la meta\*\*/);
+});

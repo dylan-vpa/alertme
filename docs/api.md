@@ -341,6 +341,19 @@ Destinatarios: los hogares del territorio con `acepta_notificaciones` y teléfon
 
 Detalle y cómo probarlo en [flujo-alertas.md](flujo-alertas.md).
 
+## Escenarios del plan y casos por muestra
+
+| Ruta | Rol | Qué hace |
+|---|---|---|
+| `GET /api/escenarios?monto=&criterio=&zona=&caso=` | Prevención y Campo | Proyección del plan; con `monto` y rol Prevención, también lo que alcanza, la comparación de criterios y la curva monto → críticos |
+| `GET /api/casos` | Prevención | Casos guardados (la muestra del reto primero) con su resumen |
+| `POST /api/casos` | Prevención | Crea un caso. Cuerpo: `{nombre, archivos: [{nombre, base64}]}` (un `.zip` o los CSV y el GeoJSON sueltos; `inmuebles.csv` es obligatorio) |
+| `GET /api/casos/:id` | Prevención | Plan por zona y contorno de las zonas (las propuestas llevan `propuesta: true`) |
+| `GET /api/casos/comparar?ids=a,b` | Prevención | Resumen lado a lado de hasta 4 casos |
+| `DELETE /api/casos/:id` | Prevención | Borra un caso (la muestra base no se borra) |
+
+Detalle en [escenarios.md](escenarios.md).
+
 ## Campañas, alerta temprana urgente y agente ciudadano
 
 Solo Prevención. Código en `server/campanas/` y `server/canales/`.

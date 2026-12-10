@@ -58,6 +58,20 @@ Si el mensaje empieza con **«/»**, se lee como comando antes que cualquier pal
 - Propagación: la zona sale del mensaje (id, nombre o barrio). Si no se nombra ninguna, se usa la zona más prioritaria de la amenaza deducida del mensaje («si se desborda» → inundación, «si se incendia» → incendio, «si se derrumba» → deslizamiento) o, en último caso, la primera del plan.
 - El cálculo de propagación viene de `datos.propagacion` (`server/datos/propagacion.js`, en construcción en main). Mientras no exista, la intención responde «Cálculo no disponible» y mueve el mapa a la zona.
 
+### Pedirlo con palabras, sin «/»
+
+Todo lo que hacen los comandos también se puede pedir con palabras. Las frases típicas las resuelve `decidirPorReglas` ([`server/ia/agente-chat.js`](../server/ia/agente-chat.js)) sin esperar a la IA, así que funcionan aunque QVAC no esté cargado. Algunos ejemplos:
+
+- «¿qué alcanzo a hacer con 8 mil millones?»;
+- «¿cuánta plata necesito para bajar los críticos a la mitad?»;
+- «muéstrame el antes y después del plan en San Isidro» (la zona también se reconoce por su nombre o por un barrio suyo);
+- «somos dos y alcanzamos 12 visitas diarias» (en Campo);
+- «genera el documento del plan de prevención»;
+- «háblame de Rebolo»;
+- «quiero subir una muestra nueva».
+
+Lo que las reglas no reconocen lo decide la IA: QVAC Fabric primero y el modelo local de respaldo. [`test/lenguaje-natural.test.js`](../test/lenguaje-natural.test.js) prueba 42 formas de pedir las herramientas. Las preguntas de presupuesto o proyección también abren el panel «Escenarios» junto al mapa ([escenarios.md](escenarios.md)).
+
 ## Formato de cada parte
 
 ### `data-accion`: qué hace el mapa

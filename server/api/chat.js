@@ -24,10 +24,11 @@ import { resumenDatosAbiertos, explicarDatosAbiertos } from '../datos_abiertos/i
 
 export { explicarDatosAbiertos };
 import { textoHerramienta, usarHerramienta, decidirPorReglas } from '../ia/agente-chat.js';
-import { ejecutar as ejecutarHerramienta, datosBarrio, documentoPlan, herramienta } from '../ia/herramientas.js';
+import { ejecutar as ejecutarHerramienta, datosBarrio, documentoPlan, herramienta, PANELES } from '../ia/herramientas.js';
 import { leerMonto } from '../datos/escenarios.js';
 
 const ESCENARIOS = new Set(['simular_presupuesto', 'proyectar_plan', 'plan_visitas']);
+const ZONA_OPCIONAL = new Set(['proyectar_plan', 'plan_visitas', 'descargar_plan_pdf']);
 import { planTerritorial } from '../datos/territorial.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
@@ -92,7 +93,7 @@ const RE_MI_BARRIO = /\bmi (barrio|sector|casa|vivienda|cuadra)\b/;
 const RE_QUE_HAGO = /\bque (hago|hacer|debo hacer|hacemos)\b|\bcomo me (preparo|protejo)\b/;
 // Acciones para las herramientas del agente (texto ya normalizado, sin tildes).
 const RE_ABRIR = /\b(abr[aei]\w*|llev[ae]\w*)\b/;
-const RE_DESTINO_PANEL = /\b(panel|tablero|vista|plan|mapa|lista|indicadores|lluvia|calidad|configuracion)\b/;
+const RE_DESTINO_PANEL = /\b(panel|tablero|vista|plan|mapa|lista|indicadores|lluvia|calidad|configuracion|escenarios?|simulador|casos)\b/;
 const RE_PREPARAR_AVISO = /\b(prepar\w*|redact\w*)\b.*\b(aviso|borrador)\b/;
 // Contexto municipal con datos abiertos: «datos abiertos», «sisbén», «emergencias de la UNGRD», «IDEAM».
 const RE_DATOS_ABIERTOS = /\b(datos abiertos|datos\.gov\.co|contexto (del |de la )?(municipio|ciudad|distrito)|sisben|emergencias (de la |registradas por la )?ungrd|ungrd|ideam|cuantas viviendas (hay|tiene)|poblacion (escolar|del municipio))\b/;
@@ -259,11 +260,15 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
   // 0. Acciones del agente: «abre el panel…», «llévame al plan de ZI-06», «prepara un aviso por SMS para ZD-01».
   // Van a las herramientas (server/ia/agente-chat.js) antes que a las respuestas por intención.
   // 0a. PDF del plan, dirección con nomenclatura o «abre la ficha de INM-…»: herramienta directa (sin esperar al modelo).
-  const fija = decidirPorReglas(texto);
+  const fija = decidirPorReglas(texto, rol);
+  // La zona también por su nombre o un barrio suyo («el antes y después del plan en San Isidro»).
+  if (fija && ZONA_OPCIONAL.has(fija.herramienta) && !fija.argumentos.id_zona) { const z = zonaDeTexto(q, idx); if (z) fija.argumentos.id_zona = z; }
   if (fija && (fija.herramienta === 'descargar_plan_pdf' || fija.herramienta === 'consultar_direccion' || (fija.herramienta === 'abrir_inmueble' && RE_ABRIR.test(q))))
     return { intencion: 'herramienta', llamada: fija };
   // Escenarios del plan (presupuesto, qué pasa si se aplica, plan de visitas de Campo), si el rol los puede usar.
   if (fija && ESCENARIOS.has(fija.herramienta) && herramienta(fija.herramienta)?.roles.includes(rol)) return { intencion: 'herramienta', llamada: fija };
+  // «Quiero subir una muestra nueva», «compara los casos»: el panel de casos o de escenarios, sin decir «abre».
+  if (fija?.herramienta === 'abrir_panel' && ['casos', 'escenarios'].includes(fija.argumentos.panel) && PANELES[fija.argumentos.panel].includes(rol)) return { intencion: 'herramienta', llamada: fija };
   if ((RE_ABRIR.test(q) && RE_DESTINO_PANEL.test(q)) || RE_PREPARAR_AVISO.test(q)) return { intencion: 'agente' };
   if (/\b(plan (de )?prevencion|plan territorial|plan de accion territorial)\b/.test(q) && !RE_ZONA_ID.test(q)) return { intencion: 'plan_territorial' };
 
@@ -305,7 +310,7 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
   if (RE_MI_BARRIO.test(q) || (rol === 'publico' && barrio && !mz)) return { intencion: 'mi_barrio', barrio };
 
   // 2d. «Datos del barrio Rebolo», «¿cómo está el barrio La Luz?»: los 189 barrios del POT y, si está, la muestra.
-  if (/\bbarrio\b/.test(q) && fija?.herramienta === 'consultar_barrio') return { intencion: 'herramienta', llamada: fija };
+  if (fija?.herramienta === 'consultar_barrio' && (/\bbarrio\b/.test(q) || !zonaNombrada)) return { intencion: 'herramienta', llamada: fija };
 
   // 3. Lluvia / alerta temprana
   if (/^\W*(ayuda|que puedes hacer|que sabes hacer|comandos)\W*$/.test(q)) return { intencion: 'ayuda' };
@@ -495,6 +500,11 @@ ${tarea.plantilla()}`);
           const { tarjeta, ...resultado } = ejecucion.resultado ?? {};
           if (ejecucion.ok && resultado.accion) data('accion', resultado.accion);
           if (ejecucion.ok && tarjeta) data('tarjeta', tarjeta);
+          // Escenarios: además abre el panel con el mismo monto y criterio, para mover el presupuesto a mano.
+          if (ejecucion.ok && resultado.panel && PANELES[resultado.panel.panel]?.includes(rol)) {
+            const { panel, ...params } = resultado.panel;
+            data('accion', { tipo: 'abrir_panel', panel, params });
+          }
           data('herramienta', { nombre: ejecucion.herramienta, motor: decision.motor, ok: ejecucion.ok, efecto: ejecucion.efecto ?? null, argumentos: ejecucion.argumentos ?? null, resultado: ejecucion.ok ? resultado : null, error: ejecucion.error ?? null });
         };
 

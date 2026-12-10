@@ -257,3 +257,18 @@ export function leerMonto(texto) {
   const mult = u === 'mil millones' ? 1e9 : /^(millones|millon|mm|mill|m)$/.test(u) ? 1e6 : /^billon/.test(u) ? 1e12 : u === 'mil' ? 1e3 : v < 1e6 ? 1e6 : 1;
   return Math.round(v * mult);
 }
+
+/**
+ * Cuánto dinero hace falta para lograr `metaPct` % de la meta de reducción de críticos (con el criterio dado).
+ * Búsqueda binaria sobre simularPresupuesto: el resultado es monótono en el monto. Redondea a millones.
+ */
+export function montoParaMeta(datos, metaPct, { criterio = 'orden' } = {}) {
+  const meta = Math.max(1, Math.min(100, Number(metaPct) || 50));
+  let lo = 0, hi = Math.ceil(datos.plan.reduce((a, z) => a + z.costo_total_cop, 0) / 1e6) * 1e6;
+  if (simularPresupuesto(datos, hi, { criterio }).logro_de_la_meta_pct < meta) return { meta_pct: meta, monto_cop: hi };
+  while (hi - lo > 1e7) {
+    const m = Math.round((lo + hi) / 2 / 1e6) * 1e6;
+    if (simularPresupuesto(datos, m, { criterio }).logro_de_la_meta_pct >= meta) hi = m; else lo = m;
+  }
+  return { meta_pct: meta, monto_cop: hi };
+}

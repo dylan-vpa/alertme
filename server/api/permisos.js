@@ -14,6 +14,8 @@ export const PERMISOS = {
   clima_zonas: ['funcionario', 'campo', 'admin'],
   clima_publico: ['funcionario', 'campo', 'publico', 'admin'],
   datos_abiertos: ['funcionario', 'admin'],
+  casos: ['funcionario', 'admin'],         // subir, ver, comparar y borrar casos por muestra
+  escenarios: ['funcionario', 'admin', 'campo'], // panel Escenarios: presupuesto solo Prevención; proyección también Campo
   conversaciones: ['funcionario', 'admin', 'campo', 'publico'], // cada quien ve solo las suyas (dueño y rol en server/conversaciones)
 };
 
@@ -26,6 +28,8 @@ export function exigir(ctx, accion) {
   if (accion === 'notificaciones_entrantes') throw new ErrorHttp(403, 'Firma de Twilio inválida.');
   if (accion === 'notificaciones') throw new ErrorHttp(403, 'Solo el equipo de Prevención puede gestionar los avisos.');
   if (accion === 'clima_zonas') throw new ErrorHttp(403, 'El mapa de clima es para los equipos de Prevención y Campo. Consulte el clima público por barrio o zona.');
+  if (accion === 'casos') throw new ErrorHttp(403, 'Los casos por muestra son para el equipo de Prevención.');
+  if (accion === 'escenarios') throw new ErrorHttp(403, 'Los escenarios del plan son para los equipos de Prevención y Campo.');
   if (accion === 'datos_abiertos') throw new ErrorHttp(403, 'El contexto de datos abiertos es para el equipo de Prevención.');
   if (accion === 'kb_ver' || accion === 'kb_editar')
     throw new ErrorHttp(403, `Solo el equipo de Prevención puede ${accion === 'kb_ver' ? 'ver' : 'editar'} la base de conocimiento. Inicie sesión con un usuario de Prevención o admin.`);
