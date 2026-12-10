@@ -16,6 +16,7 @@ export const PERMISOS = {
   datos_abiertos: ['funcionario', 'admin'],
   casos: ['funcionario', 'admin'],         // subir, ver, comparar y borrar casos por muestra
   escenarios: ['funcionario', 'admin', 'campo'], // panel Escenarios: presupuesto solo Prevención; proyección también Campo
+  finanzas: ['funcionario', 'admin'], // apartado financiero: costos, etapas e inversión por año (Prevención)
   conversaciones: ['funcionario', 'admin', 'campo', 'publico'], // cada quien ve solo las suyas (dueño y rol en server/conversaciones)
 };
 
@@ -29,6 +30,7 @@ export function exigir(ctx, accion) {
   if (accion === 'notificaciones') throw new ErrorHttp(403, 'Solo el equipo de Prevención puede gestionar los avisos.');
   if (accion === 'clima_zonas') throw new ErrorHttp(403, 'El mapa de clima es para los equipos de Prevención y Campo. Consulte el clima público por barrio o zona.');
   if (accion === 'casos') throw new ErrorHttp(403, 'Los casos por muestra son para el equipo de Prevención.');
+  if (accion === 'finanzas') throw new ErrorHttp(403, 'El apartado financiero es para el equipo de Prevención.');
   if (accion === 'escenarios') throw new ErrorHttp(403, 'Los escenarios del plan son para los equipos de Prevención y Campo.');
   if (accion === 'datos_abiertos') throw new ErrorHttp(403, 'El contexto de datos abiertos es para el equipo de Prevención.');
   if (accion === 'kb_ver' || accion === 'kb_editar')

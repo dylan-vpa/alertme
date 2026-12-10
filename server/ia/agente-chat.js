@@ -18,7 +18,7 @@ const LIMITE_MS = () => Number(process.env.AGENTE_CHAT_MS) || 15_000;
 const RE_ACCION = /\b(abr[aei]\w*|muestr\w*|ens[eé][nñ]\w*|ll[eé]v\w*|prepar\w*|redact\w*|avis\w*|borrador|panel|tablero|ventana|plan de|clima|pron[oó]stico|llover\w*|pdf|descarg\w*|imprim\w*|direcci[oó]n|calle|carrera|barrio|ubic\w*|enfoc\w*|centr[ae]\w*|mapa|ficha|detalle|campa[nñ]\w*|ciudadan\w*|predio|presupuest\w*|millones|plata|recursos|proyecc\w*|escenario\w*|ruta\w*|jornada\w*|Z[A-Z]-\d{2}|INM-\d{3,5})\b/i;
 export const pideHerramienta = (texto) => RE_ACCION.test(String(texto || ''));
 
-const NOMBRE_PANEL = { chat: 'Asistente', mapa: 'Mapa', plan: 'Plan por zona', indicadores: 'Indicadores', lluvia: 'Alerta por lluvia', calidad: 'Calidad de datos', prioridad: 'Lista priorizada', config: 'Configuración',
+const NOMBRE_PANEL = { chat: 'Asistente', mapa: 'Mapa', plan: 'Plan por zona', indicadores: 'Indicadores', finanzas: 'Finanzas', lluvia: 'Alerta por lluvia', calidad: 'Calidad de datos', prioridad: 'Lista priorizada', config: 'Configuración',
   'plan-territorial': 'Plan territorial de prevención', ciclo: 'Ciclo de alertas', campanas: 'Campañas y alertas', ciudadania: 'Ciudadanía', 'agente-ciudadano': 'Agente ciudadano', predio: 'Predio por dirección', escenarios: 'Escenarios del plan', casos: 'Casos por muestra' };
 
 const SISTEMA_FABRIC = 'Eres el agente de AlertMe para la Alcaldía Distrital de Barranquilla (gestión del riesgo, presupuesto limitado: prevención costo-efectiva). Si la pregunta necesita una herramienta, llama UNA. Usa solo códigos de zona que aparezcan en la pregunta. ' +
@@ -59,7 +59,7 @@ export async function decidir(texto, rol, { signal, generarLocal, fabric = decid
   }
 }
 
-const PANEL_DE = [[/configuracion/, 'config'], [/lista|priorizad/, 'prioridad'], [/indicadores|meta/, 'indicadores'], [/ciclo/, 'ciclo'], [/lluvia|alertas/, 'lluvia'],
+const PANEL_DE = [[/configuracion/, 'config'], [/lista|priorizad/, 'prioridad'], [/financ|finanzas/, 'finanzas'], [/indicadores|meta/, 'indicadores'], [/ciclo/, 'ciclo'], [/lluvia|alertas/, 'lluvia'],
   [/calidad/, 'calidad'], [/campan/, 'campanas'], [/agente ciudadano/, 'agente-ciudadano'], [/ciudadan/, 'ciudadania'], [/predio/, 'predio'],
   [/\bcasos?\b.*\bmuestras?\b|\bmuestras? nuevas?\b|subir (una )?muestra|comparar (los )?casos/, 'casos'], [/escenario|simulador/, 'escenarios'], [/territorial|prevencion/, 'plan-territorial'], [/plan/, 'plan'], [/mapa/, 'mapa']];
 const RE_DIRECCION = /\b(?:avenida calle|avenida carrera|calle|cll?|carrera|cra|kr|diagonal|dg|transversal|tv|avenida|av)\.?\s*\d{1,3}\s*[a-z]?(?:\s*bis)?\s*(?:#|n[o°º]\.?|-|\s)\s*\d{1,3}[a-z]?(?:\s*-\s*\d{1,3})?/i;

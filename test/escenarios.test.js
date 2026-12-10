@@ -138,3 +138,17 @@ test('serieAnual: histórico por año, el año en curso y la proyección con el 
   assert.match(s.origen.historico, /sintética/);
   assert.ok(s.referencias_reales.every((r) => r.url.startsWith('https://')));
 });
+
+test('resumenFinanciero: costo del plan, etapas, medidas, inversión por año y costo de operar', async () => {
+  const { resumenFinanciero } = await import('../server/datos/escenarios.js');
+  const f = resumenFinanciero(datos);
+  assert.equal(f.costo_plan_cop, Math.round(datos.plan.reduce((a, z) => a + z.costo_total_cop, 0)));
+  assert.ok(f.reubicar_todos_cop > f.costo_plan_cop, 'prevenir cuesta menos que reubicar a todos');
+  assert.deepEqual(f.etapas.map((e) => e.meta_pct), [25, 50, 75, 100]);
+  assert.ok(f.etapas.every((e, i) => i === 0 || e.monto_cop >= f.etapas[i - 1].monto_cop));
+  const m = Object.fromEntries(f.medidas.map((x) => [x.medida, x]));
+  assert.ok(m.reubicar.costo_por_persona_cop > m.mitigar.costo_por_persona_cop);
+  assert.equal(f.por_anio.at(-1).avance_pct, 100);
+  assert.equal(f.zonas.length, datos.plan.length);
+  assert.equal(f.sistema.licencias_cop, 0);
+});

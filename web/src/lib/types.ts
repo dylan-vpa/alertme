@@ -70,6 +70,19 @@ export interface SerieAnual {
   referencias_reales: { cifra: string; fuente: string; url: string }[];
 }
 
+export interface Finanzas {
+  costo_plan_cop: number; personas_que_bajan: number; costo_por_persona_cop: number | null; criticos: { antes: number; despues: number };
+  reubicar_todos_cop: number; ahorro_frente_a_reubicar_cop: number; obras_colectivas_cop: number;
+  medidas: { medida: 'mitigar' | 'reubicar' | 'vigilar' | 'comunicar'; inmuebles: number; personas: number; costo_cop: number; costo_por_persona_cop: number }[];
+  zonas: { id_zona: string; nombre_zona: string; orden: number; medida_principal: string; costo_cop: number; criticos: number; criticos_post: number; personas_protegidas: number; costo_por_persona_cop: number | null; reubicar_todos_cop: number | null }[];
+  etapas: { meta_pct: number; monto_cop: number; criticos_que_bajan: number; vulnerables_que_salen_de_critico: number; costo_por_critico_evitado_cop: number | null }[];
+  por_anio: { anio: number; inversion_cop: number; acumulado_cop: number; avance_pct: number; criticos: number; afectados_evitados: number }[];
+  afectados_evitados: number | null;
+  sistema: { licencias_cop: number; ia_por_consulta_cop: number; pc_referencia_cop: number; sms_cop: number; nota: string };
+  referencia_ahorro: { por_peso: number; fuente: string; url: string };
+  nota: string;
+}
+
 export interface Modelo { version: string; pesos: Record<string, number>; rangos: Record<Nivel, [number, number]>; descripcion: string }
 
 // personas es null si el grupo tiene menos de 5 viviendas (supresión de celdas pequeñas).

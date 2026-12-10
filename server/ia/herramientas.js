@@ -32,6 +32,7 @@ export const PANELES = {
   lluvia: ['funcionario', 'campo', 'publico'],
   calidad: ['funcionario', 'campo', 'publico'],
   prioridad: ['funcionario'],
+  finanzas: ['funcionario'],
   config: ['funcionario'],
   'plan-territorial': ['funcionario', 'campo'],
   ciclo: ['funcionario'],
