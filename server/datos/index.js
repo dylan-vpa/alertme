@@ -9,6 +9,7 @@ import { validarCarga, validarUbicacion, validarHogares, resumenCalidad, NOMBRE_
 import { VERSION, PESOS, RANGOS, DESCRIPCION, agregarHogares, indiceEventos, calcularRiesgo } from './modelo.js';
 import { categoriaOficial, FUENTES_OFICIALES } from './oficial.js';
 import { calcularPropagacion } from './propagacion.js';
+import { leerCapasContraste, contrastarConTerritorio } from './contraste.js';
 import { decidirMedida, aplicarMedidas, geometriaZonas, planPorZona, indicadores, SUPUESTOS, EFECTOS } from './plan.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -113,6 +114,9 @@ export async function cargarTodo() {
   validarUbicacion(limpios, zonas, v.reglas, registro);
   validarHogares(v.hogares, limpios, registro);
   const { hogares, eventos, estaciones, lluvia, costos } = v;
+  // 1b. Contraste con la geografía real (solo marca; no cambia registro, modelo ni confiabilidad).
+  const contrasteReal = contrastarConTerritorio({ inmuebles: limpios, eventos, estaciones },
+    await leerCapasContraste(terr.capas_contraste, ROOT), { direcciones: new Map(v.inmuebles.map((f) => [f.id_inmueble, f.direccion_aprox])) });
   const filasCrudas = Object.fromEntries(Object.entries(crudos).map(([k, f]) => [k, f.length]));
   const resumen = resumenCalidad(registro, limpios, filasCrudas, { zonas, crudosInmuebles: inm });
   // indicadores.calidad_datos (contrato: { regla, filas }): una línea por regla + observaciones operativas.
@@ -191,7 +195,7 @@ export async function cargarTodo() {
   cache = {
     territorio: { id: terr.id, municipio: terr.municipio, departamento: terr.departamento, divipola: terr.divipola, capas_abiertas: terr.capas_abiertas ?? [], fuente: terr.datos?.fuente ?? null, kb: terr.kb ?? null },
     inmuebles, hogares, zonas, plan, indicadores: ind, eventos, estaciones, lluvia, costos,
-    calidad: { territorio: terr.id, fecha_corte: v.fecha_corte, caja_municipio: v.caja, ...resumen, impacto, reglas: NOMBRE_REGLA, registro },
+    calidad: { territorio: terr.id, fecha_corte: v.fecha_corte, caja_municipio: v.caja, ...resumen, impacto, reglas: NOMBRE_REGLA, registro, contraste_real: contrasteReal },
     modelo: {
       version: VERSION,
       pesos: PESOS,

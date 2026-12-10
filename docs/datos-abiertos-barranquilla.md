@@ -46,3 +46,8 @@ nomenclatura predial (placas) del Distrito o del catastro, que no está publicad
 - Sensores de lluvia o de nivel de arroyos en tiempo real con acceso abierto.
 - Estratos por manzana o predio como capa descargable.
 - Nomenclatura de direcciones (placas) como dato abierto.
+
+## Contraste con la muestra
+
+Las capas de barrios, sectores, perímetro, ciénagas y arroyos también se usan para contrastar la muestra del reto con la
+geografía real en cada carga (solo marca, no cambia el modelo). Resultados y reglas en `docs/contraste-muestra.md`.

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Database, Search } from 'lucide-react';
 import { api } from '@/lib/api';
-import { erroresYObservaciones, type AccionCalidad, type Calidad, type CifrasImpacto, type Rol } from '@/lib/types';
+import { erroresYObservaciones, type AccionCalidad, type Calidad, type CifrasImpacto, type ContrasteReal, type Rol } from '@/lib/types';
 import { cop, n } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { Badge } from './ui/badge';
@@ -106,6 +106,8 @@ export function VistaCalidad({ rol }: { rol: Rol }) {
           </Card>
         </div>
 
+        {c.contraste_real && !('error' in c.contraste_real) && <Contraste k={c.contraste_real} />}
+
         {c.registro && (
           <Card size="sm" className="shadow-xs">
             <CardHeader>
@@ -194,6 +196,54 @@ function Impacto({ i }: { i: NonNullable<Calidad['impacto']> }) {
             })}
           </tbody>
         </table>
+      </CardContent>
+    </Card>
+  );
+}
+
+// «Contra la geografía real»: qué tanto de la muestra corresponde a un lugar real de la ciudad. Solo marca.
+function Contraste({ k }: { k: ContrasteReal }) {
+  const r = k.resumen;
+  const pct = (a: number, b: number) => `${Math.round((100 * a) / Math.max(1, b))} %`;
+  const cifras: [string, string][] = [
+    ['Puntos con barrio real del POT', `${n(r.con_barrio_real)} de ${n(r.inmuebles)}`],
+    ['Barrio escrito = barrio real', n(r.barrio_coincide)],
+    ['Dirección que no corresponde al punto', `${n(r.direccion_no_cuadra)} (${pct(r.direccion_no_cuadra, r.direccion_evaluada)})`],
+    ['Puntos en una ciénaga', n(r.en_cuerpo_de_agua)],
+    ['Puntos fuera del Distrito', n(r.fuera_del_distrito)],
+  ];
+  return (
+    <Card size="sm" className="shadow-xs">
+      <CardHeader>
+        <CardTitle>Contra la geografía real</CardTitle>
+        <CardDescription>{k.nota}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <dl className="grid grid-cols-2 gap-3 @3xl:grid-cols-5">
+          {cifras.map(([t, v]) => <div key={t}><dt className="text-xs text-muted-foreground">{t}</dt><dd className="text-lg font-semibold tabular-nums">{v}</dd></div>)}
+        </dl>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <caption className="sr-only">Contraste por zona con la geografía real</caption>
+            <thead><tr className="text-left text-xs text-muted-foreground">
+              <th scope="col" className="py-1.5 font-normal">Zona</th><th scope="col" className="py-1.5 font-normal">Dónde cae de verdad</th>
+              <th scope="col" className="py-1.5 pl-2 text-right font-normal">En ciénaga</th><th scope="col" className="py-1.5 pl-2 text-right font-normal">Fuera</th>
+              <th scope="col" className="py-1.5 pl-2 text-right font-normal">Arroyo real / dato</th>
+            </tr></thead>
+            <tbody>
+              {k.por_zona.map((z) => (
+                <tr key={z.id_zona} className="border-t align-top">
+                  <th scope="row" className="py-2 pr-2 text-left font-medium">{z.id_zona}</th>
+                  <td className="py-2 pr-2 text-xs text-muted-foreground">{z.barrios_reales.map((b) => `${b.nombre} (${n(b.inmuebles)})`).join(', ') || '—'}</td>
+                  <td className="py-2 text-right tabular-nums">{n(z.en_cuerpo_de_agua)}</td>
+                  <td className="py-2 text-right tabular-nums">{n(z.fuera_del_distrito)}</td>
+                  <td className="py-2 text-right text-xs whitespace-nowrap tabular-nums">{z.arroyo_real_mediana_m != null ? `${n(z.arroyo_real_mediana_m)} m / ${n(z.distancia_cauce_dato_mediana_m ?? 0)} m` : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {k.fuentes.length > 0 && <p className="text-xs text-muted-foreground">Fuentes: {k.fuentes.join(' · ')}.</p>}
       </CardContent>
     </Card>
   );

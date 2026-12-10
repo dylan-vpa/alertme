@@ -45,6 +45,21 @@
     },
     "nota": "Rangos de nivel y supuestos de costeo son supuestos nuestros (docs/modelo.md, secciones 2.3 y 6). index.js los aplica al cargar; con estos valores los resultados son los mismos que sin el archivo."
   },
+  "capas_contraste": {
+    "nota": "Capas reales para contrastar la muestra (server/datos/contraste.js). Solo marcan; no cambian el modelo. Ver docs/contraste-muestra.md.",
+    "barrios": "web/public/abiertos/barrios-barranquilla.geojson",
+    "sectores": "web/public/abiertos/sectores-barranquilla.geojson",
+    "perimetro": "web/public/abiertos/perimetro-barranquilla.geojson",
+    "cuerpos_de_agua": "web/public/abiertos/cienagas-barranquilla.geojson",
+    "arroyos": "web/public/abiertos/arroyos-barranquilla.geojson",
+    "calles": "data/calles/barranquilla.json.gz",
+    "fuentes": [
+      "Barrios, perímetro y ciénagas: Mapa Capas POT, Alcaldía Distrital de Barranquilla (ArcGIS público)",
+      "Sectores: Secretaría de Salud de Barranquilla vía panchicore/barranquilla_geojson (MIT)",
+      "Arroyos: servicio Arroyos, Alcaldía Distrital de Barranquilla (ArcGIS público)",
+      "Calles: OpenStreetMap (ODbL 1.0)"
+    ]
+  },
   "capas_abiertas": [
     {
       "id": "inundacion_2024",
