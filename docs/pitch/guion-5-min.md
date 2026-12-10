@@ -38,7 +38,7 @@ El pitch sigue este orden: **primero la historia (1 min), luego el problema, la 
 | 2:55 – 3:35 | Demo 3 · Lluvia | Pulsar **«¿Qué pasa si llueve 47 mm?»** y luego **«Simular notificación»** en Puerto Nuevo. «Cada 15 minutos AlertMe hace esto solo y avisa por todos los canales, solo a quien aceptó. Prevención aprueba antes de enviar.» Señalar «IA local · QVAC · sin internet» y volver al deck. |
 | 3:35 – 3:50 | **8 · 110 → 5** | «Con el plan, las viviendas en riesgo crítico pasan **de 110 a 5**. Y los **niños menores de 5 años** en riesgo crítico, **de 149 a 3**.» |
 | 3:50 – 4:15 | **9 · Prevenir cuesta menos** | «Sabemos que no hay plata a la lata. Por eso AlertMe es prevención: el plan cuesta **la mitad** de reubicar a todos. **Cero pesos** en licencias y por consulta de IA. Se opera desde **un portátil**. Y para llevarlo a otro distrito o municipio basta **un archivo** de configuración.» |
-| 4:15 – 4:40 | **10 · Un equipo de uno** | «¿El equipo? Lo tienen enfrente. Soy uno. Joven investigador, estuve en la COP16 en Cali, y llevo cuatro años con esa casa de Soledad en la cabeza. **Lo que construyó una persona con QVAC, imagínenlo con la Secretaría detrás.**» |
+| 4:15 – 4:40 | **10 · Un equipo de uno** | «¿El equipo? Lo tienen enfrente. Soy uno. Soy Dylan Peña, consejero local de juventud del Suroccidente de Barranquilla. Joven investigador: presidí un semillero y estuve en la COP16 de Cali. Y construyo agentes de IA de voz y chat. Llevo cuatro años con esa casa de Soledad en la cabeza. **Lo que construyó una persona con QVAC, imagínenlo con la Secretaría detrás.**» |
 | 4:40 – 5:00 | **11 · Cierre** | Lento, mirando al jurado. «**Que el aviso llegue antes que el arroyo.** La lluvia no avisa. AlertMe sí. Gracias.» |
 
 ## Si el tiempo aprieta
@@ -69,6 +69,7 @@ El pitch sigue este orden: **primero la historia (1 min), luego el problema, la 
 | Al menos 117 muertes por arroyos en Barranquilla | Observatorio ciudadano Proyecto Arroyos de Barranquilla, conteo hasta octubre de 2025, citado por [Infobae, 20-jul-2026](https://www.infobae.com/colombia/2026/07/20/asi-evolucionaron-los-famosos-y-peligrosos-arroyos-de-barranquilla-117-personas-fueron-arrastradas-en-el-ultimo-siglo/). El sitio del proyecto decía 115 en junio de 2024 ([estadísticas](https://www.arroyosdebarranquilla.co/estadisticas/estadisticas-y-cifras)); los arroyos más letales son el de Rebolo (Cra. 21), con 32 muertes, y el de la Calle 84, con 15. |
 | 1.260 familias damnificadas en Soledad, agua de hasta un metro, colchones y electrodomésticos | Oficina de Gestión del Riesgo de Soledad, citada por [El Espectador, 19-jun-2026](https://www.elespectador.com/colombia/barranquilla/lluvias-dejaron-a-mas-de-1200-familias-damnificadas-en-soledad/) (se desbordaron los arroyos Platanal, Villegas y El Salao). |
 | Reunión en el colegio de Soledad, prototipo en la Americana, COP16 en Cali | Lo cuenta Dylan. No hay fuente pública: decirlo tal como pasó. |
+| Consejero Local de Juventud del Suroccidente (2026–2030), presidente de semillero, COP16, agentes de IA de voz y chat | Perfil de Dylan según la memoria de su ChatGPT (10-dic-2026). Confirmarlo antes de decirlo. |
 
 ## De dónde sale cada cifra (modelo 1.2.0 sobre el sample sintético)
 

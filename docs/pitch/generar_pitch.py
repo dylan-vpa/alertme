@@ -30,7 +30,7 @@ NOTAS = {
     7: '[2:05–3:35] DEMO EN VIVO, 90 s (ver guion-5-min.md). «Apagué el wifi.» 1) Landing: una dirección. 2) ¿Por qué INM-00352 es crítico? 3) ¿Qué pasa si llueve 47 mm? + Simular notificación. Señalar «IA local · QVAC · sin internet».',
     8: '[3:35–3:50] «Con el plan, las viviendas en riesgo crítico pasan de 110 a 5. Y los niños menores de 5 años en riesgo crítico, de 149 a 3.»',
     9: '[3:50–4:15] «Sabemos que no hay plata a la lata. Por eso AlertMe es prevención: el plan cuesta la mitad de reubicar a todos. Cero pesos en licencias y por consulta de IA. Se opera desde un portátil. Y para llevarlo a otro distrito o municipio basta un archivo de configuración.»',
-    10: '[4:15–4:40] «¿El equipo? Lo tienen enfrente. Soy uno. Joven investigador, estuve en la COP16 en Cali, y llevo cuatro años con esa casa de Soledad en la cabeza. Lo que construyó una persona con QVAC, imagínenlo con la Secretaría detrás.»',
+    10: '[4:15–4:40] «¿El equipo? Lo tienen enfrente. Soy uno. Soy Dylan Peña, consejero local de juventud del Suroccidente de Barranquilla. Joven investigador: presidí un semillero y estuve en la COP16 de Cali. Y construyo agentes de IA de voz y chat. Llevo cuatro años con esa casa de Soledad en la cabeza. Lo que construyó una persona con QVAC, imagínenlo con la Secretaría detrás.»',
     11: '[4:40–5:00] Lento. «Que el aviso llegue antes que el arroyo. La lluvia no avisa. AlertMe sí. Gracias.»',
     12: 'ANEXO: cuatro trabajos (limpia, mide, planea, avisa): 142 correcciones, 910 viviendas, 14 zonas, cada 15 min.',
     13: 'ANEXO: toda la IA es QVAC. Filtro: datos de un hogar → Qwen3 en el PC; si no, Fabric. Seis modelos en CPU.',
