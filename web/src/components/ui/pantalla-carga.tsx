@@ -1,17 +1,17 @@
-// Pantalla de carga de AlertMe. Los estilos (.am-carga…) viven en el <head> de cada HTML para que la misma pantalla
-// se vea antes de que cargue la app y mientras la app espera la sesión, sin salto entre una y otra.
+// Pantalla de carga de AlertMe: un mapa blanco que se va llenando de gris. Los estilos (.am-carga…) viven en el <head>
+// de cada HTML para que la misma pantalla se vea antes de que cargue la app y mientras espera la sesión, sin salto.
+const MAPA = (
+  <svg viewBox="0 0 216 150" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden><path d="M150 -6c-10 30 26 52 14 86s16 52 10 78" strokeWidth="17" opacity=".7"/><path d="M-6 104 222 58" strokeWidth="7"/><path d="M-6 44 120 18" strokeWidth="5"/><path d="M58 -6 92 156" strokeWidth="6"/><path d="M16 -6 30 156M104 -6l22 162M-6 74l150-30M-6 132l140-28M184 -6l14 70M170 96l52-10M176 124l46-9M30 22l-36 8" strokeWidth="2.6"/></svg>
+);
+
 export function PantallaCarga({ texto = 'Cargando…' }: { texto?: string }) {
   return (
     <div className="am-carga" role="status" aria-live="polite">
       <div className="am-carga-caja">
-        <div className="am-carga-marca">
-          <svg viewBox="0 0 32 32" width="48" height="48" aria-hidden="true">
-            <path className="am-carga-arco" d="M6 21c4-7 8-10 10-10s6 3 10 10" fill="none" stroke="#5ee6c0" strokeWidth="2.6" strokeLinecap="round" />
-            <circle className="am-carga-sol" cx="16" cy="11" r="2.6" fill="#f6c945" />
-          </svg>
+        <div className="am-carga-mapa">
+          <div className="am-carga-base">{MAPA}</div>
+          <div className="am-carga-avance">{MAPA}</div>
         </div>
-        <div className="am-carga-nombre">AlertMe</div>
-        <div className="am-carga-barra" />
         <div className="am-carga-texto">{texto}</div>
       </div>
     </div>
