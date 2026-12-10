@@ -56,7 +56,7 @@ test.describe('ventanas sobre el chat y el mapa', () => {
     const mapa = page.getByRole('region', { name: /Mapa de zonas/ }).first();
     const antes = await mapa.screenshot({ animations: 'disabled' });
     await boton.click();
-    const v = ventana(page, /^Plan por zona · ZI-01/);
+    const v = ventana(page, /^Plan · ZI-01/);
     await expect(v, 'el foco pasa a la ventana').toBeFocused();
     await expect(v.getByRole('heading', { name: 'Plan de prevención por zona' })).toBeAttached();
     await expect(v.locator('#plan-ZI-01 [aria-expanded="true"]'), 'la zona viene abierta').toBeVisible();
@@ -105,11 +105,11 @@ test.describe('ventanas sobre el chat y el mapa', () => {
     await page.getByRole('button', { name: 'Restaurar el mapa junto al chat' }).press('Enter');
     await expect(page.getByRole('region', { name: 'Asistente' })).toBeVisible();
     // Una vista amplia (trae su propio mapa) también es una ventana más: no es modal y conviven.
-    await abrirPorPaleta(page, 'Alerta por lluvia');
+    await abrirPorPaleta(page, 'Alertas');
     await expect(ventana(page, 'Indicadores'), 'varias ventanas abiertas a la vez').toBeAttached();
-    await expect(ventana(page, 'Alerta por lluvia')).toHaveAttribute('aria-modal', 'false');
+    await expect(ventana(page, 'Alertas')).toHaveAttribute('aria-modal', 'false');
     await page.keyboard.press('Escape');
-    await expect(ventana(page, 'Alerta por lluvia')).toHaveCount(0);
+    await expect(ventana(page, 'Alertas')).toHaveCount(0);
     await expect(ventana(page, 'Indicadores'), 'queda la otra ventana, con el foco').toBeFocused();
   });
 
@@ -122,22 +122,93 @@ test.describe('ventanas sobre el chat y el mapa', () => {
     await page.keyboard.type('ZI-06');
     await page.keyboard.press('Enter');
     await expect(paleta).toHaveCount(0);
-    await expect(ventana(page, /^Plan por zona · ZI-06/)).toBeFocused();
+    await expect(ventana(page, /^Plan · ZI-06/)).toBeFocused();
     await abrirPorPaleta(page, 'Calidad de datos');
     await expect(ventana(page, 'Calidad de datos')).toBeFocused();
     const z = (n: string | RegExp) => ventana(page, n).evaluate((e) => Number(getComputedStyle(e).zIndex));
-    expect(await z('Calidad de datos'), 'la última abierta queda al frente').toBeGreaterThan(await z(/^Plan por zona/));
+    expect(await z('Calidad de datos'), 'la última abierta queda al frente').toBeGreaterThan(await z(/^Plan/));
     // Tocar la de atrás la trae al frente.
-    await ventana(page, /^Plan por zona/).locator(`#ventana-t-plan`).click();
-    expect(await z(/^Plan por zona/)).toBeGreaterThan(await z('Calidad de datos'));
-    await ventana(page, /^Plan por zona/).focus();
+    await ventana(page, /^Plan/).locator(`#ventana-t-plan`).click();
+    expect(await z(/^Plan/)).toBeGreaterThan(await z('Calidad de datos'));
+    await ventana(page, /^Plan/).focus();
     await page.keyboard.press('Escape');
-    await expect(ventana(page, /^Plan por zona/)).toHaveCount(0);
+    await expect(ventana(page, /^Plan/)).toHaveCount(0);
     await expect(ventana(page, 'Calidad de datos')).toBeFocused();
   });
 });
 
 test.describe('ventanas: mover, tamaño, minimizar y maximizar', () => {
+  test('Plan y Alertas reúnen sus vistas en pestañas; Calidad de datos está en Configuración', async ({ page }) => {
+    await abrir(page);
+    const porPaleta = async (texto: string) => {
+      const paleta = page.getByRole('dialog', { name: 'Buscar o abrir' });
+      await expect(async () => {
+        if (!(await paleta.count())) await page.keyboard.press('ControlOrMeta+k');
+        await expect(paleta.getByRole('combobox')).toBeFocused({ timeout: 2000 });
+      }).toPass({ timeout: 15_000 });
+      await page.keyboard.type(texto);
+      await paleta.getByRole('option', { name: new RegExp(`^${texto}`) }).first().click();
+    };
+    await porPaleta('Plan territorial');
+    const plan = ventana(page, 'Plan');
+    await expect(plan.getByRole('tab', { name: 'Territorial' })).toHaveAttribute('aria-selected', 'true');
+    await plan.getByRole('tab', { name: 'Por zona' }).click();
+    await expect(plan.getByRole('heading', { name: 'Plan de prevención por zona' })).toBeVisible();
+    await porPaleta('Ciclo de alertas');
+    const alertas = ventana(page, 'Alertas');
+    await expect(alertas.getByRole('tab', { name: 'Ciclo de alertas' })).toHaveAttribute('aria-selected', 'true');
+    await alertas.getByRole('tab', { name: 'Por lluvia' }).click();
+    await expect(alertas.getByRole('heading', { name: 'Alerta por lluvia' })).toBeVisible();
+    const barra = page.getByRole('navigation', { name: 'Vistas' });
+    if (await barra.isVisible()) {
+      const iconos = await barra.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
+      expect(iconos.filter((x) => /Plan territorial|Ciclo de alertas|Calidad de datos/.test(x ?? ''))).toEqual([]);
+    }
+    const config = page.getByRole('button', { name: 'Configuración', exact: true }).filter({ visible: true });
+    if (!(await config.count())) await page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first().click();
+    await config.first().click();
+    await page.getByRole('tab', { name: 'Calidad de datos' }).click();
+    await expect(page.getByRole('heading', { name: /Calidad/ }).first()).toBeVisible();
+  });
+
+  test('la barra no muestra las herramientas de apoyo; se abren desde la ventana que las usa', async ({ page }) => {
+    await abrir(page);
+    const barra = page.getByRole('navigation', { name: 'Vistas' });
+    test.skip(!(await barra.isVisible()), 'el encabezado muestra los íconos desde 1024 px');
+    await expect(barra.getByRole('button', { name: 'Abrir Campañas y alertas' })).toBeVisible();
+    await expect(barra.getByRole('button', { name: /Predio por dirección|Agente ciudadano/ })).toHaveCount(0);
+    await barra.getByRole('button', { name: 'Abrir Campañas y alertas' }).click();
+    await ventana(page, 'Campañas y alertas').getByRole('button', { name: /^Probar el agente/ }).click();
+    await expect(ventana(page, 'Agente ciudadano')).toBeVisible();
+    await barra.getByRole('button', { name: 'Abrir Ciudadanía' }).click();
+    await ventana(page, 'Ciudadanía').getByRole('button', { name: 'Buscar un predio por dirección' }).click();
+    await expect(ventana(page, 'Predio por dirección')).toBeVisible();
+  });
+
+  test('el contenido largo de cada ventana se recorre con la rueda', async ({ page }) => {
+    test.setTimeout(120_000);
+    await abrir(page);
+    const iconos = page.getByRole('navigation', { name: 'Vistas' }).getByRole('button', { name: /^Abrir / });
+    test.skip(!(await iconos.first().isVisible()), 'el encabezado muestra los íconos desde 1024 px');
+    for (const nombre of await iconos.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')!.replace(/^Abrir /, '')))) {
+      await page.getByRole('navigation', { name: 'Vistas' }).getByRole('button', { name: `Abrir ${nombre}`, exact: true }).click();
+      const v = ventana(page, nombre);
+      await expect(v).toBeVisible();
+      await page.waitForTimeout(600); // datos y animación de entrada
+      // Lo que se desplaza dentro de la ventana (su contenedor o el de la vista) debe bajar con la rueda si no cabe.
+      const largo = await v.evaluate((el) => [...el.querySelectorAll<HTMLElement>('*')].some((e) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)));
+      if (largo) {
+        const b = await caja(v);
+        // A la izquierda: en las ventanas amplias la derecha es un mapa, donde la rueda hace zoom.
+        await page.mouse.move(b.x + b.width * 0.2, b.y + b.height / 2);
+        await page.mouse.wheel(0, 600);
+        await expect.poll(() => v.evaluate((el) => [...el.querySelectorAll<HTMLElement>('*')].some((e) => e.scrollTop > 0)), `«${nombre}» se desplaza`).toBe(true);
+      }
+      await v.getByRole('button', { name: /^Cerrar «/ }).click();
+      await expect(v).toHaveCount(0);
+    }
+  });
+
   test('se mueven arrastrando la barra y con teclado; cambian de tamaño y lo recuerdan', async ({ page }) => {
     await abrir(page);
     await abrirPorPaleta(page, 'Indicadores');
@@ -180,13 +251,13 @@ test.describe('ventanas: mover, tamaño, minimizar y maximizar', () => {
 
   test('minimizar va a la barra de abajo; maximizar llena el espacio y doble clic la restaura', async ({ page }) => {
     await abrir(page);
-    await abrirPorPaleta(page, 'Plan por zona');
+    await abrirPorPaleta(page, 'Plan');
     await abrirPorPaleta(page, 'Indicadores');
     const v = ventana(page, 'Indicadores');
     await v.getByRole('button', { name: 'Minimizar «Indicadores»' }).click();
     await expect(v).toHaveCount(0);
     const barra = page.getByRole('navigation', { name: 'Ventanas minimizadas' });
-    await expect(ventana(page, 'Plan por zona'), 'el foco pasa a la que queda').toBeFocused();
+    await expect(ventana(page, 'Plan'), 'el foco pasa a la que queda').toBeFocused();
     await barra.getByRole('button', { name: 'Restaurar «Indicadores»' }).click();
     await expect(v).toBeFocused();
     await expect(barra).toHaveCount(0);

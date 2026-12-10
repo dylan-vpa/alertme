@@ -11,7 +11,7 @@ registrarPanel({
   componente: PanelCampanas,
 });
 registrarPanel({
-  id: 'agente-ciudadano', titulo: 'Agente ciudadano', icono: MessagesSquare, orden: 8, roles: ['funcionario'],
+  id: 'agente-ciudadano', titulo: 'Agente ciudadano', icono: MessagesSquare, orden: 8, roles: ['funcionario'], secundario: true,
   descripcion: 'Pruebe lo que responde AlertMe por SMS, WhatsApp y llamada',
   palabras: ['agente', 'ciudadania', 'respuestas', 'sms', 'whatsapp', 'llamada', 'probar'],
   componente: PanelAgenteCiudadano,

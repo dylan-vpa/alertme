@@ -30,7 +30,7 @@ async function puertoLibre() {
 async function levantar(port, env = {}) {
   const p = spawn(process.execPath, ['server/index.js'], {
     cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, APP_HOST: '', PORT: String(port), IA: 'off', AUTH_DB: DB, DEMO: '', AUTH_DEMO: '', ADMIN_USUARIO: '', ADMIN_CLAVE: '', ...env },
+    env: { ...process.env, APP_HOST: '', PORT: String(port), IA: 'off', AUTH_DB: DB, DEMO: '', AUTH_DEMO: '', ADMIN_USUARIO: '', ADMIN_CLAVE: '', CONV_DB: path.join(DIR, 'conv.db'), NOTIF_DB: path.join(DIR, 'bitacora.db'), MONITOREO: 'off', ...env },
   });
   let log = '';
   p.stdout.on('data', (d) => { log += d; });

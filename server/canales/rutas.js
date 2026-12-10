@@ -20,14 +20,14 @@ import { estadoHablar, hablar } from '../ia/voz.js';
 import { responderCiudadano, respuestaVoz, MENU_VOZ } from './agente-ciudadano.js';
 import { nuevoAudio, obtenerAudio } from './audios.js';
 
-const CANALES = ['sms', 'whatsapp', 'llamada'];
+const CANALES = ['sms', 'whatsapp', 'llamada', 'chat'];
 
 /** Respuesta del agente a un SMS o WhatsApp entrante. «BAJA» borra el número de las inscripciones. */
 export function agenteEntrante(datos, obtenerBitacora, opciones) {
-  return async ({ texto, canal, telefono }) => {
+  return async ({ texto, canal, telefono, turnos = [], ms, conversar }) => {
     const db = obtenerBitacora();
     const inscrito = db.inscripcionDe?.(telefono) ?? null;
-    const r = await responderCiudadano(datos, { texto, canal, barrioInscrito: inscrito?.barrio ?? null }, opciones);
+    const r = await responderCiudadano(datos, { texto, canal, turnos, barrioInscrito: inscrito?.barrio ?? null }, { ...opciones, ...(ms && { ms }), ...(conversar && { conversar }) });
     if (r.intencion === 'baja') db.desinscribir?.(telefono);
     console.log(`[agente ciudadano] ${canal}: ${r.intencion} (${r.origen})`); // sin número ni texto
     return r.texto;
@@ -43,7 +43,7 @@ export function rutasCanales(r, datos, { env = process.env, voz = { estadoHablar
     exigir(ctx, 'notificaciones');
     const b = (await leerBody(ctx.req, 4 * 1024)) ?? {};
     const canal = CANALES.includes(b.canal) ? b.canal : null;
-    if (!canal) throw new ErrorHttp(400, 'canal debe ser sms, whatsapp o llamada.');
+    if (!canal) throw new ErrorHttp(400, 'canal debe ser sms, whatsapp, chat o llamada.');
     let barrio = null;
     if (b.barrio) {
       barrio = listaBarrios(datos).find((x) => normalizarTexto(x.nombre) === normalizarTexto(b.barrio))?.nombre ?? null;

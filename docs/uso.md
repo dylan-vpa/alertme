@@ -26,7 +26,7 @@ Luego abra http://app.localhost:4321 (lleva al ingreso de la app) y http://local
   - El ícono del mapa en la barra superior lo **abre y lo cierra**; cerrado, el chat queda solo y centrado.
   - Los botones a la izquierda de las capas lo **maximizan** (ocupa el lugar del chat) o lo cierran. `/mapa` y «Mapa» en Ctrl+K lo vuelven a mostrar.
   - La app recuerda cómo lo dejó.
-- **Ventanas flotantes.** Plan por zona, Indicadores, Alerta por lluvia, Lista priorizada, Calidad de datos, Campañas y Agente ciudadano se abren desde los íconos de la barra superior, con **Ctrl+K** o desde el chat, como ventanas sobre el chat y el mapa. No bloquean: se pueden tener varias abiertas y seguir usando el chat.
+- **Ventanas flotantes.** Plan (pestañas Por zona y Territorial), Indicadores, Alertas (pestañas Por lluvia y Ciclo de alertas), Lista priorizada, Campañas y Ciudadanía se abren desde los íconos de la barra superior. Calidad de datos está en Configuración; la búsqueda de predio por dirección, dentro de Ciudadanía, y la prueba del agente ciudadano, dentro de Campañas. Todas se abren también con **Ctrl+K** o desde el chat, como ventanas sobre el chat y el mapa. No bloquean: se pueden tener varias abiertas y seguir usando el chat.
   - **Mover:** arrastre la barra de título, o enfoque el botón de mover (⋯) y use las flechas (Mayús para pasos largos).
   - **Tamaño:** arrastre los bordes o la esquina inferior derecha, o enfoque la esquina y use las flechas.
   - **Minimizar** la manda a la barra de abajo, de donde se restaura. **Maximizar** (o doble clic en la barra) llena el espacio; otra vez la restaura.

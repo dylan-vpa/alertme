@@ -1,6 +1,8 @@
 # AlertMe
 
-Nuestra solución al reto «Territorio Previene» (Tether Caribe Hack, Barranquilla, 2026).
+Nuestra solución al reto «Territorio Previene» de la Alcaldía de Barranquilla y al reto QVAC de Tether (Tether Caribe Hack, 2026).
+
+> **¿Viene a auditar?** Empiece por [docs/auditoria/](docs/auditoria/README.md): qué hace la app, cómo reproducirla, cómo comprobar que toda la IA es QVAC, revisión de secretos y la metodología en PDF.
 
 Herramienta para que una Oficina de Gestión del Riesgo sepa **qué viviendas atender primero, con qué medida y por qué**. Hace cinco cosas:
 
@@ -65,7 +67,7 @@ La arquitectura describe el flujo y el filtro de texto para Fabric. `npm test` i
 
 ### Comprobación desde cero
 
-Desde la raíz de una copia del repositorio, con Node.js 26. El `package.json` raíz carece de un campo `engines`.
+Desde la raíz de una copia del repositorio, con Node.js 26 (`engines` en `package.json`).
 
 ```bash
 node --version
@@ -236,7 +238,7 @@ Los 3 roles de datos son los 3 actores del reto:
 
 - Las visitas que registra el funcionario de campo quedan en `data/visitas/visitas.json` como **pendientes de revisión por el equipo de prevención**: no recalculan el modelo.
 - Las conversaciones del chat se guardan en el servidor, cada una con sus paneles abiertos. El chat tiene comandos con «/» (`/zona`, `/inmueble`, `/plan`, `/indicadores`, `/lluvia`, `/mapa`, `/propagacion`, `/ficha`, `/alerta-cap`, `/visitas`, `/reviso`, `/calidad`, `/barrio`).
-- Los avisos a hogares siempre pasan por un borrador y una aprobación humana, y solo van a hogares con `acepta_notificaciones = True`. Sin `ZOMMIA_API_KEY` la app muestra «Falta configurar» y no envía nada.
+- Los avisos a hogares solo van a hogares con `acepta_notificaciones = True`. En modo real siempre pasan por un borrador y una aprobación humana; en modo prueba solo salen a los números de prueba (`NOTIF_NUMEROS_PRUEBA`). Un canal sin sus llaves muestra «Falta configurar» y no envía nada.
 
 Detalle de las rutas: `docs/api.md`.
 
@@ -267,8 +269,9 @@ web/                      interfaz (Vite + React + TypeScript + Tailwind + MapLi
 | 2 | Resultados de riesgo por inmueble (`id_inmueble, puntaje, nivel, posicion`) | `data/derivados/resultados_riesgo.csv` (lo genera `node scripts/modelo.js`) |
 | 3 | Plan por zona (medida, cobertura, orden, regla y meta) | `data/derivados/plan_por_zona.csv` (lo genera `node scripts/modelo.js`) |
 | 4 | Documento de integración con los sistemas institucionales | `docs/integracion.md` |
-| 5 | Pitch | `docs/pitch.md` |
+| 5 | Pitch | `docs/pitch.md`, láminas en `docs/deck/index.html` y `docs/auditoria/slides-alertme.pdf` |
+| — | Metodología para auditoría (PDF carta) | `docs/auditoria/metodologia-alertme.pdf` |
 
 ## Licencia
 
-Código del equipo para el hackatón Territorios Inteligentes. Los datos de `data/sample/` son **datos sintéticos del reto**, entregados por los mentores con fines académicos. Las capas abiertas citadas en `territorios/barranquilla.json` conservan la licencia de su fuente.
+El código es software libre bajo la [licencia MIT](LICENSE). Los datos de `data/sample/` son **datos sintéticos del reto**, entregados por los mentores con fines académicos, y no quedan cubiertos por esa licencia. Las calles son © colaboradores de OpenStreetMap (ODbL) y las capas abiertas citadas en `territorios/barranquilla.json` conservan la licencia de su fuente. Los modelos de QVAC no van en el repositorio y conservan la suya.

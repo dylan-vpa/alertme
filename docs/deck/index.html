@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Territorio Previene · Pitch</title>
+<title>AlertMe · Pitch</title>
 <!-- Deck sin dependencias externas: abre sin internet. Flechas / espacio para avanzar, F pantalla completa, N notas del orador. -->
 <style>
 :root{
@@ -85,22 +85,22 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 <section class="slide" data-t="0:00">
   <div class="kicker"><span class="dot"></span>Tether Caribe Hack · Reto QVAC «Sé tu propio centro de datos» y reto «Territorio Previene» de la Alcaldía · Barranquilla, diciembre de 2026</div>
   <div class="spacer"></div>
-  <h1>Territorio Previene</h1>
-  <p style="font-size:26px;max-width:900px;color:#3f3f46">¿Qué zonas atiendo primero, con qué medida y por qué? Respondido en minutos, inmueble por inmueble, con una IA que corre en el portátil y no saca ningún dato del equipo.</p>
+  <h1>AlertMe</h1>
+  <p style="font-size:26px;max-width:900px;color:#3f3f46">¿Qué zonas atiendo primero, con qué medida y por qué? Respondido inmueble por inmueble, y con la alerta que llega sola al celular de las familias cuando llueve. Toda la IA corre con QVAC de Tether.</p>
   <div class="row" style="flex-wrap:wrap;gap:8px">
     <span class="badge">Riesgo explicable 0–100</span>
     <span class="badge">Plan por zona con costo y meta</span>
-    <span class="badge">Alerta CAP por lluvia</span>
+    <span class="badge">Alerta por SMS, WhatsApp y llamada</span>
     <span class="badge">Propagación de 3 amenazas</span>
-    <span class="badge dark">IA local QVAC · sin internet</span>
+    <span class="badge dark">IA con QVAC · sin nubes cerradas</span>
   </div>
   <div class="row" style="gap:12px;margin-top:6px">
-    <div class="card" style="flex:1;flex-direction:row;align-items:center;gap:14px"><div class="stat sm">0</div><p class="small"><b>llamadas a IA en la nube.</b> Lo verifica una prueba automática: <code>test/sin-nube.test.js</code>.</p></div>
-    <div class="card" style="flex:1;flex-direction:row;align-items:center;gap:14px"><div class="stat sm">1</div><p class="small"><b>portátil con CPU.</b> Todo lo que van a ver corre en este equipo, con el wifi apagado.</p></div>
+    <div class="card" style="flex:1;flex-direction:row;align-items:center;gap:14px"><div class="stat sm">0</div><p class="small"><b>llamadas a IAs cerradas en la nube</b> (OpenAI, Anthropic, OpenRouter…). Lo verifica <code>test/sin-nube.test.js</code>.</p></div>
+    <div class="card" style="flex:1;flex-direction:row;align-items:center;gap:14px"><div class="stat sm">1</div><p class="small"><b>portátil con CPU basta.</b> Con el wifi apagado todo sigue funcionando con el modelo local. Con red, QVAC Fabric del evento acelera el texto.</p></div>
   </div>
   <div class="spacer"></div>
   <p class="xs muted">Cifras del modelo 1.2.0 sobre el sample del reto (datos sintéticos de los mentores). Las genera <code>node scripts/modelo.js</code>.</p>
-  <div class="notes">Abrir con la pregunta del reto. Decir de una vez: «todo corre en este portátil; 0 llamadas a IA en la nube». No leer las etiquetas.</div>
+  <div class="notes">Abrir con la pregunta del reto. Decir de una vez: «toda la IA corre con QVAC; 0 llamadas a IAs cerradas en la nube». No leer las etiquetas.</div>
 </section>
 
 <!-- 2 · Problema -->
@@ -127,20 +127,20 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 <!-- 2b · Todo corre aquí -->
 <section class="slide" data-t="0:20–0:40">
   <div class="kicker"><span class="dot"></span>Ejecución en hardware local<span class="spacer"></span><span class="crit">Presentación · 15 % · Arquitectura · 5 %</span></div>
-  <h2>Todo corre en este portátil. Nada sale a la nube</h2>
+  <h2>Toda la IA es QVAC: en este portátil o en Fabric del evento</h2>
   <div class="flow">
     <div class="card"><span class="badge" style="align-self:flex-start">Navegador</span><p class="small"><code>/</code> landing ciudadana<br><code>/app</code> app interna con roles<br>PWA instalable</p></div>
     <span class="arrow">→</span>
     <div class="card"><span class="badge" style="align-self:flex-start">Servidor Node local · :4321</span><p class="small">API REST, sesiones y roles (SQLite local), modelo de riesgo, plan, propagación, alerta CAP y mapa base offline</p></div>
     <span class="arrow">→</span>
-    <div class="card" style="border-color:var(--fg)"><span class="badge dark" style="align-self:flex-start">QVAC SDK · en el mismo PC</span><p class="small">Qwen3 1.7B (LLM) y GTE-Large (embeddings), en CPU. Caché de respuestas en disco</p></div>
+    <div class="card" style="border-color:var(--fg)"><span class="badge dark" style="align-self:flex-start">QVAC SDK · en el mismo PC</span><p class="small">Qwen3 1.7B, GTE-Large, Whisper, Supertonic, docTR y BGE en CPU. Fabric del evento (modelo de 27B que ofrece QVAC) para texto sin datos de hogares</p></div>
   </div>
   <div class="grid g2">
     <div class="card"><h3>Ruta de los datos</h3><p class="small">CSV y GeoJSON del territorio → validación (142 hallazgos trazados) → modelo de riesgo → plan por zona → API → mapa, tablas y chat.</p></div>
-    <div class="card"><h3>Ruta de la inferencia</h3><p class="small">Pregunta → enrutador determinista (sin LLM) → datos del modelo → prompt → <b>QVAC local</b> → texto en streaming con sus fuentes. Ningún prompt ni dato sale del equipo.</p></div>
+    <div class="card"><h3>Ruta de la inferencia</h3><p class="small">Pregunta → enrutador determinista → datos del modelo → filtro <code>aptaFabric</code> → <b>QVAC Fabric</b> si no trae datos de viviendas u hogares, si no <b>QVAC local</b> → texto con sus fuentes. Si Fabric cae, responde el modelo local.</p></div>
   </div>
-  <div class="card soft"><p class="small"><b>Topología:</b> un solo equipo, sin puertos abiertos hacia internet. Otro equipo de la red usa la IA abriendo la app que sirve este PC. <b>Túnel Holesail:</b> evaluado, no habilitado (lo bloquea Smart App Control y dejaría abierto el modo demo). <b>Inferencia P2P:</b> el SDK 0.26 aún no la trae. QVAC Fabric del evento: opción configurable, apagada. Diagrama completo en <code>docs/arquitectura.md</code>.</p></div>
-  <div class="notes">Decir explícitamente: «lo que ven corre en este portátil, con el wifi apagado; 0 llamadas a IA en la nube». Holesail: evaluado, no habilitado (Smart App Control lo bloquea en este PC y el túnel dejaría abierto el modo demo). Inferencia P2P: el SDK 0.26 no trae inferencia delegada (el RPC de GGML presta cómputo, no sirve modelos). Detalle en docs/roadmap.md.</div>
+  <div class="card soft"><p class="small"><b>Topología:</b> un solo equipo. Otro equipo de la red usa la IA abriendo la app que sirve este PC. Para los mensajes entrantes de SMS, WhatsApp y llamada solo se publica el webhook por HTTPS, con secreto de firma. <b>Túnel Holesail:</b> evaluado, no habilitado (lo bloquea Smart App Control y dejaría abierto el modo demo). QVAC Fabric del evento es la vía que permite el reto (punto 3); se cambia a 100 % local en Configuración. Diagrama completo en <code>docs/arquitectura.md</code>.</p></div>
+  <div class="notes">Decir explícitamente: «toda la inferencia es QVAC: el SDK en este portátil y Fabric del evento, que el reto permite. Lo que trae datos de un hogar nunca sale del equipo, y con el wifi apagado sigue funcionando». Holesail: evaluado, no habilitado (Smart App Control lo bloquea en este PC y el túnel dejaría abierto el modo demo). Inferencia P2P: el SDK 0.26 no trae inferencia delegada (el RPC de GGML presta cómputo, no sirve modelos). Detalle en docs/roadmap.md.</div>
 </section>
 
 <!-- 3 · Datos limpios -->
@@ -197,9 +197,9 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
       <table>
         <tr><th>Nivel</th><th>Puntaje</th><th>Inmuebles</th><th>Personas</th></tr>
         <tr><td><span class="sw" style="background:var(--critico)"></span> Crítico</td><td>≥ 75</td><td><b>110</b> (12 %)</td><td>705</td></tr>
-        <tr><td><span class="sw" style="background:var(--alto)"></span> Alto</td><td>65–75</td><td>237</td><td>1.245</td></tr>
-        <tr><td><span class="sw" style="background:var(--medio)"></span> Medio</td><td>50–65</td><td>381</td><td>1.909</td></tr>
-        <tr><td><span class="sw" style="background:var(--bajo)"></span> Bajo</td><td>&lt; 50</td><td>182</td><td>701</td></tr>
+        <tr><td><span class="sw" style="background:var(--alto)"></span> Alto</td><td>65–75</td><td>238</td><td>1.248</td></tr>
+        <tr><td><span class="sw" style="background:var(--medio)"></span> Medio</td><td>50–65</td><td>379</td><td>1.888</td></tr>
+        <tr><td><span class="sw" style="background:var(--bajo)"></span> Bajo</td><td>&lt; 50</td><td>183</td><td>719</td></tr>
       </table>
       <div class="card soft"><p class="small"><b>Capa oficial al lado</b> (matriz MinAmbiente × fragilidad SGC): 419 en riesgo alto, de ellos <b>90 no mitigables</b>. La norma no dice por cuál empezar: <b>nuestro puntaje ordena dentro de cada categoría</b>.</p></div>
     </div>
@@ -220,7 +220,7 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
   <div class="grid g4">
     <div class="card"><div class="row"><div class="stat">110</div><span class="arrow">→</span><div class="stat" style="color:var(--bajo)">5</div></div><p class="small muted">inmuebles críticos</p></div>
     <div class="card"><div class="stat">1.791</div><p class="small muted">personas bajan al menos un nivel</p></div>
-    <div class="card"><div class="stat">347 → 36</div><p class="small muted">altos y críticos juntos</p></div>
+    <div class="card"><div class="stat">348 → 36</div><p class="small muted">altos y críticos juntos</p></div>
     <div class="card"><div class="stat">91</div><p class="small muted">reubicaciones (555 personas)</p></div>
   </div>
   <div class="grid g2" style="align-items:start">
@@ -235,7 +235,7 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
       <div class="card soft" style="gap:10px">
         <h3>Comparación de costos</h3>
         <div><div class="row small"><span>Canalizar todos los cauces</span><span class="spacer"></span><b>$252.741 M</b></div><div class="bar"><span style="width:100%;background:#a1a1aa"></span></div></div>
-        <div><div class="row small"><span>Reubicar todo lo alto y crítico</span><span class="spacer"></span><b>$67.770 M</b></div><div class="bar"><span style="width:26.8%;background:#71717a"></span></div></div>
+        <div><div class="row small"><span>Reubicar todo lo alto y crítico</span><span class="spacer"></span><b>$67.905 M</b></div><div class="bar"><span style="width:26.8%;background:#71717a"></span></div></div>
         <div><div class="row small"><span>El plan</span><span class="spacer"></span><b>$34.705 M</b></div><div class="bar"><span style="width:13.7%;background:var(--fg)"></span></div></div>
       </div>
       <p class="xs muted">Hoy en riesgo crítico viven 149 menores de 5 años, 77 adultos mayores y 13 personas con discapacidad. Orden de zonas: críticos → vulnerables en críticos → vulnerables en altos → emergencias. Zona 1: ZI-01 San Isidro – La Esperanza, críticos de 20 a 1. Costos de referencia del reto (ficticios).</p>
@@ -272,8 +272,30 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
   <div class="notes">La propagación es una capa de lectura: no cambia el puntaje ni la meta. En la demo se pregunta al chat «¿hasta dónde llega si se desborda ZI-01?».</div>
 </section>
 
+<!-- 7b · Alertas reales -->
+<section class="slide" data-t="3:00–3:15">
+  <div class="kicker"><span class="dot"></span>Del umbral al celular<span class="spacer"></span><span class="crit">Problema e impacto · Diseño y experiencia</span></div>
+  <h2>Cuando llueve, el aviso llega solo al celular de las familias</h2>
+  <div class="flow">
+    <div class="card"><span class="badge" style="align-self:flex-start">1 · Analizar</span><p class="small">Datos validados: 910 inmuebles, 1.220 hogares, 14 zonas</p></div>
+    <span class="arrow">→</span>
+    <div class="card"><span class="badge" style="align-self:flex-start">2 · Medir</span><p class="small">R = A × V × E, niveles, vulnerables y meta</p></div>
+    <span class="arrow">→</span>
+    <div class="card"><span class="badge" style="align-self:flex-start">3 · Alertar</span><p class="small">Lluvia de la hora (Open-Meteo o la fecha de la demo) contra el umbral de cada zona</p></div>
+    <span class="arrow">→</span>
+    <div class="card" style="border-color:var(--fg)"><span class="badge dark" style="align-self:flex-start">4 · Avisar</span><p class="small">SMS, WhatsApp y llamada leída con la voz local de QVAC</p></div>
+  </div>
+  <div class="grid g3">
+    <div class="card"><h3>Cada 15 minutos</h3><p class="small">El ciclo corre solo en el servidor (<code>server/monitoreo/ciclo.js</code>). No repite la misma zona para la misma hora de lluvia y tiene tope diario.</p></div>
+    <div class="card"><h3>Humano en el circuito</h3><p class="small">En modo real ningún aviso sale sin la aprobación de Prevención. En modo prueba solo sale a los números de la lista blanca.</p></div>
+    <div class="card"><h3>Agente ciudadano</h3><p class="small">La persona responde por SMS o WhatsApp y el agente le dice qué hacer, con el dato de su zona. Contesta con QVAC; ante una emergencia, primero «llama al 123».</p></div>
+  </div>
+  <div class="card soft"><p class="small"><b>Web pública:</b> cualquier persona escribe su dirección en Barranquilla y ve si cae dentro, cerca o fuera de una zona de amenaza, y puede inscribirse a las alertas de su cuadra. Nunca ve datos de un predio ni de un hogar (Ley 1581).</p></div>
+  <div class="notes">Mostrar en vivo «Correr el ciclo ahora» en el panel Ciclo de alertas: con la fecha de la demo, ZI-06 y ZI-07 pasan el umbral y llega el SMS de prueba al celular. Los proveedores de mensajería solo transportan el texto: la IA es siempre QVAC.</div>
+</section>
+
 <!-- 8 · Roles -->
-<section class="slide" data-t="3:00–3:25">
+<section class="slide" data-t="3:15–3:30">
   <div class="kicker"><span class="dot"></span>Tres roles · Ley 1581 de 2012<span class="spacer"></span><span class="crit">Diseño y experiencia · 15 %</span></div>
   <h2>Cada usuario ve solo lo que necesita</h2>
   <div class="grid g3">
@@ -289,30 +311,30 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
 </section>
 
 <!-- 9 · QVAC -->
-<section class="slide" data-t="3:25–3:50">
-  <div class="kicker"><span class="dot"></span>IA local con QVAC (Tether)<span class="spacer"></span><span class="crit">Implementación de QVAC · 25 %</span></div>
-  <h2>Toda la inferencia corre con el SDK de QVAC, en el dispositivo</h2>
+<section class="slide" data-t="3:30–3:50">
+  <div class="kicker"><span class="dot"></span>IA con QVAC (Tether)<span class="spacer"></span><span class="crit">Implementación de QVAC · 25 %</span></div>
+  <h2>Toda la IA corre con QVAC: SDK local y Fabric del evento</h2>
   <div class="grid g2" style="align-items:start">
     <div class="grid" style="gap:12px">
       <div class="card">
         <div class="row"><h3>Hoy, en este portátil</h3><span class="spacer"></span><span class="badge">CPU · sin GPU</span></div>
         <div class="row"><span class="mono">QWEN3_1_7B_INST_Q4</span><span class="spacer"></span><span class="badge">LLM · contexto 8.192</span></div>
         <div class="row"><span class="mono">GTE_LARGE_FP16</span><span class="spacer"></span><span class="badge">embeddings · RAG</span></div>
-        <ul class="clean small"><li>Explica puntajes, justifica el plan y redacta la ficha para la familia</li><li>Elige el LLM según la RAM del equipo (<code>getSystemResources</code>, <code>assessModelFit</code>)</li><li>«Detener» cancela la generación; errores tipados con reintento</li><li>Unos 12 s a la primera respuesta en CPU; desde la caché, menos de 5 ms</li></ul>
+        <ul class="clean small"><li>Explica puntajes, justifica el plan y redacta la ficha para la familia</li><li>Elige el LLM según la RAM del equipo (<code>getSystemResources</code>, <code>assessModelFit</code>)</li><li>«Detener» cancela la generación; errores tipados con reintento</li><li>Con red, el texto sin datos de hogares va a <b>QVAC Fabric del evento</b> (1 a 2 s); si cae, responde el modelo local</li></ul>
       </div>
       <div class="card soft"><p class="small"><b>También con QVAC, medido en CPU:</b> dictado por voz con Whisper tiny (9,8 s de audio en 1,7 s) · «Escuchar» con Supertonic 2 (0,57 s, avisa que es voz sintética) · OCR de escaneados con docTR (1,9 s por imagen) · rerank con BGE.</p></div>
     </div>
     <div class="grid" style="gap:12px">
       <div class="grid g3" style="gap:10px">
-        <div class="card"><div class="stat sm">0</div><p class="xs muted">llamadas a IA en la nube</p></div>
+        <div class="card"><div class="stat sm">0</div><p class="xs muted">llamadas a IAs cerradas en la nube</p></div>
         <div class="card"><div class="stat sm">$0</div><p class="xs muted">por consulta</p></div>
         <div class="card"><div class="stat sm">0</div><p class="xs muted">datos de hogares fuera del equipo</p></div>
       </div>
-      <div class="card"><h3>Cómo lo comprobamos</h3><p class="small"><code>test/sin-nube.test.js</code> falla si aparece un proveedor de IA en la nube en las dependencias o en el código (OpenAI, Anthropic, OpenRouter y otros), o si se llama un modelo fuera de QVAC. La app lo muestra: «Inferencia: 100 % QVAC local».</p><p class="small">Búsqueda en la base de conocimiento: respuesta correcta primera en <b>12 de 13</b> preguntas con GTE y <b>13 de 13</b> con rerank.</p></div>
+      <div class="card"><h3>Cómo lo comprobamos</h3><p class="small"><code>test/sin-nube.test.js</code> falla si aparece un proveedor de IA en la nube en las dependencias o en el código (OpenAI, Anthropic, OpenRouter y otros), o si se llama un modelo fuera de QVAC. La app muestra en Configuración si responde Fabric o el equipo, y Prevención puede pasar a 100 % local.</p><p class="small">Búsqueda en la base de conocimiento: respuesta correcta primera en <b>12 de 13</b> preguntas con GTE y <b>13 de 13</b> con rerank.</p></div>
       <div class="card soft"><p class="small"><b>La IA no decide.</b> Puntaje, medida y meta son reglas auditables. La IA redacta sobre esos datos y pide validar con un técnico. Si QVAC no está listo, sale una plantilla con los mismos datos.</p></div>
     </div>
   </div>
-  <div class="notes">Por qué local: datos sensibles de hogares (Ley 1581), funciona durante la emergencia cuando cae la conexión y no hay factura por consulta. Modelos ≈ 1,5 GB, se descargan una vez. Voz, rerank y OCR funcionan con modelos reales (cifras en docs/arquitectura.md). Holesail: evaluado, no habilitado.</div>
+  <div class="notes">Fabric del evento responde en 1 a 2 s; el modelo local en CPU tarda unos 25 s. Por qué local para lo sensible: datos sensibles de hogares (Ley 1581), funciona durante la emergencia cuando cae la conexión y no hay factura por consulta. Modelos ≈ 1,5 GB, se descargan una vez. Voz, rerank y OCR funcionan con modelos reales (cifras en docs/arquitectura.md). Holesail: evaluado, no habilitado.</div>
 </section>
 
 <!-- 10 · Qué existe -->
@@ -387,12 +409,11 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
     <div class="card soft"><h3>Calibrar pesos</h3><p class="small">Con daños observados por vivienda, cuando existan.</p></div>
   </div>
   <div class="card" style="gap:10px">
-    <div class="row"><h3>Milestone «Omnicanal»</h3><span class="spacer"></span><span class="badge dark">canales vía ZommIA</span></div>
-    <div class="row" style="flex-wrap:wrap;gap:8px"><span class="badge">PC</span><span class="badge">Móvil (PWA o app)</span><span class="badge">WhatsApp</span><span class="badge">Telegram</span><span class="badge">Llamadas de voz</span><span class="badge">SMS</span></div>
+    <div class="row"><h3>Pendiente en canales</h3><span class="spacer"></span><span class="badge dark">lo que falta, dicho claro</span></div>
     <div class="grid g3" style="gap:12px">
-      <p class="small"><b>Ciudadanía:</b> consulta su barrio y la alerta por WhatsApp o Telegram.</p>
-      <p class="small"><b>Campo:</b> registra visitas técnicas desde el celular.</p>
-      <p class="small"><b>Alerta CAP:</b> SMS y llamada automatizada a las familias en riesgo que aceptaron (Ley 1581).</p>
+      <p class="small"><b>WhatsApp con plantilla aprobada por Meta</b> para avisar sin que la persona escriba primero.</p>
+      <p class="small"><b>Push en segundo plano</b> en Android: hoy el aviso llega con la app abierta.</p>
+      <p class="small"><b>Firma de código</b> del instalador de Windows y del APK para distribuirlos.</p>
     </div>
   </div>
 </section>
@@ -404,11 +425,11 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
   <table>
     <tr><th style="width:28%">Criterio</th><th style="width:10%">Peso</th><th>Dónde lo ven</th></tr>
     <tr><td><b>Problema e impacto</b></td><td>25 %</td><td>Críticos de 110 a 5, 1.791 personas bajan de nivel, 149 menores de 5 años en riesgo crítico hoy</td></tr>
-    <tr><td><b>Implementación de QVAC</b></td><td>25 %</td><td>Qwen3 y GTE-Large en el dispositivo, LLM según la RAM; voz a texto, texto a voz, OCR y rerank; 0 llamadas a IA en la nube, con prueba automática</td></tr>
-    <tr><td><b>Diseño y experiencia</b></td><td>15 %</td><td>Landing ciudadana, app con 3 roles, chat con comandos «/», PWA y móvil a 375 px</td></tr>
+    <tr><td><b>Implementación de QVAC</b></td><td>25 %</td><td>SDK en el dispositivo (Qwen3, GTE-Large, Whisper, Supertonic, docTR, BGE) y Fabric del evento con filtro de datos sensibles y relevo local; 0 IAs cerradas, con prueba automática</td></tr>
+    <tr><td><b>Diseño y experiencia</b></td><td>15 %</td><td>Landing «¿tu dirección está en riesgo?», app con 3 roles, chat con comandos «/», alertas por SMS, WhatsApp y llamada, PWA, app de Windows y Android</td></tr>
     <tr><td><b>Creatividad y originalidad</b></td><td>15 %</td><td>Riesgo por hogar + plan normativo + alerta + propagación + IA local, todo sin internet</td></tr>
     <tr><td><b>Presentación</b></td><td>15 %</td><td>Demo en vivo en este portátil con el wifi apagado</td></tr>
-    <tr><td><b>Arquitectura técnica</b></td><td>5 %</td><td>README con instalación, <code>docs/arquitectura.md</code>, pruebas automáticas; túnel Holesail evaluado y en el roadmap</td></tr>
+    <tr><td><b>Arquitectura técnica</b></td><td>5 %</td><td>README con instalación, <code>docs/arquitectura.md</code>, 249 pruebas automáticas, guía de auditoría en <code>docs/auditoria/</code>; túnel Holesail evaluado y en el roadmap</td></tr>
   </table>
 </section>
 
@@ -417,12 +438,12 @@ code,.mono{font-family:var(--mono);font-size:.9em;background:var(--muted-bg);pad
   <div class="kicker"><span class="dot"></span>Cierre</div>
   <div class="spacer"></div>
   <h1 style="max-width:1000px">Prevenir es decidir antes.</h1>
-  <p style="font-size:24px;max-width:960px;color:#3f3f46">Con Territorio Previene, el equipo de gestión del riesgo sabe dónde, con qué y en qué orden, y lo explica inmueble por inmueble.</p>
+  <p style="font-size:24px;max-width:960px;color:#3f3f46">Con AlertMe, el equipo de gestión del riesgo sabe dónde, con qué y en qué orden, y lo explica inmueble por inmueble.</p>
   <div class="grid g4" style="margin-top:12px">
     <div class="card"><div class="stat sm">110 → 5</div><p class="xs muted">críticos</p></div>
     <div class="card"><div class="stat sm">1.791</div><p class="xs muted">personas bajan de nivel</p></div>
     <div class="card"><div class="stat sm">$34.705 M</div><p class="xs muted">costo del plan</p></div>
-    <div class="card"><div class="stat sm">0</div><p class="xs muted">llamadas a IA en la nube</p></div>
+    <div class="card"><div class="stat sm">0</div><p class="xs muted">llamadas a IAs cerradas en la nube</p></div>
   </div>
   <div class="spacer"></div>
   <p class="xs muted">Datos sintéticos del reto. Costos de referencia ficticios. Pesos: supuesto del equipo, versionados y ajustables.</p>

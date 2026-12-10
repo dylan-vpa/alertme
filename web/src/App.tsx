@@ -102,6 +102,12 @@ export default function App() {
       if (op?.enfocar !== false) enfocarMapa();
       return;
     }
+    // Plan territorial y Ciclo de alertas son pestañas de las ventanas «Plan» y «Alertas».
+    if (id === 'plan-territorial' || id === 'ciclo') {
+      if (!puedeVer(rol, id)) return;
+      params = { ...params, vista: id === 'ciclo' ? 'ciclo' : 'territorial' };
+      id = id === 'ciclo' ? 'lluvia' : 'plan';
+    }
     if (!puedeVer(rol, id)) return;
     setVista('asistente');
     paneles.abrir(id, params, op);

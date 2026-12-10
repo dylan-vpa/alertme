@@ -1,7 +1,7 @@
 // Ciudadanía (solo Prevención): quién se inscribió a las alertas desde la landing y qué se está consultando.
 // Teléfonos enmascarados y ubicación a nivel de cuadra; las consultas son conteos anónimos (sin direcciones).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BellRing, Loader2, MapPin, RefreshCw, Search, ShieldCheck, Users } from 'lucide-react';
+import { BellRing, Home, Loader2, MapPin, RefreshCw, Search, ShieldCheck, Users } from 'lucide-react';
 import type { PropsPanel } from '@/lib/paneles';
 import { cn } from '@/lib/utils';
 import { ciudadania, type Conteo, type ResumenConsultas, type ResumenInscripciones } from '@/lib/ciudadania';
@@ -41,7 +41,7 @@ function Barras({ titulo, filas, vacio }: { titulo: string; filas: Conteo[]; vac
   );
 }
 
-export function PanelCiudadania({ alZona }: PropsPanel) {
+export function PanelCiudadania({ alZona, abrirPanel }: PropsPanel) {
   const [ins, setIns] = useState<ResumenInscripciones | null>(null);
   const [con, setCon] = useState<ResumenConsultas | null>(null);
   const [dias, setDias] = useState(30);
@@ -67,7 +67,11 @@ export function PanelCiudadania({ alZona }: PropsPanel) {
     <div className="grid gap-4 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-2xl text-sm text-pretty text-muted-foreground">Lo que llega desde la página pública: las personas que pidieron alertas para su dirección o su barrio, y cuántas consultas de riesgo se hicieron.</p>
+        {/* La búsqueda de un predio por dirección vive aquí (ya no tiene ícono propio en la barra). */}
+        <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => abrirPanel('predio')}><Home aria-hidden />Buscar un predio por dirección</Button>
         <Button variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>{cargando ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}Actualizar</Button>
+        </div>
       </div>
       {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
 

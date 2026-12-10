@@ -39,10 +39,15 @@ export function destinoFabric(valor = process.env.QVAC_FABRIC_URL) {
 
 // Nunca salen del equipo los datos de un inmueble u hogar: explicaciones y fichas siempre locales (o plantilla).
 const TAREAS_FABRIC = new Set(['plan-zona', 'chat-zonas', 'chat-indicadores', 'chat-propagacion', 'preguntar']);
+// Dirección con nomenclatura colombiana («Calle 52 # 28-26», «cra 43 no 70-12») y celulares o fijos de Colombia
+// (3XX XXX XXXX, 60X XXX XXXX, con o sin +57): lo que escribe una persona por SMS o WhatsApp tampoco sale del equipo.
+const DIRECCION = /\b(calle|cll?|carrera|cra|kr|cr|diagonal|dg|transversal|tv|avenida|av)\.?\s*\d+\s*[a-z]?\s*(#|n[o°º]\.?)\s*\d+/i;
+const TELEFONO = /(?<!\d)(\+?57[\s-]?)?(3\d{2}|60\d)[\s-]?\d{3}[\s-]?\d{4}(?!\d)/;
 export function aptaFabric(tarea) {
   if (!TAREAS_FABRIC.has(tarea?.tipo)) return false;
-  return !/INM-\d|id_hogar|tel[eé]fono|direcci[oó]n|c[eé]dula/i.test(`${tarea.sistema}
-${tarea.usuario}`);
+  const texto = `${tarea.sistema}
+${tarea.usuario}`;
+  return !/INM-\d|id_hogar|tel[eé]fono|direcci[oó]n|c[eé]dula/i.test(texto) && !DIRECCION.test(texto) && !TELEFONO.test(texto);
 }
 
 // Por defecto, QVAC_PROVEEDOR (local). Prevención puede cambiarlo en vivo desde Configuración (solo en memoria:

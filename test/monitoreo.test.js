@@ -111,7 +111,7 @@ test('sendblue entrante: exige el secreto y solo contesta al número de prueba',
   assert.equal(mio.respondido, true);
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(llamadas.length, 1);
-  assert.match(JSON.parse(llamadas[0].body).content, /PRUEBA\. Respuesta a: ¿Qué hago si llueve\?/);
+  assert.match(JSON.parse(llamadas[0].body).content, /^Respuesta a: ¿Qué hago si llueve\?/);
   const repetido = await recibirSendblue(ctx({ from_number: MIO, content: 'x', message_handle: 'h2' }, 'secreto-webhook'), op);
   assert.equal(repetido.respondido, false);
 });
@@ -144,4 +144,92 @@ test('llamada de alerta por Twilio: lee el aviso con la voz local, sin IA en la 
   assert.match(cuerpo.body.get('Twiml'), /<Play>https:\/\/alertme\.ejemplo\/api\/canales\/voz\/audio\/[0-9a-f-]+<\/Play>/);
   assert.doesNotMatch(cuerpo.body.get('Twiml'), /<Say|<Gather|input="speech"/);
   await assert.rejects(llamarTwilio({ destino: '+573001110001', mensaje: 'x' }, config, fetchImpl, { estadoHablar: () => ({ disponible: false, motivo: 'sin modelo' }) }), /voz local/);
+});
+
+test('WhatsApp por la línea oficial de Meta: texto libre o plantilla', async () => {
+  const { enviarMeta } = await import('../server/notificaciones/proveedores/meta.js');
+  let pedido;
+  const fetchImpl = async (url, o) => { pedido = { url: String(url), body: JSON.parse(o.body), auth: o.headers.Authorization }; return new Response(JSON.stringify({ messages: [{ id: 'wamid.HBgM=' }] }), { status: 200 }); };
+  const config = { telefono: '123456789012345', token: 'tok', version: 'v27.0' };
+  const r = await enviarMeta({ destino: '+573001110002', mensaje: 'PRUEBA. Lluvia' }, config, fetchImpl);
+  assert.equal(r.id, 'wamid.HBgM=');
+  assert.equal(pedido.url, 'https://graph.facebook.com/v27.0/123456789012345/messages');
+  assert.deepEqual(pedido.body.text, { preview_url: false, body: 'PRUEBA. Lluvia' });
+  assert.equal(pedido.body.to, '573001110002');
+  await enviarMeta({ destino: '+573001110002', mensaje: 'x', plantilla: 'alerta_lluvia:es' }, config, fetchImpl);
+  assert.equal(pedido.body.template.name, 'alerta_lluvia');
+  const c = configurarNotificaciones({ NOTIF_MODO: 'prueba', NOTIF_NUMEROS_PRUEBA: '+573001110002', NOTIF_PROVEEDOR_WHATSAPP: 'meta' });
+  assert.deepEqual(c.faltantes.whatsapp, ['META_WHATSAPP_PHONE_ID', 'META_WHATSAPP_TOKEN']);
+});
+
+test('chat: con una alerta previa, «¿sí?» va a la IA con la conversación, no al menú', async () => {
+  const { responderCiudadano } = await import('../server/canales/agente-ciudadano.js');
+  let visto;
+  const preguntar = async (_d, texto, canal, _ms, turnos) => { visto = { texto, canal, turnos }; return { texto: 'Sí: en su zona hay alerta. Aléjese del arroyo.', origen: 'qvac_local' }; };
+  const datos = await cargarTodo();
+  const turnos = [{ rol: 'alerta', texto: 'Alerta de lluvia en Las Garzas', t: Date.now() }];
+  const r = await responderCiudadano(datos, { texto: 'Si?', canal: 'chat', turnos }, { preguntar });
+  assert.equal(r.intencion, 'conversacion');
+  assert.equal(visto.turnos.length, 1);
+  // Con un dato de las reglas (qué hacer), la IA lo recibe como apoyo y lo dice con sus palabras.
+  await responderCiudadano(datos, { texto: 'que hago si se crece el arroyo', canal: 'chat' }, { preguntar: async (...a) => { visto.apoyo = a[5]; return { texto: 'ok', origen: 'qvac_local' }; } });
+  assert.match(visto.apoyo, /inundaci/i);
+  // Emergencia: sin IA, inmediata.
+  const e = await responderCiudadano(datos, { texto: 'auxilio estamos atrapados', canal: 'chat' }, { preguntar: async () => { throw new Error('no debe llamar a la IA'); } });
+  assert.equal(e.intencion, 'emergencia');
+  assert.match(r.texto, /Aléjese/); // el chat conserva las tildes
+  const menu = await responderCiudadano(datos, { texto: 'hola', canal: 'chat' }, { preguntar: async () => null });
+  assert.equal(menu.intencion, 'menu');
+});
+
+test('«qué hago si el arroyo se crece frente a mi casa» da qué hacer', async () => {
+  const { responderCiudadano } = await import('../server/canales/agente-ciudadano.js');
+  const r = await responderCiudadano(await cargarTodo(), { texto: 'que hago si el arroyo se crece frente a mi casa', canal: 'chat' }, { ia: false });
+  assert.match(r.intencion, /^consejos_inundacion/);
+});
+
+test('WhatsApp entrante por Meta: verificación, firma y respuesta solo al número de prueba', async () => {
+  const { createHmac } = await import('node:crypto');
+  const { verificarMeta, recibirMeta } = await import('../server/notificaciones/meta-entrante.js');
+  const { Readable } = await import('node:stream');
+  const CLAVE = 'c'.repeat(32);
+  const env = { ...ENV, NOTIF_NUMEROS_PRUEBA_WHATSAPP: '+573001110002', NOTIF_PROVEEDOR_WHATSAPP: 'meta', META_WHATSAPP_PHONE_ID: '123456789012345', META_WHATSAPP_TOKEN: 'tok', META_WEBHOOK_VERIFY_TOKEN: CLAVE, META_APP_SECRET: 's3cr3t' };
+  let salida = '';
+  const res = { writeHead() {}, end(x) { salida = x; } };
+  verificarMeta({ params: { clave: CLAVE }, req: { url: `/x?hub.mode=subscribe&hub.verify_token=${CLAVE}&hub.challenge=12345` }, res }, { env });
+  assert.equal(salida, '12345');
+  assert.throws(() => verificarMeta({ params: { clave: 'otra' }, req: { url: '/x' }, res }, { env }), /No encontrado/);
+  const cuerpo = (de, id) => JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ from: de, id, type: 'text', text: { body: 'hola' } }] } }] }] });
+  const ctx = (b, firma) => { const req = Readable.from([Buffer.from(b)]); req.headers = { 'x-hub-signature-256': firma }; return { params: { clave: CLAVE }, req }; };
+  const firmar = (b) => `sha256=${createHmac('sha256', 's3cr3t').update(b).digest('hex')}`;
+  const enviados = [];
+  const fetchImpl = async (url, o) => { enviados.push(JSON.parse(o.body)); return new Response(JSON.stringify({ messages: [{ id: 'wamid.X' }] }), { status: 200 }); };
+  const bitacora = { recibir() {} };
+  const agente = async ({ conversar }) => (conversar ? '¡Hola! Soy AlertMe.' : 'menú');
+  await assert.rejects(recibirMeta(ctx(cuerpo('573001110002', 'a'), 'sha256=mala'), { env, fetchImpl, obtenerBitacora: () => bitacora, agente }), /Firma/);
+  const b1 = cuerpo('573001110002', 'b');
+  assert.equal((await recibirMeta(ctx(b1, firmar(b1)), { env, fetchImpl, obtenerBitacora: () => bitacora, agente })).respondidos, 1);
+  const b2 = cuerpo('573009999999', 'c');
+  assert.equal((await recibirMeta(ctx(b2, firmar(b2)), { env, fetchImpl, obtenerBitacora: () => bitacora, agente })).respondidos, 0);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0].to, '573001110002');
+  assert.equal(enviados[0].text.body, '¡Hola! Soy AlertMe.');
+});
+
+test('Telegram: contesta como agente solo a los chats de prueba y manda la alerta del ciclo', async () => {
+  const { atenderTelegram, configuracionTelegram, alertaTelegram } = await import('../server/canales/telegram.js');
+  const env = { ...ENV, TELEGRAM_BOT_TOKEN: '123456789:' + 'A'.repeat(35), TELEGRAM_CHATS_PRUEBA: '111' };
+  const c = configuracionTelegram(env);
+  assert.ok(c.activo);
+  const llamadas = [];
+  const fetchImpl = async (url, o) => { llamadas.push({ metodo: String(url).split('/').pop(), body: JSON.parse(o.body) }); return new Response(JSON.stringify({ ok: true, result: {} })); };
+  const agente = async ({ conversar, canal }) => (conversar && canal === 'telegram' ? '¡Hola! Soy AlertMe.' : 'x');
+  const r = await atenderTelegram({ message: { chat: { id: 111, type: 'private' }, text: '/start' } }, { c, agente, fetchImpl });
+  assert.equal(r, '¡Hola! Soy AlertMe.');
+  assert.equal(await atenderTelegram({ message: { chat: { id: 222, type: 'private' }, text: 'hola' } }, { c, agente, fetchImpl }), null);
+  const envios = llamadas.filter((x) => x.metodo === 'sendMessage');
+  assert.deepEqual(envios.map((x) => x.body.chat_id), [111]);
+  assert.equal(await alertaTelegram('PRUEBA. Lluvia', { env, fetchImpl }), 1);
+  assert.equal(await alertaTelegram('x', { env: { ...env, NOTIF_MODO: 'real' }, fetchImpl }), 0);
 });

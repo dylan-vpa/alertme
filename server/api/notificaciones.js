@@ -9,6 +9,8 @@ import { obtenerFlujo, variablesZona, vistaPrevia } from '../agente/flujos.js';
 import { MAX_MENSAJE_LLAMADA } from '../notificaciones/proveedores/zommia.js';
 import { recibirSms } from '../notificaciones/entrantes.js';
 import { recibirSendblue } from '../notificaciones/sendblue-entrante.js';
+import { recibirMeta, verificarMeta } from '../notificaciones/meta-entrante.js';
+import { iniciarTelegram } from '../canales/telegram.js';
 import { agenteEntrante } from '../canales/rutas.js';
 
 const VIGENCIA_MS = 30 * 60_000;
@@ -204,7 +206,7 @@ export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, al
   const huella = (config, plan) => createHmac('sha256', claveBorrador)
     .update(JSON.stringify([config.modo, [...config.numeros].sort(), config.confirmado, config.limite,
       config.proveedores, config.faltantes, config.plantilla, config.zommia.base, config.zommia.agente,
-      config.twilio.sid, config.twilio.remitente, config.twilio.remitenteWhatsapp, config.sendblue.id, config.sendblue.remitente, plan])).digest('hex');
+      config.twilio.sid, config.twilio.remitente, config.twilio.remitenteWhatsapp, config.sendblue.id, config.sendblue.remitente, config.meta?.telefono, plan])).digest('hex');
 
   r.post('/api/notificaciones/borrador', async (ctx) => {
     exigir(ctx, 'notificaciones');
@@ -289,8 +291,12 @@ export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, al
   // Auth conserva su control de origen y CSRF para cookies. Twilio acredita su identidad mediante la firma.
   // Con AGENTE_CIUDADANO=0 solo se registra el mensaje; si no, el agente ciudadano contesta en el mismo TwiML.
   const agente = env.AGENTE_CIUDADANO === '0' ? null : agenteEntrante(datos, obtenerBitacora);
+  // Telegram: long polling en segundo plano, solo con TELEGRAM_BOT_TOKEN (no en las pruebas, que no lo traen).
+  if (env.TELEGRAM_BOT_TOKEN && !env.NODE_TEST_CONTEXT) iniciarTelegram({ env, agente });
   r.post('/api/notificaciones/entrante', (ctx) => recibirSms(ctx, env, obtenerBitacora, agente));
   r.post('/api/canales/sendblue/entrante', (ctx) => recibirSendblue(ctx, { env, fetchImpl, obtenerBitacora, agente }));
+  r.get('/api/canales/meta/whatsapp/:clave', (ctx) => verificarMeta(ctx, { env }));
+  r.post('/api/canales/meta/whatsapp/:clave', (ctx) => recibirMeta(ctx, { env, fetchImpl, obtenerBitacora, agente }));
   return detener;
   }
 }

@@ -2,7 +2,7 @@
 // prevención y alertas, envío por barrio o zona con vista previa y aprobación humana, y la alerta temprana urgente
 // cuando la lluvia real supera el umbral. Si falta la llave del proveedor, lo dice («Falta configurar …»).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, Megaphone, Plus, RotateCcw, Save, Send, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, Megaphone, MessagesSquare, Plus, RotateCcw, Save, Send, Trash2, X } from 'lucide-react';
 import type { PropsPanel } from '@/lib/paneles';
 import { cn } from '@/lib/utils';
 import { nombreFuenteClima } from '@/lib/clima';
@@ -275,7 +275,7 @@ function Envio({ plantilla, barrios, setBarrios, canales, setCanales, todos, zon
 }
 
 /* ---------------------------------------------------------------- panel */
-export function PanelCampanas({ d }: PropsPanel) {
+export function PanelCampanas({ d, abrirPanel }: PropsPanel) {
   const [info, setInfo] = useState<ListaPlantillas | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selId, setSelId] = useState<string>('alerta-temprana-urgente');
@@ -304,6 +304,10 @@ export function PanelCampanas({ d }: PropsPanel) {
   const grupos: [string, Plantilla[]][] = [['Alertas', info.plantillas.filter((p) => p.tipo === 'alerta')], ['Campañas de prevención', info.plantillas.filter((p) => p.tipo === 'prevencion')]];
   return (
     <div className="grid gap-4 p-4">
+      {/* El agente ciudadano responde estos mismos canales: se prueba desde aquí (ya no tiene ícono propio en la barra). */}
+      <div className="flex justify-end">
+        <Button size="sm" variant="outline" onClick={() => abrirPanel('agente-ciudadano')}><MessagesSquare /> Probar el agente que responde por SMS, WhatsApp y llamada</Button>
+      </div>
       <AlertaUrgente alPreparar={urgente} />
       <section aria-label="Plantillas" className="grid gap-3 rounded-2xl border bg-card p-4 md:grid-cols-[14rem_1fr]">
         <nav className="grid content-start gap-3">

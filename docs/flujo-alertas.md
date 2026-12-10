@@ -63,3 +63,18 @@ Pruebas automáticas: `node --test test/monitoreo.test.js`. Usan proveedores sim
 ## Llamada de alerta (Twilio + voz local)
 
 Con `NOTIF_PROVEEDOR_LLAMADA=twilio`, la llamada de alerta la hace Twilio y solo lee el aviso dos veces, sin conversación. El audio lo genera este equipo con la voz local de QVAC (Supertonic) y Twilio lo pide en `NOTIF_VOZ_URL/api/canales/voz/audio/:id`. No usa la voz sintética ni el reconocimiento de Twilio, así que no hay inferencia en la nube. Necesita `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_LLAMADA` (o `TWILIO_FROM_SMS`) y `NOTIF_VOZ_URL` con HTTPS público. En prueba solo llama a `NOTIF_NUMEROS_PRUEBA_LLAMADA`.
+
+## WhatsApp entrante por Meta
+
+La línea oficial de Meta puede contestar con el agente ciudadano de AlertMe (QVAC), sin IA de terceros. Se activa con `NOTIF_PROVEEDOR_WHATSAPP=meta`, `META_WHATSAPP_PHONE_ID`, `META_WHATSAPP_TOKEN` y `META_WEBHOOK_VERIFY_TOKEN` (40 caracteres hex). La URL del webhook es `NOTIF_VOZ_URL/api/canales/meta/whatsapp/<META_WEBHOOK_VERIFY_TOKEN>`. Con `META_APP_SECRET` se exige además la firma `X-Hub-Signature-256`.
+
+Para no tocar la app de Meta de otro servicio (por ejemplo ZommIA), se usa un desvío solo para el número: `POST /{PHONE_NUMBER_ID}` con `webhook_configuration.override_callback_uri`. Para volver al servicio original se manda `override_callback_uri` vacío.
+
+## Telegram
+
+1. En Telegram, abre @BotFather, envía `/newbot`, elige nombre y usuario, y copia el token.
+2. En `.env`: `TELEGRAM_BOT_TOKEN=<token>` y reinicia el servidor.
+3. Escríbele `/start` a tu bot: en modo prueba te contesta con tu id de chat.
+4. Pon ese id en `TELEGRAM_CHATS_PRUEBA` y reinicia. Desde ahí el bot conversa con el agente ciudadano (QVAC) y te manda las alertas del ciclo.
+
+Recibe con long polling, así que no necesita túnel ni URL pública.
