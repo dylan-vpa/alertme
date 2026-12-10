@@ -19,11 +19,9 @@
     <script>try{var a=JSON.parse(localStorage.getItem('accesibilidad')||'{}'),c=document.documentElement.classList;c.toggle('a11y-texto-grande',a.texto==='grande');c.toggle('a11y-texto-muy-grande',a.texto==='muy-grande');c.toggle('a11y-contraste',!!a.contraste);c.toggle('a11y-quieto',!!a.quieto);c.toggle('a11y-subrayar',!!a.subrayar);c.toggle('a11y-espaciado',!!a.espaciado)}catch(e){}</script>
     <!-- Pantalla de carga (se ve antes de que cargue la app; el mismo marcado lo usa src/components/ui/pantalla-carga.tsx) -->
     <style id="am-carga-css">
-      .am-carga{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#f4f6f8;color:#475569;font:400 14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif}
-      .dark .am-carga{background:#0a1628;color:#9fb0c3}
+      .am-carga{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#fff;color:#475569;font:400 14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif}
       .am-carga-caja{display:grid;justify-items:center;gap:18px;padding:24px;text-align:center}
-      .am-carga-mapa{position:relative;width:216px;height:150px;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.06),0 12px 32px rgba(15,23,42,.10)}
-      .dark .am-carga-mapa{box-shadow:0 12px 36px rgba(0,0,0,.45)}
+      .am-carga-mapa{position:relative;width:216px;height:150px;border-radius:16px;background:#fff;overflow:hidden;border:1px solid #e6eaef;box-shadow:0 10px 30px rgba(15,23,42,.08)}
       .am-carga-mapa svg{position:absolute;left:0;top:0;width:216px;height:150px;display:block}
       .am-carga-base{color:#eceff3}
       .am-carga-avance{position:absolute;left:0;top:0;height:100%;width:0;overflow:hidden;color:#b4bcc7;animation:am-llena 2.6s cubic-bezier(.45,.05,.3,1) infinite}
