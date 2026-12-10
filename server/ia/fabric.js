@@ -116,7 +116,7 @@ const endpoint = () => destinoFabric().url + '/v1/chat/completions';
 let ultimoModelo = null;
 export const modeloFabric = () => ultimoModelo;
 
-export async function generarFabric({ history, predict = 320, signal, onDelta = () => {} }) {
+export async function generarFabric({ history, predict = 320, signal, onDelta = () => {}, onFin = () => {} }) {
   const d = destinoFabric();
   if (proveedor() !== 'fabric' || !d.ok) throw Object.assign(new Error(`QVAC Fabric no disponible: ${d.motivo || 'QVAC_PROVEEDOR no es fabric'}`), { name: 'FabricError' });
   // Tope de tiempo: una respuesta que no termina no puede bloquear la cola del modelo.
@@ -153,6 +153,8 @@ export async function generarFabric({ history, predict = 320, signal, onDelta = 
         if (j.model) ultimoModelo = String(j.model);
         const d = j.choices?.[0]?.delta?.content;
         if (d) { texto += d; onDelta(d); }
+        // «length»: se acabó max_tokens y la respuesta quedó a medias (qvac.generar la recorta a la última frase).
+        if (j.choices?.[0]?.finish_reason) onFin(j.choices[0].finish_reason);
       } catch { /* línea parcial o de control */ }
     }
   }

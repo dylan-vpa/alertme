@@ -313,3 +313,21 @@ El nivel del barrio es **supuesto nuestro**: muy alto si ≥ 50 % de sus viviend
 | `/ayuda` | todos | Lista lo que puede hacer el asistente y los comandos del rol |
 
 Un comando desconocido o no permitido para el rol responde solo con texto y la lista de comandos disponibles. La interfaz muestra un menú de autocompletado al escribir «/» (filtrado por rol) y guarda el historial del chat por rol en `localStorage`.
+
+## Respuestas largas sin cortes
+
+Antes, el `predict` de cada tarea (entre 170 y 400 tokens) también era un corte duro. Una respuesta larga quedaba a mitad de frase y la caché (`data/derivados/respuestas_ia.json`) la guardaba así. Ahora [`qvac.generar`](../server/ia/qvac.js) funciona así:
+
+- usa un tope con holgura (`topeTokens`: el doble de lo que pide la tarea y al menos 600);
+- muestra el texto frase por frase;
+- si el modelo llega al tope (Fabric responde `finish_reason: "length"`, o el modelo local agota los tokens), entrega hasta la última frase completa.
+
+Al cargar la caché se descartan las respuestas guardadas a medias (`pareceCortado`), y se vuelven a generar. Pruebas en [`test/respuestas-cortadas.test.js`](../test/respuestas-cortadas.test.js).
+
+«¿Qué zonas atiendo primero?» y frases parecidas (`prioridades`) ya no pasan por la IA. Responden al instante con las 5 primeras zonas del plan, y cada una trae:
+
+- inmuebles críticos;
+- personas vulnerables;
+- medida principal;
+- críticos con el plan;
+- costo.

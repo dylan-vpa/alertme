@@ -1,4 +1,4 @@
-// Lenguaje natural sin «/»: 42 formas de pedir presupuesto, proyección, plan de visitas, PDF, dirección y barrio.
+// Lenguaje natural sin «/»: 45 formas de pedir presupuesto, proyección, plan de visitas, PDF, dirección y barrio.
 // Reglas fijas (IA=off): si fallan aquí, en el demo dependerían de que el modelo esté cargado.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,11 +55,14 @@ const casos = [
   ['funcionario', 'abre el panel de escenarios', 'abrir_panel'],
   ['funcionario', 'llévame al plan territorial', 'abrir_panel|plan_territorial'],
   ['funcionario', 'quiero subir una muestra nueva', 'abrir_panel'],
+  ['funcionario', '¿qué zonas atiendo primero?', 'prioridades'],
+  ['funcionario', 'cuál es el orden de atención', 'prioridades'],
+  ['campo', 'qué zonas son prioritarias', 'prioridades'],
   ['funcionario', 'abre el simulador de presupuesto', 'abrir_panel'],
 ];
 
 
-test('el chat entiende 42 formas de pedir las herramientas sin «/»', async () => {
+test('el chat entiende 45 formas de pedir las herramientas sin «/»', async () => {
   const idx = crearIndices(await cargarTodo());
   const fallos = [];
   for (const [rol, t, esperado] of casos) {

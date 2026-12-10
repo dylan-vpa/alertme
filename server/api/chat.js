@@ -93,6 +93,7 @@ const RE_MI_BARRIO = /\bmi (barrio|sector|casa|vivienda|cuadra)\b/;
 const RE_QUE_HAGO = /\bque (hago|hacer|debo hacer|hacemos)\b|\bcomo me (preparo|protejo)\b/;
 // Acciones para las herramientas del agente (texto ya normalizado, sin tildes).
 const RE_ABRIR = /\b(abr[aei]\w*|llev[ae]\w*)\b/;
+const RE_PRIORIDADES = /\b(que|cuales?) (zonas?|barrios?|sectores?) .*(primero|priorit\w*|prioridad\w*|urgen\w*|antes)|\borden de (atencion|prioridad|intervencion)|\b(por donde|donde) (empiezo|empezamos|invierto|intervengo|intervenimos|arranco)|\b(cuales son )?(las )?prioridades\b|\bzonas? (mas )?(prioritari\w*|urgentes?)|\b(que|cual) (zona|barrio) (es |va )?(primero|mas (prioritari\w*|urgente|critic\w*))/;
 const RE_DESTINO_PANEL = /\b(panel|tablero|vista|plan|mapa|lista|indicadores|lluvia|calidad|configuracion|escenarios?|simulador|casos)\b/;
 const RE_PREPARAR_AVISO = /\b(prepar\w*|redact\w*)\b.*\b(aviso|borrador)\b/;
 // Contexto municipal con datos abiertos: «datos abiertos», «sisbén», «emergencias de la UNGRD», «IDEAM».
@@ -267,6 +268,8 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
     return { intencion: 'herramienta', llamada: fija };
   // Escenarios del plan (presupuesto, qué pasa si se aplica, plan de visitas de Campo), si el rol los puede usar.
   if (fija && ESCENARIOS.has(fija.herramienta) && herramienta(fija.herramienta)?.roles.includes(rol)) return { intencion: 'herramienta', llamada: fija };
+  // «¿Qué zonas atiendo primero?»: las zonas en el orden del plan, con cifras, sin esperar a la IA.
+  if (rol !== 'publico' && RE_PRIORIDADES.test(q) && !RE_ZONA_ID.test(q)) return { intencion: 'prioridades' };
   // «Quiero subir una muestra nueva», «compara los casos»: el panel de casos o de escenarios, sin decir «abre».
   if (fija?.herramienta === 'abrir_panel' && ['casos', 'escenarios'].includes(fija.argumentos.panel) && PANELES[fija.argumentos.panel].includes(rol)) return { intencion: 'herramienta', llamada: fija };
   if ((RE_ABRIR.test(q) && RE_DESTINO_PANEL.test(q)) || RE_PREPARAR_AVISO.test(q)) return { intencion: 'agente' };
@@ -616,6 +619,19 @@ ${tarea.plantilla()}`);
             break;
           }
 
+          case 'prioridades': {
+            const top = datos.plan.slice(0, 5);
+            data('accion', { tipo: 'filtrar', amenaza: 'todas', zonas: top.map((z) => z.id_zona) });
+            const mill = (x) => `${Math.round(x / 1e6).toLocaleString('es-CO')} millones`;
+            const lineas = top.map((z) => `${z.orden}. **${z.nombre_zona} (${z.id_zona})**: ${z.criticos} inmuebles críticos y ${z.personas_vulnerables_criticas} personas vulnerables en ellos; medida principal: ${z.medida_principal}. Con el plan bajan a ${z.criticos_post} críticos. Costo: ${mill(z.costo_total_cop)}.`);
+            const resto = datos.plan.length - top.length;
+            const costo5 = top.reduce((a, z) => a + z.costo_total_cop, 0);
+            textoFijo(`Estas son las zonas que se atienden primero, en el orden del plan (inmuebles críticos, personas vulnerables y emergencias registradas):\n\n${lineas.join('\n')}\n\n` +
+              `Las 5 suman ${mill(costo5)}${resto > 0 ? `; el plan tiene ${resto} zonas más` : ''}. ` +
+              (rol === 'campo' ? 'Para armar sus visitas, escriba «/ruta» con la zona y cuántas alcanza por día.' : 'Para ver qué alcanza con un presupuesto, pregunte «¿qué alcanzo con 5.000 millones?».'));
+            origen = 'reglas';
+            break;
+          }
           case 'indicadores': {
             data('accion', { tipo: 'general' });
             data('tarjeta', { tipo: 'indicadores', datos: datos.indicadores });

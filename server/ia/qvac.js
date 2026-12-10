@@ -192,8 +192,18 @@ function limpiar(crudo, final = false) {
  * WorkerCrashedError / ModelHandleInvalidatedError → se recarga el modelo y se reintenta una vez.
  * Solo se reintenta si todavía no se mostró texto al usuario.
  */
-export function generar({ sistema, usuario, onToken = () => {}, predict = 320, signal, remoto = proveedor() === 'fabric' }) {
+export function generar({ sistema, usuario, onToken = () => {}, predict = 320, signal, remoto = proveedor() === 'fabric', onCorte = () => {} }) {
   let emitido = 0;
+  // Tope de tokens con holgura: el de cada tarea es la extensión esperada, no un corte (antes las respuestas
+  // largas quedaban a medias). Si aun así se acaba, se entrega hasta la última frase completa.
+  const tope = topeTokens(predict);
+  // Se muestra frase por frase: lo que va después de la última frase completa espera hasta saber si el modelo
+  // la terminó. Así un corte por tope nunca deja una palabra o una cifra a medias en pantalla.
+  const mostrar = (v, final, cortado) => {
+    const hasta = final && !cortado ? v.length : finDeFrase(v);
+    if (hasta > emitido) { onToken(v.slice(emitido, hasta)); emitido = hasta; }
+    return final ? (cortado ? v.slice(0, Math.max(emitido, hasta)).trimEnd() : v) : v;
+  };
   return colaLlm(() => conReintento(async (intento, info) => {
     if (signal?.aborted) throw new Cancelado('');
     const contenido = info?.reintentar === 'recortar' ? recortarContexto(usuario) : usuario;
@@ -203,31 +213,29 @@ export function generar({ sistema, usuario, onToken = () => {}, predict = 320, s
     ];
     if (remoto) {
       // Servidor QVAC Fabric del evento: abortar el fetch corta la generación allá.
-      let crudoF = '';
+      let crudoF = '', fin = null;
       try {
-        await generarFabric({ history, predict, signal, onDelta: (t) => {
+        await generarFabric({ history, predict: tope, signal, onFin: (f) => { fin = f; }, onDelta: (t) => {
           crudoF += t;
-          const v = limpiar(crudoF);
-          if (v.length > emitido) { onToken(v.slice(emitido)); emitido = v.length; }
+          mostrar(limpiar(crudoF), false);
         } });
       } catch (e) {
         if (signal?.aborted) { estado.cancelaciones++; throw new Cancelado(limpiar(crudoF, true)); }
         throw e;
       }
-      const v = limpiar(crudoF, true).trimEnd();
-      if (v.length > emitido) { onToken(v.slice(emitido)); emitido = v.length; }
-      return v;
+      const cortadoF = fin === 'length';
+      if (cortadoF) { estado.cortes = (estado.cortes ?? 0) + 1; onCorte(); }
+      return mostrar(limpiar(crudoF, true).trimEnd(), true, cortadoF);
     }
-    const r = completion({ modelId: llmId, history, stream: true, generationParams: { temperature: 0.2, predict } });
+    const r = completion({ modelId: llmId, history, stream: true, generationParams: { temperature: 0.2, predict: tope } });
     const alAbortar = () => { estado.cancelaciones++; cancel({ requestId: r.requestId }).catch(() => {}); };
     signal?.addEventListener('abort', alAbortar, { once: true });
-    let crudo = '', visible = '';
+    let crudo = '', tokens = 0;
     try {
       for await (const t of r.tokenStream) {
         if (signal?.aborted) break;
-        crudo += t;
-        visible = limpiar(crudo);
-        if (visible.length > emitido) { onToken(visible.slice(emitido)); emitido = visible.length; }
+        crudo += t; tokens++;
+        mostrar(limpiar(crudo), false);
       }
     } catch (e) {
       if (signal?.aborted || esCancelacion(e)) throw new Cancelado(limpiar(crudo, true));
@@ -236,9 +244,9 @@ export function generar({ sistema, usuario, onToken = () => {}, predict = 320, s
       signal?.removeEventListener('abort', alAbortar);
     }
     if (signal?.aborted) throw new Cancelado(limpiar(crudo, true));
-    visible = limpiar(crudo, true).trimEnd();
-    if (visible.length > emitido) { onToken(visible.slice(emitido)); emitido = visible.length; }
-    return visible;
+    const cortado = tokens >= tope;
+    if (cortado) { estado.cortes = (estado.cortes ?? 0) + 1; onCorte(); }
+    return mostrar(limpiar(crudo, true).trimEnd(), true, cortado);
   }, {
     puedeReintentar: () => emitido === 0 && !signal?.aborted,
     antes: async (info) => {
@@ -246,6 +254,24 @@ export function generar({ sistema, usuario, onToken = () => {}, predict = 320, s
       if (info.reintentar === 'recargar') { llmId = null; await cargarLlm(); }
     },
   }));
+}
+
+/** Tope real de tokens: el doble de lo que pide la tarea y al menos 600. */
+export const topeTokens = (predict) => Math.max(600, Math.round((Number(predict) || 320) * 2));
+
+/**
+ * Fin de la última frase completa de `v`: tras «.», «!», «?», «…» o «:» seguido de espacio, o tras un salto de línea
+ * (viñetas).
+ */
+export function finDeFrase(v) {
+  let i = -1;
+  // El punto exige un espacio o salto después: «1.146» o «3,5.» a medias no cuentan como fin de frase.
+  for (const m of v.matchAll(/[.!?…:](?=\s)|\n/g)) {
+    // «2. » al comienzo de una línea es el número de una lista, no el fin de una frase.
+    if (v[m.index] === '.' && /(^|\n)\s*\d+$/.test(v.slice(0, m.index))) continue;
+    i = m.index + 1;
+  }
+  return Math.max(0, i);
 }
 
 // Para ContextOverflowError: deja la pregunta y la primera mitad del CONTEXTO.

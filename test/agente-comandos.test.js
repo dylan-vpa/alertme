@@ -181,3 +181,9 @@ test('/api/chat: presupuesto y proyección abren el panel Escenarios con el mism
   const m = await chat('¿cuánta plata necesito para bajar los críticos a la mitad?', 'funcionario');
   assert.match(m.texto, /Para lograr el \*\*50 % de la meta\*\*/);
 });
+
+test('/api/chat: «¿qué zonas atiendo primero?» nombra las zonas del plan sin esperar a la IA', async () => {
+  const r = await chat('¿qué zonas atiendo primero?', 'funcionario');
+  assert.match(r.texto, /1\. \*\*.+\(ZI-01\)\*\*/);
+  assert.equal(r.de('accion')[0].zonas.length, 5);
+});

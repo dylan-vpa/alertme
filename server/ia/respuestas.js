@@ -29,7 +29,18 @@ let guardando = Promise.resolve();
 async function cargarCache() {
   if (cache) return cache;
   try { cache = JSON.parse(await fs.readFile(ARCHIVO, 'utf8')); } catch { cache = {}; }
+  // Respuestas guardadas a medias antes de corregir el tope de tokens: se descartan y se vuelven a generar.
+  for (const [k, v] of Object.entries(cache)) if (pareceCortado(v?.texto)) delete cache[k];
   return cache;
+}
+
+/** Texto que terminó a mitad de frase (letra o cifra al final de una línea que no es viñeta ni tabla). */
+export function pareceCortado(texto) {
+  const t = String(texto ?? '').trimEnd();
+  if (!t) return false;
+  const ultima = t.slice(t.lastIndexOf('\n') + 1).trim();
+  if (/^([-*•]\s|\d+[.)]\s|\|)/.test(ultima)) return false;
+  return /[\p{L}\p{N},;(]$/u.test(t);
 }
 function guardarCache() {
   guardando = guardando.then(async () => {
