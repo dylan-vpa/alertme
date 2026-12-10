@@ -79,58 +79,6 @@ export class ControlSatelite {
   onRemove() { this.caja?.remove(); }
 }
 
-/** Arroyos reales de Barranquilla (capa abierta de la Alcaldía, ver docs/datos-abiertos-barranquilla.md).
- *  Es una capa de referencia que se enciende con su botón: no entra al cálculo de riesgo ni cambia los datos de muestra. */
-const CLAVE_ARROYOS = 'mapa-arroyos';
-export const arroyosVisibles = () => { try { return localStorage.getItem(CLAVE_ARROYOS) === '1'; } catch { return false; } };
-type MapaArroyos = {
-  getLayer: (id: string) => unknown; getSource: (id: string) => unknown;
-  addSource: (id: string, s: object) => void; addLayer: (c: object, antes?: string) => void;
-  setLayoutProperty: (id: string, p: string, v: string) => void;
-};
-export function mostrarArroyos(m: MapaArroyos, ver: boolean) {
-  if (ver && !m.getSource('arroyos-reales')) {
-    m.addSource('arroyos-reales', { type: 'geojson', data: '/abiertos/arroyos-barranquilla.geojson', attribution: 'Arroyos: Alcaldía de Barranquilla' });
-    const antes = m.getLayer('cauces-casco') ? 'cauces-casco' : undefined;
-    m.addLayer({ id: 'arroyos-reales-casco', type: 'line', source: 'arroyos-reales', layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 7], 'line-opacity': 0.75 } }, antes);
-    m.addLayer({ id: 'arroyos-reales', type: 'line', source: 'arroyos-reales', layout: { 'line-cap': 'round', 'line-join': 'round' },
-      // Canalizados en azul pleno; sin canalizar (o sin dato), en azul más oscuro: son los que más preocupan en lluvia.
-      paint: { 'line-color': ['match', ['get', 'estado'], ['CANALIZADO', 'VIACANAL', 'CANALETA'], '#38a3e8', 'EN EJECUCION', '#8b5cf6', '#1d4ed8'],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.2, 16, 4.5] } }, antes);
-  }
-  for (const id of ['arroyos-reales-casco', 'arroyos-reales']) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', ver ? 'visible' : 'none');
-}
-
-/** Botón del mapa que muestra u oculta los arroyos reales. */
-export class ControlArroyos {
-  private caja?: HTMLDivElement;
-  onAdd(m: MapaArroyos) {
-    const caja = this.caja = document.createElement('div');
-    caja.className = 'maplibregl-ctrl maplibregl-ctrl-group';
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.arroyos = 'boton';
-    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin:auto"><path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>';
-    const pintar = (ver: boolean) => {
-      b.setAttribute('aria-pressed', String(ver));
-      b.title = ver ? 'Ocultar arroyos reales de Barranquilla' : 'Ver arroyos reales de Barranquilla';
-      b.setAttribute('aria-label', b.title);
-      b.style.color = ver ? '#1d4ed8' : '';
-    };
-    pintar(arroyosVisibles());
-    b.addEventListener('click', () => {
-      const ver = !arroyosVisibles();
-      try { localStorage.setItem(CLAVE_ARROYOS, ver ? '1' : '0'); } catch { /* sin almacenamiento */ }
-      mostrarArroyos(m, ver);
-      pintar(ver);
-    });
-    caja.append(b);
-    return caja;
-  }
-  onRemove() { this.caja?.remove(); }
-}
-
 export const ACENTO = '#0d9488';
 export const CAUCE = '#2b86d9';
 
