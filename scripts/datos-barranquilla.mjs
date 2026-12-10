@@ -55,7 +55,7 @@ await guardar('barrios-barranquilla.geojson', (await arcgis(`${POT}/0`)).map((f)
   const p = f.properties, plan = planPorBarrio.get(clave(p.NOMBRE));
   if (plan) conPlan += 1;
   return { ...f, properties: {
-    nombre: titulo(p.NOMBRE), localidad: txt(p.LOCALIDAD), clase: plan ? 'con plan' : 'sin plan',
+    nombre: titulo(p.NOMBRE) || 'Área sin nombre en el POT', localidad: txt(p.LOCALIDAD), clase: plan ? 'con plan' : 'sin plan',
     detalle: [`Localidad ${txt(p.LOCALIDAD)}`, p.AREA_HAS && `${p.AREA_HAS} ha`].filter(Boolean).join(' · '),
     ...(plan ? { plan_encuentro: linea(plan.puntos_de_encuentro), plan_rutas: linea(plan.rutas_de_evacuaci_n), plan_fenomenos: linea(plan.fenomeno_natural), plan_fecha: linea(plan.fecha_de_elaboraci_n) } : {}),
   } };
