@@ -38,7 +38,7 @@ export function destinoFabric(valor = process.env.QVAC_FABRIC_URL) {
 }
 
 // Nunca salen del equipo los datos de un inmueble u hogar: explicaciones y fichas siempre locales (o plantilla).
-const TAREAS_FABRIC = new Set(['plan-zona', 'analisis-barrio', 'chat-zonas', 'chat-indicadores', 'chat-propagacion', 'preguntar']);
+const TAREAS_FABRIC = new Set(['plan-zona', 'analisis-barrio', 'analisis-escenario', 'chat-zonas', 'chat-indicadores', 'chat-propagacion', 'preguntar']);
 // Dirección con nomenclatura colombiana («Calle 52 # 28-26», «cra 43 no 70-12») y celulares o fijos de Colombia
 // (3XX XXX XXXX, 60X XXX XXXX, con o sin +57): lo que escribe una persona por SMS o WhatsApp tampoco sale del equipo.
 const DIRECCION = /\b(calle|cll?|carrera|cra|kr|cr|diagonal|dg|transversal|tv|avenida|av)\.?\s*\d+\s*[a-z]?\s*(#|n[o°º]\.?)\s*\d+/i;

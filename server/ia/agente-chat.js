@@ -8,12 +8,14 @@ import * as qvac from './qvac.js';
 import { aptaFabric, decidirFabric, estadoFabric } from './fabric.js';
 import { decidirLocal, ejecutar, interpretarFabric, paraFabric } from './herramientas.js';
 import { buscarBarrioPot } from '../datos_abiertos/barranquilla.js';
+import { leerMonto } from '../datos/escenarios.js';
+import { textoPlanVisitas, textoPresupuesto, textoProyeccion } from './textos-escenarios.js';
 
 const LIMITE_MS = () => Number(process.env.AGENTE_CHAT_MS) || 15_000;
 
 // Solo se consulta al modelo cuando la pregunta suena a una acción o a un dato puntual: así una pregunta
 // general (normas, guías) no paga la latencia de la decisión.
-const RE_ACCION = /\b(abr[aei]\w*|muestr\w*|ens[eé][nñ]\w*|ll[eé]v\w*|prepar\w*|redact\w*|avis\w*|borrador|panel|tablero|ventana|plan de|clima|pron[oó]stico|llover\w*|pdf|descarg\w*|imprim\w*|direcci[oó]n|calle|carrera|barrio|ubic\w*|enfoc\w*|centr[ae]\w*|mapa|ficha|detalle|campa[nñ]\w*|ciudadan\w*|predio|Z[A-Z]-\d{2}|INM-\d{3,5})\b/i;
+const RE_ACCION = /\b(abr[aei]\w*|muestr\w*|ens[eé][nñ]\w*|ll[eé]v\w*|prepar\w*|redact\w*|avis\w*|borrador|panel|tablero|ventana|plan de|clima|pron[oó]stico|llover\w*|pdf|descarg\w*|imprim\w*|direcci[oó]n|calle|carrera|barrio|ubic\w*|enfoc\w*|centr[ae]\w*|mapa|ficha|detalle|campa[nñ]\w*|ciudadan\w*|predio|presupuest\w*|millones|plata|recursos|proyecc\w*|escenario\w*|ruta\w*|jornada\w*|Z[A-Z]-\d{2}|INM-\d{3,5})\b/i;
 export const pideHerramienta = (texto) => RE_ACCION.test(String(texto || ''));
 
 const NOMBRE_PANEL = { chat: 'Asistente', mapa: 'Mapa', plan: 'Plan por zona', indicadores: 'Indicadores', lluvia: 'Alerta por lluvia', calidad: 'Calidad de datos', prioridad: 'Lista priorizada', config: 'Configuración',
@@ -21,7 +23,8 @@ const NOMBRE_PANEL = { chat: 'Asistente', mapa: 'Mapa', plan: 'Plan por zona', i
 
 const SISTEMA_FABRIC = 'Eres el agente de AlertMe (gestión del riesgo en Barranquilla). Si la pregunta necesita una herramienta, llama UNA. Usa solo códigos de zona que aparezcan en la pregunta. ' +
   'Si piden abrir, mostrar o llevar a un panel, ventana o tablero, usa abrir_panel. Si piden el PDF o descargar un plan, usa descargar_plan_pdf. Si nombran un lugar, usa consultar_direccion; si nombran un barrio, consultar_barrio. ' +
-  'Si piden ver una zona o un tipo de amenaza en el mapa, usa mostrar_en_mapa. Si ninguna sirve, responde sin herramienta.';
+  'Si piden ver una zona o un tipo de amenaza en el mapa, usa mostrar_en_mapa. Si hablan de presupuesto, plata o cuánto alcanza, usa simular_presupuesto; si preguntan qué pasa si se aplica el plan, usa proyectar_plan. ' +
+  'Si ninguna sirve, responde sin herramienta.';
 
 /**
  * Decide qué herramienta usar. Devuelve { motor, llamada | null, ms, error? }.
@@ -78,6 +81,23 @@ export function decidirPorReglas(texto) {
   // Dirección con nomenclatura: «¿cómo está la Calle 72 # 46-30?».
   const dir = String(texto).match(RE_DIRECCION)?.[0];
   if (dir && !/\bpredio\b/.test(q)) return { herramienta: 'consultar_direccion', argumentos: { texto: dir.trim() } };
+  // Presupuesto: «¿qué alcanzo a hacer con 5.000 millones?», «presupuesto de 12 mil millones, prioriza vulnerables».
+  const monto = /presupuest|millones|\bplata\b|recursos|\balcanz|\$\s?\d/.test(q) ? leerMonto(texto) : null;
+  const pideProyeccion = /que pasa(ria)? si|si se (aplica|ejecuta|hace)|si aplic|si ejecut|proyecc|escenario|antes y despues|que cambia/.test(q);
+  if (monto && !pideProyeccion) {
+    const criterio = /eficien|rinde|costo.?benefic|por peso/.test(q) ? 'eficiencia' : /vulnerab|nin[oa]s|menores|adultos mayores|discapac/.test(q) ? 'vulnerables' : 'orden';
+    return { herramienta: 'simular_presupuesto', argumentos: { monto: String(monto), criterio } };
+  }
+  // Proyección: «¿qué pasa si se aplica el plan en ZI-01?», «escenario con 10 mil millones».
+  if (pideProyeccion && (/plan|prevenci|medid|presupuest|millones|zona|territorio/.test(q) || zona)) {
+    return { herramienta: 'proyectar_plan', argumentos: { ...(zona ? { id_zona: zona } : {}), ...(monto ? { monto: String(monto) } : {}) } };
+  }
+  // Plan de visitas de Campo: «arma mi ruta de la semana con 10 visitas por día», «plan de visitas en ZD-01».
+  if (/\bruta\b|\bjornada|plan de visitas|visitas (al|por) dia|capacidad|cuantas visitas|organiza(r)? (las|mis) visitas|mi semana/.test(q) && !/evacuac/.test(q)) {
+    const porDia = q.match(/(\d{1,2})\s*(visitas|casas|viviendas)?\s*(al|por|cada)\s*dia/)?.[1];
+    const dias = q.match(/(\d{1,2})\s*dias/)?.[1] ?? (/semana/.test(q) ? '5' : null);
+    return { herramienta: 'plan_visitas', argumentos: { ...(zona ? { id_zona: zona } : {}), ...(porDia ? { visitas_dia: porDia } : {}), ...(dias ? { dias } : {}) } };
+  }
   // Barrio del POT nombrado con la palabra «barrio».
   if (/\bbarrio\b/.test(q)) { const b = buscarBarrioPot(texto); if (b) return { herramienta: 'consultar_barrio', argumentos: { nombre: b } }; }
   // Mapa: «muéstrame en el mapa las zonas de deslizamiento», «centra el mapa en ZI-03».
@@ -156,6 +176,12 @@ export function textoHerramienta(e) {
       return textoDireccion(r);
     case 'consultar_barrio':
       return textoBarrioChat(r);
+    case 'simular_presupuesto':
+      return textoPresupuesto(r);
+    case 'proyectar_plan':
+      return textoProyeccion(r);
+    case 'plan_visitas':
+      return textoPlanVisitas(r);
     case 'consultar_plan_zona':
       if (!r.encontrado) return `${r.motivo}.`;
       return `${r.nombre} (${r.id_zona}, ${r.amenaza}) es la zona ${r.orden} de ${r.de} en el plan. Medida principal: ${r.medida_principal}. ` +

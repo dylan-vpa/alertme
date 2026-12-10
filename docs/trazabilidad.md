@@ -34,6 +34,17 @@ Rutas de la evidencia relativas al repo. «E2E» = Playwright en `pruebas/` (no 
 
 **`npm test` corrido sin cambios: 126 pruebas, 126 pasan, 0 fallan, 0 omitidas (7,8 s).**
 
+> **Actualización del 10-dic-2026.** Se revisaron las brechas de abajo contra el código de hoy:
+>
+> - **R-41 y R-53:** `indicadores()` ya trae `criticos_vulnerables_post` (149 → 3 menores de 5, 77 → 8 adultos mayores, 13 → 0 personas con discapacidad). El chat suma `/proyeccion`, que muestra antes y después por zona o en todo el territorio, los vulnerables en riesgo crítico y cómo actúa cada medida sobre R = A × V × E ([escenarios.md](escenarios.md)).
+> - **R-55:** `test/modelo.test.js` existe, `test/escenarios.test.js` es nueva y la suite corre 291 pruebas en verde.
+> - **R-56 y R-57:** ya están cubiertos. `docs/roadmap.md` menciona imágenes satelitales y de drones, y `docs/integracion.md` §6 trae el costo anual.
+> - **Costeo (bonus) e Impacto:** el chat suma `/presupuesto`, que dice qué se financia con un monto limitado y cuánto baja el riesgo, y compara tres criterios: orden del plan, eficiencia y vulnerables primero.
+> - **Usuarios:** el agente cambia según el rol. En Campo, `/plan` y `/ruta` arman las jornadas de visitas según la capacidad diaria, en rutas cortas.
+> - **R-51 sigue Parcial:** la visibilidad del repositorio la cambia el equipo.
+>
+> La matriz de abajo conserva la revisión del 9-dic.
+
 ## Resumen
 
 | Estado | Conteo |

@@ -154,6 +154,47 @@ Di: qué tan expuesto está (viviendas críticas y altas, zonas y su probabilida
   };
 }
 
+/**
+ * Recomendación sobre un escenario del plan (simular_presupuesto o proyectar_plan). Solo cifras agregadas por zona y
+ * por territorio: sin inmuebles, hogares ni direcciones, así que puede ir a QVAC Fabric (aptaFabric).
+ */
+export function analisisEscenario(datos, herramienta, r) {
+  const presupuesto = herramienta === 'simular_presupuesto';
+  const v = (x) => x.vulnerables_criticos_total ?? 0;
+  const lineas = presupuesto ? [
+    `Presupuesto: ${cop(r.monto_cop)}; usado ${cop(r.usado_cop)}; el plan completo cuesta ${cop(r.costo_plan_completo_cop)} (cubre ${r.cubre_pct} %). Criterio: ${r.criterio_texto}.`,
+    `Inmuebles críticos: hoy ${r.antes.criticos}, con este presupuesto ${r.con_presupuesto.criticos}, con el plan completo ${r.plan_completo.criticos} (logra el ${r.logro_de_la_meta_pct} % de la meta).`,
+    `Personas vulnerables en riesgo crítico: hoy ${v(r.antes)}, con este presupuesto ${v(r.con_presupuesto)}, con el plan completo ${v(r.plan_completo)}.`,
+    `Zonas financiadas: ${r.zonas.filter((z) => z.asignado_cop > 0).map((z) => `${z.nombre_zona} (${z.id_zona}, ${amenazaTexto(z.tipo_amenaza)}, prioridad ${z.orden}, ${z.cobertura_pct} %, críticos ${z.criticos} → ${z.criticos_con_presupuesto})`).join('; ') || 'ninguna'}.`,
+    `Pendientes: ${r.pendientes.slice(0, 5).map((p) => `${p.id_zona} (faltan ${cop(p.falta_cop)})`).join('; ') || 'ninguna'}.`,
+    `Comparación de criterios con el mismo monto: ${(r.comparacion ?? []).map((c) => `${c.texto}: ${c.criticos_que_bajan} críticos y ${c.vulnerables_que_salen_de_critico} vulnerables salen de riesgo crítico`).join('; ')}.`,
+  ] : [
+    `Alcance: ${r.alcance.territorio ? `${r.alcance.zonas} zonas` : `${r.alcance.nombre_zona} (${r.alcance.id_zona}), ${amenazaTexto(r.alcance.tipo_amenaza)}, prioridad ${r.alcance.orden}`}.`,
+    `Críticos ${r.antes.criticos} → ${r.despues.criticos}; altos ${r.antes.altos} → ${r.despues.altos}; personas en riesgo crítico ${r.antes.personas_criticas} → ${r.despues.personas_criticas}; vulnerables en riesgo crítico ${v(r.antes)} → ${v(r.despues)}.`,
+    `Medidas: ${r.como_baja_el_riesgo.map((m) => `${m.medida} ${m.inmuebles} inmuebles (${m.personas} personas), actúa sobre ${m.componente}`).join('; ')}.`,
+    `Por año: ${r.por_anio.emergencias_esperadas} emergencias esperadas; personas afectadas ${r.por_anio.personas_afectadas_hoy} hoy y unas ${r.por_anio.personas_afectadas_con_plan} con el plan (estimación).`,
+    `Costo: ${cop(r.costo_cop)}.`,
+  ];
+  const mejorVuln = [...(r.comparacion ?? [])].sort((a, b) => b.vulnerables_que_salen_de_critico - a.vulnerables_que_salen_de_critico || b.criticos_que_bajan - a.criticos_que_bajan)[0];
+  return {
+    tipo: 'analisis-escenario',
+    id: `${herramienta}:${JSON.stringify(presupuesto ? [r.monto_cop, r.criterio] : [r.alcance.id_zona ?? '*', r.con_presupuesto?.monto_cop ?? null])}`,
+    fuentes: [{ n: 1, fuente: 'Plan de prevención por zona y modelo de riesgo (muestra del reto)' }, { n: 2, fuente: 'Costos de referencia del reto (costos_referencia.csv)' }],
+    sistema: `Eres asesor de planeación de la Oficina de Gestión del Riesgo de Barranquilla. En español, en 3 a 5 líneas de texto corrido, recomiendas qué hacer con este escenario del plan de prevención.
+Usa SOLO las cifras del CONTEXTO; no inventes montos, zonas ni obras.
+${presupuesto ? 'Di si el monto alcanza para lo más urgente, qué criterio conviene (y por qué, mirando críticos y personas vulnerables), qué zona queda pendiente y cuánto faltaría para completarla.' : 'Di qué cambia para la gente (críticos y vulnerables), qué medida pesa más en la reducción y qué riesgo queda después del plan.'}`,
+    usuario: `CONTEXTO:\n${lineas.join('\n')}\n\n${presupuesto ? '¿Qué recomiendas hacer con este presupuesto?' : '¿Qué significa este escenario y qué recomiendas?'}`,
+    predict: 300,
+    plantilla: () => (presupuesto
+      ? [
+        r.logro_de_la_meta_pct >= 100 ? 'El monto alcanza para todo el plan.' : `El monto logra el ${r.logro_de_la_meta_pct} % de la meta de reducción de críticos.`,
+        mejorVuln ? `Si la prioridad son los niños, los adultos mayores y las personas con discapacidad, conviene el criterio «${mejorVuln.texto.toLowerCase()}»: saca de riesgo crítico a ${mejorVuln.vulnerables_que_salen_de_critico} personas vulnerables.` : '',
+        r.pendientes[0] ? `Lo siguiente por financiar es ${r.pendientes[0].nombre_zona} (${r.pendientes[0].id_zona}): faltan ${cop(r.pendientes[0].falta_cop)}.` : '',
+      ].filter(Boolean).join(' ')
+      : `Con el plan, los críticos pasan de ${r.antes.criticos} a ${r.despues.criticos} y las personas vulnerables en riesgo crítico de ${v(r.antes)} a ${v(r.despues)}. La mayor reducción viene de ${[...r.como_baja_el_riesgo].sort((a, b) => b.personas - a.personas)[0].medida}. Lo que queda en riesgo alto o crítico (${r.despues.personas_alto_o_critico} personas) se atiende con vigilancia, alertas y simulacros.`),
+  };
+}
+
 // ---------- Ficha para la familia ----------
 const GUIA = {
   inundacion: {
@@ -229,6 +270,14 @@ function buscarPorPalabras(pregunta, k, filtro) {
     .filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, k).map((x) => x.d);
 }
 
+// El agente cambia según quién pregunta: Prevención decide (estratégico), Campo ejecuta en la calle (práctico),
+// la ciudadanía necesita saber qué hacer (simple y solo agregados).
+export const ENFOQUE_ROL = {
+  funcionario: 'Hablas con el equipo de Prevención, que decide: enfoque estratégico. Cuando aplique, di prioridad, medida, meta de reducción, costo y personas vulnerables; para presupuestos sugiere «/presupuesto» y para escenarios «/proyeccion».',
+  campo: 'Hablas con un funcionario de Campo que está en la calle: enfoque práctico, frases cortas y en orden de acción (a quién visitar primero, qué revisar, cuidados de seguridad). Para organizar su jornada sugiere «/ruta» con su capacidad de visitas por día.',
+  publico: 'Hablas con ciudadanía: lenguaje sencillo, qué hacer antes y durante. Da solo cifras agregadas por zona o barrio; nunca datos de una vivienda o un hogar concreto.',
+};
+
 export async function preguntar(datos, pregunta, rol) {
   const filtro = (d) => puedeVerDoc(rol, d); // Ciudadanía: solo documentos públicos (permisos.js)
   const indiceListo = qvac.estado.embeddings === 'listo';
@@ -263,7 +312,8 @@ export async function preguntar(datos, pregunta, rol) {
     sistema: `Eres "AlertMe", asistente de gestión del riesgo de desastres. Respondes en español, claro y breve (máximo 6 líneas).
 Usa SOLO la información del CONTEXTO. Cada frase que use un dato termina con el número de su documento entre corchetes, por ejemplo: "En la zona hay 66 personas en riesgo crítico [1]." Si el dato no está en el CONTEXTO, responde: "Ese dato no está en la información disponible".
 Si la pregunta es sobre normas, guías o protocolos, responde con lo que dice el documento del CONTEXTO y cítalo con su número; no agregues artículos que no estén en el CONTEXTO.
-No inventes cifras, barrios, fechas ni artículos.${rol === 'publico' ? '\nHablas con ciudadanía: da solo cifras agregadas por zona o barrio; nunca datos de una vivienda o un hogar concreto.' : ''}`,
+No inventes cifras, barrios, fechas ni artículos.
+${ENFOQUE_ROL[rol] ?? ''}`,
     usuario: `CONTEXTO:\n${ctx || '(sin documentos relevantes)'}\n\nPREGUNTA: ${pregunta}`,
     predict: 300,
     plantilla: () => contexto.length

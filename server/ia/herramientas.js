@@ -17,9 +17,11 @@ import { randomUUID } from 'node:crypto';
 import { buscarDireccion } from '../api/ubicacion.js';
 import { agregar } from '../api/privacidad.js';
 import { buscarBarrioPot, entornoBarrio, textoBarrio } from '../datos_abiertos/barranquilla.js';
+import { CRITERIOS, compararCriterios, leerMonto, planVisitas, proyectarPlan, simularPresupuesto } from '../datos/escenarios.js';
 
 const RE_ZONA = '^Z[A-Z]-\\d{2}$';
 const RE_INMUEBLE = '^INM-\\d{3,5}$';
+const RE_NUMERO = '^\\d{1,2}$';
 
 /** Paneles de la app (web/src/components/BarraSuperior.tsx → VISTAS) que el agente puede abrir, con quién los ve. */
 export const PANELES = {
@@ -243,6 +245,73 @@ export const HERRAMIENTAS = [
     },
   },
   {
+    nombre: 'simular_presupuesto',
+    descripcion: 'Dice qué zonas y viviendas del plan se pueden financiar con un presupuesto dado, cuántos inmuebles críticos y personas vulnerables bajan de nivel y qué queda pendiente. Compara los criterios de priorización.',
+    parametros: {
+      type: 'object',
+      properties: {
+        monto: { type: 'string', maxLength: 40, description: 'Presupuesto en pesos, como lo dijo la persona: «5.000 millones», «12 mil millones»' },
+        criterio: { type: 'string', enum: Object.keys(CRITERIOS), description: 'orden (del plan), eficiencia (más críticos por peso) o vulnerables (más niños, adultos mayores y personas con discapacidad)' },
+      },
+      required: ['monto'], additionalProperties: false,
+    },
+    roles: ['funcionario'],
+    efecto: 'lectura',
+    ejecutar({ monto, criterio = 'orden' }, { datos }) {
+      const m = leerMonto(monto);
+      if (!m) return { calculado: false, motivo: `No entendí el monto «${monto}». Escríbalo así: 5.000 millones.` };
+      const s = simularPresupuesto(datos, m, { criterio });
+      const comparacion = compararCriterios(datos, m);
+      const zonas = s.zonas.filter((z) => z.asignado_cop > 0).map((z) => z.id_zona);
+      return { calculado: true, ...s, comparacion, accion: zonas.length ? { tipo: 'filtrar', amenaza: 'todas', zonas } : null, tarjeta: { tipo: 'presupuesto', datos: { ...s, comparacion } } };
+    },
+  },
+  {
+    nombre: 'proyectar_plan',
+    descripcion: 'Qué pasa si se aplica el plan de prevención (o lo que alcance con un presupuesto): inmuebles y personas por nivel antes y después, personas vulnerables en riesgo crítico, cómo baja cada componente del riesgo (amenaza, vulnerabilidad, exposición) y afectados esperados por año.',
+    parametros: {
+      type: 'object',
+      properties: {
+        id_zona: { type: 'string', pattern: RE_ZONA, description: 'Zona (opcional; sin ella, todo el territorio)' },
+        monto: { type: 'string', maxLength: 40, description: 'Presupuesto (opcional): «5.000 millones»' },
+      },
+      required: [], additionalProperties: false,
+    },
+    roles: ['funcionario', 'campo'],
+    efecto: 'lectura',
+    ejecutar({ id_zona, monto }, { datos }) {
+      const m = monto ? leerMonto(monto) : null;
+      const p = proyectarPlan(datos, { idZona: id_zona ?? null, monto: m });
+      if (!p) return { calculado: false, motivo: `No existe la zona ${id_zona}` };
+      return { calculado: true, ...p, accion: id_zona ? { tipo: 'zona', id_zona } : { tipo: 'general' }, tarjeta: { tipo: 'proyeccion', datos: p } };
+    },
+  },
+  {
+    nombre: 'plan_visitas',
+    descripcion: 'Plan de visitas de Campo según la capacidad diaria: jornadas con las visitas más urgentes (sin visita técnica, construcciones nuevas, riesgo crítico o alto), agrupadas por cercanía y en orden de ruta. Solo con el modelo local.',
+    parametros: {
+      type: 'object',
+      properties: {
+        id_zona: { type: 'string', pattern: RE_ZONA, description: 'Zona (opcional)' },
+        visitas_dia: { type: 'string', pattern: RE_NUMERO, description: 'Visitas que el equipo alcanza a hacer por día (por defecto 8)' },
+        dias: { type: 'string', pattern: RE_NUMERO, description: 'Días a planear (por defecto 5)' },
+      },
+      required: [], additionalProperties: false,
+    },
+    roles: ['campo', 'funcionario'],
+    soloLocal: true,
+    efecto: 'lectura',
+    ejecutar({ id_zona, visitas_dia, dias }, { datos, registradas = [] }) {
+      if (id_zona && !zonaDe(datos, id_zona)) return { calculado: false, motivo: `No existe la zona ${id_zona}` };
+      const p = planVisitas(datos, { zona: id_zona ?? null, porDia: visitas_dia ?? 8, dias: dias ?? 5, registradas });
+      const zonas = [...new Set(p.jornadas.flatMap((j) => j.zonas))];
+      const primera = p.jornadas[0]?.visitas[0];
+      return { calculado: true, ...p,
+        accion: primera ? { tipo: 'filtrar', amenaza: 'todas', zonas } : null,
+        tarjeta: { tipo: 'plan_visitas', datos: p } };
+    },
+  },
+  {
     nombre: 'consultar_clima_zona',
     descripcion: 'Consulta la lluvia actual y el pronóstico de una zona frente a su umbral de alerta.',
     parametros: {
@@ -394,6 +463,8 @@ Si piden abrir, mostrar o llevar a un panel, ventana o tablero, usa abrir_panel 
 Si piden el PDF, descargar o imprimir un plan, usa descargar_plan_pdf (con id_zona si nombran una zona).
 Si dan una dirección (Calle, Carrera…) o un lugar, usa consultar_direccion con el texto tal cual. Si nombran un barrio, usa consultar_barrio.
 Si piden ver una zona o un tipo de amenaza en el mapa, usa mostrar_en_mapa.
+Si hablan de presupuesto o de cuánto alcanza un monto, usa simular_presupuesto con el monto tal cual. Si preguntan qué pasa si se aplica el plan, usa proyectar_plan.
+Si piden organizar visitas, la ruta o la jornada, usa plan_visitas (visitas_dia si dicen cuántas por día).
 Usa solo códigos que aparezcan en la pregunta (zonas como ZI-06, inmuebles como INM-00291). No inventes códigos.`;
 }
 

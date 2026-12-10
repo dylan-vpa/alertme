@@ -28,6 +28,9 @@ Ejecutar es siempre local, con `ejecutar(llamada, { datos, rol, clima? })`.
 | `descargar_plan_pdf` | Prevención, Campo | Devuelve la acción `documento` (`/api/documentos/plan[/ID]`) y la tarjeta para volver a bajarlo. Sin zona, el plan territorial completo | documento |
 | `consultar_direccion` | todos | Ubica la dirección (índice de calles local y, si está activo, Nominatim) y devuelve exposición, zona, arroyos y plan comunitario del punto. Acción `punto` + tarjeta `direccion` | lectura |
 | `consultar_barrio` | todos | Ficha real del barrio (POT: área, sectores, vecinos, arroyos, suelo de protección, ciénagas, plan comunitario) más las cifras agregadas de la muestra y sus zonas. Nunca datos de una vivienda | lectura |
+| `simular_presupuesto` | Prevención | Con un monto («5.000 millones») y un criterio (orden, eficiencia, vulnerables): qué se financia, críticos y vulnerables que bajan, pendientes y comparación de criterios ([escenarios.md](escenarios.md)) | lectura |
+| `proyectar_plan` | Prevención, Campo | Qué pasa si se aplica el plan (o lo que alcance un monto) en una zona o en todo el territorio | lectura |
+| `plan_visitas` | Campo, Prevención | Jornadas de visitas según la capacidad diaria, en rutas cortas. **Solo local** | lectura |
 | `abrir_inmueble` | Prevención | Mueve el mapa al inmueble y abre su detalle (`accion.abrir: true`). **Solo local**: lleva un `INM-` | interfaz |
 | `consultar_clima_zona` | Prevención, Campo | Llama a `ctx.clima.zona(id_zona)`; sin servicio de clima responde `disponible: false` | lectura |
 | `preparar_aviso` | Prevención | Crea un **borrador** (`estado: 'borrador'`, `requiere_aprobacion: true`, `enviado: false`) para WhatsApp, SMS o voz | borrador |

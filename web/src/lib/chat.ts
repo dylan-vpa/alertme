@@ -58,7 +58,48 @@ export type Tarjeta =
   | { tipo: 'calidad'; datos: Calidad }
   | { tipo: 'documento'; datos: Documento }
   | { tipo: 'direccion'; datos: DireccionChat }
-  | { tipo: 'barrio'; datos: BarrioChat };
+  | { tipo: 'barrio'; datos: BarrioChat }
+  | { tipo: 'presupuesto'; datos: Presupuesto }
+  | { tipo: 'proyeccion'; datos: ProyeccionPlan }
+  | { tipo: 'plan_visitas'; datos: PlanVisitas };
+
+/** Conteo por nivel de un escenario (server/datos/escenarios.js). */
+export interface ConteoEscenario {
+  por_nivel: Record<'critico' | 'alto' | 'medio' | 'bajo', { inmuebles: number; personas: number }>;
+  criticos: number; altos: number; personas_criticas: number; personas_alto_o_critico: number;
+  vulnerables_criticos: { menores_5: number; adultos_mayores: number; discapacidad: number }; vulnerables_criticos_total: number;
+}
+/** /presupuesto: qué se financia con un monto y cuánto baja el riesgo. */
+export interface Presupuesto {
+  monto_cop: number; usado_cop: number; sobrante_cop: number; criterio: 'orden' | 'eficiencia' | 'vulnerables'; criterio_texto: string;
+  costo_plan_completo_cop: number; cubre_pct: number; antes: ConteoEscenario; con_presupuesto: ConteoEscenario; plan_completo: ConteoEscenario;
+  criticos_que_bajan: number; personas_que_salen_de_critico: number; vulnerables_que_salen_de_critico: number; logro_de_la_meta_pct: number;
+  costo_por_critico_evitado_cop: number | null;
+  zonas: { id_zona: string; nombre_zona: string; tipo_amenaza: string; orden: number; costo_total_cop: number; asignado_cop: number; cobertura_pct: number; completa: boolean;
+    obra_cop: number; obra_financiada: boolean | null; viviendas_financiadas: number; reubicaciones: number; criticos: number; criticos_con_presupuesto: number; criticos_con_plan_completo: number }[];
+  pendientes: { id_zona: string; nombre_zona: string; falta_cop: number }[];
+  comparacion?: { criterio: string; texto: string; criticos_que_bajan: number; vulnerables_que_salen_de_critico: number; personas_que_salen_de_critico: number; usado_cop: number }[];
+  supuestos: string[];
+}
+/** /proyeccion: qué pasa si se aplica el plan. */
+export interface ProyeccionPlan {
+  alcance: { id_zona?: string; nombre_zona?: string; tipo_amenaza?: string; orden?: number; territorio?: boolean; zonas?: number };
+  con_presupuesto: { monto_cop: number; usado_cop: number; cubre_pct: number } | null;
+  antes: ConteoEscenario; despues: ConteoEscenario;
+  puntaje_medio: { antes: number; despues: number | null };
+  inmuebles_que_bajan: number | null; personas_que_bajan: number | null;
+  como_baja_el_riesgo: { medida: string; componente: string; inmuebles: number; personas: number; texto: string }[];
+  por_anio: { emergencias_esperadas: number; probabilidad_pct: number | null; personas_afectadas_hoy: number; personas_afectadas_con_plan: number; nota: string };
+  costo_cop: number;
+}
+/** /ruta (Campo): jornadas de visitas según la capacidad diaria. */
+export interface PlanVisitas {
+  zona: string | null; por_dia: number; dias: number; pendientes_total: number; programadas: number; dias_para_todas: number; semanas_para_todas: number;
+  criticas_programadas: number; vulnerables_cubiertos: number;
+  jornadas: { dia: number; zonas: string[]; barrios: string[]; km: number; horas: number; cabe_en_jornada: boolean;
+    visitas: { orden: number; id_inmueble: string; id_zona: string; barrio: string; tipo_amenaza: string; nivel: string; medida: string; lat: number; lon: number; personas: number; vulnerables: number; motivos: string[] }[] }[];
+  supuestos: { minutos_por_visita: number; km_por_hora: number; jornada_horas: number; factor_calles: number };
+}
 
 /** PDF que el chat puede entregar (comando /pdf o herramienta descargar_plan_pdf). */
 export interface Documento { ruta: string; nombre: string; titulo: string }

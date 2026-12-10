@@ -100,7 +100,10 @@ type Tarjeta =
   | { tipo: 'calidad'; datos: TarjetaCalidad }
   | { tipo: 'documento'; datos: { ruta: string; nombre: string; titulo: string } }   // /pdf y /prevencion; no se pinta para Ciudadanía
   | { tipo: 'direccion'; datos: DireccionChat }   // /direccion: exposición del punto, zona, entorno real (barrio, arroyos, plan comunitario)
-  | { tipo: 'barrio'; datos: BarrioChat };        // /barrio: POT real + cifras agregadas de la muestra + zonas. Tipos en web/src/lib/chat.ts       // GET /api/calidad sin `registro` ni `ejemplo` + id_zona; funcionario: + registro (máx. 50)
+  | { tipo: 'barrio'; datos: BarrioChat }         // /barrio: POT real + cifras agregadas de la muestra + zonas. Tipos en web/src/lib/chat.ts
+  | { tipo: 'presupuesto'; datos: Presupuesto }    // /presupuesto (solo Prevención)
+  | { tipo: 'proyeccion'; datos: ProyeccionPlan }  // /proyeccion (Prevención y Campo)
+  | { tipo: 'plan_visitas'; datos: PlanVisitas };  // /ruta y /plan en Campo       // GET /api/calidad sin `registro` ni `ejemplo` + id_zona; funcionario: + registro (máx. 50)
 
 interface TarjetaZona {
   id_zona: string; nombre_zona: string; tipo_amenaza: string;
@@ -289,6 +292,10 @@ El nivel del barrio es **supuesto nuestro**: muy alto si ≥ 50 % de sus viviend
 | `/direccion Calle 72 # 46-30` | todos | Herramienta `consultar_direccion`: el mapa marca el punto y la tarjeta `direccion` dice la exposición, la zona, los arroyos y el plan comunitario. Prevención y Campo pueden abrir desde ahí el panel «Predio por dirección» |
 | `/pdf [zona]` | funcionario, campo | Herramienta `descargar_plan_pdf`: sin zona, el plan territorial completo; con zona (id o nombre), el plan de gestión del riesgo de esa zona. Acción `documento` (la descarga empieza sola) + tarjeta `documento` |
 | `/prevencion` | funcionario, campo | `plan_territorial`: abre el panel «Plan territorial», resume las 3 zonas prioritarias y ofrece el PDF. Ciudadanía recibe un aviso de privacidad |
+| `/proyeccion [zona] [monto]` | funcionario, campo | Herramienta `proyectar_plan`: qué pasa si se aplica el plan (antes y después por nivel, vulnerables en crítico, R = A × V × E por medida, afectados por año). Tarjeta `proyeccion`. Ver [escenarios.md](escenarios.md) |
+| `/presupuesto 5.000 millones [eficiencia\|vulnerables]` | funcionario | Herramienta `simular_presupuesto`: qué zonas y viviendas alcanza a financiar el monto, cuántos críticos y vulnerables bajan, qué queda pendiente y la comparación de los 3 criterios. Tarjeta `presupuesto` + recomendación con IA (`analisisEscenario`) |
+| `/ruta [zona] [visitas por día] [días]` | campo, funcionario | Herramienta `plan_visitas`: jornadas según la capacidad, en rutas cortas, con km y horas. Tarjeta `plan_visitas`. Solo modelo local (lleva `INM-`) |
+| `/plan [zona]` en Campo | campo | En el rol Campo, «su plan» es el de visitas: va a `plan_visitas` |
 | `/ayuda` | todos | Lista lo que puede hacer el asistente y los comandos del rol |
 
 Un comando desconocido o no permitido para el rol responde solo con texto y la lista de comandos disponibles. La interfaz muestra un menú de autocompletado al escribir «/» (filtrado por rol) y guarda el historial del chat por rol en `localStorage`.

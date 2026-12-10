@@ -12,10 +12,10 @@ let datos;
 before(async () => { datos = await cargarTodo(); });
 const ctx = (rol, extra = {}) => ({ datos, rol, ...extra });
 
-test('registro: las diez herramientas, con esquema y roles', () => {
+test('registro: las trece herramientas, con esquema y roles', () => {
   assert.deepEqual(HERRAMIENTAS.map((h) => h.nombre).sort(),
     ['abrir_inmueble', 'abrir_panel', 'consultar_barrio', 'consultar_clima_zona', 'consultar_direccion', 'consultar_plan_zona',
-      'descargar_plan_pdf', 'explicar_vivienda', 'mostrar_en_mapa', 'preparar_aviso']);
+      'descargar_plan_pdf', 'explicar_vivienda', 'mostrar_en_mapa', 'plan_visitas', 'preparar_aviso', 'proyectar_plan', 'simular_presupuesto']);
   for (const h of HERRAMIENTAS) {
     assert.equal(h.parametros.type, 'object');
     assert.equal(h.parametros.additionalProperties, false);

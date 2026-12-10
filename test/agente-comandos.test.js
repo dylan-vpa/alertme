@@ -160,3 +160,14 @@ test('/api/chat: /barrio, /prevencion y /ayuda', async () => {
   assert.match(a.texto, /\/pdf/);
   assert.match(a.texto, /\/direccion/);
 });
+
+test('/api/chat: /presupuesto para Prevención y /plan de visitas para Campo', async () => {
+  const p = await chat('/presupuesto 5.000 millones', 'funcionario');
+  assert.ok(p.de('tarjeta').some((t) => t.tipo === 'presupuesto' && t.datos.monto_cop === 5e9));
+  assert.match(p.texto, /se financia el \d+ % del plan/);
+  const c = await chat('/plan', 'campo');
+  assert.ok(c.de('tarjeta').some((t) => t.tipo === 'plan_visitas' && t.datos.jornadas.length > 0));
+  assert.match(c.texto, /Día 1/);
+  const pub = await chat('/presupuesto 5.000 millones', 'publico');
+  assert.ok(!pub.de('tarjeta').some((t) => t.tipo === 'presupuesto'));
+});

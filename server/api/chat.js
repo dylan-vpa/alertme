@@ -24,7 +24,10 @@ import { resumenDatosAbiertos, explicarDatosAbiertos } from '../datos_abiertos/i
 
 export { explicarDatosAbiertos };
 import { textoHerramienta, usarHerramienta, decidirPorReglas } from '../ia/agente-chat.js';
-import { ejecutar as ejecutarHerramienta, datosBarrio, documentoPlan } from '../ia/herramientas.js';
+import { ejecutar as ejecutarHerramienta, datosBarrio, documentoPlan, herramienta } from '../ia/herramientas.js';
+import { leerMonto } from '../datos/escenarios.js';
+
+const ESCENARIOS = new Set(['simular_presupuesto', 'proyectar_plan', 'plan_visitas']);
 import { planTerritorial } from '../datos/territorial.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
@@ -156,6 +159,9 @@ export const COMANDOS = [
   { cmd: 'direccion', arg: 'Calle 72 # 46-30', descripcion: 'Exposición de una dirección o un lugar, con su barrio, arroyo y punto de encuentro', roles: ['funcionario', 'campo', 'publico'] },
   { cmd: 'pdf', arg: 'zona (opcional)', descripcion: 'Descarga el PDF del plan de gestión del riesgo (una zona o el plan completo)', roles: ['funcionario', 'campo'] },
   { cmd: 'prevencion', arg: null, descripcion: 'Plan de prevención y acción territorial: qué puede pasar y qué hacer', roles: ['funcionario', 'campo'] },
+  { cmd: 'proyeccion', arg: 'zona o monto (opcional)', descripcion: 'Qué pasa si se aplica el plan: antes y después, vulnerables y afectados por año', roles: ['funcionario', 'campo'] },
+  { cmd: 'presupuesto', arg: '5.000 millones [eficiencia|vulnerables]', descripcion: 'Qué alcanza a financiar un presupuesto y cuánto baja el riesgo', roles: ['funcionario'] },
+  { cmd: 'ruta', arg: 'zona y visitas por día (opcional)', descripcion: 'Plan de visitas por jornadas según su capacidad, en rutas cortas', roles: ['campo', 'funcionario'] },
   { cmd: 'ayuda', arg: null, descripcion: 'Lista de comandos y de lo que puede pedirle al asistente', roles: ['funcionario', 'campo', 'publico'] },
 ];
 /** Herramienta que corre sin pasar por el modelo (comandos y peticiones explícitas). */
@@ -181,6 +187,8 @@ export function detectarComando(texto, idx, rol) {
   const idInm = () => { const n = q.match(/(\d{1,5})/); return n ? `INM-${n[1].padStart(5, '0')}` : null; };
   switch (cmd) {
     case 'zona': case 'plan': {
+      // Campo: su plan es el de visitas, a la medida de su capacidad («/plan» o «/plan ZD-01»).
+      if (cmd === 'plan' && rol === 'campo') { const z = q ? zonaDeTexto(q, idx) : null; return herramientaFija('plan_visitas', z ? { id_zona: z } : {}); }
       if (!q) return cmd === 'plan' ? { intencion: 'filtrar', amenaza: 'todas' } : { intencion: 'comando', error: 'Escriba la zona: por ejemplo, «/zona ZI-01» o «/zona San Isidro».' };
       return { intencion: 'zona', id_zona: zonaDeTexto(q, idx) ?? arg.toUpperCase() };
     }
@@ -221,6 +229,22 @@ export function detectarComando(texto, idx, rol) {
       return z ? herramientaFija('descargar_plan_pdf', { id_zona: z }) : { intencion: 'comando', error: `No encontré la zona «${arg}». Escriba el código (/pdf ZI-01), el nombre de la zona o nada para el plan completo.` };
     }
     case 'prevencion': return { intencion: 'plan_territorial' };
+    case 'proyeccion': {
+      const z = q ? zonaDeTexto(q, idx) : null;
+      const monto = q && /\d/.test(q) && !RE_ZONA_ID.test(q) ? leerMonto(arg) : null;
+      return herramientaFija('proyectar_plan', { ...(z ? { id_zona: z } : {}), ...(monto ? { monto: String(monto) } : {}) });
+    }
+    case 'presupuesto': {
+      const monto = leerMonto(arg);
+      if (!monto) return { intencion: 'comando', error: 'Escriba el monto: por ejemplo, «/presupuesto 5.000 millones» o «/presupuesto 10 mil millones vulnerables».' };
+      const criterio = /eficien/.test(q) ? 'eficiencia' : /vulnerab/.test(q) ? 'vulnerables' : 'orden';
+      return herramientaFija('simular_presupuesto', { monto: String(monto), criterio });
+    }
+    case 'ruta': {
+      const z = q ? zonaDeTexto(q, idx) : null;
+      const nums = q.replace(RE_ZONA_ID, ' ').match(/\d{1,2}/g) ?? [];
+      return herramientaFija('plan_visitas', { ...(z ? { id_zona: z } : {}), ...(nums[0] ? { visitas_dia: nums[0] } : {}), ...(nums[1] ? { dias: nums[1] } : {}) });
+    }
     case 'ayuda': return { intencion: 'ayuda' };
   }
   return null;
@@ -238,6 +262,8 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
   const fija = decidirPorReglas(texto);
   if (fija && (fija.herramienta === 'descargar_plan_pdf' || fija.herramienta === 'consultar_direccion' || (fija.herramienta === 'abrir_inmueble' && RE_ABRIR.test(q))))
     return { intencion: 'herramienta', llamada: fija };
+  // Escenarios del plan (presupuesto, qué pasa si se aplica, plan de visitas de Campo), si el rol los puede usar.
+  if (fija && ESCENARIOS.has(fija.herramienta) && herramienta(fija.herramienta)?.roles.includes(rol)) return { intencion: 'herramienta', llamada: fija };
   if ((RE_ABRIR.test(q) && RE_DESTINO_PANEL.test(q)) || RE_PREPARAR_AVISO.test(q)) return { intencion: 'agente' };
   if (/\b(plan (de )?prevencion|plan territorial|plan de accion territorial)\b/.test(q) && !RE_ZONA_ID.test(q)) return { intencion: 'plan_territorial' };
 
@@ -814,13 +840,20 @@ ${tarea.plantilla()}`);
 
           case 'herramienta': {
             // Herramienta explícita (comando o petición clara): se ejecuta con las mismas reglas de rol, en este equipo.
-            const ejecucion = await ejecutarHerramienta(int.llamada, { datos, rol, clima: climaParaHerramientas(datos) }, { motor: 'local' });
+            const registradas = int.llamada.herramienta === 'plan_visitas' ? await leerVisitas().catch(() => []) : [];
+            const ejecucion = await ejecutarHerramienta(int.llamada, { datos, rol, clima: climaParaHerramientas(datos), registradas }, { motor: 'local' });
             emitirHerramienta({ motor: 'reglas', ms: 0 }, ejecucion);
             textoFijo(textoHerramienta(ejecucion) ?? ejecucion.error ?? 'No pude hacer eso.');
             origen = ejecucion.ok ? 'herramienta' : 'sin_datos';
             // Prevención: además, un análisis del barrio con la IA (QVAC Fabric o el modelo local) sobre esos mismos datos.
             if (ejecucion.ok && ejecucion.herramienta === 'consultar_barrio' && ejecucion.resultado.encontrado && rol === 'funcionario') {
               const t = tareas.analisisBarrio(datos, ejecucion.resultado);
+              data('fuentes', t.fuentes);
+              await ia(t);
+            }
+            // Presupuesto y proyección: la recomendación la escribe la IA sobre las cifras agregadas (apta para Fabric).
+            if (ejecucion.ok && ejecucion.resultado.calculado && rol === 'funcionario' && (ejecucion.herramienta === 'simular_presupuesto' || ejecucion.herramienta === 'proyectar_plan')) {
+              const t = tareas.analisisEscenario(datos, ejecucion.herramienta, ejecucion.resultado);
               data('fuentes', t.fuentes);
               await ia(t);
             }
