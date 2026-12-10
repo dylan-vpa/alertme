@@ -379,7 +379,7 @@ test('agente: con sesión, guardar exige el token CSRF; Campo con sesión recibe
   const port = await puertoLibre();
   const p = spawn(process.execPath, ['server/index.js'], {
     cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, APP_HOST: '', PORT: String(port), IA: 'off', AUTH_DB: DB, DEMO: '', AUTH_DEMO: '', ADMIN_USUARIO: '', ADMIN_CLAVE: '', AGENTE_ARCHIVO: path.join(DIR, 'csrf', 'flujos.json'), AGENTE_MOTOR: 'off' },
+    env: { ...process.env, APP_HOST: '', PORT: String(port), IA: 'off', AUTH_DB: DB, DEMO: '', AUTH_DEMO: '', ADMIN_USUARIO: '', ADMIN_CLAVE: '', AGENTE_ARCHIVO: path.join(DIR, 'csrf', 'flujos.json'), AGENTE_MOTOR: 'off', CONV_DB: path.join(DIR, 'csrf', 'conv.db'), NOTIF_DB: path.join(DIR, 'csrf', 'bitacora.db'), MONITOREO: 'off' },
   });
   servidores.push(p);
   let log = '';

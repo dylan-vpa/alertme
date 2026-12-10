@@ -1,6 +1,6 @@
-# Pitch: Territorio Previene (5 minutos con demo en vivo, más 5 de preguntas)
+# Pitch: AlertMe (5 minutos con demo en vivo, más 5 de preguntas)
 
-> **Nombre del producto: AlertMe**, nuestra solución al reto Territorio Previene. Pendiente: pasar el nombre al deck y al guion cuando se retome el pitch (en pausa por decisión de Dylan, el 9 de diciembre; el pitch va de último).
+> **AlertMe** es nuestra solución al reto «Territorio Previene» de la Alcaldía de Barranquilla y al reto QVAC de Tether. Actualizado el 10 de diciembre de 2026: nombre, uso honesto de QVAC Fabric y flujo de alertas por SMS, WhatsApp y llamada. Láminas en PDF: `docs/auditoria/slides-alertme.pdf`.
 
 > Las cifras salen del modelo 1.2.0 sobre el sample de los mentores, que son datos sintéticos.
 > Si el modelo cambia, se regeneran con `node scripts/modelo.js`.
@@ -10,8 +10,9 @@
 ## Dos jurados, dos premios (reto QVAC de Tether)
 
 - **Alcaldía, 750 USDT:** el proyecto con más impacto o potencial de implementación real. Lámina «Plan de implementación en la Alcaldía»: quién lo opera, en qué equipo y con qué costo, cada cifra con fuente o marcada «supuesto nuestro».
-- **Tether, 750 USDT:** la mejor implementación tecnológica. Láminas «Todo corre en este portátil» e «IA local con QVAC».
-- **Regla de descalificación:** inferencia enrutada a una API cerrada en la nube. Decir en voz alta: **«0 llamadas a IA en la nube»**. Lo verifica `test/sin-nube.test.js`.
+- **Tether, 750 USDT:** la mejor implementación tecnológica. Láminas «Toda la IA es QVAC» e «IA con QVAC».
+- **Regla de descalificación:** inferencia enrutada a una API **cerrada** en la nube (OpenAI, Anthropic, OpenRouter…). Decir en voz alta: **«toda la IA es QVAC: el SDK en este portátil y Fabric del evento; cero IAs cerradas»**. El reto permite expresamente el servidor Fabric del evento (punto 3). Lo verifica `test/sin-nube.test.js`.
+- **Cuidado con los canales:** SendBlue, Twilio y Meta solo transportan el texto; quien contesta es nuestro agente con QVAC. Un agente de IA propio del proveedor (por ejemplo el agente de WhatsApp de ZommIA) sería inferencia en una nube cerrada y no debe usarse.
 
 | Criterio del reto QVAC | Peso | Lámina |
 |---|---|---|
@@ -24,17 +25,18 @@
 
 ## Guion
 
-**Frase obligatoria en los primeros 40 segundos:** «Todo lo que van a ver corre en este portátil, con el wifi apagado. Cero llamadas a IA en la nube.»
+**Frase obligatoria en los primeros 40 segundos:** «Toda la IA que van a ver es QVAC: en este portátil y en el servidor Fabric del evento. Lo que trae datos de un hogar nunca sale del equipo, y si apagamos el wifi sigue funcionando. Cero IAs cerradas en la nube.»
 
 **0:00 – 0:30 · El problema**
 Hoy la información para prevenir está dispersa: fichas de visita, predios, eventos y mapas de amenaza, cada uno en un formato distinto.
 La pregunta es simple y nadie la responde rápido: **¿qué zonas atiendo primero, con qué medida y por qué?**
 
 **0:30 – 1:00 · La solución**
-*Territorio Previene* junta todo en un mapa y le da a cada uno de los 910 inmuebles un **puntaje de riesgo de 0 a 100 que se puede explicar**.
+*AlertMe* junta todo en un mapa y le da a cada uno de los 910 inmuebles un **puntaje de riesgo de 0 a 100 que se puede explicar**.
 - Fórmula, según la Ley 1523: amenaza × vulnerabilidad × exposición.
 - Con ese puntaje arma un **plan por zona** con medida, orden, costo y meta.
-- Lo explica una **IA que corre en este portátil con QVAC de Tether**. Ningún dato de los hogares sale del equipo.
+- Lo explica una **IA con QVAC de Tether**: en este portátil o en Fabric del evento. Ningún dato de los hogares sale del equipo.
+- Y cuando llueve, **el aviso llega solo** al celular de las familias que aceptaron recibirlo: SMS, WhatsApp o llamada leída con la voz local de QVAC.
 
 **1:00 – 1:30 · Demo 1: los datos se limpian solos y quedan trazados**
 Mostrar el panel de calidad de datos. El sistema detectó y trató:
@@ -54,7 +56,7 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
   - estructura en mal estado;
   - 3 menores de 5 años y 1 adulto mayor;
   - SISBÉN A/B.
-- Pulsamos **«Explicar con IA local»**: QVAC lo redacta en vivo, sin internet.
+- Pulsamos **«Explicar con IA local»**: QVAC lo redacta en este equipo (es un inmueble, así que nunca sale a Fabric).
 - Pulsamos **«Ficha para la familia»**: lenguaje sencillo, qué hacer antes y durante la emergencia, lista para imprimir.
 
 **2:30 – 3:30 · Demo 3: el plan**
@@ -84,7 +86,7 @@ Mostrar el panel de calidad de datos. El sistema detectó y trató:
 - Ejemplo real: ya probamos las capas oficiales de amenaza de Barranquilla (Inundación2024 y Remoción2024 en el ArcGIS público de la Alcaldía). Además, los datos de la UNGRD del Atlántico respaldan el modelo: hay 552 incendios de cobertura vegetal y 160 inundaciones registrados.
 
 **4:45 – 5:00 · Cierre**
-Prevenir es decidir antes. Con *Territorio Previene*, el equipo de gestión del riesgo sabe dónde, con qué y en qué orden, y puede explicarlo inmueble por inmueble.
+Prevenir es decidir antes. Con *AlertMe*, el equipo de gestión del riesgo sabe dónde, con qué y en qué orden, y puede explicarlo inmueble por inmueble.
 
 ## Lámina: qué existe y qué hacemos distinto
 Revisión de proyectos open source hecha el 9 de diciembre de 2026 con la API de GitHub y la web.
@@ -106,11 +108,13 @@ En Colombia, lo más cercano es [SIAGRD-Meta](https://github.com/corpofuturo/sia
 - **Ronda hídrica de 30 m como motivo de reubicación en cualquier nivel** (Decreto 2811 de 1974, art. 83): sumaría 10 reubicaciones (40 personas). El ancho real lo fija la autoridad ambiental.
 - **Datos que faltan para la amenaza oficial:** profundidad, velocidad y periodo de retorno por predio (IDEAM 2017), factor de seguridad de la ladera, y los estudios AFD/POT de Barranquilla.
 
-## Milestone «Omnicanal»
-Territorio Previene en PC, móvil (PWA o app), WhatsApp, Telegram, llamadas de voz y SMS, con **canales vía ZommIA** como proveedor de comunicaciones. Detalle en `docs/roadmap.md`.
-- **Ciudadanía:** consulta su barrio y la alerta por WhatsApp o Telegram.
-- **Funcionario de campo:** registra visitas técnicas desde el celular.
-- **Alerta temprana CAP:** sale por SMS y llamada automatizada a las familias en zona de riesgo que aceptaron recibirla (Ley 1581).
+## Canales (ya construidos)
+- **Web pública:** cualquier dirección de Barranquilla → dentro, cerca o fuera de una zona de amenaza, e inscripción a alertas de la cuadra.
+- **Ciclo de alertas cada 15 minutos:** analizar → medir → alertar → avisar (`docs/flujo-alertas.md`). En modo prueba solo a la lista blanca; en modo real, con aprobación de Prevención.
+- **SMS** (SendBlue, ZommIA o Twilio), **WhatsApp** (línea oficial de Meta o sandbox de Twilio) y **llamada** de Twilio que lee el aviso con la voz local de QVAC.
+- **Agente ciudadano:** responde por SMS y WhatsApp con QVAC; ante peligro, primero «llama al 123».
+- **Apps:** PWA, Windows (Electron) y Android (Capacitor).
+- **Pendiente:** Telegram, plantilla de WhatsApp aprobada por Meta, push en segundo plano y firma de código.
 
 ## Preguntas probables del jurado
 - **¿Por qué esos pesos?**
@@ -124,7 +128,7 @@ Territorio Previene en PC, móvil (PWA o app), WhatsApp, Telegram, llamadas de v
   - La IA solo redacta a partir de esos datos y cita sus fuentes.
   - Cada texto lleva la advertencia «validar con un técnico».
 - **¿Por qué QVAC?**
-  - Por los datos sensibles de los hogares (Ley 1581): no se transfieren a terceros.
+  - Por los datos sensibles de los hogares (Ley 1581): lo que los trae se procesa en el equipo, nunca en Fabric ni en terceros.
   - Funciona sin conexión durante la emergencia.
   - No tiene costo por consulta.
 - **¿Cómo escala?**
