@@ -59,6 +59,17 @@ export interface Indicadores {
   capa_oficial?: { por_categoria: PorCategoria; criticos_por_categoria?: PorCategoria; nota?: string; fuentes?: { id: string; nombre: string; url: string; aplica: string }[] };
 }
 
+export interface AnioHistorico { anio: number; emergencias: number; personas_afectadas: number; viviendas_afectadas: number; viviendas_destruidas: number; por_tipo: Record<string, number> }
+export interface SerieAnual {
+  historico: AnioHistorico[];
+  promedio: { emergencias: number; personas_afectadas: number; viviendas_afectadas: number };
+  ahora: { anio: number; hasta: string | null; emergencias: number; personas_afectadas: number; viviendas_afectadas: number; criticos: number; personas_alto_o_critico: number };
+  proyeccion: { anio: number; emergencias_esperadas: number; sin_plan: { personas_afectadas: number; criticos: number }; con_plan: { personas_afectadas: number; criticos: number; inversion_acumulada_cop: number; avance_pct: number } }[];
+  resumen: { anios: number; costo_plan_cop: number; inversion_por_anio_cop: number; personas_afectadas_evitadas: number };
+  origen: { historico: string; proyeccion: string };
+  referencias_reales: { cifra: string; fuente: string; url: string }[];
+}
+
 export interface Modelo { version: string; pesos: Record<string, number>; rangos: Record<Nivel, [number, number]>; descripcion: string }
 
 // personas es null si el grupo tiene menos de 5 viviendas (supresión de celdas pequeñas).

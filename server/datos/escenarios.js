@@ -272,3 +272,76 @@ export function montoParaMeta(datos, metaPct, { criterio = 'orden' } = {}) {
   }
   return { meta_pct: meta, monto_cop: hi };
 }
+
+/* ---------------- Cifras por año: histórico, ahora y proyección ---------------- */
+// Referencias reales de Barranquilla y el área metropolitana (contexto; no entran en ninguna cuenta).
+export const REFERENCIAS_REALES = [
+  { cifra: 'Al menos 117 personas muertas por arroyos en un siglo', fuente: 'Proyecto Arroyos de Barranquilla, citado por Infobae (20-jul-2026)', url: 'https://www.infobae.com/colombia/2026/07/20/asi-evolucionaron-los-famosos-y-peligrosos-arroyos-de-barranquilla-117-personas-fueron-arrastradas-en-el-ultimo-siglo/' },
+  { cifra: 'Más de 710.000 millones de pesos invertidos en canalizar arroyos (2015–2016)', fuente: 'Infobae (20-jul-2026)', url: 'https://www.infobae.com/colombia/2026/07/20/asi-evolucionaron-los-famosos-y-peligrosos-arroyos-de-barranquilla-117-personas-fueron-arrastradas-en-el-ultimo-siglo/' },
+  { cifra: '1.260 familias damnificadas en Soledad por el desborde de arroyos (junio de 2026)', fuente: 'Gestión del Riesgo de Soledad, citada por El Espectador (19-jun-2026)', url: 'https://www.elespectador.com/colombia/barranquilla/lluvias-dejaron-a-mas-de-1200-familias-damnificadas-en-soledad/' },
+];
+
+/**
+ * Cifras anuales para «Indicadores y meta»:
+ *  - histórico: emergencias, personas y viviendas afectadas por año (eventos_historicos.csv de la muestra);
+ *  - ahora: el año en curso hasta la fecha de la muestra y el riesgo de hoy;
+ *  - proyección: los próximos `anios` años sin plan y con el plan ejecutado por etapas (el costo del plan repartido
+ *    en partes iguales por año, priorizando por eficiencia). Los afectados por año bajan en la misma proporción que las
+ *    personas en riesgo alto o crítico, igual que en proyectarPlan.
+ */
+export function serieAnual(datos, { anios = 4 } = {}) {
+  const porAnio = new Map();
+  for (const e of datos.eventos ?? []) {
+    const y = Number(String(e.fecha).slice(0, 4));
+    if (!Number.isFinite(y)) continue;
+    const a = porAnio.get(y) ?? { anio: y, emergencias: 0, personas_afectadas: 0, viviendas_afectadas: 0, viviendas_destruidas: 0, por_tipo: {} };
+    a.emergencias++;
+    a.personas_afectadas += Number(e.personas_afectadas) || 0;
+    a.viviendas_afectadas += Number(e.viviendas_afectadas) || 0;
+    a.viviendas_destruidas += Number(e.viviendas_destruidas) || 0;
+    const t = String(e.tipo_evento || 'Otro');
+    a.por_tipo[t] = (a.por_tipo[t] ?? 0) + 1;
+    porAnio.set(y, a);
+  }
+  if (!porAnio.size) return null;
+  const ordenados = [...porAnio.values()].sort((a, b) => a.anio - b.anio);
+  const actual = ordenados.at(-1);
+  const historico = ordenados.slice(0, -1);
+  const fechaCorte = (datos.eventos ?? []).map((e) => String(e.fecha)).filter((f) => f.startsWith(String(actual.anio))).sort().at(-1) ?? null;
+  const n = historico.length || 1;
+  const media = (f) => r1(suma(historico, f) / n);
+
+  const p = proyectarPlan(datos, {});
+  const emergencias = p.por_anio.emergencias_esperadas;
+  const afectadasHoy = p.por_anio.personas_afectadas_hoy;
+  const altoCritHoy = p.antes.personas_alto_o_critico || 1;
+  const costoPlan = suma(datos.plan, (z) => z.costo_total_cop);
+  const proyeccion = [];
+  for (let k = 1; k <= anios; k++) {
+    const monto = Math.round(costoPlan * k / anios);
+    const s = simularPresupuesto(datos, monto, { criterio: 'eficiencia' });
+    const altoCrit = (s.con_presupuesto.por_nivel.alto?.personas ?? 0) + (s.con_presupuesto.por_nivel.critico?.personas ?? 0);
+    proyeccion.push({
+      anio: actual.anio + k,
+      emergencias_esperadas: emergencias,
+      sin_plan: { personas_afectadas: r1(afectadasHoy), criticos: s.antes.criticos },
+      con_plan: { personas_afectadas: r1(afectadasHoy * altoCrit / altoCritHoy), criticos: s.con_presupuesto.criticos, inversion_acumulada_cop: s.usado_cop, avance_pct: s.cubre_pct },
+    });
+  }
+  const evitadas = suma(proyeccion, (x) => x.sin_plan.personas_afectadas - x.con_plan.personas_afectadas);
+  return {
+    historico: historico.map(({ por_tipo, ...a }) => ({ ...a, por_tipo })),
+    promedio: { emergencias: media((a) => a.emergencias), personas_afectadas: media((a) => a.personas_afectadas), viviendas_afectadas: media((a) => a.viviendas_afectadas) },
+    ahora: {
+      anio: actual.anio, hasta: fechaCorte, emergencias: actual.emergencias, personas_afectadas: actual.personas_afectadas, viviendas_afectadas: actual.viviendas_afectadas,
+      criticos: p.antes.criticos, personas_alto_o_critico: p.antes.personas_alto_o_critico,
+    },
+    proyeccion,
+    resumen: { anios, costo_plan_cop: Math.round(costoPlan), inversion_por_anio_cop: Math.round(costoPlan / anios), personas_afectadas_evitadas: Math.round(evitadas) },
+    origen: {
+      historico: 'Muestra sintética del reto (eventos_historicos.csv). No son registros oficiales.',
+      proyeccion: `Estimación: las emergencias siguen el promedio de ${historico[0]?.anio ?? actual.anio}–${actual.anio} (Poisson); el plan se ejecuta en ${anios} años con el mismo monto cada año, priorizando por eficiencia; los afectados bajan en la misma proporción que las personas en riesgo alto o crítico. Costos de referencia ficticios del reto. No es un pronóstico oficial.`,
+    },
+    referencias_reales: REFERENCIAS_REALES,
+  };
+}

@@ -121,3 +121,20 @@ test('herramientas y textos: presupuesto, proyección y ruta con tarjeta y acci�
   assert.equal(v.resultado.jornadas.length, 2);
   assert.match(textoHerramienta(v), /Día 1/);
 });
+
+test('serieAnual: histórico por año, el año en curso y la proyección con el plan por etapas', async () => {
+  const { serieAnual } = await import('../server/datos/escenarios.js');
+  const s = serieAnual(datos);
+  assert.ok(s.historico.length >= 5, 'varios años de histórico');
+  assert.ok(s.historico.every((a, i, xs) => i === 0 || a.anio === xs[i - 1].anio + 1 || a.anio > xs[i - 1].anio));
+  assert.ok(s.ahora.anio > s.historico.at(-1).anio);
+  assert.equal(s.proyeccion.length, 4);
+  assert.equal(s.proyeccion[0].anio, s.ahora.anio + 1);
+  const ult = s.proyeccion.at(-1);
+  assert.equal(ult.con_plan.avance_pct, 100);
+  assert.equal(ult.con_plan.criticos, datos.indicadores.meta.criticos_despues, 'al final de las etapas se cumple la meta del plan');
+  for (let i = 1; i < s.proyeccion.length; i++) assert.ok(s.proyeccion[i].con_plan.personas_afectadas <= s.proyeccion[i - 1].con_plan.personas_afectadas);
+  assert.ok(s.resumen.personas_afectadas_evitadas > 0);
+  assert.match(s.origen.historico, /sintética/);
+  assert.ok(s.referencias_reales.every((r) => r.url.startsWith('https://')));
+});
