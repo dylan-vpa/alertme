@@ -68,6 +68,50 @@ export const COLOR_AMENAZA_OTRA = '#71717a';
 export const colorAmenaza: ExpressionSpecification = ['match', ['get', 'tipo_amenaza'],
   'inundacion', COLOR_AMENAZA.inundacion, 'deslizamiento', COLOR_AMENAZA.deslizamiento, 'incendio_forestal', COLOR_AMENAZA.incendio_forestal, COLOR_AMENAZA_OTRA];
 
+/* ---------- Zonas como mancha suave ----------
+   Los polígonos del reto son figuras simples (corredores rectos a lado y lado del cauce, elipses en laderas y coberturas).
+   En vez de dibujar su contorno duro, cada zona se pinta como una mancha difuminada: se siembran puntos dentro del
+   polígono real (cada 45 m) y una capa de calor los funde. La franja alta suma más peso y queda más intensa. */
+const dentro = (x: number, y: number, anillo: number[][]) => {
+  let d = false;
+  for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+    const [xi, yi] = anillo[i], [xj, yj] = anillo[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) d = !d;
+  }
+  return d;
+};
+const PASO_M = 45;
+export function puntosCalor(zonas: GeoJSON.FeatureCollection, colorDe: (p: { id_zona?: string; tipo_amenaza?: string }) => string): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = [];
+  for (const f of zonas.features) {
+    const p = f.properties as { elemento?: string; id_zona?: string; tipo_amenaza?: string; nivel_amenaza?: string } | null;
+    if (p?.elemento !== 'zona') continue;
+    const g = f.geometry;
+    const anillos = g.type === 'Polygon' ? [g.coordinates[0]] : g.type === 'MultiPolygon' ? g.coordinates.map((x) => x[0]) : [];
+    const color = colorDe(p), peso = p.nivel_amenaza === 'alta' ? 0.24 : 0.13;
+    for (const anillo of anillos as number[][][]) {
+      const xs = anillo.map((c) => c[0]), ys = anillo.map((c) => c[1]);
+      const lat = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const dy = PASO_M / 110_574, dx = PASO_M / (111_320 * Math.cos((lat * Math.PI) / 180));
+      for (let y = Math.min(...ys) + dy / 2; y < Math.max(...ys); y += dy) {
+        for (let x = Math.min(...xs) + dx / 2; x < Math.max(...xs); x += dx) {
+          if (dentro(x, y, anillo)) features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [x, y] }, properties: { color, peso } });
+        }
+      }
+    }
+  }
+  return { type: 'FeatureCollection', features };
+}
+const rgba = (hex: string, a: number) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
+/** Pintura de la capa de calor de un color: desde el zoom 12 el radio equivale a unos 150 m en el terreno;
+ *  a escala de ciudad se agranda un poco para que la mancha no desaparezca. */
+export const pinturaCalor = (color: string) => ({
+  'heatmap-weight': ['get', 'peso'],
+  'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 9, 3.5, 12, 8, 19, 1024],
+  'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, rgba(color, 0), 0.08, rgba(color, 0.06), 0.4, rgba(color, 0.3), 0.75, rgba(color, 0.5), 1, rgba(color, 0.66)],
+  'heatmap-opacity': 1,
+}) as unknown as Record<string, ExpressionSpecification>;
+
 /** Rango numérico del nivel: permite que un grupo tome el color del peor nivel que contiene. */
 export const RANGO: Record<Nivel, number> = { critico: 3, alto: 2, medio: 1, bajo: 0 };
 export const colorRango: ExpressionSpecification = ['match', ['get', 'rango'],

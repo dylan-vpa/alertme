@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, ExpressionSpecification, MapLayerMouseEvent } from 'maplibre-gl';
 import type { InmuebleRiesgo, Nivel } from '@/lib/types';
 import { AMENAZA, NIVEL, NIVELES, n, pt } from '@/lib/dominio';
-import { ACENTO, CAUCE, COLOR_AMENAZA, COLOR_AMENAZA_OTRA, ESTILO_MAPA, RANGO, estiloEnLinea, agregarIconosNivel, agregarTrama, cifraGrupo, colorAmenaza, colorRango, estiloLocal } from '@/lib/mapa-estilo';
+import { ACENTO, CAUCE, COLOR_AMENAZA, COLOR_AMENAZA_OTRA, ESTILO_MAPA, RANGO, estiloEnLinea, agregarIconosNivel, pinturaCalor, puntosCalor, cifraGrupo, colorAmenaza, colorRango, estiloLocal } from '@/lib/mapa-estilo';
 import type { StyleSpecification } from 'maplibre-gl';
 
 // Fondo del mapa: si el servidor tiene el fondo de calles local (data/basemap), se usa ese y el mapa funciona sin internet;
@@ -23,8 +23,8 @@ const ALTA: ExpressionSpecification = ['==', ['get', 'nivel_amenaza'], 'alta'];
 const ES_GRUPO: ExpressionSpecification = ['has', 'point_count'];
 const NO_GRUPO: ExpressionSpecification = ['!', ['has', 'point_count']];
 const NINGUNA: ExpressionSpecification = ['==', ['get', 'id_zona'], '\u0000'];
-const RELLENO_AMENAZA: ExpressionSpecification = ['case', ALTA, 0.2, 0.09];
-const TRAMA_AMENAZA = ['match', ['get', 'tipo_amenaza'], ...Object.entries(COLOR_AMENAZA).flatMap(([k, c]) => [k, `trama-${c}`]), `trama-${COLOR_AMENAZA_OTRA}`] as unknown as ExpressionSpecification;
+// El relleno del polígono casi no se ve (sirve para tocar la zona): el cuerpo lo pinta la mancha suave (capas «calor-»).
+const RELLENO_AMENAZA = 0.03;
 const ZOOM_GRUPOS = 13; // a partir de 14 se ven los inmuebles uno por uno
 
 interface Props {
@@ -157,30 +157,24 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
       // Zonas: relleno muy suave por tipo de amenaza (alta un poco más intensa) y borde fino
       m.addLayer({ id: 'zona-relleno', type: 'fill', source: 'zonas', filter: ZONA,
         paint: { 'fill-color': colorAmenaza, 'fill-opacity': RELLENO_AMENAZA } });
-      // Trama de puntos en la franja de amenaza alta y brillo suave alrededor de cada zona.
-      for (const c of [...Object.values(COLOR_AMENAZA), COLOR_AMENAZA_OTRA]) agregarTrama(m, c);
-      m.addLayer({ id: 'zona-trama', type: 'fill', source: 'zonas', filter: ['all', ZONA, ALTA], paint: { 'fill-pattern': TRAMA_AMENAZA, 'fill-opacity': 0.9 } });
-      m.addLayer({ id: 'zona-brillo', type: 'line', source: 'zonas', filter: ZONA, layout: { 'line-join': 'round' },
-        paint: { 'line-color': colorAmenaza, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 12], 'line-blur': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 11], 'line-opacity': 0.3 } });
+      m.addSource('zona-calor', { type: 'geojson', data: vacio });
       m.addLayer({ id: 'zona-foco-relleno', type: 'fill', source: 'zonas', filter: NINGUNA,
-        paint: { 'fill-color': ACENTO, 'fill-opacity': 0.07 } });
+        paint: { 'fill-color': ACENTO, 'fill-opacity': 0 } });
       m.addLayer({ id: 'zona-alerta', type: 'fill', source: 'zonas', filter: NINGUNA,
-        paint: { 'fill-color': colorAlerta, 'fill-opacity': 0.28 } });
-      // Borde con casco blanco: la zona se despega del fondo de calles.
-      m.addLayer({ id: 'zona-borde-casco', type: 'line', source: 'zonas', filter: ZONA,
-        layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0, 13, 0.85], 'line-width': ['case', ALTA, 3.6, 2.8] } });
+        paint: { 'fill-color': colorAlerta, 'fill-opacity': 0.1 } });
       m.addLayer({ id: 'zona-borde', type: 'line', source: 'zonas', filter: ZONA,
         layout: { 'line-join': 'round' },
-        // A escala de ciudad el borde es fino (las zonas son franjas angostas); al acercarse gana cuerpo.
-        paint: { 'line-color': colorAmenaza, 'line-opacity': ['case', ALTA, 0.95, 0.7], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ALTA, 0.7, 0.4], 13.5, ['case', ALTA, 1.7, 1.2]] } });
+        // El límite exacto del polígono solo aparece de cerca, punteado y tenue: de lejos manda la mancha.
+        paint: { 'line-color': colorAmenaza, 'line-dasharray': [1.5, 2.5], 'line-width': 1, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 13.6, 0, 15, ['case', ALTA, 0.55, 0.35]] } });
       m.addLayer({ id: 'zona-alerta-borde', type: 'line', source: 'zonas', filter: NINGUNA,
-        layout: { 'line-join': 'round' }, paint: { 'line-color': colorAlerta, 'line-width': 2 } });
+        layout: { 'line-join': 'round' }, paint: { 'line-color': colorAlerta, 'line-width': 5, 'line-blur': 4 } });
       m.addLayer({ id: 'zona-resaltada', type: 'line', source: 'zonas', filter: NINGUNA,
-        layout: { 'line-join': 'round' }, paint: { 'line-color': ACENTO, 'line-width': 1.8, 'line-opacity': 0.9 } });
+        layout: { 'line-join': 'round' }, paint: { 'line-color': ACENTO, 'line-width': 4, 'line-blur': 3, 'line-opacity': 0.9 } });
       m.addLayer({ id: 'zona-activa-casco', type: 'line', source: 'zonas', filter: NINGUNA,
-        layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.9 } });
+        layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 9, 'line-blur': 6, 'line-opacity': 0 } });
       m.addLayer({ id: 'zona-activa', type: 'line', source: 'zonas', filter: NINGUNA,
-        layout: { 'line-join': 'round' }, paint: { 'line-color': '#0a1628', 'line-width': 2.4 } });
+        // La zona activa no lleva contorno: la marcan el pin, la ficha y su límite punteado, que se ve entero.
+        layout: { 'line-join': 'round' }, paint: { 'line-color': '#0a1628', 'line-dasharray': [1.5, 2.5], 'line-width': 1.2, 'line-opacity': 0.55 } });
       m.addLayer({ id: 'cauces-casco', type: 'line', source: 'zonas', filter: ['==', ['get', 'elemento'], 'cauce'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0, 14, 5, 17, 7.5], 'line-opacity': 0.9 } });
@@ -300,21 +294,20 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     if (entradas.length) {
       const porZona = ['match', ['get', 'id_zona'], ...entradas.flat(), '#a1a1aa'] as unknown as ExpressionSpecification;
       m.setPaintProperty('zona-relleno', 'fill-color', porZona);
-      m.setPaintProperty('zona-relleno', 'fill-opacity', ['case', ALTA, 0.36, 0.2]);
       m.setPaintProperty('zona-borde', 'line-color', porZona);
-      {
-        for (const c of new Set(entradas.map(([, color]) => color))) agregarTrama(m, c);
-        m.setPaintProperty('zona-trama', 'fill-pattern', ['match', ['get', 'id_zona'], ...entradas.flatMap(([id, c]) => [id, `trama-${c}`]), `trama-${entradas[0][1]}`] as unknown as ExpressionSpecification);
-        m.setPaintProperty('zona-brillo', 'line-color', porZona);
-      }
     } else {
-      m.setPaintProperty('zona-trama', 'fill-pattern', TRAMA_AMENAZA);
-      m.setPaintProperty('zona-brillo', 'line-color', colorAmenaza);
       m.setPaintProperty('zona-relleno', 'fill-color', colorAmenaza);
-      m.setPaintProperty('zona-relleno', 'fill-opacity', RELLENO_AMENAZA);
       m.setPaintProperty('zona-borde', 'line-color', colorAmenaza);
     }
-  }, [coloresZona, listo, marcasZona]);
+    // Mancha suave: una capa de calor por color, debajo del relleno (que queda casi invisible).
+    const fc = zonas ? puntosCalor(zonas, (p) => coloresZona?.[p.id_zona ?? ''] ?? COLOR_AMENAZA[p.tipo_amenaza ?? ''] ?? COLOR_AMENAZA_OTRA) : { type: 'FeatureCollection' as const, features: [] };
+    (m.getSource('zona-calor') as GeoJSONSource).setData(fc);
+    for (const l of m.getStyle().layers) if (l.id.startsWith('calor-')) m.removeLayer(l.id);
+    for (const c of new Set(fc.features.map((f) => String(f.properties?.color)))) {
+      m.addLayer({ id: `calor-${c}`, type: 'heatmap', source: 'zona-calor', filter: ['==', ['get', 'color'], c], paint: pinturaCalor(c),
+        layout: { visibility: (capas?.riesgo ?? true) ? 'visible' : 'none' } }, 'zona-relleno');
+    }
+  }, [coloresZona, listo, marcasZona, zonas]);
 
   // Marcadores de zona (vista pública): un botón redondo con el ícono de la amenaza en el centro de cada zona.
   const clavesAlerta = (zonasAlerta ?? []).join('|');
@@ -404,13 +397,13 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     const f: ExpressionSpecification = ['all', ZONA, ['in', ['get', 'id_zona'], ['literal', zonasAlerta ?? []]]];
     m.setFilter('zona-alerta', f); m.setFilter('zona-alerta-borde', f);
     m.setPaintProperty('zona-alerta', 'fill-color', colorAlerta); m.setPaintProperty('zona-alerta-borde', 'line-color', colorAlerta);
-    m.setPaintProperty('zona-alerta', 'fill-opacity', 0.26); m.setPaintProperty('zona-alerta-borde', 'line-opacity', 0.9);
+    m.setPaintProperty('zona-alerta', 'fill-opacity', 0.1); m.setPaintProperty('zona-alerta-borde', 'line-opacity', 0.9);
     if (!zonasAlerta?.length || movReducido()) return;
     let raf = 0;
     const t0 = performance.now();
     const paso = (t: number) => {
       const k = (Math.sin((t - t0) / 420) + 1) / 2;
-      m.setPaintProperty('zona-alerta', 'fill-opacity', 0.14 + 0.2 * k);
+      m.setPaintProperty('zona-alerta', 'fill-opacity', 0.05 + 0.1 * k);
       m.setPaintProperty('zona-alerta-borde', 'line-opacity', 0.5 + 0.5 * k);
       raf = requestAnimationFrame(paso);
     };
@@ -492,7 +485,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     const m = mapa.current;
     if (!m || !listo) return;
     const ver = (ids: string[], v: boolean) => ids.forEach((id) => { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none'); });
-    ver(['zona-relleno', 'zona-trama', 'zona-brillo', 'zona-borde-casco', 'zona-borde', 'grupo-halo', 'grupo', 'grupo-cifra', 'inm'], capaRiesgo);
+    ver(['zona-relleno', 'zona-borde', 'grupo-halo', 'grupo', 'grupo-cifra', 'inm', ...m.getStyle().layers.map((l) => l.id).filter((id) => id.startsWith('calor-'))], capaRiesgo);
     ver(['zona-alerta', 'zona-alerta-borde', 'inm-halo'], capaAlertas);
   }, [listo, capaRiesgo, capaAlertas]);
 
