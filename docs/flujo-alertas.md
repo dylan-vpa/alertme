@@ -88,3 +88,10 @@ Web Push con llaves VAPID propias (`server/notificaciones/push.js`). Llegan aunq
 - Rutas: `GET /api/push/clave`, `POST /api/push/suscribir`, `POST /api/push/baja`, `POST /api/push/probar` (Prevención).
 
 La app de escritorio (Electron) y la móvil (Capacitor) no admiten Web Push dentro de su vista web; ahí el botón no aparece. La móvil ya tiene avisos locales; un push nativo necesitaría Firebase Cloud Messaging.
+
+## Túnel para webhooks y para usar la app desde el celular
+
+`node --env-file=.env scripts/puerta-tunel.mjs` abre una puerta local (127.0.0.1:4420) delante del servidor. Los webhooks (SendBlue, Meta, voz de Twilio) pasan tal cual; todo lo demás se sirve como la app interna con login obligatorio, sin `X-Rol`, y con límite de peticiones por IP (600/min, 10 logins/min).
+
+- Webhooks: `ngrok http 4420` (la URL va en `NOTIF_VOZ_URL` y en SendBlue/Meta).
+- App instalable en el iPhone: `cloudflared tunnel --url http://127.0.0.1:4420`. ngrok gratis pone una página de aviso que impide instalar la PWA; Cloudflare no. En Safari: Compartir → Agregar a pantalla de inicio. El push en iPhone solo funciona con la app instalada (iOS 16.4 o más).
