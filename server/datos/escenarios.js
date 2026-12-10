@@ -345,3 +345,57 @@ export function serieAnual(datos, { anios = 4 } = {}) {
     referencias_reales: REFERENCIAS_REALES,
   };
 }
+
+/* ---------------- Resumen financiero (apartado «Finanzas» de Prevención) ---------------- */
+// Costo de operar AlertMe (docs/integracion.md §6): software libre y modelos QVAC en el equipo de la Alcaldía.
+export const COSTO_SISTEMA = { licencias_cop: 0, ia_por_consulta_cop: 0, pc_referencia_cop: 2_000_000, sms_cop: 207,
+  nota: 'Software libre (MIT) y modelos QVAC que corren en el equipo; un PC de 16 GB sin GPU. Los SMS se pagan por envío (Twilio, referencia).' };
+export const REFERENCIA_AHORRO = { por_peso: 6, fuente: 'Natural Hazard Mitigation Saves (NIBS, EE. UU., 2019): cada dólar de los fondos federales de mitigación ahorra unos 6 dólares.', url: 'https://www.nibs.org/files/pdfs/ms_v3_federalgrants.pdf' };
+
+/**
+ * Todo lo que cuesta el plan, en un solo lugar: por zona, por medida, frente a reubicar a todos, por etapas, por año,
+ * y el costo de operar el sistema. El presupuesto de la Alcaldía es limitado: por eso se muestra qué se logra con menos.
+ */
+export function resumenFinanciero(datos, { anios = 4 } = {}) {
+  const costoPlan = suma(datos.plan, (z) => z.costo_total_cop);
+  const mt = datos.indicadores.meta;
+  const zonas = datos.plan.map((z) => {
+    const xs = datos.inmuebles.filter((x) => x.id_zona === z.id_zona);
+    const bajan = xs.filter((x) => RANGO[x.nivel_post] < RANGO[x.nivel]);
+    const personas = suma(bajan, (x) => x.num_personas);
+    return {
+      id_zona: z.id_zona, nombre_zona: z.nombre_zona, orden: z.orden, medida_principal: z.medida_principal,
+      costo_cop: z.costo_total_cop, criticos: z.criticos, criticos_post: z.criticos_post, personas_protegidas: personas,
+      costo_por_persona_cop: personas ? Math.round(z.costo_total_cop / personas) : null,
+      reubicar_todos_cop: z.costeo?.reubicar_todos_cop ?? null,
+    };
+  });
+  const medidas = ['mitigar', 'reubicar', 'vigilar', 'comunicar'].map((m) => {
+    const xs = datos.inmuebles.filter((x) => x.medida === m);
+    const costo = suma(xs, (x) => x.costo_medida_cop || 0), personas = suma(xs, (x) => x.num_personas);
+    return { medida: m, inmuebles: xs.length, personas, costo_cop: Math.round(costo), costo_por_persona_cop: personas && costo ? Math.round(costo / personas) : 0 };
+  });
+  const obras = costoPlan - suma(medidas, (m) => m.costo_cop);
+  const reubicarTodos = suma(zonas, (z) => z.reubicar_todos_cop ?? 0);
+  const etapas = [25, 50, 75, 100].map((pct) => {
+    const { monto_cop } = montoParaMeta(datos, pct, { criterio: 'eficiencia' });
+    const s = simularPresupuesto(datos, monto_cop, { criterio: 'eficiencia' });
+    return { meta_pct: pct, monto_cop, criticos_que_bajan: s.criticos_que_bajan, vulnerables_que_salen_de_critico: s.vulnerables_que_salen_de_critico, costo_por_critico_evitado_cop: s.costo_por_critico_evitado_cop };
+  });
+  const anual = serieAnual(datos, { anios });
+  return {
+    costo_plan_cop: Math.round(costoPlan),
+    personas_que_bajan: mt.personas_que_bajan,
+    costo_por_persona_cop: mt.personas_que_bajan ? Math.round(costoPlan / mt.personas_que_bajan) : null,
+    criticos: { antes: mt.criticos_antes, despues: mt.criticos_despues },
+    reubicar_todos_cop: Math.round(reubicarTodos),
+    ahorro_frente_a_reubicar_cop: Math.round(reubicarTodos - costoPlan),
+    obras_colectivas_cop: Math.round(Math.max(0, obras)),
+    medidas, zonas, etapas,
+    por_anio: anual ? anual.proyeccion.map((p, i) => ({ anio: p.anio, inversion_cop: Math.round(costoPlan / anios), acumulado_cop: p.con_plan.inversion_acumulada_cop, avance_pct: p.con_plan.avance_pct, criticos: p.con_plan.criticos, afectados_evitados: Math.round(p.sin_plan.personas_afectadas - p.con_plan.personas_afectadas), i })).map(({ i, ...x }) => x) : [],
+    afectados_evitados: anual?.resumen.personas_afectadas_evitadas ?? null,
+    sistema: COSTO_SISTEMA,
+    referencia_ahorro: REFERENCIA_AHORRO,
+    nota: 'Presupuesto limitado: el plan se puede ejecutar por etapas, primero lo que más baja el riesgo por cada peso. Costos de referencia ficticios del reto (costos_referencia.csv); con los costos reales de la Alcaldía se recalcula solo.',
+  };
+}

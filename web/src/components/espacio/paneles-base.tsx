@@ -1,9 +1,10 @@
 // Los paneles que antes eran páginas de la barra lateral. Envuelven las vistas tal cual.
 // Para sumar otro (clima, avisos…): registrarPanel({ id, titulo, icono, componente }) desde su propio módulo.
-import { Activity, BarChart3, CalendarRange, ClipboardList, CloudRain, Database, ListOrdered, Map as MapaIcono, MapPinned } from 'lucide-react';
+import { Activity, BarChart3, CalendarRange, ClipboardList, CloudRain, Database, ListOrdered, Map as MapaIcono, MapPinned, Wallet } from 'lucide-react';
 import { registrarPanel, type PropsPanel } from '@/lib/paneles';
 import { VistaPlan } from '../VistaPlan';
 import { VistaIndicadores } from '../VistaIndicadores';
+import { VistaFinanzas } from '../VistaFinanzas';
 import { VistaLluvia } from '../VistaLluvia';
 import { VistaPrioridad } from '../VistaPrioridad';
 import { VistaCalidad } from '../VistaCalidad';
@@ -35,6 +36,12 @@ registrarPanel({
   descripcion: 'Críticos hoy, después del plan y la meta',
   palabras: ['meta', 'metricas', 'cifras'],
   componente: (p) => <VistaIndicadores rol={p.rol} d={p.d} />,
+});
+registrarPanel({
+  id: 'finanzas', titulo: 'Finanzas', icono: Wallet, orden: 3.5, roles: ['funcionario'],
+  descripcion: 'Costo del plan por zona y por etapas, costo por persona, mitigar frente a reubicar e inversión por año',
+  palabras: ['presupuesto', 'costo', 'plata', 'inversion', 'dinero', 'financiero', 'rentable', 'ahorro'],
+  componente: (p) => <VistaFinanzas rol={p.rol} />,
 });
 registrarPanel({
   id: 'lluvia', titulo: 'Alertas', icono: CloudRain, orden: 4, tamano: 'amplio',

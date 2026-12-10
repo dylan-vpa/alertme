@@ -95,7 +95,7 @@ const RE_QUE_HAGO = /\bque (hago|hacer|debo hacer|hacemos)\b|\bcomo me (preparo|
 const RE_ABRIR = /\b(abr[aei]\w*|llev[ae]\w*)\b/;
 const RE_PRIORIDADES = /\b(que|cuales?) (zonas?|barrios?|sectores?) .*(primero|priorit\w*|prioridad\w*|urgen\w*|antes)|\borden de (atencion|prioridad|intervencion)|\b(por donde|donde) (empiezo|empezamos|invierto|intervengo|intervenimos|arranco)|\b(cuales son )?(las )?prioridades\b|\bzonas? (mas )?(prioritari\w*|urgentes?)|\b(que|cual) (zona|barrio) (es |va )?(primero|mas (prioritari\w*|urgente|critic\w*))/;
 const RE_RENTABILIDAD = /\b(rentab\w*|costo.?efectiv\w*|costo.?benefici\w*|vale la pena|retorno de (la )?inversion|replica\w*|escalab\w*)\b|\b(otros?|cualquier) (municipios?|distritos?|ciudad\w*)\b|\bcuanto (cuesta|vale|sale) (implementar|el sistema|alertme|la plataforma|usar)|\bpor que (invertir|prevenir)\b/;
-const RE_DESTINO_PANEL = /\b(panel|tablero|vista|plan|mapa|lista|indicadores|lluvia|calidad|configuracion|escenarios?|simulador|casos)\b/;
+const RE_DESTINO_PANEL = /\b(panel|tablero|vista|plan|mapa|lista|indicadores|lluvia|calidad|configuracion|escenarios?|simulador|casos|finanzas|financier[oa])\b/;
 const RE_PREPARAR_AVISO = /\b(prepar\w*|redact\w*)\b.*\b(aviso|borrador)\b/;
 // Contexto municipal con datos abiertos: «datos abiertos», «sisbén», «emergencias de la UNGRD», «IDEAM».
 const RE_DATOS_ABIERTOS = /\b(datos abiertos|datos\.gov\.co|contexto (del |de la )?(municipio|ciudad|distrito)|sisben|emergencias (de la |registradas por la )?ungrd|ungrd|ideam|cuantas viviendas (hay|tiene)|poblacion (escolar|del municipio))\b/;

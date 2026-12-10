@@ -198,3 +198,10 @@ test('/api/chat: «¿es rentable?» argumenta con el presupuesto de la Alcaldía
   assert.match(r.texto, /otros distritos y municipios/);
   assert.equal(herr('¿es rentable?', 'publico').intencion, 'preguntar');
 });
+
+test('/api/finanzas: solo Prevención', async () => {
+  const { puede } = await import('../server/api/permisos.js');
+  assert.equal(puede('funcionario', 'finanzas'), true);
+  assert.equal(puede('campo', 'finanzas'), false);
+  assert.equal(puede('publico', 'finanzas'), false);
+});

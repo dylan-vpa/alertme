@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import type {
   Agregado, AlertaLluvia, Calidad, DatosAbiertos, Estado, EventoIA, Filtros, Indicadores, InmuebleDetalle, InmuebleRiesgo,
-  DocKb, DocKbTexto, EstadoKb, ListaKb, RegistroKb, Modelo, Nivel, NuevaVisita, Rol, Servicios, Visita, VisitaPendiente, ZonaPlan, SerieAnual,
+  DocKb, DocKbTexto, EstadoKb, ListaKb, RegistroKb, Modelo, Nivel, NuevaVisita, Rol, Servicios, Visita, VisitaPendiente, ZonaPlan, SerieAnual, Finanzas,
 } from './types';
 import { AMENAZA, MEDIDA, NIVEL, NIVELES, n } from './dominio';
 import { avisarSesionVencida, cabecerasCsrf } from './sesion';
@@ -92,6 +92,7 @@ export const api = {
   zonas: (rol: Rol) => pedir('/api/zonas', rol, mocks.zonas),
   indicadores: (rol: Rol) => pedir('/api/indicadores', rol, mocks.indicadores),
   serieAnual: (rol: Rol) => pedirEstricto<SerieAnual | null>('/api/indicadores/anual', rol),
+  finanzas: (rol: Rol) => pedirEstricto<Finanzas>('/api/finanzas', rol),
   plan: (rol: Rol) => pedir('/api/plan', rol, mocks.plan),
   modelo: (rol: Rol) => pedir('/api/modelo', rol, mocks.modelo),
 

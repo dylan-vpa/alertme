@@ -25,7 +25,7 @@ import { rutasCampanas } from '../campanas/rutas.js';
 import { rutasCanales } from '../canales/rutas.js';
 import { fuenteDatosAbiertos, resumenDatosAbiertos } from '../datos_abiertos/index.js';
 import { rutasCasos } from './casos.js';
-import { serieAnual } from '../datos/escenarios.js';
+import { serieAnual, resumenFinanciero } from '../datos/escenarios.js';
 
 const soloFuncionario = (ctx) => {
   if (ctx.rol !== 'funcionario')
@@ -69,6 +69,7 @@ export function crearRutas(datos, opcionesNotificaciones) {
   r.get('/api/indicadores', () => datos.indicadores);
   // Cifras por año para «Indicadores y meta»: histórico (muestra), el año en curso y la proyección con y sin plan.
   r.get('/api/indicadores/anual', () => serieAnual(datos));
+  r.get('/api/finanzas', (ctx) => { exigir(ctx, 'finanzas'); return resumenFinanciero(datos); });
   r.get('/api/plan', () => datos.plan);
   r.get('/api/modelo', () => datos.modelo);
 
