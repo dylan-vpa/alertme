@@ -141,7 +141,7 @@ async function preguntarIA(datos, texto, canal, ms, turnos = [], apoyo = null) {
  * Responde un mensaje de la ciudadanía. `barrioInscrito`: barrio con el que la persona se inscribió (si se conoce).
  * Devuelve { texto, intencion, origen: 'reglas' | 'fabric' | 'qvac_local', barrio? }.
  */
-export async function responderCiudadano(datos, { texto, canal = 'sms', barrioInscrito = null, turnos = [] }, { ia = true, ms = MS_IA, preguntar = preguntarIA } = {}) {
+export async function responderCiudadano(datos, { texto, canal = 'sms', barrioInscrito = null, turnos = [] }, { ia = true, ms = MS_IA, preguntar = preguntarIA, conversar = false } = {}) {
   const crudo = String(texto ?? '').slice(0, 500).trim();
   const t = sin(crudo);
   const fin = (r, origen = 'reglas') => ({ ...r, origen: r.origen ?? origen, texto: formatoCanal(canal, r.texto) });
@@ -149,7 +149,7 @@ export async function responderCiudadano(datos, { texto, canal = 'sms', barrioIn
   // Chat (Sendblue): conversa como agente de IA. Las reglas siguen decidiendo el dato (riesgo del barrio, alerta,
   // qué hacer) y la IA lo explica en tono de conversación, con la alerta y lo hablado antes. Emergencia y BAJA no
   // pasan por la IA: son inmediatas y siempre iguales. Si la IA no llega a tiempo, sale la respuesta de las reglas.
-  if (canal === 'chat' && ia) {
+  if ((canal === 'chat' || conversar) && ia) {
     const base = await responderCiudadano(datos, { texto, canal, barrioInscrito, turnos }, { ia: false });
     if (['emergencia', 'baja'].includes(base.intencion)) return base;
     const apoyo = ['menu', 'no_entendido'].includes(base.intencion) ? null : base.texto;

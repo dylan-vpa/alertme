@@ -187,3 +187,32 @@ test('«qué hago si el arroyo se crece frente a mi casa» da qué hacer', async
   const r = await responderCiudadano(await cargarTodo(), { texto: 'que hago si el arroyo se crece frente a mi casa', canal: 'chat' }, { ia: false });
   assert.match(r.intencion, /^consejos_inundacion/);
 });
+
+test('WhatsApp entrante por Meta: verificación, firma y respuesta solo al número de prueba', async () => {
+  const { createHmac } = await import('node:crypto');
+  const { verificarMeta, recibirMeta } = await import('../server/notificaciones/meta-entrante.js');
+  const { Readable } = await import('node:stream');
+  const CLAVE = 'c'.repeat(32);
+  const env = { ...ENV, NOTIF_NUMEROS_PRUEBA_WHATSAPP: '+573001110002', NOTIF_PROVEEDOR_WHATSAPP: 'meta', META_WHATSAPP_PHONE_ID: '123456789012345', META_WHATSAPP_TOKEN: 'tok', META_WEBHOOK_VERIFY_TOKEN: CLAVE, META_APP_SECRET: 's3cr3t' };
+  let salida = '';
+  const res = { writeHead() {}, end(x) { salida = x; } };
+  verificarMeta({ params: { clave: CLAVE }, req: { url: `/x?hub.mode=subscribe&hub.verify_token=${CLAVE}&hub.challenge=12345` }, res }, { env });
+  assert.equal(salida, '12345');
+  assert.throws(() => verificarMeta({ params: { clave: 'otra' }, req: { url: '/x' }, res }, { env }), /No encontrado/);
+  const cuerpo = (de, id) => JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ from: de, id, type: 'text', text: { body: 'hola' } }] } }] }] });
+  const ctx = (b, firma) => { const req = Readable.from([Buffer.from(b)]); req.headers = { 'x-hub-signature-256': firma }; return { params: { clave: CLAVE }, req }; };
+  const firmar = (b) => `sha256=${createHmac('sha256', 's3cr3t').update(b).digest('hex')}`;
+  const enviados = [];
+  const fetchImpl = async (url, o) => { enviados.push(JSON.parse(o.body)); return new Response(JSON.stringify({ messages: [{ id: 'wamid.X' }] }), { status: 200 }); };
+  const bitacora = { recibir() {} };
+  const agente = async ({ conversar }) => (conversar ? '¡Hola! Soy AlertMe.' : 'menú');
+  await assert.rejects(recibirMeta(ctx(cuerpo('573001110002', 'a'), 'sha256=mala'), { env, fetchImpl, obtenerBitacora: () => bitacora, agente }), /Firma/);
+  const b1 = cuerpo('573001110002', 'b');
+  assert.equal((await recibirMeta(ctx(b1, firmar(b1)), { env, fetchImpl, obtenerBitacora: () => bitacora, agente })).respondidos, 1);
+  const b2 = cuerpo('573009999999', 'c');
+  assert.equal((await recibirMeta(ctx(b2, firmar(b2)), { env, fetchImpl, obtenerBitacora: () => bitacora, agente })).respondidos, 0);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0].to, '573001110002');
+  assert.equal(enviados[0].text.body, '¡Hola! Soy AlertMe.');
+});

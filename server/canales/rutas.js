@@ -24,10 +24,10 @@ const CANALES = ['sms', 'whatsapp', 'llamada', 'chat'];
 
 /** Respuesta del agente a un SMS o WhatsApp entrante. «BAJA» borra el número de las inscripciones. */
 export function agenteEntrante(datos, obtenerBitacora, opciones) {
-  return async ({ texto, canal, telefono, turnos = [], ms }) => {
+  return async ({ texto, canal, telefono, turnos = [], ms, conversar }) => {
     const db = obtenerBitacora();
     const inscrito = db.inscripcionDe?.(telefono) ?? null;
-    const r = await responderCiudadano(datos, { texto, canal, turnos, barrioInscrito: inscrito?.barrio ?? null }, ms ? { ...opciones, ms } : opciones);
+    const r = await responderCiudadano(datos, { texto, canal, turnos, barrioInscrito: inscrito?.barrio ?? null }, { ...opciones, ...(ms && { ms }), ...(conversar && { conversar }) });
     if (r.intencion === 'baja') db.desinscribir?.(telefono);
     console.log(`[agente ciudadano] ${canal}: ${r.intencion} (${r.origen})`); // sin número ni texto
     return r.texto;
