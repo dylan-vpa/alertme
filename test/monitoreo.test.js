@@ -233,3 +233,24 @@ test('Telegram: contesta como agente solo a los chats de prueba y manda la alert
   assert.equal(await alertaTelegram('PRUEBA. Lluvia', { env, fetchImpl }), 1);
   assert.equal(await alertaTelegram('x', { env: { ...env, NOTIF_MODO: 'real' }, fetchImpl }), 0);
 });
+
+test('Push: guarda suscripciones válidas, en prueba solo envía a funcionarios y borra las vencidas', async () => {
+  const { abrirBitacora } = await import('../server/notificaciones/almacen.js');
+  const { enviarPush, llavesVapid, suscripcionValida } = await import('../server/notificaciones/push.js');
+  const db = abrirBitacora(':memory:');
+  const llaves = llavesVapid(db, {});
+  assert.deepEqual(llavesVapid(db, {}), llaves);
+  const sus = (n) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/abc${n}defghij`, keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } });
+  assert.ok(suscripcionValida(sus(1)));
+  assert.ok(!suscripcionValida({ endpoint: 'http://x/y', keys: {} }));
+  db.suscribirPush({ endpoint: sus(1).endpoint, claves: sus(1).keys, ambito: 'funcionario' });
+  db.suscribirPush({ endpoint: sus(2).endpoint, claves: sus(2).keys, ambito: 'ciudadano', barrio: 'Rebolo' });
+  db.suscribirPush({ endpoint: sus(3).endpoint, claves: sus(3).keys, ambito: 'funcionario' });
+  const vistos = [];
+  const enviar = async (s) => { vistos.push(s.endpoint); if (s.endpoint.includes('abc3')) throw Object.assign(new Error('gone'), { statusCode: 410 }); };
+  const r = await enviarPush(db, { titulo: 't', cuerpo: 'c' }, { env: { ...ENV, NOTIF_MODO: 'prueba' }, enviar });
+  assert.deepEqual(r, { enviados: 1, fallidos: 1 });
+  assert.ok(!vistos.some((e) => e.includes('abc2')));
+  assert.equal(db.suscripcionesPush().length, 2);
+  db.cerrar();
+});

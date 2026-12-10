@@ -124,6 +124,8 @@ Rutas y detalle en [docs/api.md](docs/api.md) («Direcciones y exposición del p
 
 **Flujo de alertas de punta a punta.** Cada 15 minutos AlertMe analiza los datos, calcula las métricas, compara la lluvia con el umbral de cada zona y avisa. En modo prueba el aviso sale solo, por SMS (SendBlue o ZommIA) o WhatsApp, y solo a los números de prueba. En la app están los paneles **Ciclo de alertas**, **Predio por dirección** (la tarjeta de cada predio) y **Plan territorial** (qué puede pasar y qué hacer en cada zona). Ver [docs/flujo-alertas.md](docs/flujo-alertas.md).
 
+**Documentos en PDF.** El plan de cada zona, el plan territorial completo y la ficha para la familia se descargan en PDF con diseño de imprenta (A4, portada, cifras, tablas y plan de acción). Están en «Plan por zona», «Plan territorial» y en la ficha de cada inmueble. El PDF lo arma el Chrome o Edge del equipo, sin ventana y sin salir a internet (`server/documentos`); `PDF_NAVEGADOR` fuerza otro ejecutable. Si el equipo no tiene navegador, el botón abre la impresión con el mismo diseño para «Guardar como PDF». La ficha no lleva nombres, teléfonos ni dirección.
+
 ### Variables de entorno
 
 Consulta los valores por defecto en [`.env.example`](.env.example). `npm start` carga `.env` antes de los módulos. Para aplicar el mismo archivo a un script que lee estas variables, invócalo como `node --env-file-if-exists=.env scripts/<archivo>`.

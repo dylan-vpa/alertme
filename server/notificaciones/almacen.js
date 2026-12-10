@@ -29,6 +29,10 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
     CREATE TABLE IF NOT EXISTS sms_entrantes (
       sid TEXT PRIMARY KEY, recibido TEXT NOT NULL, telefono TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS push_suscripciones (
+      endpoint TEXT PRIMARY KEY, claves TEXT NOT NULL, ambito TEXT NOT NULL, barrio TEXT, id_zona TEXT, creado TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
   `);
   // Inscripciones hechas desde una dirección: zona, exposición y la cuadra aproximada (nunca la dirección exacta).
   const columnas = new Set(db.prepare('PRAGMA table_info(inscripciones)').all().map((c) => c.name));
@@ -77,8 +81,19 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
     throw new ErrorHttp(429, 'Se alcanzó el límite de operaciones. Intente de nuevo en un minuto.');
   }
 
+  const pushGuardar = db.prepare(`INSERT INTO push_suscripciones (endpoint, claves, ambito, barrio, id_zona, creado) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT (endpoint) DO UPDATE SET claves = excluded.claves, ambito = excluded.ambito, barrio = excluded.barrio, id_zona = excluded.id_zona, creado = excluded.creado`);
+  const pushTodas = db.prepare('SELECT endpoint, claves, ambito, barrio, id_zona FROM push_suscripciones');
+  const pushBorrar = db.prepare('DELETE FROM push_suscripciones WHERE endpoint = ?');
+  const ajusteLeer = db.prepare('SELECT valor FROM ajustes WHERE clave = ?');
+  const ajusteGuardar = db.prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor');
   return {
     cerrar: () => db.close(),
+    suscribirPush: ({ endpoint, claves, ambito, barrio = null, id_zona = null }) => pushGuardar.run(endpoint, JSON.stringify(claves), ambito, barrio, id_zona, new Date().toISOString()),
+    suscripcionesPush: () => pushTodas.all().map((x) => ({ ...x, claves: JSON.parse(x.claves) })),
+    borrarPush: (endpoint) => pushBorrar.run(endpoint),
+    ajuste: (clave) => ajusteLeer.get(clave)?.valor ?? null,
+    guardarAjuste: (clave, valor) => ajusteGuardar.run(clave, valor),
     listar: () => recientes.all().map(({ ficha }) => JSON.parse(ficha)),
     obtener: (id) => { const f = buscar.get(id); return f ? JSON.parse(f.ficha) : null; },
     seguimiento: () => seguimiento.all().map(({ ficha }) => JSON.parse(ficha)),

@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { CheckCircle2, MapPin, MessageCircle, MessageSquareText, PhoneCall } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { BotonPush } from '@/components/notificaciones/BotonPush';
 import { publico, type BarrioLista, type Inscripcion } from '@/lib/publico';
 
 const CANALES = [
@@ -108,6 +109,11 @@ export function Alertas({ barrios, barrioInicial, punto, alQuitarPunto }: {
         <Button type="submit" size="lg" disabled={enviando} className="h-12 rounded-xl bg-acento text-base text-acento-foreground hover:bg-acento/90">
           {enviando ? 'Inscribiendo…' : 'Quiero recibir alertas'}
         </Button>
+        <div className="grid gap-1 border-t pt-3">
+          <p className="text-sm font-medium">¿Sin dar su número?</p>
+          <p className="text-xs text-muted-foreground">Reciba la alerta de su barrio como notificación en este celular o computador. No guardamos datos personales.</p>
+          <BotonPush ambito="ciudadano" barrio={barrio || undefined} />
+        </div>
       </div>
     </form>
   );

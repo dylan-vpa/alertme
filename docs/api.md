@@ -333,6 +333,9 @@ Destinatarios: los hogares del territorio con `acepta_notificaciones` y teléfon
 | `POST /api/monitoreo/ciclo` | Prevención | Corre el ciclo ahora. En modo prueba envía solo a `NOTIF_NUMEROS_PRUEBA`; en modo real no envía |
 | `GET /api/predios?direccion=` | Prevención y Campo | Predios de una dirección (`exacta` o `cercana`), para abrir su tarjeta |
 | `GET /api/plan/territorial` | Prevención y Campo | Proyección por zona y plan de acción por proceso de la Ley 1523 |
+| `GET /api/documentos/plan` | Prevención y Campo | PDF del plan territorial completo (A4). `?formato=html` devuelve la página |
+| `GET /api/documentos/plan/:id_zona` | Prevención y Campo | PDF del plan de una zona |
+| `POST /api/documentos/ficha` | Prevención | PDF de la ficha para la familia. Cuerpo: `{id_inmueble, texto, formato}`; `texto` es el de la IA local |
 | `POST /api/canales/sendblue/entrante` | SendBlue (cabecera `sb-signing-secret`) | Chat ciudadano por SendBlue: el agente responde por la misma línea |
 
 Detalle y cómo probarlo en [flujo-alertas.md](flujo-alertas.md).
