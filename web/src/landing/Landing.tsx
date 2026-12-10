@@ -230,7 +230,20 @@ export function Landing() {
   const yPortada = useTransform(avance, [0, 0.45], [0, -48]);
   const opTarjeta = useTransform(avance, [0.5, 0.95], [0, 1]);
   const [recogido, setRecogido] = useState(false);
-  useMotionValueEvent(avance, 'change', (v) => setRecogido(v > 0.5));
+  // La animación nunca se queda a medias: si la persona deja de mover la página en mitad del recorrido, se completa
+  // sola hacia donde iba (bajando, hasta la tarjeta del mapa; subiendo, de vuelta a la portada).
+  const reloj = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useMotionValueEvent(avance, 'change', (v) => {
+    setRecogido(v > 0.5);
+    clearTimeout(reloj.current);
+    if (!inm || v <= 0.002 || v >= 0.998) return;
+    const baja = v > (avance.getPrevious() ?? v);
+    reloj.current = setTimeout(() => {
+      const r = pistaRef.current?.getBoundingClientRect();
+      if (r) window.scrollTo({ top: window.scrollY + (baja ? r.bottom - window.innerHeight : r.top), behavior: 'smooth' });
+    }, 90);
+  });
+  useEffect(() => () => clearTimeout(reloj.current), []);
   /** Lleva la vista a la tarjeta del mapa (en la portada inmersiva, al final del recorrido). */
   const verMapa = () => {
     const behavior = sinMovimiento() ? 'auto' : 'smooth';
