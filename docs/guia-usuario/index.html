@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlertMe · Guía de usuario</title>
+<!-- El PDF se genera con: python docs/guia-usuario/generar_pdf.py (tamaño carta, una .pagina por hoja). -->
+<style>
+@page { size: 8.5in 11in; margin: 0 }
+:root{ --ink:#0a0a0a; --ink2:#404040; --mut:#737373; --line:#e5e5e5; --soft:#f5f5f4; --acento:#0f766e; --acento-s:#ccfbf1;
+  --crit:#b91c1c; --alto:#ea580c; --medio:#eab308; --bajo:#3b82f6; --ambar:#b45309; --ambar-s:#fef3c7 }
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#d4d4d4}
+body{font-family:'Segoe UI',system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;font-size:10.5pt;line-height:1.5}
+.pagina{width:8.5in;height:11in;margin:24px auto;background:#fff;position:relative;overflow:hidden;padding:0.72in 0.72in 0.8in;
+  box-shadow:0 10px 40px -10px rgba(0,0,0,.3);break-after:page;page-break-after:always}
+@media print{ html{background:#fff} .pagina{margin:0;box-shadow:none} }
+.cab{position:absolute;top:0.34in;left:0.72in;right:0.72in;display:flex;justify-content:space-between;font-size:8pt;color:var(--mut);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.cab b{color:var(--acento)}
+.pie{position:absolute;bottom:0.36in;left:0.72in;right:0.72in;display:flex;justify-content:space-between;font-size:8pt;color:var(--mut)}
+.kick{font-size:9pt;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--acento);margin-bottom:6pt}
+h1{font-weight:900;font-size:30pt;line-height:1.02;letter-spacing:-.03em;margin-bottom:10pt}
+h2{font-weight:700;font-size:13pt;margin:14pt 0 5pt;letter-spacing:-.01em}
+h3{font-weight:600;font-size:11pt;margin:10pt 0 3pt}
+p{margin-bottom:6pt;color:var(--ink2)}
+.lead{font-size:12.5pt;line-height:1.45;color:var(--mut);margin-bottom:14pt}
+ul{margin:0 0 6pt 14pt;color:var(--ink2)} li{margin-bottom:3pt}
+b,strong{color:var(--ink);font-weight:600}
+code,.k{font-family:'Cascadia Mono',Consolas,monospace;font-size:9pt;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--ink)}
+.marco{border-radius:12px;overflow:hidden;border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.04),0 18px 36px -18px rgba(0,0,0,.3);background:#fff;position:relative}
+.marco img{display:block;width:100%}
+.pie-foto{font-size:8.5pt;color:var(--mut);margin-top:6pt}
+.fila{display:grid;gap:16pt} .c2{grid-template-columns:1fr 1fr} .c3{grid-template-columns:1fr 1fr 1fr} .c12{grid-template-columns:1fr 1.25fr} .c21{grid-template-columns:1.35fr 1fr}
+.pasos{counter-reset:p;list-style:none;margin:0}
+.pasos li{counter-increment:p;position:relative;padding-left:30pt;margin-bottom:9pt;color:var(--ink2)}
+.pasos li::before{content:counter(p);position:absolute;left:0;top:-1pt;width:20pt;height:20pt;border-radius:10pt;background:var(--ink);color:#fff;font-weight:700;font-size:9.5pt;display:flex;align-items:center;justify-content:center}
+.nota{background:var(--acento-s);border-radius:10px;padding:9pt 12pt;color:#134e4a;font-size:9.5pt;margin:8pt 0}
+.nota b{color:#134e4a}
+.ojo{background:var(--ambar-s);border-radius:10px;padding:9pt 12pt;color:#78350f;font-size:9.5pt;margin:8pt 0}
+.ojo b{color:#78350f}
+.tarjeta{border:1px solid var(--line);border-radius:12px;padding:11pt 12pt;background:#fff}
+.tarjeta h3{margin-top:0}
+.tarjeta p,.tarjeta li{font-size:9.5pt}
+.punto{display:inline-block;width:8pt;height:8pt;border-radius:4pt;margin-right:5pt;vertical-align:1pt}
+table{width:100%;border-collapse:collapse;font-size:9.5pt;margin:4pt 0 8pt}
+th{text-align:left;font-weight:600;color:var(--mut);font-size:8.5pt;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--line);padding:5pt 6pt}
+td{border-bottom:1px solid var(--line);padding:6pt;vertical-align:top;color:var(--ink2)}
+td:first-child{color:var(--ink);font-weight:600;white-space:nowrap}
+.n{position:absolute;width:20pt;height:20pt;border-radius:10pt;background:var(--crit);color:#fff;font-weight:700;font-size:10pt;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3pt rgba(255,255,255,.9);transform:translate(-50%,-50%)}
+.leyenda{list-style:none;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4pt 16pt}
+.leyenda li{position:relative;padding-left:26pt;font-size:9.5pt}
+.leyenda li span{position:absolute;left:0;top:0;width:18pt;height:18pt;border-radius:9pt;background:var(--crit);color:#fff;font-weight:700;font-size:9pt;display:flex;align-items:center;justify-content:center}
+.indice{list-style:none;margin:0}
+.indice li{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:7pt 0;font-size:11pt;color:var(--ink)}
+.indice li span{color:var(--mut)}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1pt 8pt;font-size:8.5pt;font-weight:600;color:var(--ink2);background:#fff}
+</style>
+</head>
+<body>
+
+<!-- 1 · Portada -->
+<section class="pagina" style="padding:0">
+  <div style="position:absolute;left:0.72in;top:0.8in">
+    <svg viewBox="0 0 32 32" width="52" height="52"><rect width="32" height="32" rx="8" fill="#0a1628"/><path d="M6 21c4-7 8-10 10-10s6 3 10 10" fill="none" stroke="#5ee6c0" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="11" r="2.6" fill="#f6c945"/></svg>
+  </div>
+  <div style="position:absolute;left:0.72in;top:1.75in;right:0.72in">
+    <div class="kick">Guía de usuario</div>
+    <div style="font-weight:900;font-size:64pt;line-height:.95;letter-spacing:-.04em">AlertMe</div>
+    <div style="font-weight:900;font-size:26pt;line-height:1.08;letter-spacing:-.03em;margin-top:14pt">Para la ciudadanía, Prevención<br>y Campo, <span style="color:var(--acento)">paso a paso.</span></div>
+    <p class="lead" style="margin-top:14pt;max-width:5.2in">Cómo consultar el riesgo de una dirección, recibir alertas y usar la app del equipo de Gestión del Riesgo de Barranquilla: el mapa, el plan, las alertas por lluvia y los canales.</p>
+  </div>
+  <div class="marco" style="position:absolute;left:0.72in;right:-0.6in;top:5.3in;height:4.75in;border-radius:16px"><img src="capturas/landing.jpg" alt="Página pública de AlertMe"></div>
+  <div class="pie" style="bottom:0.36in"><span>Tether Caribe Hack 2026 · Reto QVAC · Alcaldía de Barranquilla</span><span>Diciembre de 2026 · datos de muestra del reto</span></div>
+</section>
+
+<!-- 2 · Contenido y roles -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Antes de empezar</span></div>
+  <div class="kick">Antes de empezar</div>
+  <h1>Quién usa qué</h1>
+  <p class="lead">AlertMe tiene dos caras: una página pública para cualquier persona y una app interna para el equipo de la Alcaldía. Cada rol ve solo lo que necesita: así lo pide la Ley 1581 de protección de datos.</p>
+  <div class="fila c2">
+    <div class="tarjeta"><h3><span class="punto" style="background:var(--acento)"></span>Ciudadanía</h3><p>Sin usuario ni contraseña. Consulta su dirección, se inscribe a las alertas y conversa con AlertMe por SMS, WhatsApp, Telegram o llamada. Nunca ve datos de una vivienda o de un hogar.</p></div>
+    <div class="tarjeta"><h3><span class="punto" style="background:var(--crit)"></span>Prevención</h3><p>Ve todo el modelo de riesgo: viviendas, hogares (sin teléfonos), plan, indicadores y alertas. Prepara y <b>aprueba</b> los avisos antes de que salgan.</p></div>
+    <div class="tarjeta"><h3><span class="punto" style="background:var(--alto)"></span>Campo</h3><p>Ve los datos físicos de las viviendas y cuántas personas viven, pero nunca hogares, teléfonos ni SISBÉN. Registra visitas técnicas y fotos.</p></div>
+    <div class="tarjeta"><h3><span class="punto" style="background:var(--ink)"></span>Admin</h3><p>Todo lo de Prevención y además crea usuarios, restablece contraseñas, cambia roles y revisa la auditoría de ingresos.</p></div>
+  </div>
+  <h2 style="margin-top:22pt">Contenido</h2>
+  <ul class="indice">
+    <li>Para la ciudadanía: consultar, inscribirse y hablar con AlertMe <span>3</span></li>
+    <li>Entrar a la app y conocer la pantalla <span>7</span></li>
+    <li>El mapa y sus capas <span>10</span></li>
+    <li>Prevención: priorizar, planear y medir la meta <span>11</span></li>
+    <li>Alertas por lluvia, campañas y canales <span>13</span></li>
+    <li>Ciudadanía, configuración y el agente <span>15</span></li>
+    <li>Campo y administración <span>17</span></li>
+    <li>La IA con QVAC y preguntas frecuentes <span>18</span></li>
+  </ul>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>2</span></div>
+</section>
+
+<!-- 3 · Consultar su dirección -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Ciudadanía</span></div>
+  <div class="kick">Ciudadanía · 1 de 4</div>
+  <h1>¿Su dirección está en riesgo?</h1>
+  <p class="lead">En la portada de AlertMe cualquier persona averigua en segundos si su casa queda en una zona de amenaza y qué hacer.</p>
+  <ol class="pasos">
+    <li><b>Escriba su dirección</b> como la diría en voz alta: «Calle 35 # 43-10», un sitio («Estadio Metropolitano») o su barrio. También puede usar <b>Mi barrio</b>, <b>Tocar en el mapa</b> o <b>Usar mi ubicación</b>.</li>
+    <li><b>Elija la amenaza</b> si quiere filtrar: inundación, deslizamiento o incendio. Por defecto revisa todas.</li>
+    <li><b>Pulse «Ver mi riesgo».</b> El mapa marca la cuadra con un pin y le dice si está <b>dentro</b>, <b>cerca</b> o <b>fuera</b> de una zona de amenaza.</li>
+  </ol>
+  <div class="marco" style="margin-top:6pt"><img src="capturas/landing-resultado.jpg" alt="Resultado de una consulta por dirección"></div>
+  <p class="pie-foto">Calle 35 # 43-10 cae en la franja de amenaza alta de «Inundación El Carmen - El Centro». La línea azul es el cauce.</p>
+  <div class="nota"><b>Privacidad.</b> AlertMe marca la cuadra, no la puerta de su casa, y no guarda la dirección que usted escribe. Si hay peligro para la vida, la página siempre muestra «¿Emergencia? Llame al 123».</div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>3</span></div>
+</section>
+
+<!-- 4 · Detalle -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Ciudadanía</span></div>
+  <div class="kick">Ciudadanía · 2 de 4</div>
+  <h1>Qué significa el resultado</h1>
+  <p class="lead">«Ver el detalle y qué hacer» abre la explicación completa: la zona, el arroyo más cercano, si hay alerta por lluvia y cómo prepararse.</p>
+  <div class="marco"><img src="capturas/landing-detalle.jpg" alt="Detalle del riesgo de una dirección"></div>
+  <table style="margin-top:14pt">
+    <tr><th style="width:24%">Resultado</th><th>Qué hacer</th></tr>
+    <tr><td><span class="punto" style="background:var(--crit)"></span>Dentro, amenaza alta</td><td>Es donde primero llega el daño. Tenga listo su plan familiar, inscríbase a las alertas y no cruce el arroyo cuando llueva.</td></tr>
+    <tr><td><span class="punto" style="background:var(--medio)"></span>Dentro, amenaza media</td><td>Puede verse afectado en lluvias fuertes. Inscríbase a las alertas y revise «Qué hacer» antes de la temporada.</td></tr>
+    <tr><td><span class="punto" style="background:var(--bajo)"></span>Cerca o fuera</td><td>Le dice a qué distancia está la zona más cercana. Esta demo solo tiene las 14 zonas de ejemplo del reto; con los mapas oficiales del Distrito la respuesta sería completa.</td></tr>
+  </table>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>4</span></div>
+</section>
+
+<!-- 5 · Inscribirse -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Ciudadanía</span></div>
+  <div class="kick">Ciudadanía · 3 de 4</div>
+  <h1>Recibir alertas en el celular</h1>
+  <p class="lead">Con «Recibir alertas aquí» la persona deja su número para esa cuadra. Le llega un aviso corto, con qué hacer, solo cuando la lluvia pasa el límite de su zona.</p>
+  <div class="marco"><img src="capturas/landing-inscribir.jpg" alt="Formulario de inscripción a alertas"></div>
+  <div class="fila c2" style="margin-top:14pt">
+    <div>
+      <h2 style="margin-top:0">Cómo inscribirse</h2>
+      <ol class="pasos">
+        <li>Confirme la dirección o pulse «Usar mi barrio».</li>
+        <li>Elija el canal: <b>WhatsApp</b>, <b>SMS</b> o <b>llamada</b>.</li>
+        <li>Escriba el celular, marque la autorización y envíe.</li>
+      </ol>
+      <p>También puede activar las <b>notificaciones del navegador</b> en la sección Alertas, por barrio y sin dar su número.</p>
+    </div>
+    <div>
+      <h2 style="margin-top:0">Lo que garantiza AlertMe</h2>
+      <ul>
+        <li>Solo alertas de su zona: nada de publicidad.</li>
+        <li>Solo con su permiso (Ley 1581 de 2012). Escriba <b>BAJA</b> cuando quiera dejar de recibirlas.</li>
+        <li>Quien no tiene celular recibe la alerta general por perifoneo, emisora o líderes comunales.</li>
+      </ul>
+      <div class="nota"><b>Instalar en el celular:</b> en Safari, Compartir → «Agregar a pantalla de inicio»; en Chrome para Android, menú → «Instalar app».</div>
+    </div>
+  </div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>5</span></div>
+</section>
+
+<!-- 6 · Canales ciudadanos -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Ciudadanía</span></div>
+  <div class="kick">Ciudadanía · 4 de 4</div>
+  <h1>Hablar con AlertMe</h1>
+  <p class="lead">La ciudadanía puede escribirle o llamar. Responde el agente ciudadano de AlertMe, que usa la IA de QVAC. Ante peligro para la vida, lo primero que dice siempre es <b>«llame al 123»</b>.</p>
+  <div class="fila c21">
+    <div>
+      <h2 style="margin-top:0">Por SMS, WhatsApp o Telegram, escriba</h2>
+      <table>
+        <tr><th style="width:36%">Mensaje</th><th>Respuesta</th></tr>
+        <tr><td>RIESGO El Porvenir</td><td>El nivel de riesgo de su barrio o de su dirección.</td></tr>
+        <tr><td>ALERTA</td><td>Si hay alerta por lluvia ahora y en qué zonas.</td></tr>
+        <tr><td>INUNDACION</td><td>Qué hacer antes, durante y después. También DESLIZAMIENTO e INCENDIO.</td></tr>
+        <tr><td>Su pregunta</td><td>Con sus palabras: «¿mi casa está cerca del arroyo?».</td></tr>
+        <tr><td>BAJA</td><td>Borra su número; no le llegan más mensajes.</td></tr>
+      </table>
+      <h2>Por llamada</h2>
+      <p>Al llamar oye un menú con una voz generada en el equipo de la Alcaldía:</p>
+      <table><tr><td style="width:18%">1</td><td>Riesgo y alerta de su barrio</td></tr><tr><td>2 · 3 · 4</td><td>Qué hacer en inundación, deslizamiento o incendio</td></tr><tr><td>9</td><td>Repetir el menú</td></tr></table>
+    </div>
+    <div>
+      <div class="marco" style="border-radius:22px"><img src="capturas/movil.jpg" alt="AlertMe en el celular"></div>
+      <p class="pie-foto">La página pública en un celular.</p>
+    </div>
+  </div>
+  <div class="ojo"><b>Importante:</b> AlertMe no reemplaza a los organismos de socorro. Si hay peligro, llame al 123.</div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>6</span></div>
+</section>
+
+<!-- 7 · Entrar -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Equipo</span></div>
+  <div class="kick">Equipo de Gestión del Riesgo</div>
+  <h1>Entrar a la app</h1>
+  <p class="lead">La app es solo para el equipo. Vive en su propia dirección (por ejemplo, app.alertme.gov.co), y la página pública no la enlaza por ningún lado.</p>
+  <div class="marco"><img src="capturas/login.jpg" alt="Pantalla de ingreso"></div>
+  <div class="fila c2" style="margin-top:14pt">
+    <div>
+      <ol class="pasos">
+        <li>Abra la dirección de la app y escriba su <b>usuario</b> y su <b>contraseña</b>.</li>
+        <li>La primera vez, la app le pide cambiar la contraseña temporal que le entregó el admin. Debe tener al menos 10 caracteres.</li>
+        <li>Para salir o cambiar la contraseña, use el menú de su nombre.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="nota"><b>Seguridad.</b> Tras varios intentos fallidos, el ingreso se bloquea un rato. Cada ingreso, fallo o cambio queda en la auditoría. La sesión dura 8 horas.</div>
+      <p style="font-size:9.5pt">¿Olvidó su contraseña? Pídale al admin que la restablezca: le dará una temporal nueva.</p>
+    </div>
+  </div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>7</span></div>
+</section>
+
+<!-- 8 · La pantalla -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Equipo</span></div>
+  <div class="kick">La pantalla</div>
+  <h1>Un chat que mueve el mapa</h1>
+  <p class="lead">Se trabaja conversando: usted pregunta y el asistente consulta el modelo de riesgo, mueve el mapa y abre las vistas con las cifras.</p>
+  <div class="marco">
+    <img src="capturas/asistente.jpg" alt="Pantalla principal de la app">
+    <div class="n" style="left:8%;top:14%">1</div>
+    <div class="n" style="left:33%;top:30%">2</div>
+    <div class="n" style="left:33%;top:91%">3</div>
+    <div class="n" style="left:76%;top:40%">4</div>
+    <div class="n" style="left:72%;top:6%">5</div>
+    <div class="n" style="left:95%;top:6%">6</div>
+    <div class="n" style="left:8%;top:90%">7</div>
+  </div>
+  <ul class="leyenda" style="margin-top:14pt">
+    <li><span>1</span><b>Conversaciones.</b> Nueva, buscar, renombrar, fijar y borrar. Cada una guarda sus vistas.</li>
+    <li><span>2</span><b>Sugerencias.</b> Un clic y el asistente responde con datos reales.</li>
+    <li><span>3</span><b>Escriba aquí.</b> En lenguaje natural o con «/». Adjunte una foto o dicte por voz.</li>
+    <li><span>4</span><b>Mapa.</b> Se abre, se cierra o se maximiza; recuerda cómo lo dejó.</li>
+    <li><span>5</span><b>Vistas.</b> Plan, Indicadores, Alertas, Lista priorizada, Campañas y Ciudadanía.</li>
+    <li><span>6</span><b>Rol activo.</b> Lo que ve depende de su rol.</li>
+    <li><span>7</span><b>Configuración.</b> Servicios, integraciones, agente, base de conocimiento y calidad de datos.</li>
+  </ul>
+  <div class="nota" style="margin-top:12pt"><b>Ventanas flotantes:</b> cada vista se abre sobre el chat y el mapa. Se mueven por la barra de título, cambian de tamaño desde la esquina y se minimizan. Se pueden tener varias abiertas a la vez, y Esc cierra la que tiene el foco.</div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>8</span></div>
+</section>
+
+<!-- 9 · Comandos -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Equipo</span></div>
+  <div class="kick">Atajos</div>
+  <h1>Comandos «/» y Ctrl + K</h1>
+  <p class="lead">Escriba «/» en el chat para ver los comandos. Con <span class="k">Ctrl</span> + <span class="k">K</span> se busca y se abre cualquier vista, el plan de una zona o una conversación.</p>
+  <div class="fila" style="grid-template-columns:1fr 1.3fr">
+    <div class="marco" style="align-self:start"><img src="capturas/comandos.jpg" alt="Lista de comandos"></div>
+    <table style="margin:0">
+      <tr><th>Comando</th><th>Qué hace</th></tr>
+      <tr><td>/plan</td><td>Plan por zona: todas en orden o una sola</td></tr>
+      <tr><td>/zona</td><td>Plan, medidas y costo de una zona</td></tr>
+      <tr><td>/inmueble</td><td>Explica el puntaje de una vivienda</td></tr>
+      <tr><td>/ficha</td><td>Ficha imprimible para la familia</td></tr>
+      <tr><td>/indicadores</td><td>Críticos hoy, después del plan y meta</td></tr>
+      <tr><td>/lluvia 47</td><td>Zonas en alerta con esa lluvia (mm)</td></tr>
+      <tr><td>/clima</td><td>Pronóstico de lluvia por zona</td></tr>
+      <tr><td>/propagacion</td><td>Hasta dónde llega la amenaza</td></tr>
+      <tr><td>/alerta-cap</td><td>Descarga la alerta en CAP 1.2 (XML)</td></tr>
+      <tr><td>/barrio</td><td>Nivel de riesgo de un barrio</td></tr>
+      <tr><td>/visitas</td><td>Viviendas pendientes de visita</td></tr>
+      <tr><td>/reviso</td><td>Lista de verificación de la visita</td></tr>
+      <tr><td>/calidad</td><td>Errores de los datos y su corrección</td></tr>
+      <tr><td>/lista · /mapa</td><td>Lista priorizada · todo el territorio</td></tr>
+    </table>
+  </div>
+  <h2>También en lenguaje natural</h2>
+  <p>«Muéstrame las zonas de inundación» · «¿Por qué INM-00352 es crítico?» · «Plan para San Isidro» · «¿Qué pasa si llueve 47 mm?» · «¿Hasta dónde llega si se desborda San Isidro?»</p>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>9</span></div>
+</section>
+
+<!-- 10 · Mapa -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Equipo</span></div>
+  <div class="kick">El mapa</div>
+  <h1>Todo el territorio, en capas</h1>
+  <p class="lead">El mapa muestra las viviendas agrupadas por nivel de riesgo, las zonas de amenaza, los cauces y las alertas por lluvia. Toque cualquier punto para abrir su detalle.</p>
+  <div class="marco"><img src="capturas/mapa-capas.jpg" alt="Mapa con vista satelital y capas reales de Barranquilla"></div>
+  <p class="pie-foto">Vista satelital con el panel «Capas reales de Barranquilla» abierto.</p>
+  <div class="fila c2" style="margin-top:8pt">
+    <div>
+      <h3>Capas de arriba</h3>
+      <ul>
+        <li><b>Riesgo:</b> zonas de amenaza y viviendas por nivel.</li>
+        <li><b>Clima:</b> lluvia por zona, en tiempo real o de la muestra.</li>
+        <li><b>Puntos de alerta:</b> zonas sobre el umbral y viviendas críticas.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Botones de la derecha</h3>
+      <ul>
+        <li><b>Capas reales de Barranquilla:</b> arroyos, barrios con planes comunitarios, sectores, suelo de protección, cuencas, ciénagas y perímetro (datos abiertos).</li>
+        <li><b>Satélite:</b> cambia entre calles e imagen satelital.</li>
+      </ul>
+    </div>
+  </div>
+  <p style="font-size:9.5pt"><span class="punto" style="background:var(--crit)"></span>Crítico <span class="punto" style="background:var(--alto);margin-left:10pt"></span>Alto <span class="punto" style="background:var(--medio);margin-left:10pt"></span>Medio <span class="punto" style="background:var(--bajo);margin-left:10pt"></span>Bajo &nbsp;·&nbsp; El número de cada círculo es cuántas viviendas agrupa, con el color de la peor.</p>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>10</span></div>
+</section>
+
+<!-- 11 · Priorizar -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Prevención</span></div>
+  <div class="kick">Prevención · 1 de 2</div>
+  <h1>Priorizar y explicar</h1>
+  <p class="lead">Cada vivienda tiene un puntaje de riesgo de 0 a 100: <b>R = Amenaza × Vulnerabilidad × Exposición</b>. La Lista priorizada las ordena; al tocar una se ve por qué tiene ese puntaje.</p>
+  <div class="fila" style="grid-template-columns:1fr 1fr;align-items:start">
+    <div class="marco" style="height:4.1in"><img src="capturas/lista.jpg" alt="Lista priorizada"></div>
+    <div class="marco" style="height:4.1in"><img src="capturas/inmueble-tarjeta.jpg" alt="Detalle del puntaje de una vivienda"></div>
+  </div>
+  <div class="fila c2" style="margin-top:14pt">
+    <div>
+      <h3>Lo que muestra la tarjeta</h3>
+      <ul>
+        <li>El puntaje, el nivel y la categoría oficial (MinAmbiente × fragilidad SGC).</li>
+        <li><b>Qué sube el puntaje</b>, variable por variable.</li>
+        <li>La <b>medida recomendada</b> (reubicar, mitigar, vigilar o comunicar) y el puntaje después de aplicarla.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ficha para la familia</h3>
+      <p>Pulse «Ficha para la familia» o escriba <code>/ficha INM-00352</code>. Sale en lenguaje sencillo, con qué hacer antes, durante y después, lista para descargar en PDF o imprimir.</p>
+      <div class="nota">La explicación la redacta la IA de QVAC <b>en el equipo</b>: los datos de una vivienda nunca salen del PC.</div>
+    </div>
+  </div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>11</span></div>
+</section>
+
+<!-- 12 · Plan -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Prevención</span></div>
+  <div class="kick">Prevención · 2 de 2</div>
+  <h1>El plan y la meta</h1>
+  <p class="lead">El Plan ordena las 14 zonas por urgencia, con la medida principal, a quién cubre, cuánto cuesta y la regla que lo justifica. Indicadores mide el resultado.</p>
+  <div class="fila c2" style="align-items:start">
+    <div class="marco" style="height:4.2in"><img src="capturas/plan.jpg" alt="Plan por zona"></div>
+    <div class="marco" style="height:4.2in"><img src="capturas/indicadores.jpg" alt="Indicadores y meta"></div>
+  </div>
+  <div class="fila c2" style="margin-top:14pt">
+    <div>
+      <h3>Plan</h3>
+      <ul>
+        <li><b>Por zona:</b> medida, costo y críticos antes y después. Toque una zona para ver el detalle.</li>
+        <li><b>Territorial:</b> acciones por proceso de la Ley 1523 (conocer, reducir y manejar).</li>
+        <li><b>Descargar plan completo (PDF)</b>, listo para el comité.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>La medida depende de la amenaza</h3>
+      <ul>
+        <li><b>Ladera:</b> reubicar cuando una obra no estabiliza el terreno.</li>
+        <li><b>Cauce:</b> mitigar con limpieza del cauce y mejoramiento de viviendas.</li>
+        <li><b>Incendio:</b> vigilar con franja cortafuego.</li>
+      </ul>
+      <p style="font-size:9.5pt">Con los datos de muestra, las viviendas críticas pasan de <b>110 a 5</b>.</p>
+    </div>
+  </div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>12</span></div>
+</section>
+
+<!-- 13 · Alertas -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Alertas</span></div>
+  <div class="kick">Alertas por lluvia</div>
+  <h1>AlertMe vigila solo, cada 15 minutos</h1>
+  <p class="lead">El ciclo de alertas lee la lluvia de las estaciones, la compara con el umbral de cada zona y, si se pasa, prepara el aviso. Nadie tiene que estar mirando.</p>
+  <div class="marco"><img src="capturas/alertas.jpg" alt="Alerta por lluvia"></div>
+  <div class="fila c3" style="margin-top:14pt">
+    <div class="tarjeta"><h3>Por lluvia</h3><p>Cada cuadro es una hora de lluvia por estación. Elija una hora para ver qué zonas superan su umbral y descargue la alerta en CAP 1.2.</p></div>
+    <div class="tarjeta"><h3>Ciclo de alertas</h3><p>Analizar → medir → alertar → avisar. Muestra cada vuelta del ciclo y qué avisos quedaron listos o por aprobar.</p></div>
+    <div class="tarjeta"><h3>Prueba o real</h3><p>En <b>modo prueba</b> solo se avisa a los números de prueba. En <b>modo real</b> ningún aviso sale sin la aprobación de Prevención.</p></div>
+  </div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>13</span></div>
+</section>
+
+<!-- 14 · Campañas y canales -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Alertas</span></div>
+  <div class="kick">Campañas y alertas</div>
+  <h1>Un aviso, todos los canales</h1>
+  <p class="lead">Desde Campañas y alertas se preparan los avisos urgentes y las campañas de prevención. Arriba aparecen las zonas con lluvia real sobre el umbral.</p>
+  <div class="marco"><img src="capturas/campanas.jpg" alt="Campañas y alertas"></div>
+  <div class="fila c2" style="margin-top:12pt">
+    <div>
+      <h3>Enviar una alerta</h3>
+      <ol class="pasos">
+        <li>Pulse «Preparar alerta urgente» o elija una plantilla.</li>
+        <li>Revise los barrios, los canales y el texto. Los datos entre llaves, como <code>{barrio}</code> o <code>{lluvia_mm_h}</code>, se llenan solos.</li>
+        <li>Mire la vista previa de cada canal y <b>apruebe</b>. Solo les llega a los hogares que aceptaron.</li>
+      </ol>
+    </div>
+    <div>
+      <table style="margin-top:0">
+        <tr><th>Canal</th><th>Cómo sale</th></tr>
+        <tr><td>SMS</td><td>SendBlue: llega a cualquier celular</td></tr>
+        <tr><td>WhatsApp</td><td>Línea oficial de Meta</td></tr>
+        <tr><td>Telegram</td><td>Bot de AlertMe</td></tr>
+        <tr><td>Llamada</td><td>Twilio, con voz generada por QVAC</td></tr>
+        <tr><td>Push</td><td>Notificación del navegador, por barrio</td></tr>
+      </table>
+      <p style="font-size:9.5pt">«Probar el agente» muestra qué le respondería AlertMe a un ciudadano, sin enviar nada.</p>
+    </div>
+  </div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>14</span></div>
+</section>
+
+<!-- 15 · Ciudadanía + servicios -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Prevención</span></div>
+  <div class="kick">Seguimiento y servicios</div>
+  <h1>Quién se inscribió y qué está conectado</h1>
+  <h2>Panel Ciudadanía</h2>
+  <p>Muestra quién se inscribió a las alertas desde la página pública (dirección o barrio, zona, canal y teléfono enmascarado) y cuántas consultas de riesgo se hicieron por día, por forma de buscar y por zona. Las consultas son conteos anónimos.</p>
+  <div class="marco"><img src="capturas/ciudadania.jpg" alt="Panel Ciudadanía"></div>
+  <h2>Configuración → Servicios e Integraciones</h2>
+  <div class="fila c2">
+    <div class="marco"><img src="capturas/config-servicios.jpg" alt="Servicios"></div>
+    <div>
+      <ul>
+        <li><b>Servicios:</b> estado de la IA (QVAC Fabric del evento o este equipo), de los modelos, de la mensajería y de los datos del territorio. «Comprobar ahora» lo revisa al momento.</li>
+        <li><b>Integraciones:</b> la fecha y hora de los datos de muestra y los interruptores de las fuentes en tiempo real (direcciones, lluvia). «Probar conexión» hace una consulta real.</li>
+      </ul>
+      <div class="nota">Las llaves de los proveedores viven en el servidor. La pantalla solo dice si están configuradas, nunca su valor.</div>
+    </div>
+  </div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>15</span></div>
+</section>
+
+<!-- 16 · Agente, conocimiento, calidad -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Prevención</span></div>
+  <div class="kick">Configuración</div>
+  <h1>El agente, la base de conocimiento y la calidad de datos</h1>
+  <div class="marco"><img src="capturas/config-agente.jpg" alt="Flujos del agente"></div>
+  <h2>Agente: flujos automáticos</h2>
+  <p>Cada flujo tiene un disparador (lluvia o una hora fija), condiciones, pasos, una <b>aprobación humana</b>, el envío, los destinatarios y los mensajes. Se ve como un lienzo de bloques: toque un bloque para editarlo.</p>
+  <ul>
+    <li><b>Vista previa</b> muestra qué pasaría ahora con el clima real, sin enviar nada.</li>
+    <li>Nada cambia hasta <b>Guardar cambios</b>, y cada versión queda en el historial y se puede restaurar.</li>
+    <li>En los avisos a hogares, la aprobación no se puede quitar.</li>
+  </ul>
+  <div class="fila c2" style="margin-top:6pt">
+    <div class="tarjeta"><h3>Base de conocimiento</h3><p>Normas, guías y protocolos que el asistente puede citar, como la Ley 1523, el Decreto 1807 o la guía del IDEAM. Se agregan arrastrando un archivo (PDF, Word, imagen) y se marcan como públicos o internos.</p></div>
+    <div class="tarjeta"><h3>Calidad de datos</h3><p>Los 142 hallazgos de la carga de datos: duplicados, coordenadas invertidas, vacíos y más. Cada corrección queda trazada con la regla, el valor original y el corregido. Nada se borra en silencio.</p></div>
+  </div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>16</span></div>
+</section>
+
+<!-- 17 · Campo y Admin -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>Campo y administración</span></div>
+  <div class="kick">Campo y administración</div>
+  <h1>En terreno y en la oficina</h1>
+  <div class="fila c2">
+    <div>
+      <h2 style="margin-top:0">Campo</h2>
+      <ul>
+        <li>Ve las viviendas con sus datos físicos y <b>solo cuántas personas</b> viven. No ve hogares, teléfonos ni SISBÉN.</li>
+        <li>Pregunte «¿Qué reviso en INM-00352?» o use <code>/reviso</code> para la lista de verificación de la visita, y <code>/visitas</code> para las pendientes.</li>
+        <li>Registra visitas técnicas y fotos con ubicación. Quedan pendientes hasta que Prevención las revisa; solo entonces cambian el modelo.</li>
+        <li>Consulte el clima por zona (<code>/clima</code>) para planear el recorrido.</li>
+      </ul>
+    </div>
+    <div>
+      <h2 style="margin-top:0">Admin: Usuarios</h2>
+      <ul>
+        <li><b>Crear:</b> usuario, nombre y rol (prevención, campo o admin). La contraseña temporal se muestra <b>una sola vez</b>: entréguela en persona.</li>
+        <li><b>Restablecer contraseña:</b> genera otra temporal y cierra las sesiones de esa persona.</li>
+        <li><b>Cambiar el rol o desactivar:</b> se aplica de inmediato. Siempre queda al menos un admin activo.</li>
+        <li><b>Auditoría:</b> ingresos, fallos, bloqueos y cambios, con fecha e IP.</li>
+      </ul>
+      <div class="ojo"><b>Si se pierde el acceso de admin</b>, en la terminal del servidor: <code>node scripts/crear-admin.js &lt;usuario&gt;</code></div>
+    </div>
+  </div>
+  <h2 style="margin-top:20pt">La app en otros equipos</h2>
+  <div class="fila c3">
+    <div class="tarjeta"><h3>Navegador</h3><p>Desde cualquier equipo de la red de la oficina, con usuario y contraseña.</p></div>
+    <div class="tarjeta"><h3>Windows</h3><p>App de escritorio que arranca su propio servidor con la IA local de QVAC.</p></div>
+    <div class="tarjeta"><h3>Celular</h3><p>Se instala desde el navegador como app (PWA). En Android también hay app de consulta pública.</p></div>
+  </div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>17</span></div>
+</section>
+
+<!-- 18 · IA y preguntas -->
+<section class="pagina">
+  <div class="cab"><span><b>AlertMe</b> · Guía de usuario</span><span>IA y ayuda</span></div>
+  <div class="kick">La IA con QVAC</div>
+  <h1>Rápida, privada y sin internet si hace falta</h1>
+  <div class="fila c3">
+    <div class="tarjeta"><h3>Quién responde</h3><p>El texto lo genera <b>QVAC Fabric del evento</b>, que responde en 1 a 2 segundos. Si no responde, contesta el modelo local Qwen3 en el equipo.</p></div>
+    <div class="tarjeta"><h3>Qué nunca sale</h3><p>Lo que nombra una vivienda, un hogar, un teléfono, una dirección o una cédula se responde <b>siempre en este equipo</b>.</p></div>
+    <div class="tarjeta"><h3>La IA no decide</h3><p>El puntaje, la medida y la meta son reglas que se pueden auditar. La IA redacta, cita sus fuentes y pide validar con un técnico.</p></div>
+  </div>
+  <p style="margin-top:10pt">También con QVAC, en el equipo: búsqueda en la base de conocimiento, dictado por voz, «Escuchar», la voz de las llamadas y la lectura de documentos escaneados.</p>
+  <h2 style="margin-top:18pt">Preguntas frecuentes</h2>
+  <table>
+    <tr><td style="width:36%;white-space:normal">La IA tarda o no responde</td><td>Si Fabric no contesta, la app sigue con el modelo local: tarda más, pero no se detiene. Revise Configuración → Servicios.</td></tr>
+    <tr><td style="white-space:normal">Un aviso no salió</td><td>Revise que esté aprobado, que el canal tenga la llave configurada (Servicios) y que el hogar haya aceptado recibir mensajes.</td></tr>
+    <tr><td style="white-space:normal">No veo los hogares o la vista Configuración</td><td>Depende de su rol. Campo no ve hogares; Configuración es de Prevención y admin.</td></tr>
+    <tr><td style="white-space:normal">¿Los datos son reales?</td><td>Esta versión usa los datos sintéticos del reto, en la fecha de muestra que fija Integraciones. Con datos reales, los hogares entran por convenio con la Alcaldía.</td></tr>
+    <tr><td style="white-space:normal">Una persona quiere dejar de recibir mensajes</td><td>Que escriba BAJA por SMS o WhatsApp. Su número se borra.</td></tr>
+  </table>
+  <div class="nota" style="margin-top:10pt"><b>Más detalle técnico</b> en el repositorio: <code>docs/uso.md</code> (uso por rol), <code>docs/seguridad.md</code>, <code>docs/flujo-alertas.md</code> y <code>docs/integracion.md</code>.</div>
+  <div class="pie"><span>AlertMe · Guía de usuario</span><span>18</span></div>
+</section>
+
+</body>
+</html>
