@@ -6,6 +6,7 @@ Guía para quien audita el repositorio: qué hace la app, dónde está cada cosa
 |---|---|
 | [metodologia-alertme.pdf](metodologia-alertme.pdf) (fuente: [metodologia.html](metodologia.html)) | Cómo se limpian los datos, cómo se aplica la fórmula de riesgo del reto, cómo se revisan los riesgos, plan, alertas y papel de la IA. Tamaño carta, 8 páginas |
 | [slides-alertme.pdf](slides-alertme.pdf) (fuente: [../deck/index.html](../deck/index.html)) | Láminas del pitch, 17 páginas |
+| [slides-alertme.pptx](slides-alertme.pptx) | Las mismas 17 láminas en PowerPoint, con las notas del orador. Cada lámina es una imagen: para cambiar el texto, edite `docs/deck/index.html` y vuelva a exportar |
 | [../pitch.md](../pitch.md) y [../pitch-jurado.md](../pitch-jurado.md) | Guion de 5 minutos y respuestas a las preguntas difíciles |
 | [../modelo.md](../modelo.md) | Detalle completo del modelo de riesgo 1.2.0 |
 | [../arquitectura.md](../arquitectura.md) | Ruta de datos e inferencia, con diagrama |
