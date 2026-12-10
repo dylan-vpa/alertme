@@ -133,6 +133,12 @@ export class ControlCapas implements maplibregl.IControl {
       caja2.addEventListener('change', () => {
         if (caja2.checked) encendidas.add(c.id); else encendidas.delete(c.id);
         guardar(encendidas); mostrarCapa(m, c, caja2.checked); pintar();
+        // Mientras baja el archivo de la capa, la fila lo dice.
+        if (caja2.checked && !m.isSourceLoaded(`ab-${c.id}`)) {
+          nota.textContent = 'Cargando la capa…';
+          const listo = () => { if (!m.getSource(`ab-${c.id}`) || m.isSourceLoaded(`ab-${c.id}`)) { nota.textContent = c.nota; m.off('sourcedata', listo); } };
+          m.on('sourcedata', listo);
+        } else nota.textContent = c.nota;
       });
       panel.append(fila);
     }

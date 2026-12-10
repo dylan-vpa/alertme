@@ -6,6 +6,7 @@ import { AMENAZA, NIVEL, NIVELES, n, pt } from '@/lib/dominio';
 import { ACENTO, CAUCE, COLOR_AMENAZA, COLOR_AMENAZA_OTRA, ESTILO_MAPA, RANGO, estiloEnLinea, agregarIconosNivel, pinturaCalor, puntosCalor, cifraGrupo, colorAmenaza, colorRango, estiloLocal, ATRIBUCION_SATELITE, ControlSatelite, URL_SATELITE, fondoSatelital } from '@/lib/mapa-estilo';
 import type { StyleSpecification } from 'maplibre-gl';
 import { ControlCapas } from '@/lib/capas-abiertas';
+import { CargaMapa } from './ui/pantalla-carga';
 
 // Fondo del mapa: si el servidor tiene el fondo de calles local (data/basemap), se usa ese y el mapa funciona sin internet;
 // si no, un estilo en línea sin llave (OpenFreeMap); y si tampoco hay red, un fondo liso (zonas y puntos son locales).
@@ -522,6 +523,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
   return (
     <div className={`relative h-full w-full overflow-hidden bg-muted${alPunto ? ' [&_.maplibregl-canvas]:cursor-crosshair' : ''}`}>
       <div ref={div} className="!absolute inset-0" role="region" data-inmuebles={inmuebles?.length ?? 0} aria-label={conPuntos ? 'Mapa de zonas de amenaza e inmuebles' : 'Mapa de zonas de amenaza'} />
+      {!listo && <CargaMapa />}
       {clima && zonas && listo && <CapaClima mapa={mapa.current} geometria={zonas} zonas={clima} antesDe="grupo" />}
       {hover && (
         <div className="pointer-events-none absolute z-20 max-w-64 -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-md border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-md"

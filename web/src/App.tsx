@@ -18,6 +18,7 @@ import { useConversaciones } from './lib/conversaciones';
 import { puedeVer, type ParamsPanel } from './lib/paneles';
 import { api } from './lib/api';
 import { useTemaOscuro } from './lib/tema';
+import { PantallaCarga } from './components/ui/pantalla-carga';
 import type { Agregado, Indicadores, InmuebleRiesgo, Modelo, Rol, ZonaPlan } from './lib/types';
 
 export interface Datos {
@@ -134,7 +135,7 @@ export default function App() {
   );
   const titulo = vista === 'config' ? 'Configuración' : vista === 'usuarios' ? 'Usuarios' : conv.titulo;
 
-  if (!sesion || sinAcceso) return null;
+  if (!sesion || sinAcceso) return <PantallaCarga texto="Abriendo su espacio de trabajo…" />;
 
   return (
     <MotionConfig reducedMotion="user">
