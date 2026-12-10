@@ -115,3 +115,20 @@ test('sendblue entrante: exige el secreto y solo contesta al número de prueba',
   const repetido = await recibirSendblue(ctx({ from_number: MIO, content: 'x', message_handle: 'h2' }, 'secreto-webhook'), op);
   assert.equal(repetido.respondido, false);
 });
+
+test('lista blanca por canal: cada canal va solo a su número', async () => {
+  const env = { ...ENV, NOTIF_NUMEROS_PRUEBA: '', NOTIF_NUMEROS_PRUEBA_SMS: '+573001110001', NOTIF_NUMEROS_PRUEBA_WHATSAPP: '+573001110002' };
+  const config = configurarNotificaciones(env);
+  assert.deepEqual(config.faltantes.sms, []);
+  const { fetchImpl } = proveedorFalso();
+  await enviar({ canal: 'whatsapp', destino: '+573001110002', mensaje: 'x' }, { config, fetchImpl });
+  await assert.rejects(enviar({ canal: 'sms', destino: '+573001110002', mensaje: 'x' }, { config, fetchImpl }), /no está autorizado/);
+  const datos = await cargarTodo();
+  const r = await correrCiclo(datos, { env, fetchImpl, db: abrirBitacora(':memory:') });
+  for (const a of r.pasos[3].datos.avisos) {
+    for (const x of a.resultados ?? []) {
+      if (x.canal === 'sms') assert.match(x.telefono, /01$/);
+      if (x.canal === 'whatsapp') assert.match(x.telefono, /02$/);
+    }
+  }
+});

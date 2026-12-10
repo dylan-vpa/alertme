@@ -53,7 +53,7 @@ function preparar(datos, zona, nivel, config, disponibles, { textos, inscritos =
   // lo que recibirían los hogares sin contactar a ninguno. En real va a los hogares con consentimiento y teléfono verificado.
   for (const i of inscritos) if (lotes[i.canal]) lotes[i.canal].hogares++;
   const candidatos = config.modo === 'prueba'
-    ? [...config.numeros].flatMap((telefono) => CANALES_AVISO.map((canal) => ({ canal, telefono, prueba: true })))
+    ? CANALES_AVISO.flatMap((canal) => [...config.numerosPorCanal[canal]].map((telefono) => ({ canal, telefono, prueba: true })))
     : [
       ...hogares.map((h) => ({ canal: mapearCanal(h.canal_contacto_preferido), telefono: datos.telefonosNotificacion?.get(h.id_hogar) ?? null, enmascarado: h.telefono_enmascarado })),
       ...inscritos.map((i) => ({ canal: i.canal, telefono: i.telefono, inscrito: true })),
@@ -64,7 +64,7 @@ function preparar(datos, zona, nivel, config, disponibles, { textos, inscritos =
     if (!CANALES_AVISO.includes(canal)) motivo = 'El hogar no tiene un canal habilitado para avisos.';
     else if (!prueba && !inscrito && datos.contactosSinteticos) motivo = 'El hogar pertenece a los datos sintéticos de muestra.';
     else if (!E164.test(telefono ?? '')) motivo = 'El hogar no tiene un teléfono verificado en formato internacional.';
-    else if (config.modo === 'prueba' && !config.numeros.has(telefono)) motivo = 'El número no está autorizado para pruebas.';
+    else if (config.modo === 'prueba' && !config.numerosPorCanal[canal]?.has(telefono)) motivo = 'El número no está autorizado para pruebas.';
     else if (config.faltantes[canal].length) motivo = lotes[canal].configuracion;
     else if (vistos.has(`${canal}:${telefono}`)) motivo = 'El destino ya está incluido en este canal.';
     else if (intentos >= disponibles) motivo = 'Se alcanzó el tope diario de avisos.';

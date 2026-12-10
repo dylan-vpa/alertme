@@ -52,7 +52,7 @@ $env:DEMO='1'; npm start      # para probar sin login (solo en este equipo)
 ## Requiere a Dylan
 
 - **Llave de ZommIA (SMS):** `ZOMMIA_API_KEY` y `ZOMMIA_API_URL=https://sales.ikoodi.com/api/ext/v1` en el `.env`.
-- **Número de prueba:** `NOTIF_MODO=prueba` y `NOTIF_NUMEROS_PRUEBA=+57…` en el `.env`. Con él, el ciclo de alertas envía solo los avisos de prueba (ver `docs/flujo-alertas.md`).
+- **Número de prueba:** hecho el 10-dic-2026 (`NOTIF_NUMEROS_PRUEBA_SMS`, `_LLAMADA` y `_WHATSAPP` en el `.env`). El ciclo de alertas envía solo los avisos de prueba (ver `docs/flujo-alertas.md`).
 - **SendBlue:** llaves y línea ya en `.env` (10-dic-2026). Falta escribir una vez desde el celular a la línea y, para el chat, `SENDBLUE_WEBHOOK_SECRET` y una URL pública HTTPS.
 - **Teléfonos del equipo para el agente (opcional):** `AGENTE_TELEFONOS_PREVENCION` y `AGENTE_TELEFONOS_CAMPO` (E.164, separados por coma).
 - ~~**Primer admin**~~ Hecho el 9-dic-2026: usuario `dylan` en `data/auth/auth.db`, con la contraseña temporal en un archivo local fuera del repo (`AlertMe-admin-inicial.txt` en la carpeta de usuario). Al entrar en `/app/login` (sin `DEMO=1`) pide cambiarla; después se borra ese archivo. La aprobación de avisos exige iniciar sesión con una cuenta de Prevención.

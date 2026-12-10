@@ -52,7 +52,7 @@ Fuentes: la Ley 1523 de 2012, la guía PMGRD de la UNGRD (2025), el Decreto 1807
 npm start
 ```
 
-1. En `.env`: `NOTIF_MODO=prueba`, `NOTIF_NUMEROS_PRUEBA=+57XXXXXXXXXX` (su celular) y las llaves de al menos un canal (ver la tabla).
+1. En `.env`: `NOTIF_MODO=prueba`, `NOTIF_NUMEROS_PRUEBA=+57XXXXXXXXXX` (su celular) y las llaves de al menos un canal (ver la tabla). Para usar un número distinto por canal: `NOTIF_NUMEROS_PRUEBA_SMS`, `NOTIF_NUMEROS_PRUEBA_WHATSAPP` y `NOTIF_NUMEROS_PRUEBA_LLAMADA`.
 2. Si usa SendBlue, escriba primero desde su celular a la línea de SendBlue.
 3. Abra la app, entre con Prevención y abra **Ciclo de alertas** → «Correr el ciclo ahora». Con la fecha de la demo, dos zonas pasan el umbral (ZI-06 y ZI-07) y le llega un aviso de prueba por cada canal configurado. Al volver a correrlo no se repite.
 4. Abra **Predio por dirección** y escriba `Calle 52 # 28-26`.

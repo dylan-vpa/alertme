@@ -18,7 +18,7 @@ export const PLANTILLA_WHATSAPP = 'Falta una plantilla de WhatsApp aprobada por 
 // dependencias de IA en la nube, así que quedan apagadas (NOTIF_LLAMADAS_ZOMMIA=0) hasta después del hackathon.
 export const LLAMADAS_DESACTIVADAS = 'Llamadas de voz desactivadas durante la competencia: el proveedor usa un agente de voz con IA externa';
 export const VARIABLES_MENSAJERIA = [
-  'NOTIF_MODO', 'NOTIF_NUMEROS_PRUEBA', 'NOTIF_TOPE_DIARIO', 'NOTIF_REAL_CONFIRMADO',
+  'NOTIF_MODO', 'NOTIF_NUMEROS_PRUEBA', 'NOTIF_NUMEROS_PRUEBA_SMS', 'NOTIF_NUMEROS_PRUEBA_WHATSAPP', 'NOTIF_NUMEROS_PRUEBA_LLAMADA', 'NOTIF_TOPE_DIARIO', 'NOTIF_REAL_CONFIRMADO',
   'NOTIF_PROVEEDOR_WHATSAPP', 'NOTIF_PROVEEDOR_SMS', 'NOTIF_PROVEEDOR_LLAMADA', 'NOTIF_WHATSAPP_PLANTILLA', 'NOTIF_LLAMADAS_ZOMMIA',
   'ZOMMIA_API_URL', 'ZOMMIA_API_KEY', 'ZOMMIA_AGENT_ID',
   'SENDBLUE_API_KEY_ID', 'SENDBLUE_API_SECRET', 'SENDBLUE_FROM_NUMBER', 'SENDBLUE_API_URL',
@@ -38,7 +38,15 @@ export function configurarNotificaciones(env = process.env) {
   const twilio = configuracionTwilio(env);
   const plantilla = leer('NOTIF_WHATSAPP_PLANTILLA');
   const modo = leer('NOTIF_MODO').toLowerCase() === 'real' ? 'real' : 'prueba';
-  const numeros = new Set(leer('NOTIF_NUMEROS_PRUEBA').split(',').map((n) => n.replace(/[\s()-]/g, '')).filter((n) => E164.test(n)));
+  const listaNumeros = (nombre) => new Set(leer(nombre).split(',').map((n) => n.replace(/[\s()-]/g, '')).filter((n) => E164.test(n)));
+  // Lista blanca general y, si se definen, listas por canal (NOTIF_NUMEROS_PRUEBA_SMS, _WHATSAPP, _LLAMADA): un canal con
+  // su propia lista usa solo esa. `numeros` es la unión de todas.
+  const general = listaNumeros('NOTIF_NUMEROS_PRUEBA');
+  const porCanal = Object.fromEntries(CANALES_AVISO.map((c) => {
+    const propia = listaNumeros(`NOTIF_NUMEROS_PRUEBA_${c.toUpperCase()}`);
+    return [c, propia.size ? propia : general];
+  }));
+  const numeros = new Set([...general, ...Object.values(porCanal).flatMap((x) => [...x])]);
   const proveedores = Object.fromEntries(CANALES_AVISO.map((c) => [c, leer(`NOTIF_PROVEEDOR_${c.toUpperCase()}`).toLowerCase() || 'zommia']));
   const faltantesZommia = [!zommia.base && 'ZOMMIA_API_URL', !LLAVE_ZOMMIA.test(zommia.llave) && 'ZOMMIA_API_KEY'];
   const faltantes = {};
@@ -67,12 +75,12 @@ export function configurarNotificaciones(env = process.env) {
       ];
     }
     // En modo prueba los únicos destinos posibles son los números autorizados.
-    if (modo === 'prueba' && !numeros.size && lista[0] !== 'NOTIF_LLAMADAS_ZOMMIA') lista.push('NOTIF_NUMEROS_PRUEBA');
+    if (modo === 'prueba' && !porCanal[canal].size && lista[0] !== 'NOTIF_LLAMADAS_ZOMMIA') lista.push('NOTIF_NUMEROS_PRUEBA');
     faltantes[canal] = lista.filter(Boolean);
   }
   const tope = Number(leer('NOTIF_TOPE_DIARIO'));
   return {
-    modo, numeros,
+    modo, numeros, numerosPorCanal: porCanal,
     confirmado: env.NOTIF_REAL_CONFIRMADO === '1', limite: Number.isSafeInteger(tope) && tope > 0 ? tope : 20,
     proveedores, faltantes, plantilla, zommia, sendblue, twilio,
   };
@@ -112,7 +120,7 @@ const adaptadores = { zommia: enviarZommia, sendblue: enviarSendblue, twilio: en
 export async function enviar({ canal, destino, mensaje, plantilla, variables },
   { config = configurarNotificaciones(), fetchImpl = globalThis.fetch } = {}) {
   if (!CANALES_AVISO.includes(canal)) throw new Error('El canal no está habilitado.');
-  if (!E164.test(destino) || (config.modo === 'prueba' && !config.numeros.has(destino))) {
+  if (!E164.test(destino) || (config.modo === 'prueba' && !(config.numerosPorCanal?.[canal] ?? config.numeros).has(destino))) {
     throw new Error('El número no está autorizado para este envío.');
   }
   if (config.modo === 'real' && !config.confirmado) throw new Error('El modo real requiere habilitación en el servidor.');
