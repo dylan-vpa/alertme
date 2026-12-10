@@ -32,10 +32,16 @@ export async function decidir(texto, rol, { signal, generarLocal, fabric = decid
     if (estado().listo && aptaFabric({ tipo: 'preguntar', sistema: '', usuario: texto })) {
       const h = paraFabric(rol);
       if (!h.tools) return { motor: 'fabric', llamada: null, ms: Date.now() - t0 };
-      const r = await conTope(fabric({ history: [{ role: 'system', content: SISTEMA_FABRIC }, { role: 'user', content: texto }], herramientas: h, signal: sig }));
-      const [primera] = interpretarFabric(r.tool_calls, rol);
-      if (primera && !primera.ok) return { motor: 'fabric', llamada: null, ms: Date.now() - t0, error: primera.error };
-      return { motor: 'fabric', llamada: primera?.llamada ?? null, ms: Date.now() - t0, modelo: r.modelo };
+      try {
+        const r = await conTope(fabric({ history: [{ role: 'system', content: SISTEMA_FABRIC }, { role: 'user', content: texto }], herramientas: h, signal: sig }));
+        const [primera] = interpretarFabric(r.tool_calls, rol);
+        if (primera && !primera.ok) return { motor: 'fabric', llamada: null, ms: Date.now() - t0, error: primera.error };
+        return { motor: 'fabric', llamada: primera?.llamada ?? null, ms: Date.now() - t0, modelo: r.modelo };
+      } catch (e) {
+        // Fabric falló: decide el modelo local si está cargado (y si queda tiempo); si no, sin herramienta.
+        if (sig.aborted || (!local() && !generarLocal)) throw e;
+        console.warn(`[ia] Fabric no decidió (${e.message}); decide el modelo local`);
+      }
     }
     if (!local() && !generarLocal) return { motor: null, llamada: null, ms: 0 };
     const generar = generarLocal ?? (({ sistema, usuario, predict }) => qvac.generar({ sistema, usuario, predict, remoto: false, signal: sig }));

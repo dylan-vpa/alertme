@@ -479,3 +479,25 @@ test.describe('GET /api/servicios (Configuración)', () => {
     expect(cuerpo).not.toMatch(RE_PRIVADO);
   });
 });
+
+test.describe('cabeceras de seguridad', () => {
+  for (const ruta of ['/api/estado', '/app/', '/no-existe']) {
+    test(`${ruta}: no se deja incrustar, no adivina tipos y no filtra la URL`, async ({ request }) => {
+      const r = await request.get(ruta);
+      const h = r.headers();
+      expect(h['x-content-type-options']).toBe('nosniff');
+      expect(h['x-frame-options']).toBe('DENY');
+      expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+      expect(h['referrer-policy']).toBe('same-origin');
+      expect(h['permissions-policy']).toContain('payment=()');
+    });
+  }
+  test('rutas con «..» no salen de la carpeta de la web ni del fondo del mapa', async ({ request }) => {
+    for (const ruta of ['/%2e%2e/package.json', '/app/%2e%2e/%2e%2e/.env', '/basemap/%2e%2e/auth/auth.db']) {
+      const r = await request.get(ruta);
+      const cuerpo = await r.text();
+      expect(cuerpo, ruta).not.toContain('"dependencies"');
+      expect(cuerpo, ruta).not.toMatch(/QVAC_|SQLite format/);
+    }
+  });
+});

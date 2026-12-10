@@ -419,10 +419,10 @@ test.describe('mapa sin red', () => {
 
 // ---------------- Vistas: paneles sobre el mapa (paleta Ctrl/Cmd+K) y Configuración al pie de la barra ----------------
 const TITULO: Record<string, RegExp> = {
-  'Mapa': /Mapa de riesgo|Riesgo por zona/, 'Plan por zona': /Plan de prevención por zona/, 'Indicadores': /Indicadores|Meta/,
+  'Plan por zona': /Plan de prevención por zona/, 'Indicadores': /Indicadores|Meta/,
   'Alerta por lluvia': /Alerta por lluvia/, 'Lista priorizada': /Lista priorizada|prioriza/i, 'Calidad de datos': /Calidad/, 'Configuración': /Configuración/,
 };
-const CON_MAPA = new Set(['Mapa', 'Alerta por lluvia']);
+const CON_MAPA = new Set(['Alerta por lluvia']);
 
 async function irAVista(page: Page, nombre: string) {
   if (nombre === 'Configuración') {
@@ -479,7 +479,6 @@ test.describe('divisor del panel', () => {
   const casos = [
     { vista: 'Asistente', clave: 'asistente', min: 320, max: 760 },
     { vista: 'Alerta por lluvia', clave: 'lluvia', min: 320, max: 760 },
-    { vista: 'Mapa', clave: 'mapa', min: 280, max: 640 },
   ];
   for (const c of casos) {
     test(`${c.vista}: arrastrar, persistir, teclado y restablecer`, async ({ page }) => {

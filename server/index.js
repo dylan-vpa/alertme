@@ -44,7 +44,7 @@ async function estatico(res, pathname) {
   // La landing enlaza «Iniciar sesión» a /login; el login vive en la app.
   if (pathname === '/login' || pathname === '/login/') { res.writeHead(302, { Location: '/app/login' }); return res.end(); }
   const f = path.resolve(WEB, '.' + path.posix.normalize(pathname));
-  if (!f.startsWith(WEB)) return json(res, { error: 'Prohibido' }, 403);
+  if (f !== WEB && !f.startsWith(WEB + path.sep)) return json(res, { error: 'Prohibido' }, 403);
   // Fallback de SPA: /app/* → la app interna (web/app/index.html); lo demás → la landing pública (web/index.html).
   const shell = /^\/app(\/|$)/.test(pathname) ? 'app/index.html' : 'index.html';
   for (const c of [f, path.join(WEB, shell)]) {
@@ -63,7 +63,7 @@ async function estatico(res, pathname) {
 const BASEMAP = path.join(ROOT, 'data/basemap');
 async function basemap(res, pathname) {
   const f = path.resolve(BASEMAP, '.' + path.posix.normalize(pathname.slice('/basemap'.length)));
-  if (!f.startsWith(BASEMAP)) return json(res, { error: 'Prohibido' }, 403);
+  if (!f.startsWith(BASEMAP + path.sep)) return json(res, { error: 'Prohibido' }, 403);
   try {
     const buf = await fs.readFile(f);
     res.writeHead(200, { 'Content-Type': f.endsWith('.json') ? 'application/json' : 'application/vnd.mapbox-vector-tile', 'Cache-Control': 'public, max-age=86400' });
@@ -74,7 +74,21 @@ async function basemap(res, pathname) {
   }
 }
 
+// Cabeceras de seguridad en todas las respuestas: sin incrustar la app en otros sitios (clickjacking), sin adivinar tipos,
+// sin filtrar la URL a terceros y solo los permisos del navegador que la app usa (micrófono para la voz, ubicación para fotos).
+const COOKIE_SEGURA = ['1', 'true', 'si', 'sí', 'on'].includes(String(process.env.COOKIE_SEGURA ?? '').trim().toLowerCase());
+function cabecerasSeguras(res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), interest-cohort=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (COOKIE_SEGURA) res.setHeader('Strict-Transport-Security', 'max-age=15552000'); // solo detrás de HTTPS (Caddy)
+}
+
 const server = http.createServer(async (req, res) => {
+  cabecerasSeguras(res);
   let url;
   try { url = new URL(req.url, 'http://localhost'); } catch { // Host o ruta inválidos: 400, sin tumbar el proceso
     res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end('{"error":"Petición inválida"}');

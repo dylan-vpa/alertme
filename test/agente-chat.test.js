@@ -52,6 +52,17 @@ test('modelo local: JSON inválido se reintenta una vez y luego sigue sin herram
   assert.ok(nunca.error);
 });
 
+test('si Fabric falla, decide el modelo local; sin modelo local, queda sin herramienta', async () => {
+  const caido = async () => { throw new Error('ECONNREFUSED'); };
+  const generarLocal = async () => '{"herramienta":"abrir_panel","argumentos":{"panel":"lluvia"}}';
+  const d = await decidir('abre el panel de alerta por lluvia', 'funcionario', { fabric: caido, estado: conFabric, generarLocal });
+  assert.equal(d.motor, 'local');
+  assert.deepEqual(d.llamada, { herramienta: 'abrir_panel', argumentos: { panel: 'lluvia' } });
+  const sinLocal = await decidir('abre el panel de alerta por lluvia', 'funcionario', { fabric: caido, estado: conFabric, local: () => false });
+  assert.deepEqual([sinLocal.motor, sinLocal.llamada], [null, null]);
+  assert.match(sinLocal.error, /ECONNREFUSED/);
+});
+
 test('sin modelo local ni Fabric no hay decisión (el chat sigue con la búsqueda normal)', async () => {
   const d = await decidir(`Abre el plan de ${zona}`, 'funcionario', { estado: sinFabric, local: () => false });
   assert.deepEqual([d.motor, d.llamada], [null, null]);

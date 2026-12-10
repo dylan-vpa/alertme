@@ -13,12 +13,13 @@ import { proveedor, aptaFabric, estadoFabric, modeloFabric } from './fabric.js';
  * servidor del evento; el resto se responde con el modelo local (o con la plantilla si no hay modelo local).
  * El proveedor y el modelo entran en la clave de caché: una respuesta nunca queda atribuida a otro modelo.
  */
+const rutaLocal = () => ({ proveedor: 'local', id: qvac.estado.llm_id, disponible: qvac.estado.llm === 'listo' && qvac.estado.llm_id !== 'fabric', modelo: () => qvac.MODELOS.llm });
 function rutaDe(tarea) {
   if (proveedor() === 'fabric' && estadoFabric().listo && aptaFabric(tarea)) {
     const id = String(process.env.QVAC_FABRIC_MODELO || '').trim() || 'fabric';
     return { proveedor: 'fabric', id, disponible: true, modelo: () => `QVAC Fabric del evento · ${modeloFabric() || id}` };
   }
-  return { proveedor: 'local', id: qvac.estado.llm_id, disponible: qvac.estado.llm === 'listo' && qvac.estado.llm_id !== 'fabric', modelo: () => qvac.MODELOS.llm };
+  return rutaLocal();
 }
 
 const ARCHIVO = path.join(qvac.DERIVADOS, 'respuestas_ia.json');
@@ -60,8 +61,8 @@ export async function ejecutar(tarea) {
  */
 export async function transmitir(tarea, onTexto, { regenerar = false, signal } = {}) {
   await cargarCache();
-  const ruta = rutaDe(tarea);
-  const k = claveDe(tarea, ruta);
+  let ruta = rutaDe(tarea);
+  let k = claveDe(tarea, ruta);
   let origen, msIa = null, texto = '', modelo = null;
   const emitir = (t) => { texto += t; onTexto(t); };
   try {
@@ -77,7 +78,16 @@ export async function transmitir(tarea, onTexto, { regenerar = false, signal } =
     } else {
       origen = 'qvac';
       const t1 = Date.now();
-      const generado = await qvac.generar({ sistema: tarea.sistema, usuario: tarea.usuario, predict: tarea.predict, onToken: emitir, signal, remoto: ruta.proveedor === 'fabric' });
+      let generado;
+      try {
+        generado = await qvac.generar({ sistema: tarea.sistema, usuario: tarea.usuario, predict: tarea.predict, onToken: emitir, signal, remoto: ruta.proveedor === 'fabric' });
+      } catch (e) {
+        // Fabric no respondió antes de mostrar texto: responde el modelo local de este equipo (si está cargado).
+        if (ruta.proveedor !== 'fabric' || e instanceof Cancelado || signal?.aborted || texto || !rutaLocal().disponible) throw e;
+        console.warn(`[ia] Fabric no respondió (${e.message}); responde el modelo local`);
+        ruta = rutaLocal(); k = claveDe(tarea, ruta);
+        generado = await qvac.generar({ sistema: tarea.sistema, usuario: tarea.usuario, predict: tarea.predict, onToken: emitir, signal, remoto: false });
+      }
       msIa = Date.now() - t1;
       modelo = ruta.modelo();
       if (generado.trim()) { cache[k] = { texto: generado, ms: msIa, fecha: new Date().toISOString(), proveedor: ruta.proveedor, modelo }; guardarCache(); }

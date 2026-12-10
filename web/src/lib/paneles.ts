@@ -43,6 +43,8 @@ export interface DefPanel {
   palabras?: string[];
   /** Orden en menús (menor primero). */
   orden?: number;
+  /** Solo una acción (como «Mapa»): sale en menús y en la paleta, pero nunca se abre como panel. */
+  accion?: true;
 }
 
 export interface DefAccionEntrada {
