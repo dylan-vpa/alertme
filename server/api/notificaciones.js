@@ -11,6 +11,9 @@ import { recibirSms } from '../notificaciones/entrantes.js';
 import { recibirSendblue } from '../notificaciones/sendblue-entrante.js';
 import { recibirMeta, verificarMeta } from '../notificaciones/meta-entrante.js';
 import { iniciarTelegram } from '../canales/telegram.js';
+import { enviarPush, llavesVapid, suscripcionValida } from '../notificaciones/push.js';
+import { listaBarrios } from './publico.js';
+import { normalizarTexto } from './privacidad.js';
 import { agenteEntrante } from '../canales/rutas.js';
 
 const VIGENCIA_MS = 30 * 60_000;
@@ -264,7 +267,40 @@ export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, al
     }, ahora);
 
     await despachar(ficha, destinos, db, config, fetchImpl);
+    // Push a la ciudadanía suscrita en los barrios de la zona (en modo prueba enviarPush solo llega a funcionarios).
+    const barriosZona = new Set((zonaPrevia?.barrios ?? []).map(normalizarTexto));
+    enviarPush(db, { titulo: `Alerta en ${ficha.nombre_zona ?? 'su zona'}`, cuerpo: extra?.textos?.whatsapp?.replace(/[*_]/g, '') ?? 'Revise las recomendaciones en AlertMe.', url: '/', etiqueta: `aviso-${ficha.id}` },
+      { env, filtro: (x) => x.ambito === 'funcionario' || (x.barrio && barriosZona.has(normalizarTexto(x.barrio))) })
+      .catch((e) => console.error('[push]', e.message));
     return fichaPublica(ficha);
+  });
+
+  // ---- notificaciones push (Web Push)
+  r.get('/api/push/clave', () => ({ publica: llavesVapid(obtenerBitacora(), env).publica }));
+  r.post('/api/push/suscribir', async (ctx) => {
+    const b = (await leerBody(ctx.req, 8 * 1024)) ?? {};
+    if (!suscripcionValida(b.suscripcion)) throw new ErrorHttp(400, 'La suscripción del navegador no es válida.');
+    const ambito = b.ambito === 'funcionario' ? 'funcionario' : 'ciudadano';
+    if (ambito === 'funcionario') exigir(ctx, 'notificaciones');
+    let barrio = null;
+    if (ambito === 'ciudadano') {
+      barrio = listaBarrios(datos).find((x) => normalizarTexto(x.nombre) === normalizarTexto(b.barrio ?? ''))?.nombre ?? null;
+      if (!barrio) throw new ErrorHttp(400, 'Elija su barrio para recibir las alertas.');
+    }
+    const db = obtenerBitacora();
+    if (db.suscripcionesPush().length >= 20_000) throw new ErrorHttp(503, 'No hay cupo para más suscripciones.');
+    db.suscribirPush({ endpoint: b.suscripcion.endpoint, claves: { p256dh: b.suscripcion.keys.p256dh, auth: b.suscripcion.keys.auth }, ambito, barrio });
+    return { ok: true, ambito, barrio, modo: configurarNotificaciones(env).modo };
+  });
+  r.post('/api/push/baja', async (ctx) => {
+    const b = (await leerBody(ctx.req, 4 * 1024)) ?? {};
+    if (typeof b.endpoint === 'string') obtenerBitacora().borrarPush(b.endpoint);
+    return { ok: true };
+  });
+  r.post('/api/push/probar', async (ctx) => {
+    exigir(ctx, 'notificaciones');
+    return enviarPush(obtenerBitacora(), { titulo: 'AlertMe · prueba', cuerpo: 'Las notificaciones push funcionan en este dispositivo.', url: '/app/', etiqueta: 'prueba' },
+      { env, filtro: (x) => x.ambito === 'funcionario' });
   });
 
   r.post('/api/notificaciones/:id/cancelar', (ctx) => {

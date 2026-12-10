@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { NIVEL } from '@/lib/dominio';
+import { BotonPush } from './BotonPush';
 import { notificaciones, type Aviso, type EstadoDestino, type RegistroAvisos } from '@/lib/notificaciones';
 
 const estadoAviso: Record<Aviso['estado'], string> = {
@@ -36,6 +37,7 @@ export function Bitacora({ revision = 0 }: { revision?: number }) {
     <details className="mt-5 rounded-xl border bg-card p-3" onToggle={(e) => setAbierta(e.currentTarget.open)}>
       <summary className="cursor-pointer font-medium">Bitácora de avisos</summary>
       <div className="mt-3 grid gap-3">
+        <BotonPush ambito="funcionario" />
         <Button className="justify-self-start" size="sm" variant="outline" onClick={() => setActualizacion((n) => n + 1)}>Actualizar bitácora</Button>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {!registro && !error && <p role="status" className="text-sm text-muted-foreground">Consultando avisos…</p>}

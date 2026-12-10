@@ -1,6 +1,6 @@
 // Service worker de AlertMe (landing / y app /app/). Guarda el "app shell" y el fondo de calles local; nunca /api/*.
 // Las respuestas de la API que el ciudadano consultó se guardan en el navegador desde src/lib/publico.ts, no aquí.
-const SHELL_CACHE = 'alertme-shell-v4';
+const SHELL_CACHE = 'alertme-shell-v5';
 const TESELAS_CACHE = 'alertme-teselas-v1';
 const MAX_TESELAS = 3000; // tope de teselas .mvt guardadas; al pasarse se borran las más antiguas
 const PAGINAS = ['/', '/index.html', '/app/', '/app/index.html'];
@@ -85,4 +85,27 @@ self.addEventListener('fetch', (e) => {
       return res;
     })));
   }
+});
+
+// ---- Notificaciones push (Web Push con VAPID propio). El servidor manda { titulo, cuerpo, url, etiqueta }.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { cuerpo: e.data?.text() }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'AlertMe', {
+    body: d.cuerpo || 'Hay una novedad en AlertMe.',
+    icon: '/icon-192.png', badge: '/icon-192.png',
+    tag: d.etiqueta || 'alertme', renotify: true,
+    data: { url: d.url || '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const destino = new URL(e.notification.data?.url || '/', self.location.origin).href;
+  e.waitUntil((async () => {
+    const abiertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const misma = abiertas.find((c) => c.url.startsWith(destino));
+    if (misma) return misma.focus();
+    return self.clients.openWindow(destino);
+  })());
 });

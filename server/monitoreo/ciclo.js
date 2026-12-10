@@ -9,6 +9,7 @@
 //
 // El ciclo no repite el aviso de una zona para la misma hora de lluvia (clave zona + hora). MONITOREO=off lo apaga.
 import { alertaTelegram } from '../canales/telegram.js';
+import { enviarPush } from '../notificaciones/push.js';
 import { alertasLluviaReal } from '../clima/openmeteo.js';
 import { alertasLluvia } from '../api/alertas.js';
 import { fechaDemo } from '../integraciones/index.js';
@@ -144,6 +145,17 @@ export async function correrCiclo(datos, { env = process.env, fetchImpl = global
       } catch (e) {
         avisos.push({ id_zona: z.id_zona, nombre_zona: z.nombre_zona, nivel, estado: 'error', motivo: e.message });
       }
+    }
+    // Push a los dispositivos del equipo: alerta nueva (prueba) o aviso por aprobar (real). Una vez por zona y hora.
+    for (const x of avisos.filter((a) => a.id_aviso || (config.modo === 'real' && a.estado === 'requiere_aprobacion'))) {
+      const clavePush = `push|${x.id_zona}|${zonasAlerta.find((z) => z.id_zona === x.id_zona)?.fecha_hora ?? ''}`;
+      if (bitacora.ajuste?.(clavePush)) continue;
+      bitacora.guardarAjuste?.(clavePush, '1');
+      enviarPush(bitacora, {
+        titulo: x.id_aviso ? `Alerta de lluvia: ${x.nombre_zona}` : `Aviso por aprobar: ${x.nombre_zona}`,
+        cuerpo: x.id_aviso ? `Nivel ${x.nivel}. Se avisó a ${x.enviados} contacto(s) de prueba.` : 'La lluvia llega al umbral. Revise y apruebe el aviso en AlertMe.',
+        url: '/app/', etiqueta: `ciclo-${x.id_zona}`,
+      }, { env, filtro: (s) => s.ambito === 'funcionario' }).catch((e) => console.error('[push]', e.message));
     }
     const enviados = suma(avisos, (x) => x.enviados);
     const nuevos = avisos.filter((x) => x.id_aviso).length;
