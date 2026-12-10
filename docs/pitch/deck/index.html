@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlertMe · Pitch 5 minutos</title>
+<!-- Fuente del PPTX y del PDF: python docs/pitch/generar_pitch.py. Cada texto con clase .t pasa al PowerPoint como cuadro editable. -->
+<style>
+:root{
+  --ink:#0a0a0a; --ink2:#404040; --mut:#737373; --line:#e5e5e5; --soft:#f5f5f4; --bg:#ffffff;
+  --acento:#0f766e; --acento2:#14b8a6; --crit:#b91c1c; --alto:#ea580c; --medio:#eab308; --bajo:#3b82f6; --cauce:#3d8fd1;
+  --noche:#0a0a0a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#d4d4d4}
+body{font-family:'Segoe UI',system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+.lamina{width:1920px;height:1080px;position:relative;overflow:hidden;background:var(--bg)}
+.oscura{background:var(--noche);color:#fafafa}
+.t{white-space:normal}
+/* modo navegación: una lámina a la vez, escalada */
+body.nav .lamina{position:absolute;left:50%;top:50%;transform-origin:center;display:none}
+body.nav .lamina.activa{display:block}
+body.captura{background:#fff}
+body.captura .lamina{display:none}
+body.captura .lamina.activa{display:block}
+body.sin-texto .t,body.sin-texto .t *{color:transparent!important;-webkit-text-fill-color:transparent!important;border-color:transparent}
+
+.kick{position:absolute;left:120px;top:96px;font-size:24px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--acento)}
+.oscura .kick{color:var(--acento2)}
+.pie{position:absolute;left:120px;bottom:56px;font-size:20px;color:var(--mut)}
+.num{position:absolute;right:120px;bottom:56px;font-size:20px;color:var(--mut);font-weight:600}
+.h1{font-weight:900;letter-spacing:-.035em;line-height:1}
+.marco{position:absolute;border-radius:28px;overflow:hidden;background:#fff;border:1px solid var(--line);
+  box-shadow:0 2px 4px rgba(0,0,0,.04),0 40px 90px -30px rgba(0,0,0,.35)}
+.marco img{display:block;width:100%;height:100%;object-fit:cover;object-position:top left}
+.ico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pastilla{display:inline-block;border-radius:999px;font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- 1 · Portada -->
+<section class="lamina" id="l1">
+  <div style="position:absolute;left:120px;top:120px;width:88px;height:88px">
+    <svg viewBox="0 0 32 32" width="88" height="88"><rect width="32" height="32" rx="8" fill="#0a1628"/><path d="M6 21c4-7 8-10 10-10s6 3 10 10" fill="none" stroke="#5ee6c0" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="11" r="2.6" fill="#f6c945"/></svg>
+  </div>
+  <div class="t h1" style="position:absolute;left:112px;top:300px;width:900px;font-size:200px">AlertMe</div>
+  <div class="t h1" style="position:absolute;left:120px;top:540px;width:860px;font-size:84px;line-height:1.08;letter-spacing:-.03em">La lluvia no avisa.<br><span style="color:var(--acento)">AlertMe sí.</span></div>
+  <div class="t" style="position:absolute;left:120px;top:790px;width:780px;font-size:30px;line-height:1.4;color:var(--mut)">Riesgo por vivienda, plan con costo y alertas automáticas para Barranquilla. Con IA de QVAC.</div>
+  <div class="marco" style="left:1060px;top:110px;width:740px;height:918px;border-radius:32px"><img src="../capturas/mapa.jpg" alt=""></div>
+  <div class="t pie">Tether Caribe Hack 2026 · Reto QVAC · Alcaldía de Barranquilla</div>
+</section>
+
+<!-- 2 · Gancho -->
+<section class="lamina oscura" id="l2">
+  <div class="t kick">20 de septiembre · 1:00 p. m. · Puerto Nuevo</div>
+  <div class="t h1" style="position:absolute;left:100px;top:180px;width:1700px;font-size:500px;color:#ff3b30;letter-spacing:-.05em">188 %</div>
+  <div class="t" style="position:absolute;left:120px;top:760px;width:1500px;font-size:56px;line-height:1.2;font-weight:600;color:#fafafa">del umbral de lluvia. Caen 47 mm por hora;<br><span style="color:#a3a3a3">el límite de la zona es 25.</span></div>
+  <div class="t num" style="color:#737373">02</div>
+</section>
+
+<!-- 3 · Pregunta -->
+<section class="lamina" id="l3">
+  <div class="t kick">El problema</div>
+  <div class="t h1" style="position:absolute;left:116px;top:250px;width:1700px;font-size:170px;line-height:1.02">¿A quién aviso<br>primero?</div>
+  <div class="t" style="position:absolute;left:120px;top:690px;width:1400px;font-size:44px;line-height:1.3;color:var(--mut)">Hoy la respuesta está repartida en fichas de visita, predios, eventos y mapas que <span style="color:var(--ink);font-weight:600">no se hablan entre sí.</span></div>
+  <div class="t num">03</div>
+</section>
+
+<!-- 4 · Cuatro verbos -->
+<section class="lamina" id="l4">
+  <div class="t kick">La solución</div>
+  <div class="t h1" style="position:absolute;left:118px;top:160px;width:1700px;font-size:88px">Un sistema. Cuatro trabajos.</div>
+  <div style="position:absolute;left:120px;top:400px;width:1680px;height:2px;background:var(--line)"></div>
+  <!-- columnas -->
+  <div style="position:absolute;left:120px;top:392px;width:18px;height:18px;border-radius:9px;background:var(--bajo)"></div>
+  <div style="position:absolute;left:544px;top:392px;width:18px;height:18px;border-radius:9px;background:var(--medio)"></div>
+  <div style="position:absolute;left:968px;top:392px;width:18px;height:18px;border-radius:9px;background:var(--alto)"></div>
+  <div style="position:absolute;left:1392px;top:392px;width:18px;height:18px;border-radius:9px;background:var(--crit)"></div>
+  <div class="t h1" style="position:absolute;left:116px;top:470px;width:400px;font-size:96px">Limpia.</div>
+  <div class="t h1" style="position:absolute;left:540px;top:470px;width:400px;font-size:96px">Mide.</div>
+  <div class="t h1" style="position:absolute;left:964px;top:470px;width:400px;font-size:96px">Planea.</div>
+  <div class="t h1" style="position:absolute;left:1388px;top:470px;width:420px;font-size:96px;color:var(--crit)">Avisa.</div>
+  <div class="t" style="position:absolute;left:120px;top:620px;width:370px;font-size:30px;line-height:1.35;color:var(--mut)"><span style="color:var(--ink);font-weight:700">142</span> errores de datos corregidos y trazados</div>
+  <div class="t" style="position:absolute;left:544px;top:620px;width:370px;font-size:30px;line-height:1.35;color:var(--mut)"><span style="color:var(--ink);font-weight:700">910</span> viviendas con puntaje de 0 a 100</div>
+  <div class="t" style="position:absolute;left:968px;top:620px;width:370px;font-size:30px;line-height:1.35;color:var(--mut)"><span style="color:var(--ink);font-weight:700">14</span> zonas con medida, costo y meta</div>
+  <div class="t" style="position:absolute;left:1392px;top:620px;width:400px;font-size:30px;line-height:1.35;color:var(--mut)">Cada <span style="color:var(--ink);font-weight:700">15 min</span>, por 6 canales</div>
+  <div class="t num">04</div>
+</section>
+
+<!-- 5 · Fórmula -->
+<section class="lamina" id="l5" style="background:var(--soft)">
+  <div class="t kick">Dónde y por qué</div>
+  <div class="t h1" style="position:absolute;left:112px;top:200px;width:1000px;font-size:150px;letter-spacing:-.02em">R = <span style="color:var(--crit)">A</span> × <span style="color:var(--alto)">V</span> × <span style="color:var(--bajo)">E</span></div>
+  <div class="t" style="position:absolute;left:120px;top:420px;width:900px;font-size:34px;line-height:1.3;color:var(--mut)">La fórmula del reto y de la Ley 1523, explicada vivienda por vivienda.</div>
+  <div style="position:absolute;left:120px;top:560px;width:12px;height:64px;border-radius:6px;background:var(--crit)"></div>
+  <div class="t" style="position:absolute;left:156px;top:556px;width:800px;font-size:40px;font-weight:700">Amenaza <span style="color:var(--mut);font-weight:400">· 35 %</span></div>
+  <div style="position:absolute;left:120px;top:660px;width:12px;height:64px;border-radius:6px;background:var(--alto)"></div>
+  <div class="t" style="position:absolute;left:156px;top:656px;width:800px;font-size:40px;font-weight:700">Vulnerabilidad <span style="color:var(--mut);font-weight:400">· 45 %</span></div>
+  <div style="position:absolute;left:120px;top:760px;width:12px;height:64px;border-radius:6px;background:var(--bajo)"></div>
+  <div class="t" style="position:absolute;left:156px;top:756px;width:800px;font-size:40px;font-weight:700">Exposición <span style="color:var(--mut);font-weight:400">· 20 %</span></div>
+  <div class="t" style="position:absolute;left:120px;top:880px;width:860px;font-size:24px;line-height:1.4;color:var(--mut)">Pesos propuestos por nosotros, con versión y configurables.</div>
+  <div class="marco" style="left:1150px;top:90px;width:650px;height:886px"><img src="../capturas/inmueble-tarjeta.jpg" alt=""></div>
+  <div class="t num">05</div>
+</section>
+
+<!-- 6 · Meta -->
+<section class="lamina" id="l6">
+  <div class="t kick">La meta</div>
+  <div class="t h1" style="position:absolute;left:106px;top:190px;width:1180px;font-size:300px;letter-spacing:-.05em;white-space:nowrap"><span style="color:var(--crit)">110</span><span style="color:#d4d4d4"> → </span><span style="color:var(--acento)">5</span></div>
+  <div class="t" style="position:absolute;left:120px;top:600px;width:1000px;font-size:52px;line-height:1.2;font-weight:700">viviendas en riesgo crítico con el plan.</div>
+  <div class="t" style="position:absolute;left:120px;top:700px;width:1000px;font-size:34px;line-height:1.35;color:var(--mut)"><span style="color:var(--acento);font-weight:700">−95 %.</span> 1.791 personas bajan al menos un nivel de riesgo.</div>
+  <div id="triangulos" style="position:absolute;left:1340px;top:230px;width:500px;height:620px"></div>
+  <div class="t" style="position:absolute;left:1340px;top:870px;width:460px;font-size:22px;color:var(--mut)">Cada triángulo es una vivienda hoy crítica.</div>
+  <div class="t num">06</div>
+</section>
+
+<!-- 7 · Costo -->
+<section class="lamina" id="l7">
+  <div class="t kick">Cuánto cuesta</div>
+  <div class="t h1" style="position:absolute;left:116px;top:160px;width:1700px;font-size:110px">La mitad del costo.</div>
+  <div class="t" style="position:absolute;left:120px;top:410px;width:700px;font-size:30px;color:var(--mut)">Canalizar todos los cauces</div>
+  <div style="position:absolute;left:120px;top:460px;width:1300px;height:64px;border-radius:12px;background:#d4d4d4"></div>
+  <div class="t" style="position:absolute;left:1450px;top:466px;width:400px;font-size:44px;font-weight:700;color:var(--mut)">$252.741 M</div>
+  <div class="t" style="position:absolute;left:120px;top:590px;width:700px;font-size:30px;color:var(--mut)">Reubicar todo lo que está en riesgo alto</div>
+  <div style="position:absolute;left:120px;top:640px;width:349px;height:64px;border-radius:12px;background:#d4d4d4"></div>
+  <div class="t" style="position:absolute;left:500px;top:646px;width:400px;font-size:44px;font-weight:700;color:var(--mut)">$67.905 M</div>
+  <div class="t" style="position:absolute;left:120px;top:770px;width:700px;font-size:30px;font-weight:700;color:var(--acento)">Plan AlertMe</div>
+  <div style="position:absolute;left:120px;top:820px;width:178px;height:64px;border-radius:12px;background:var(--acento)"></div>
+  <div class="t" style="position:absolute;left:330px;top:820px;width:500px;font-size:56px;font-weight:900;letter-spacing:-.02em;color:var(--acento)">$34.705 M</div>
+  <div class="t" style="position:absolute;left:120px;top:940px;width:1400px;font-size:22px;color:var(--mut)">Costos de referencia del reto (ficticios). En ladera se reubica, en el cauce se mitiga y en zona de incendio se vigila.</div>
+  <div class="t num">07</div>
+</section>
+
+<!-- 8 · Cuando llueve -->
+<section class="lamina" id="l8" style="background:var(--soft)">
+  <div class="t kick">Cuando llueve</div>
+  <div class="t h1" style="position:absolute;left:116px;top:180px;width:640px;font-size:96px;line-height:1.04">Vigila solo.<br><span style="color:var(--mut)">Cada 15 min.</span></div>
+  <div class="t" style="position:absolute;left:120px;top:520px;width:560px;font-size:32px;line-height:1.5;color:var(--ink2)">Lee la lluvia → la compara con el umbral → arma la alerta → Prevención aprueba → sale.</div>
+  <div class="t" style="position:absolute;left:120px;top:760px;width:560px;font-size:26px;line-height:1.45;color:var(--mut)">Solo a quien aceptó recibirla (Ley 1581). Formato estándar CAP 1.2.</div>
+  <div class="marco" style="left:780px;top:120px;width:1060px;height:779px"><img src="../capturas/alertas.jpg" alt=""></div>
+  <div class="t num">08</div>
+</section>
+
+<!-- 9 · Canales -->
+<section class="lamina" id="l9">
+  <div class="t kick">Integraciones</div>
+  <div class="t h1" style="position:absolute;left:116px;top:160px;width:1700px;font-size:110px">Un aviso. Seis canales.</div>
+  <!-- origen -->
+  <div style="position:absolute;left:120px;top:520px;width:340px;height:220px;border-radius:28px;background:var(--crit)"></div>
+  <div class="ico" style="position:absolute;left:156px;top:556px;width:56px;height:56px;color:#fff" data-i="cloud-rain-wind"></div>
+  <div class="t" style="position:absolute;left:156px;top:630px;width:290px;font-size:40px;font-weight:900;color:#fff;letter-spacing:-.02em">Alerta</div>
+  <div class="t" style="position:absolute;left:156px;top:684px;width:290px;font-size:24px;color:#fecaca">Puerto Nuevo · 188 %</div>
+  <svg style="position:absolute;left:460px;top:400px" width="170" height="460" viewBox="0 0 170 460">
+    <g fill="none" stroke="#d4d4d4" stroke-width="3">
+      <path d="M0 230 C 90 230, 80 120, 170 120"/><path d="M0 230 C 90 230, 80 370, 170 370"/>
+    </g>
+  </svg>
+  <!-- tarjetas 3 × 2 -->
+  <div id="canales"></div>
+  <div class="t" style="position:absolute;left:120px;top:940px;width:1700px;font-size:26px;color:var(--mut)">Si la persona contesta, responde nuestro agente con QVAC. Ante peligro, lo primero que dice es <span style="color:var(--ink);font-weight:700">«llame al 123»</span>.</div>
+  <div class="t num">09</div>
+</section>
+
+<!-- 10 · En el celular -->
+<section class="lamina oscura" id="l10">
+  <div class="t kick">Lo que recibe la familia</div>
+  <div class="t h1" style="position:absolute;left:116px;top:180px;width:900px;font-size:96px;line-height:1.04">Le llega al celular.<br><span style="color:var(--acento2)">Y lo llamamos.</span></div>
+  <div class="ico" style="position:absolute;left:120px;top:520px;width:48px;height:48px;color:var(--acento2)" data-i="message-square-text"></div>
+  <div class="t" style="position:absolute;left:196px;top:522px;width:780px;font-size:32px;line-height:1.35;color:#d4d4d4">SMS, WhatsApp y Telegram con la acción concreta y la línea de emergencia.</div>
+  <div class="ico" style="position:absolute;left:120px;top:650px;width:48px;height:48px;color:var(--acento2)" data-i="audio-lines"></div>
+  <div class="t" style="position:absolute;left:196px;top:652px;width:780px;font-size:32px;line-height:1.35;color:#d4d4d4">La llamada lee el aviso con una voz generada en este PC con QVAC: 0,57 s.</div>
+  <div class="ico" style="position:absolute;left:120px;top:780px;width:48px;height:48px;color:var(--acento2)" data-i="message-circle"></div>
+  <div class="t" style="position:absolute;left:196px;top:782px;width:780px;font-size:32px;line-height:1.35;color:#d4d4d4">Si responde, contesta el agente ciudadano con QVAC.</div>
+  <!-- teléfono -->
+  <div style="position:absolute;left:1180px;top:90px;width:520px;height:1060px;border-radius:72px;background:#1c1c1e;border:3px solid #3a3a3c"></div>
+  <div style="position:absolute;left:1204px;top:114px;width:472px;height:1020px;border-radius:52px;background:#f2f2f7"></div>
+  <div style="position:absolute;left:1380px;top:132px;width:120px;height:34px;border-radius:17px;background:#1c1c1e"></div>
+  <div class="t" style="position:absolute;left:1240px;top:200px;width:400px;font-size:22px;font-weight:600;color:#0a0a0a;text-align:center">AlertMe · Alcaldía</div>
+  <div class="t" style="position:absolute;left:1240px;top:236px;width:400px;font-size:16px;color:#8e8e93;text-align:center">Mensaje de texto · 1:02 p. m.</div>
+  <div style="position:absolute;left:1236px;top:290px;width:390px;height:250px;border-radius:28px;background:#e5e5ea"></div>
+  <div class="t" style="position:absolute;left:1262px;top:312px;width:340px;font-size:23px;line-height:1.38;color:#0a0a0a"><span style="font-weight:700">ALERTA TEMPRANA Puerto Nuevo:</span> lluvia fuerte (47 mm/h). Aléjese de arroyos y cauces y suba a un lugar alto. Emergencias: 123. Responda este mensaje si necesita ayuda.</div>
+  <div style="position:absolute;left:1236px;top:570px;width:300px;height:170px;border-radius:28px;background:#e5e5ea"></div>
+  <div class="ico" style="position:absolute;left:1262px;top:596px;width:40px;height:40px;color:#0f766e" data-i="phone-call"></div>
+  <div class="t" style="position:absolute;left:1316px;top:600px;width:210px;font-size:22px;font-weight:700;color:#0a0a0a">Llamada de alerta</div>
+  <div style="position:absolute;left:1262px;top:662px;width:250px;height:44px" id="onda"></div>
+  <div class="t" style="position:absolute;left:1180px;top:1000px;width:520px;font-size:18px;color:#737373;text-align:center">Ejemplo con datos de muestra</div>
+  <div class="t num" style="color:#737373">10</div>
+</section>
+
+<!-- 11 · IA QVAC -->
+<section class="lamina oscura" id="l11">
+  <div class="t kick">IA con QVAC de Tether</div>
+  <div class="t h1" style="position:absolute;left:116px;top:160px;width:1700px;font-size:110px">Toda la IA es QVAC.</div>
+  <div class="t" style="position:absolute;left:120px;top:300px;width:1600px;font-size:36px;color:#a3a3a3">Rápida con Fabric del evento. <span style="color:#fafafa;font-weight:600">Los datos de los hogares nunca salen de este PC.</span></div>
+  <!-- flujo -->
+  <div style="position:absolute;left:120px;top:470px;width:330px;height:150px;border-radius:24px;border:2px solid #404040"></div>
+  <div class="t" style="position:absolute;left:150px;top:500px;width:280px;font-size:34px;font-weight:700">Pregunta</div>
+  <div class="t" style="position:absolute;left:150px;top:552px;width:280px;font-size:22px;color:#a3a3a3">chat, resumen, voz</div>
+  <div style="position:absolute;left:560px;top:450px;width:470px;height:190px;border-radius:24px;background:#1f1f1f;border:2px solid #eab308"></div>
+  <div class="t" style="position:absolute;left:592px;top:478px;width:420px;font-size:34px;font-weight:700;color:#facc15">¿Trae datos de un hogar?</div>
+  <div class="t" style="position:absolute;left:592px;top:534px;width:420px;font-size:22px;line-height:1.4;color:#a3a3a3">vivienda, teléfono, dirección o cédula</div>
+  <div style="position:absolute;left:1180px;top:400px;width:620px;height:140px;border-radius:24px;background:#0f2e2a;border:2px solid var(--acento2)"></div>
+  <div class="t" style="position:absolute;left:1214px;top:424px;width:560px;font-size:32px;font-weight:700">No → QVAC Fabric del evento</div>
+  <div class="t" style="position:absolute;left:1214px;top:476px;width:560px;font-size:22px;color:#a3a3a3">responde en 1 a 2 segundos</div>
+  <div style="position:absolute;left:1180px;top:570px;width:620px;height:140px;border-radius:24px;background:#2a1212;border:2px solid #ff3b30"></div>
+  <div class="t" style="position:absolute;left:1214px;top:594px;width:560px;font-size:32px;font-weight:700">Sí → Qwen3 en este PC</div>
+  <div class="t" style="position:absolute;left:1214px;top:646px;width:560px;font-size:22px;color:#a3a3a3">en CPU; también si Fabric falla o no hay wifi</div>
+  <svg style="position:absolute;left:450px;top:440px" width="730" height="300" viewBox="0 0 730 300">
+    <g fill="none" stroke="#525252" stroke-width="3"><path d="M0 105 H110"/><path d="M580 105 C 650 105, 650 30, 730 30"/><path d="M580 105 C 650 105, 650 200, 730 200"/></g>
+  </svg>
+  <!-- modelos -->
+  <div id="modelos"></div>
+  <div class="t num" style="color:#737373">11</div>
+</section>
+
+<!-- 12 · Bajo el capó -->
+<section class="lamina" id="l12">
+  <div class="t kick">Bajo el capó</div>
+  <div class="t h1" style="position:absolute;left:116px;top:160px;width:1700px;font-size:110px">Esto ya funciona.</div>
+  <div id="cifras"></div>
+  <div class="t num">12</div>
+</section>
+
+<!-- 13 · Alcaldía -->
+<section class="lamina" id="l13" style="background:var(--soft)">
+  <div class="t kick">Para la Alcaldía</div>
+  <div class="t h1" style="position:absolute;left:116px;top:180px;width:700px;font-size:96px;line-height:1.04">Se opera mañana, en un portátil.</div>
+  <div class="t" style="position:absolute;left:120px;top:520px;width:640px;font-size:30px;line-height:1.5;color:var(--ink2)">Sin nube obligatoria y sin licencias.</div>
+  <div class="t" style="position:absolute;left:120px;top:600px;width:640px;font-size:30px;line-height:1.5;color:var(--ink2)">Ya probamos las capas oficiales de amenaza de Barranquilla.</div>
+  <div class="t" style="position:absolute;left:120px;top:725px;width:640px;font-size:30px;line-height:1.5;color:var(--ink2)">Otro municipio es un archivo de configuración.</div>
+  <div class="marco" style="left:840px;top:150px;width:960px;height:600px"><img src="../capturas/landing.jpg" alt=""></div>
+  <div class="t" style="position:absolute;left:840px;top:790px;width:960px;font-size:26px;line-height:1.4;color:var(--mut)"><span style="color:var(--ink);font-weight:700">Web pública:</span> cualquiera escribe su dirección y sabe si está en zona de amenaza.</div>
+  <div class="t num">13</div>
+</section>
+
+<!-- 14 · Cierre -->
+<section class="lamina oscura" id="l14">
+  <div class="t h1" style="position:absolute;left:112px;top:300px;width:1700px;font-size:150px">Prevenir es<br>decidir antes.</div>
+  <div class="t" style="position:absolute;left:120px;top:690px;width:1600px;font-size:48px;line-height:1.3;font-weight:600;color:#a3a3a3">AlertMe dice dónde, con qué y en qué orden. <span style="color:var(--acento2)">Y cuando llueve, avisa.</span></div>
+  <div class="t pie" style="color:#737373">AlertMe · código abierto (MIT) · datos sintéticos del reto</div>
+  <div class="t num" style="color:#737373">14</div>
+</section>
+
+<script>
+const ICONOS = {
+ 'message-square-text':'<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M7 11h10"/><path d="M7 15h6"/><path d="M7 7h8"/>',
+ 'message-circle':'<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>',
+ 'send':'<path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z"/><path d="M20.7 3.3 9.34 14.66"/>',
+ 'phone-call':'<path d="M13 2a9 9 0 0 1 9 9"/><path d="M13 6a5 5 0 0 1 5 5"/><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/>',
+ 'bell-ring':'<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/>',
+ 'globe':'<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+ 'cloud-rain-wind':'<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m9.2 22 3-7"/><path d="m9 13-3 7"/><path d="m17 13-3 7"/>',
+ 'audio-lines':'<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
+};
+const $ = (s) => document.querySelector(s);
+const ico = (n) => `<svg viewBox="0 0 24 24">${ICONOS[n]}</svg>`;
+document.querySelectorAll('[data-i]').forEach((e) => { e.innerHTML = ico(e.dataset.i); });
+
+// 6 · triángulos: 110 viviendas críticas, 5 siguen críticas
+{ let h = ''; for (let i = 0; i < 110; i++) { const c = i < 5 ? '#b91c1c' : '#0f766e', x = (i % 10) * 50, y = Math.floor(i / 10) * 56;
+    h += `<svg style="position:absolute;left:${x}px;top:${y}px" width="38" height="34" viewBox="0 0 38 34"><path d="M19 3 L35 31 H3 Z" fill="${i < 5 ? c : 'none'}" stroke="${c}" stroke-width="3" stroke-linejoin="round"/></svg>`; }
+  $('#triangulos').innerHTML = h; }
+
+// 9 · canales
+{ const C = [['message-square-text','SMS','SendBlue','#3b82f6'],['message-circle','WhatsApp','API oficial de Meta','#16a34a'],['send','Telegram','Bot propio','#0ea5e9'],
+             ['phone-call','Llamada','Twilio + voz QVAC','#b91c1c'],['bell-ring','Push','Web Push por barrio','#ea580c'],['globe','Web pública','Consulta por dirección','#0f766e']];
+  let h = ''; C.forEach(([i, t, p, c], k) => { const x = 640 + (k % 3) * 400, y = 410 + Math.floor(k / 3) * 250;
+    h += `<div style="position:absolute;left:${x}px;top:${y}px;width:376px;height:220px;border-radius:28px;background:#fff;border:1px solid #e5e5e5;box-shadow:0 30px 60px -30px rgba(0,0,0,.25)"></div>
+      <div style="position:absolute;left:${x+32}px;top:${y+32}px;width:72px;height:72px;border-radius:20px;background:${c}"></div>
+      <div class="ico" style="position:absolute;left:${x+50}px;top:${y+50}px;width:36px;height:36px;color:#fff">${ico(i)}</div>
+      <div class="t" style="position:absolute;left:${x+32}px;top:${y+122}px;width:320px;font-size:38px;font-weight:900;letter-spacing:-.02em">${t}</div>
+      <div class="t" style="position:absolute;left:${x+32}px;top:${y+172}px;width:320px;font-size:22px;color:#737373">${p}</div>`; });
+  $('#canales').innerHTML = h; }
+
+// 10 · onda de voz
+{ let h = ''; [10,22,34,18,40,28,14,36,24,12,30,20,38,16,26,10,22,32].forEach((a, i) => { h += `<div style="position:absolute;left:${i*14}px;top:${22-a/2}px;width:7px;height:${a}px;border-radius:4px;background:#0f766e"></div>`; });
+  $('#onda').innerHTML = h; }
+
+// 11 · modelos QVAC
+{ const M = [['Qwen3 1.7B','Chat y explicaciones'],['GTE-Large','Búsqueda en 530 documentos'],['BGE','Rerank: 13 de 13'],['Whisper','Dictado de voz'],['Supertonic','Voz: 0,57 s'],['docTR','OCR: 1,9 s por imagen']];
+  let h = ''; M.forEach(([m, d], k) => { const x = 120 + k * 283;
+    h += `<div style="position:absolute;left:${x}px;top:790px;width:263px;height:150px;border-radius:22px;background:#171717;border:1px solid #262626"></div>
+      <div class="t" style="position:absolute;left:${x+26}px;top:816px;width:220px;font-size:30px;font-weight:700;color:#5eead4">${m}</div>
+      <div class="t" style="position:absolute;left:${x+26}px;top:866px;width:220px;font-size:21px;line-height:1.35;color:#a3a3a3">${d}</div>`; });
+  $('#modelos').innerHTML = h; }
+
+// 12 · cifras
+{ const N = [['249','pruebas automáticas','#0f766e'],['6','modelos QVAC en CPU','#0f766e'],['6','canales de aviso','#3b82f6'],['142','correcciones de datos trazadas','#ea580c'],['3','apps: web, Windows y Android','#0a0a0a'],['$0','en licencias y por consulta de IA','#b91c1c']];
+  let h = ''; N.forEach(([n, d, c], k) => { const x = 120 + (k % 3) * 570, y = 380 + Math.floor(k / 3) * 300;
+    h += `<div style="position:absolute;left:${x}px;top:${y}px;width:530px;height:2px;background:#e5e5e5"></div>
+      <div class="t h1" style="position:absolute;left:${x-6}px;top:${y+30}px;width:530px;font-size:150px;color:${c}">${n}</div>
+      <div class="t" style="position:absolute;left:${x}px;top:${y+200}px;width:530px;font-size:30px;color:#737373">${d}</div>`; });
+  $('#cifras').innerHTML = h; }
+
+// Navegación (en el navegador): flechas o clic para avanzar, F para pantalla completa.
+const L = [...document.querySelectorAll('.lamina')];
+const q = new URLSearchParams(location.search);
+let i = Math.max(0, Math.min(L.length - 1, Number(q.get('l') || 1) - 1));
+function ver() { L.forEach((e, k) => e.classList.toggle('activa', k === i)); escalar(); }
+function escalar() { if (!document.body.classList.contains('nav')) return; const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  L.forEach((e) => { e.style.transform = `translate(-50%,-50%) scale(${s})`; }); }
+document.body.classList.add(q.has('captura') ? 'captura' : 'nav');
+if (q.has('sintexto')) document.body.classList.add('sin-texto');
+addEventListener('resize', escalar);
+addEventListener('keydown', (e) => { if (['ArrowRight', 'PageDown', ' '].includes(e.key)) i = Math.min(L.length - 1, i + 1);
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) i = Math.max(0, i - 1); else if (e.key === 'f') document.documentElement.requestFullscreen?.(); else return; ver(); });
+addEventListener('click', () => { i = Math.min(L.length - 1, i + 1); ver(); });
+ver();
+</script>
+</body>
+</html>
