@@ -12,13 +12,14 @@ import { ErrorHttp, leerBinario, leerBody } from '../api/http.js';
 import { exigir } from '../api/permisos.js';
 import { E164, configurarNotificaciones, enviar } from '../notificaciones/proveedores.js';
 import { alertaCorreo, configuracionCorreo } from './correo.js';
+import { atenderTramite } from './tramites-chat.js';
 import { configuracionTwilio } from '../notificaciones/proveedores/twilio.js';
 import { firmaValida } from '../notificaciones/entrantes.js';
 import { bitacoraCompartida } from '../notificaciones/almacen.js';
 import { listaBarrios } from '../api/publico.js';
 import { normalizarTexto } from '../api/privacidad.js';
 import { estadoHablar, hablar } from '../ia/voz.js';
-import { responderCiudadano, respuestaVoz, MENU_VOZ } from './agente-ciudadano.js';
+import { formatoCanal, responderCiudadano, respuestaVoz, MENU_VOZ } from './agente-ciudadano.js';
 import { nuevoAudio, obtenerAudio } from './audios.js';
 
 const CANALES = ['sms', 'whatsapp', 'llamada', 'chat'];
@@ -28,6 +29,12 @@ export function agenteEntrante(datos, obtenerBitacora, opciones) {
   return async ({ texto, canal, telefono, turnos = [], ms, conversar }) => {
     const db = obtenerBitacora();
     const inscrito = db.inscripcionDe?.(telefono) ?? null;
+    // Reportar un caso o suscribirse: pasos fijos (no IA) que se recuerdan entre mensajes.
+    const tramite = await atenderTramite(datos, { texto, canal: canal === 'chat' ? 'sms' : canal, telefono, almacen: db, barrioInscrito: inscrito?.barrio ?? null });
+    if (tramite) {
+      console.log(`[agente ciudadano] ${canal}: ${tramite.intencion} (tramite)`);
+      return formatoCanal(canal, tramite.texto);
+    }
     const r = await responderCiudadano(datos, { texto, canal, turnos, barrioInscrito: inscrito?.barrio ?? null }, { ...opciones, ...(ms && { ms }), ...(conversar && { conversar }) });
     if (r.intencion === 'baja') db.desinscribir?.(telefono);
     console.log(`[agente ciudadano] ${canal}: ${r.intencion} (${r.origen})`); // sin número ni texto

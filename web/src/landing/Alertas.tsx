@@ -102,7 +102,7 @@ export function Alertas({ barrios, barrioInicial, punto, alQuitarPunto }: {
         <label className="flex cursor-pointer gap-3 rounded-xl border bg-muted/40 p-3 text-sm">
           <input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--acento)]" />
           <span className="text-pretty">
-            Autorizo a la Oficina de Gestión del Riesgo a usar mi número <b>solo</b> para enviarme alertas de riesgo de mi barrio o de la zona de la dirección que busqué, por el canal que elegí y a través de su proveedor de mensajería (ZommIA), según la Ley 1581 de 2012. Puedo darme de baja cuando quiera.
+            Autorizo a la Oficina de Gestión del Riesgo a usar mi número <b>solo</b> para enviarme alertas de riesgo de mi barrio o de la zona de la dirección que busqué, por el canal que elegí y a través de sus proveedores de mensajería, según la Ley 1581 de 2012. Puedo darme de baja cuando quiera.
           </span>
         </label>
         {error && <p role="alert" className="text-sm font-medium text-red-800 dark:text-red-300">{error}</p>}
