@@ -47,7 +47,10 @@ export const URL_SATELITE = (import.meta.env?.VITE_MAPA_SATELITE_URL as string |
   || 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 export const ATRIBUCION_SATELITE = 'Imágenes © <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics';
 const CLAVE_FONDO = 'mapa-fondo';
-export const fondoSatelital = () => { try { return localStorage.getItem(CLAVE_FONDO) === 'satelite'; } catch { return false; } };
+let satelitePrimero = false;
+/** La página pública abre en satélite; quien ya eligió un fondo conserva el suyo. */
+export const satelitePorDefecto = () => { satelitePrimero = true; };
+export const fondoSatelital = () => { try { const v = localStorage.getItem(CLAVE_FONDO); return v ? v === 'satelite' : satelitePrimero; } catch { return satelitePrimero; } };
 
 /** Botón del mapa que alterna entre calles y satélite. La elección se recuerda en el equipo. */
 export class ControlSatelite {

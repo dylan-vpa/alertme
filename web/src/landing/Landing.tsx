@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { MotionConfig, motion } from 'motion/react';
+import { MotionConfig, motion, useMotionValueEvent, useScroll, useTransform } from 'motion/react';
+import { satelitePorDefecto } from '@/lib/mapa-estilo';
 import {
   CheckCircle2,
   ArrowRight, BellRing, CloudRain, Hand, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Globe2, HardHat, MapPin, Menu, Phone, RadioTower, ShieldCheck, X,
@@ -55,6 +56,9 @@ const useAparece = () => (useQuieto() ? QUIETO : aparece);
 
 /** Marca AlertMe: una gota con ondas de aviso. */
 import { Marca } from '@/components/ui/marca';
+
+// En la página pública el mapa abre en vista satelital, salvo que la persona ya haya elegido otro fondo.
+satelitePorDefecto();
 
 function Logo() {
   return (
@@ -212,6 +216,21 @@ export function Landing() {
   const [verPico, setVerPico] = useState(false);
   const [ancho, setAncho] = useState(() => typeof window !== 'undefined' && matchMedia('(min-width: 1024px)').matches);
   const zonaRef = useRef<HTMLDivElement>(null);
+  // Portada inmersiva (pantallas anchas, con movimiento): el mapa llena la portada y, al bajar, se recoge en la tarjeta del mapa.
+  const pistaRef = useRef<HTMLDivElement>(null);
+  const inm = ancho && !quieto;
+  const { scrollYProgress: avance } = useScroll({ target: pistaRef, offset: ['start start', 'end end'] });
+  const opPortada = useTransform(avance, [0, 0.45], [1, 0]);
+  const yPortada = useTransform(avance, [0, 0.45], [0, -48]);
+  const opTarjeta = useTransform(avance, [0.5, 0.95], [0, 1]);
+  const [recogido, setRecogido] = useState(false);
+  useMotionValueEvent(avance, 'change', (v) => setRecogido(v > 0.5));
+  /** Lleva la vista a la tarjeta del mapa (en la portada inmersiva, al final del recorrido). */
+  const verMapa = () => {
+    const behavior = sinMovimiento() ? 'auto' : 'smooth';
+    if (inm && pistaRef.current) window.scrollTo({ top: window.scrollY + pistaRef.current.getBoundingClientRect().bottom - window.innerHeight, behavior });
+    else zonaRef.current?.scrollIntoView({ behavior, block: 'center' });
+  };
 
   useEffect(() => {
     const m = matchMedia('(min-width: 1024px)');
@@ -266,7 +285,7 @@ export function Landing() {
     setRes(z);
     setConsulta(z?.id_zona ? { tipo: 'zona', clave: z.id_zona } : null);
     requestAnimationFrame(() => {
-      zonaRef.current?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'center' });
+      verMapa();
       document.getElementById('punto-resumen')?.focus({ preventScroll: true });
     });
   };
@@ -292,7 +311,7 @@ export function Landing() {
   };
 
   const irMapa = () => {
-    zonaRef.current?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'center' });
+    verMapa();
     zonaRef.current?.focus({ preventScroll: true });
   };
 
@@ -353,9 +372,12 @@ export function Landing() {
 
       <main id="contenido" tabIndex={-1} className="outline-none">
         {/* Hero: título corto, buscador en tarjeta y banda con el mapa */}
-        <section id="top" aria-labelledby="hero-t" className="relative scroll-mt-20 overflow-x-clip">
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[linear-gradient(180deg,color-mix(in_oklab,var(--acento)_9%,var(--background))_0%,var(--background)_100%)]" />
-          <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24 pt-24 sm:pt-28 lg:pt-32">
+        <section id="top" aria-labelledby="hero-t" className={cn('relative scroll-mt-20', !inm && 'overflow-x-clip')}>
+          {!inm && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[linear-gradient(180deg,color-mix(in_oklab,var(--acento)_9%,var(--background))_0%,var(--background)_100%)]" />}
+          <div ref={pistaRef} className={cn(inm && 'relative h-[175svh]')}>
+          <div className={cn(inm ? 'sticky top-0 h-svh overflow-hidden' : 'mx-auto max-w-[90rem] px-6 pt-24 sm:pt-28 md:px-12 lg:pt-32 xl:px-24')}>
+            <motion.div style={inm ? { opacity: opPortada, y: yPortada } : undefined}
+              className={cn(inm && 'pointer-events-none absolute inset-x-0 top-0 z-20 mx-auto max-w-[90rem] px-12 pt-28 text-white xl:px-24 [&_h1]:[text-shadow:0_2px_24px_rgb(0_0_0/0.45)]', inm && recogido && 'invisible')}>
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-3xl">
                 <motion.p initial={quieto ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
@@ -366,23 +388,27 @@ export function Landing() {
                 </h1>
               </div>
               <motion.div initial={quieto ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }} className="max-w-sm lg:pb-2">
-                <p className="text-lg text-pretty text-muted-foreground">Escriba cualquier dirección de Barranquilla: la marcamos en el mapa y le decimos si está en una zona de amenaza, si hay alerta por lluvia y qué hacer.</p>
+                <p className={cn('text-lg text-pretty', inm ? 'text-white/90 [text-shadow:0_1px_12px_rgb(0_0_0/0.5)]' : 'text-muted-foreground')}>Escriba cualquier dirección de Barranquilla: la marcamos en el mapa y le decimos si está en una zona de amenaza, si hay alerta por lluvia y qué hacer.</p>
               </motion.div>
             </div>
 
-            <motion.div initial={quieto ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15, ease: [0.2, 0.8, 0.2, 1] }} className="relative z-20 mt-8">
+            <motion.div initial={quieto ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15, ease: [0.2, 0.8, 0.2, 1] }} className={cn('relative z-20 mt-8', inm && 'pointer-events-auto text-foreground')}>
               <BuscadorServicio barrios={barrios} localidad={res?.localidad ?? null} cargando={cargando}
                 alBuscar={(b, a) => { setPico(false); setUbic(null); setPuntoAlertas(null); setAmenaza(a === 'todas' ? null : a); setConsulta({ tipo: 'barrio', clave: b }); }}
                 alUbicar={aplicarPunto}
                 alMapa={irMapa} />
-              {error && <p role="alert" className="mt-3 text-sm font-medium text-red-800 dark:text-red-300">{error}</p>}
+              {error && <p role="alert" className={cn('mt-3 text-sm font-medium', inm ? 'w-fit rounded-full bg-background px-3 py-1 text-red-800 dark:text-red-300' : 'text-red-800 dark:text-red-300')}>{error}</p>}
+            </motion.div>
             </motion.div>
 
             {/* Banda: mensaje sobre el mapa (en escritorio la tarjeta flota sobre el mapa) */}
-            <motion.div initial={quieto ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
-              ref={zonaRef} id="mapa" tabIndex={-1}
-              className="relative mt-6 flex scroll-mt-24 flex-col overflow-hidden rounded-[2rem] bg-[#0a1628] outline-none focus-visible:ring-4 focus-visible:ring-acento/50 lg:block lg:h-[36rem]">
-              <div className="relative order-2 h-[22rem] sm:h-[26rem] lg:absolute lg:inset-0 lg:h-auto">
+            <motion.div initial={quieto || inm ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+              ref={zonaRef} id="mapa" tabIndex={-1} style={inm ? ({ '--p': avance } as React.CSSProperties & Record<string, unknown>) : undefined}
+              className={cn('overflow-hidden bg-[#0a1628] outline-none focus-visible:ring-4 focus-visible:ring-acento/50', inm
+                ? 'absolute [--lado:3rem] xl:[--lado:max(6rem,calc((100vw-90rem)/2+6rem))] [top:calc(var(--p)*5.5rem)] [right:calc(var(--p)*var(--lado))] [bottom:calc(var(--p)*1.5rem)] [left:calc(var(--p)*var(--lado))] [border-radius:calc(var(--p)*2rem)]'
+                : 'relative mt-6 flex scroll-mt-24 flex-col rounded-[2rem] lg:block lg:h-[36rem]')}>
+              {/* En la portada el mapa es fondo: no recibe el puntero hasta que se recoge en la tarjeta. */}
+              <div className={cn('relative order-2 h-[22rem] sm:h-[26rem] lg:absolute lg:inset-0 lg:h-auto', inm && !recogido && 'pointer-events-none')}>
                 <Suspense fallback={<div className="h-full animate-pulse bg-muted" />}>
                   {zonas && <Mapa zonas={zonas} coloresZona={colores} rellenoIzquierdo={ancho ? 560 : 16} leyenda={false} zoomConRueda={false} seguirSeleccion={false}
                     zonasAlerta={verPico ? estado?.zonas_en_alerta_pico : estado?.zonas_en_alerta}
@@ -391,19 +417,23 @@ export function Landing() {
                     marcador={ubic ? { lon: ubic.punto.lon, lat: ubic.punto.lat, etiqueta: ubic.punto.etiqueta, color: NIVEL[A_NIVEL[ubic.evaluacion.nivel]].color } : null}
                     alZona={(id) => { setUbic(null); setPuntoAlertas(null); setPico(verPico); setAmenaza(null); setConsulta({ tipo: 'zona', clave: id }); }} />}
                 </Suspense>
+                {inm && <motion.div aria-hidden style={{ opacity: opPortada }} className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(4_12_24/0.72)_0%,rgb(4_12_24/0.38)_45%,rgb(4_12_24/0.12)_100%)]" />}
+                <motion.div style={inm ? { opacity: opTarjeta } : undefined} className="pointer-events-none absolute inset-0">
                 <div className="pointer-events-none absolute top-3 right-3 flex items-center gap-2 rounded-full border bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur">
                   <Hand className="size-4 text-acento" aria-hidden />Toque cualquier punto para ver su riesgo
                 </div>
-                <ul aria-label="Nivel de riesgo de cada zona" className="pointer-events-none absolute top-14 left-3 flex flex-wrap gap-1.5 text-xs lg:top-auto lg:bottom-6 lg:left-[34.5rem]">
+                <ul aria-label="Nivel de riesgo de cada zona" className="pointer-events-none absolute top-14 left-3 flex flex-wrap gap-1.5 text-xs lg:top-auto lg:bottom-10 lg:left-[34.5rem]">
                   {(Object.keys(A_NIVEL) as NivelPublico[]).map((k) => (
                     <li key={k} className="flex items-center gap-1.5 rounded-full border bg-background/90 px-2.5 py-1 backdrop-blur">
                       <span className="size-2.5 rounded-full" style={{ background: NIVEL[A_NIVEL[k]].color }} aria-hidden />{NOMBRE_NIVEL[k]}
                     </li>
                   ))}
                 </ul>
+                </motion.div>
               </div>
 
-              <div className="relative order-1 m-3 rounded-[1.5rem] bg-[#0a1628]/95 p-6 text-white sm:m-4 sm:p-8 lg:absolute lg:top-6 lg:bottom-6 lg:left-6 lg:m-0 lg:flex lg:w-[31rem] lg:flex-col lg:justify-between lg:p-10 lg:shadow-2xl lg:backdrop-blur">
+              <motion.div style={inm ? { opacity: opTarjeta } : undefined} inert={inm && !recogido}
+                className={cn('relative order-1 m-3 rounded-[1.5rem] bg-[#0a1628]/95 p-6 text-white sm:m-4 sm:p-8 lg:absolute lg:top-6 lg:bottom-6 lg:left-6 lg:m-0 lg:flex lg:w-[31rem] lg:flex-col lg:justify-between lg:p-10 lg:shadow-2xl lg:backdrop-blur', inm && !recogido && 'pointer-events-none')}>
                 <Lluvia intensidad={verPico ? 0.85 : 0.18} className="rounded-[1.5rem]" />
                 <div className="relative">
                   <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">
@@ -449,9 +479,12 @@ export function Landing() {
                     </button>
                   )}
                 </div>
-              </div>
+              </motion.div>
             </motion.div>
+          </div>
+          </div>
 
+          <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24">
             <div className="relative">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-6 py-8 sm:py-10 lg:grid-cols-4">
               {([
