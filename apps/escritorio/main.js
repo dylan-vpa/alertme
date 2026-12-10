@@ -30,17 +30,20 @@ async function arrancar() {
 }
 
 function abrirExterno(destino) {
-  if (['https:', 'http:', 'mailto:', 'tel:'].includes(new URL(destino).protocol)) {
+  if (URL.canParse(String(destino ?? '')) && ['https:', 'http:', 'mailto:', 'tel:'].includes(new URL(destino).protocol)) {
     void shell.openExternal(destino).catch(() => {});
   }
 }
 
 async function abrir() {
   const sesion = session.fromPartition('persist:alertme');
-  const propia = (url) => Boolean(origen) && new URL(url).origin === origen;
+  // Los avisos de permisos pueden llegar sin URL (por ejemplo, al consultar el permiso de notificaciones): no es propia.
+  const propia = (url) => Boolean(origen) && URL.canParse(String(url ?? '')) && new URL(url).origin === origen;
   sesion.webRequest.onBeforeRequest(({ url }, responder) => {
-    const protocolo = new URL(url).protocol;
-    responder({ cancel: !(propia(url) || url === carga || protocolo === 'data:') });
+    const protocolo = URL.canParse(url) ? new URL(url).protocol : '';
+    // Único destino externo: las teselas del mapa de calles (sin datos del territorio). Sin internet, el mapa usa su fondo liso.
+    const mapa = URL.canParse(url) && new URL(url).protocol === 'https:' && new URL(url).hostname === 'tiles.openfreemap.org';
+    responder({ cancel: !(propia(url) || mapa || url === carga || protocolo === 'data:' || protocolo === 'blob:') });
   });
   sesion.setPermissionCheckHandler((contenido, permiso, solicitante) =>
     contenido === ventana?.webContents && propia(solicitante) && permiso === 'media');
@@ -54,17 +57,20 @@ async function abrir() {
   ]));
 
   ventana = new BrowserWindow({
-    width: 1280, height: 850, minWidth: 800, minHeight: 600, title: 'AlertMe', icon: icono,
+    width: 1280, height: 850, minWidth: 800, minHeight: 600, title: 'AlertMe', icon: icono, autoHideMenuBar: false,
     webPreferences: { session: sesion, contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false },
   });
-  ventana.webContents.on('will-navigate', (evento, url) => {
+  ventana.setMenuBarVisibility(false); // sin barra de menú a la vista; los atajos (copiar, pegar, recargar, zoom) siguen activos
+  ventana.webContents.on('will-navigate', (evento, urlVieja) => {
+    const url = evento.url ?? urlVieja;
     if (propia(url)) return;
     evento.preventDefault();
     abrirExterno(url);
   });
-  ventana.webContents.on('will-redirect', (evento, url) => { if (!propia(url)) evento.preventDefault(); });
-  ventana.webContents.on('will-frame-navigate', (evento, detalles) => {
-    if (!detalles.isMainFrame && !propia(detalles.url)) evento.preventDefault();
+  ventana.webContents.on('will-redirect', (evento, urlVieja) => { if (!propia(evento.url ?? urlVieja)) evento.preventDefault(); });
+  // Los datos de la navegación van en el propio evento (url, isMainFrame); el segundo argumento es la URL en texto.
+  ventana.webContents.on('will-frame-navigate', (evento) => {
+    if (!evento.isMainFrame && !propia(evento.url)) evento.preventDefault();
   });
   ventana.webContents.setWindowOpenHandler(({ url }) => {
     if (propia(url)) void ventana.loadURL(url).catch(() => {});
@@ -78,7 +84,8 @@ async function abrir() {
   origen = await servidor.listo;
   if (cerrando) return;
   void servidor.fin.then(() => { if (!cerrando) fallo('El servidor local se cerró. Abra AlertMe de nuevo.'); });
-  await ventana.loadURL(`${origen}/app/`);
+  // Sin sesión, la app pasa sola al ingreso mientras carga: esa navegación interrumpida no es un fallo.
+  await ventana.loadURL(`${origen}/app/`).catch((error) => { if (error?.code !== 'ERR_ABORTED') throw error; });
   if (process.env.ALERTME_AUTOPRUEBA) await autoprueba(process.env.ALERTME_AUTOPRUEBA);
 }
 
