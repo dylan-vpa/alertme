@@ -21,7 +21,7 @@ const PISTAS = {
   quema: /\b(quema|fuego|incendi|humo|candela)\w*/,
 };
 const RE_QUIERO_REPORTAR = /\b(report\w*|denunci\w*|quiero avisar de|hay un problema)\b/;
-const RE_SUSCRIBIR = /\b(suscrib\w*|inscrib\w*|recibir (las )?alertas|quiero (recibir )?(las )?alertas|avisenme|me avisen)\b/;
+export const RE_SUSCRIBIR = /\b(suscrib\w*|inscrib\w*|recibir (las )?alertas|quiero (recibir )?(las )?alertas|avisenme|me avisen)\b/;
 const RE_CANCELAR = /^(cancelar|cancela|cancelo|olvidalo|dejalo|salir)\b/;
 const RE_SI = /^(si|sí|acepto|si acepto|dale|ok|listo|de acuerdo|claro)\b/;
 const RE_RADICADO = /\btp-\d{4}-\d{3,6}\b/i;
@@ -64,7 +64,7 @@ export async function atenderTramite(datos, { texto, canal, telefono, almacen, b
 
   if (!e) {
     if (RE_QUIERO_REPORTAR.test(t)) e = { tramite: 'reporte' };
-    else if (RE_SUSCRIBIR.test(t) && !String(telefono).startsWith('tg:')) e = { tramite: 'alertas' }; // Telegram no tiene número
+    else if (RE_SUSCRIBIR.test(t) && !/^(tg|web):/.test(String(telefono))) e = { tramite: 'alertas' }; // Telegram y el chat de la página no tienen número
     else return null;
     e.inicio = true;
   } else if (RE_CANCELAR.test(t)) {

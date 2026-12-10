@@ -57,6 +57,12 @@ const useAparece = () => (useQuieto() ? QUIETO : aparece);
 /** Marca AlertMe: una gota con ondas de aviso. */
 import { Marca } from '@/components/ui/marca';
 
+/** Margen lateral de la tarjeta del mapa en la portada inmersiva (la misma cuenta que --lado). */
+const ladoPx = () => (typeof window === 'undefined' ? 48 : window.innerWidth >= 1280 ? Math.max(96, (window.innerWidth - 1440) / 2 + 96) : 48);
+
+// El chat de la esquina se descarga aparte, después de la página.
+const ChatFlotante = lazy(() => import('./ChatFlotante'));
+
 // En la página pública el mapa abre en vista satelital, salvo que la persona ya haya elegido otro fondo.
 satelitePorDefecto();
 
@@ -405,12 +411,14 @@ export function Landing() {
             <motion.div initial={quieto || inm ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
               ref={zonaRef} id="mapa" tabIndex={-1} style={inm ? ({ '--p': avance } as React.CSSProperties & Record<string, unknown>) : undefined}
               className={cn('overflow-hidden bg-[#0a1628] outline-none focus-visible:ring-4 focus-visible:ring-acento/50', inm
-                ? 'absolute [--lado:3rem] xl:[--lado:max(6rem,calc((100vw-90rem)/2+6rem))] [top:calc(var(--p)*5.5rem)] [right:calc(var(--p)*var(--lado))] [bottom:calc(var(--p)*1.5rem)] [left:calc(var(--p)*var(--lado))] [border-radius:calc(var(--p)*2rem)]'
+                // El mapa no cambia de tamaño al bajar (redibujarlo en cada cuadro es lo caro): solo se recorta, y los
+                // controles y la tarjeta se corren hacia dentro con la misma cuenta.
+                ? 'absolute inset-0 will-change-[clip-path] [--lado:3rem] xl:[--lado:max(6rem,calc((100vw-90rem)/2+6rem))] [--t:calc(var(--p)*5.5rem)] [--x:calc(var(--p)*var(--lado))] [--b:calc(var(--p)*1.5rem)] [clip-path:inset(var(--t)_var(--x)_var(--b)_var(--x)_round_calc(var(--p)*2rem))] [&_.maplibregl-ctrl-bottom-right]:[right:var(--x)]! [&_.maplibregl-ctrl-bottom-right]:[bottom:var(--b)]!'
                 : 'relative mt-6 flex scroll-mt-24 flex-col rounded-[2rem] lg:block lg:h-[36rem]')}>
               {/* En la portada el mapa es fondo: no recibe el puntero hasta que se recoge en la tarjeta. */}
               <div className={cn('relative order-2 h-[22rem] sm:h-[26rem] lg:absolute lg:inset-0 lg:h-auto', inm && !recogido && 'pointer-events-none')}>
                 <Suspense fallback={<div className="h-full animate-pulse bg-muted" />}>
-                  {zonas && <Mapa zonas={zonas} coloresZona={colores} rellenoIzquierdo={ancho ? 560 : 16} leyenda={false} zoomConRueda={false} seguirSeleccion={false}
+                  {zonas && <Mapa zonas={zonas} coloresZona={colores} rellenoIzquierdo={ancho ? 560 + (inm ? ladoPx() : 0) : 16} leyenda={false} zoomConRueda={false} seguirSeleccion={false}
                     zonasAlerta={verPico ? estado?.zonas_en_alerta_pico : estado?.zonas_en_alerta}
                     zonaActiva={consulta?.tipo === 'zona' ? consulta.clave : null}
                     marcasZona alPunto={tocarMapa}
@@ -418,7 +426,7 @@ export function Landing() {
                     alZona={(id) => { setUbic(null); setPuntoAlertas(null); setPico(verPico); setAmenaza(null); setConsulta({ tipo: 'zona', clave: id }); }} />}
                 </Suspense>
                 {inm && <motion.div aria-hidden style={{ opacity: opPortada }} className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(4_12_24/0.72)_0%,rgb(4_12_24/0.38)_45%,rgb(4_12_24/0.12)_100%)]" />}
-                <motion.div style={inm ? { opacity: opTarjeta } : undefined} className="pointer-events-none absolute inset-0">
+                <motion.div style={inm ? { opacity: opTarjeta } : undefined} className={cn('pointer-events-none absolute', inm ? '[top:var(--t)] [right:var(--x)] [bottom:var(--b)] [left:var(--x)]' : 'inset-0')}>
                 <div className="pointer-events-none absolute top-3 right-3 flex items-center gap-2 rounded-full border bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur">
                   <Hand className="size-4 text-acento" aria-hidden />Toque cualquier punto para ver su riesgo
                 </div>
@@ -433,7 +441,8 @@ export function Landing() {
               </div>
 
               <motion.div style={inm ? { opacity: opTarjeta } : undefined} inert={inm && !recogido}
-                className={cn('relative order-1 m-3 rounded-[1.5rem] bg-[#0a1628]/95 p-6 text-white sm:m-4 sm:p-8 lg:absolute lg:top-6 lg:bottom-6 lg:left-6 lg:m-0 lg:flex lg:w-[31rem] lg:flex-col lg:justify-between lg:p-10 lg:shadow-2xl lg:backdrop-blur', inm && !recogido && 'pointer-events-none')}>
+                className={cn('relative order-1 m-3 rounded-[1.5rem] bg-[#0a1628]/95 p-6 text-white sm:m-4 sm:p-8 lg:absolute lg:m-0 lg:flex lg:w-[31rem] lg:flex-col lg:justify-between lg:p-10 lg:shadow-2xl',
+                  inm ? 'bg-[#0a1628]/[0.97] [top:calc(var(--t)+1.5rem)] [bottom:calc(var(--b)+1.5rem)] [left:calc(var(--x)+1.5rem)]' : 'lg:top-6 lg:bottom-6 lg:left-6 lg:backdrop-blur', inm && !recogido && 'pointer-events-none')}>
                 <Lluvia intensidad={verPico ? 0.85 : 0.18} className="rounded-[1.5rem]" />
                 <div className="relative">
                   <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">
@@ -715,6 +724,7 @@ export function Landing() {
           </div>
         </section>
       </main>
+      <Suspense fallback={null}><ChatFlotante /></Suspense>
 
       {/* Footer completo */}
       <Footer />

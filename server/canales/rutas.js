@@ -12,7 +12,8 @@ import { ErrorHttp, leerBinario, leerBody } from '../api/http.js';
 import { exigir } from '../api/permisos.js';
 import { E164, configurarNotificaciones, enviar } from '../notificaciones/proveedores.js';
 import { alertaCorreo, configuracionCorreo } from './correo.js';
-import { atenderTramite } from './tramites-chat.js';
+import { atenderTramite, RE_SUSCRIBIR } from './tramites-chat.js';
+import { anotar, historial } from './conversaciones.js';
 import { configuracionTwilio } from '../notificaciones/proveedores/twilio.js';
 import { firmaValida } from '../notificaciones/entrantes.js';
 import { bitacoraCompartida } from '../notificaciones/almacen.js';
@@ -23,6 +24,7 @@ import { formatoCanal, responderCiudadano, respuestaVoz, MENU_VOZ } from './agen
 import { nuevoAudio, obtenerAudio } from './audios.js';
 
 const CANALES = ['sms', 'whatsapp', 'llamada', 'chat'];
+const MENU_WEB = '*AlertMe · Gestión del Riesgo*\nEscríbame:\n• *RIESGO* y su barrio (o su dirección)\n• *ALERTA* para saber si hay alerta por lluvia\n• *REPORTAR* para reportar un arroyo tapado, una grieta u otro caso\n• *INUNDACION*, *DESLIZAMIENTO* o *INCENDIO* para saber qué hacer\n• O su pregunta con sus palabras.\nSi hay peligro, llame al 123.';
 
 /** Respuesta del agente a un SMS o WhatsApp entrante. «BAJA» borra el número de las inscripciones. */
 export function agenteEntrante(datos, obtenerBitacora, opciones) {
@@ -45,6 +47,39 @@ export function agenteEntrante(datos, obtenerBitacora, opciones) {
 export function rutasCanales(r, datos, { env = process.env, voz = { estadoHablar, hablar }, almacen, agente } = {}) {
   let db = almacen;
   const bitacora = () => db ??= bitacoraCompartida(env.NOTIF_DB);
+
+  // ---- chat de la página pública: el mismo agente ciudadano de WhatsApp y SMS, sin número ni cuenta.
+  // La conversación se recuerda 2 horas en memoria, por una sesión al azar que crea el navegador. Reportar un caso
+  // funciona igual que por WhatsApp; para inscribirse a alertas hace falta un número, así que remite al formulario.
+  const ritmo = new Map(); // ip → [marcas de tiempo]
+  r.post('/api/publico/chat', async (ctx) => {
+    const b = (await leerBody(ctx.req, 4 * 1024)) ?? {};
+    const texto = String(b.texto ?? '').slice(0, 500).trim();
+    const sesion = String(b.sesion ?? '');
+    if (!texto) throw new ErrorHttp(400, 'Escriba su mensaje.');
+    if (!/^[A-Za-z0-9-]{12,64}$/.test(sesion)) throw new ErrorHttp(400, 'Falta la sesión del chat.');
+    const ip = ctx.req.socket?.remoteAddress || 'desconocida', ahora = Date.now();
+    const marcas = (ritmo.get(ip) ?? []).filter((t) => ahora - t < 60_000);
+    if (marcas.length >= 20) throw new ErrorHttp(429, 'Va muy rápido. Espere un momento y vuelva a escribir.');
+    marcas.push(ahora); ritmo.set(ip, marcas);
+    if (ritmo.size > 5000) ritmo.delete(ritmo.keys().next().value);
+    const clave = `web:${sesion}`;
+    const turnos = historial(clave);
+    const cerrar = (texto2, intencion, origen, extra = {}) => {
+      anotar(clave, 'ciudadano', texto); anotar(clave, 'agente', texto2);
+      console.log(`[agente ciudadano] web: ${intencion} (${origen})`); // sin texto ni sesión
+      return { texto: texto2, intencion, origen, ...extra };
+    };
+    const tramite = await atenderTramite(datos, { texto, canal: 'whatsapp', telefono: clave, almacen: bitacora() });
+    if (tramite) return cerrar(formatoCanal('whatsapp', tramite.texto), tramite.intencion, 'reglas');
+    if (RE_SUSCRIBIR.test(normalizarTexto(texto))) {
+      return cerrar('Para avisarle necesito su número de celular. Llene el formulario de alertas de esta página: escoja su barrio y cómo quiere que le avisemos (WhatsApp, SMS o llamada).', 'alertas', 'reglas', { accion: 'alertas' });
+    }
+    const res = await responderCiudadano(datos, { texto, canal: 'whatsapp', turnos }, agente);
+    // El menú de WhatsApp habla de «por aquí» y de BAJA, que en la página no aplican.
+    if (res.intencion === 'menu') return cerrar(MENU_WEB, 'menu', 'reglas');
+    return cerrar(res.texto, res.intencion, res.origen, res.intencion === 'reportar' ? { accion: 'reportar' } : {});
+  });
 
   // ---- consola de prueba para Prevención: lo que respondería el agente, sin enviar nada
   r.post('/api/canales/agente/probar', async (ctx) => {

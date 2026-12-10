@@ -250,3 +250,21 @@ test('consola de prueba del agente: solo Prevención y nunca envía', async (t) 
   assert.match(v.data.texto, /desliz/i);
   assert.equal(s.llamadas.length, 0);
 });
+
+test('chat de la página pública: mismo agente, sin cuenta, y las alertas remiten al formulario', async (t) => {
+  const s = await iniciar(t);
+  const publico = { 'Content-Type': 'application/json' };
+  const chat = (texto, sesion = 'sesion-de-prueba-0001') => s.pedir('/api/publico/chat', { method: 'POST', headers: publico, body: { texto, sesion } });
+  assert.equal((await chat('hola', 'corta')).status, 400);
+  assert.equal((await chat('  ')).status, 400);
+  const menu = await chat('hola');
+  assert.equal(menu.status, 200);
+  assert.equal(menu.data.intencion, 'menu');
+  assert.doesNotMatch(menu.data.texto, /BAJA|por aquí/);
+  const fuego = await chat('que hago si hay un incendio');
+  assert.equal(fuego.data.intencion, 'consejos_incendio_forestal_antes');
+  const alertas = await chat('quiero recibir alertas');
+  assert.equal(alertas.data.accion, 'alertas');
+  assert.match((await chat('quiero reportar un caso')).data.texto, /\d\./); // empieza el trámite de reporte, como en WhatsApp
+  assert.equal(s.llamadas.length, 0);
+});
