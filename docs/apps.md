@@ -18,7 +18,7 @@ AlertMe tiene dos apps además de la web. Las dos usan el mismo servidor Node de
 - Seguridad de la ventana: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, sin `webview`. La sesión solo permite pedidos al origen del servidor local; los enlaces externos (https, mailto, tel) se abren en el navegador del sistema. Solo se concede el micrófono, para el dictado.
 - Menú en español (Archivo, Editar, Ver) e ícono de AlertMe generado desde `web/public/favicon.svg`.
 - Al cerrar, la app desconecta el canal IPC; el servidor cierra sus conexiones, libera QVAC (`close()` de `@qvac/sdk`) y termina. Si no termina en 4,5 s, la app lo detiene.
-- En la app instalada, los datos que cambian (usuarios, base de conocimiento, visitas, reportes, caché de IA) viven en el perfil del usuario (`%APPDATA%\AlertMe`), no en la carpeta de instalación. Un `.env` en esa carpeta permite configurar, por ejemplo, la mensajería o el primer administrador.
+- En la app instalada, los datos que cambian (usuarios, base de conocimiento, visitas, reportes, caché de IA) viven en el perfil del usuario (`%APPDATA%\alertme-escritorio`), no en la carpeta de instalación. Para usar la misma cuenta y contraseña que un servidor de AlertMe del mismo equipo, deje junto al ejecutable un archivo `alertme.env` con `AUTH_DB=<ruta de la base de usuarios del servidor>`. Un `.env` en esa carpeta permite configurar, por ejemplo, la mensajería o el primer administrador.
 
 ### Generar el instalador
 

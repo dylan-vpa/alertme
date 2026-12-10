@@ -1,7 +1,8 @@
 import { app, BrowserWindow, Menu, dialog, session, shell } from 'electron';
-import { cp, mkdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseEnv } from 'node:util';
 import { iniciarServidor } from './servidor.js';
 
 const local = import.meta.dirname;
@@ -19,10 +20,13 @@ async function arrancar() {
   await mkdir(perfil, { recursive: true });
   try { await mkdir(base); await cp(path.join(raiz, 'data/kb'), base, { recursive: true }); }
   catch (error) { if (error.code !== 'EEXIST') throw error; }
+  // Un archivo «alertme.env» junto al ejecutable puede fijar AUTH_DB para compartir la base de usuarios
+  // con un servidor de AlertMe del mismo equipo (misma cuenta y contraseña en la web y en el escritorio).
+  const junto = await readFile(path.join(path.dirname(process.execPath), 'alertme.env'), 'utf8').then(parseEnv, () => ({}));
   return iniciarServidor({
     raiz, cwd: perfil, node: path.join(raiz, process.platform === 'win32' ? 'node.exe' : 'node'),
     env: {
-      AUTH_DB: path.join(perfil, 'auth', 'auth.db'), KB_DIR: base,
+      AUTH_DB: junto.AUTH_DB || path.join(perfil, 'auth', 'auth.db'), KB_DIR: base,
       VISITAS_ARCHIVO: path.join(perfil, 'visitas.json'), REPORTES_ARCHIVO: path.join(perfil, 'reportes.json'),
       IA_CACHE_DIR: path.join(perfil, 'cache-ia'),
     },
