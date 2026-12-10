@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { BellRing, CloudRain, LifeBuoy, MapPin, MapPinned, Ruler, Waves } from 'lucide-react';
+import { BellRing, CloudRain, Flag, LifeBuoy, Map as MapaIcono, MapPin, MapPinned, Ruler, Waves } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MarcaNivel } from '@/components/ui/nivel';
 import { NIVEL } from '@/lib/dominio';
@@ -37,12 +37,18 @@ export function FichaDireccion({ r, alInscribirse, alMapa }: { r: PuntoUbicado; 
   const lluvia = e.lluvia_fuente === 'muestra'
     ? `Datos de muestra al ${fechaLarga(e.fecha_demo)}`
     : e.lluvia_fuente ? `${NOMBRE_FUENTE[e.lluvia_fuente]} · ${fechaLarga(e.lluvia_fecha_hora)}` : 'Sin datos del servicio de clima';
+  const ent = e.entorno ?? null;
+  const arroyo = ent?.arroyos[0];
+  const plan = ent?.plan_comunitario;
   const datos: { icono: typeof Ruler; t: string; v: string; d?: string }[] = [
     ...(e.zona ? [{
       icono: amenaza?.icono ?? Ruler, t: dentro ? 'Zona de amenaza' : 'Zona más cercana', v: e.zona.nombre_zona,
       d: dentro ? `${amenaza?.nombre ?? 'Amenaza'} · franja ${e.zona.franja ?? ''}` : `${amenaza?.nombre ?? 'Amenaza'} · a ${metros(e.zona.distancia_m)}`,
     }] : []),
-    ...(e.cauce_m != null ? [{ icono: Waves, t: 'Arroyo o cauce más cercano', v: `a ${metros(e.cauce_m)}`, d: e.cauce_m <= 100 ? 'Muy cerca: no lo cruce cuando llueva.' : undefined }] : []),
+    ...(arroyo ? [{ icono: Waves, t: 'Arroyo más cercano (Alcaldía)', v: arroyo.nombre, d: `${arroyo.estado} · ${arroyo.distancia_m ? `a ${metros(arroyo.distancia_m)}` : 'pasa por aquí'}${arroyo.distancia_m <= 100 ? '. No lo cruce cuando llueva.' : ''}` }]
+      : e.cauce_m != null ? [{ icono: Waves, t: 'Arroyo o cauce más cercano', v: `a ${metros(e.cauce_m)}`, d: e.cauce_m <= 100 ? 'Muy cerca: no lo cruce cuando llueva.' : undefined }] : []),
+    ...(ent?.barrio ? [{ icono: MapaIcono, t: 'Barrio según el POT', v: ent.barrio.nombre, d: [ent.barrio.localidad && `Localidad ${ent.barrio.localidad}`, ent.sector].filter(Boolean).join(' · ') || undefined }] : []),
+    ...(plan?.punto_encuentro ? [{ icono: Flag, t: `Punto de encuentro del plan comunitario${plan.fecha ? ` (${plan.fecha})` : ''}`, v: plan.punto_encuentro, d: plan.ruta ? `Ruta de evacuación: ${plan.ruta}` : undefined }] : []),
     { icono: CloudRain, t: 'Lluvia', v: e.en_alerta ? 'Hay alerta por lluvia en su zona' : e.zonas_en_alerta ? `${e.zonas_en_alerta} ${e.zonas_en_alerta === 1 ? 'zona' : 'zonas'} de la ciudad en alerta` : 'Sin alerta por lluvia', d: lluvia },
   ];
 

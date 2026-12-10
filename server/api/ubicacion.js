@@ -17,6 +17,7 @@ import { interpretarDireccion, indiceCalles } from '../geo/calles.js';
 import { buscarLugares } from '../geo/nominatim.js';
 import { evaluarPunto, enMunicipio, BARRIO_MAX_M } from '../geo/punto.js';
 import { integracionActiva } from '../integraciones/index.js';
+import { entornoPunto } from '../datos_abiertos/barranquilla.js';
 import { almacenConsultas } from '../notificaciones/almacen.js';
 
 const AMENAZA = { inundacion: 'inundación', deslizamiento: 'deslizamiento', incendio_forestal: 'incendio forestal' };
@@ -50,6 +51,7 @@ export async function evaluacionPublica(datos, lon, lat) {
   const barrio = e.barrio_cercano && e.barrio_cercano.distancia_m <= BARRIO_MAX_M ? { nombre: e.barrio_cercano.nombre, localidad: e.barrio_cercano.localidad } : null;
   return {
     exposicion: e.exposicion, nivel, nivel_texto: NIVEL_TEXTO[nivel], titulo, explicacion,
+    entorno: entornoPublico(lon, lat),
     zona: z ? { id_zona: z.id_zona, nombre_zona: z.nombre_zona, tipo_amenaza: z.tipo_amenaza, franja: z.franja, distancia_m: z.distancia_m } : null,
     cauce_m: e.cauce_m != null && e.cauce_m <= 1000 ? e.cauce_m : null,
     barrio_cercano: barrio,
@@ -62,6 +64,22 @@ export async function evaluacionPublica(datos, lon, lat) {
     zonas_en_alerta: resumen ? (resumen.en_alerta ? 1 : 0) : lluvia?.zonas_en_alerta.length ?? 0,
     linea_emergencias: '123', fuentes: FUENTES,
     nota: 'Demo con datos sintéticos: las zonas de amenaza son de ejemplo, no un mapa oficial. La ubicación es aproximada (la cuadra). No guardamos su dirección.',
+  };
+}
+
+/**
+ * Entorno real del punto con datos abiertos de Barranquilla (barrio y sector del POT, arroyos de la Alcaldía y el plan
+ * comunitario del barrio). Son capas públicas; null si no están cargadas.
+ */
+export function entornoPublico(lon, lat) {
+  const e = entornoPunto(lon, lat);
+  if (!e) return null;
+  const p = e.plan_comunitario;
+  return {
+    barrio: e.barrio, sector: e.sector, suelo_urbano: e.suelo_urbano,
+    arroyos: e.arroyos.slice(0, 2).map(({ nombre, estado, distancia_m }) => ({ nombre, estado, distancia_m })),
+    plan_comunitario: p ? { barrio: p.barrio, fecha: p.fecha, punto_encuentro: p.puntos_de_encuentro.split(';')[0].trim() || null, ruta: p.rutas_de_evacuacion.split(';')[0].trim() || null } : null,
+    fuente: 'Datos abiertos de Barranquilla (Alcaldía y datos.gov.co)',
   };
 }
 

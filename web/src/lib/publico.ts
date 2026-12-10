@@ -35,8 +35,17 @@ export type Exposicion = 'dentro_alta' | 'dentro_media' | 'cerca' | 'fuera';
 export interface PuntoBuscado { lon: number; lat: number; etiqueta: string; precision: 'cuadra' | 'cruce_cercano' | 'lugar' | 'punto' | 'gps'; metodo: string }
 
 /** Qué tan expuesto está un punto a las zonas de amenaza, con la ficha pública de la zona si cae dentro o cerca. */
+/** Entorno real del punto con datos abiertos de Barranquilla (POT, arroyos de la Alcaldía, plan comunitario). */
+export interface EntornoAbierto {
+  barrio: { nombre: string; localidad: string | null } | null; sector: string | null; suelo_urbano: boolean;
+  arroyos: { nombre: string; estado: string; distancia_m: number }[];
+  plan_comunitario: { barrio: string; fecha: string | null; punto_encuentro: string | null; ruta: string | null } | null;
+  fuente: string;
+}
+
 export interface Evaluacion {
   exposicion: Exposicion; nivel: NivelPublico; nivel_texto: string; titulo: string; explicacion: string;
+  entorno?: EntornoAbierto | null;
   zona: { id_zona: string; nombre_zona: string; tipo_amenaza: Amenaza; franja: 'alta' | 'media' | null; distancia_m: number } | null;
   cauce_m: number | null; barrio_cercano: BarrioLista | null; en_alerta: boolean;
   resumen_zona: ResumenPublico | null; consejos: Consejos[];
