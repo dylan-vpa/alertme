@@ -20,7 +20,8 @@
     "exceljs": "^4.4.0",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.0",
-    "unpdf": "^2.2.3"
+    "unpdf": "^2.2.3",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "pmtiles": "^4.5.0"

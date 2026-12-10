@@ -78,3 +78,13 @@ Para no tocar la app de Meta de otro servicio (por ejemplo ZommIA), se usa un de
 4. Pon ese id en `TELEGRAM_CHATS_PRUEBA` y reinicia. Desde ahí el bot conversa con el agente ciudadano (QVAC) y te manda las alertas del ciclo.
 
 Recibe con long polling, así que no necesita túnel ni URL pública.
+
+## Notificaciones push
+
+Web Push con llaves VAPID propias (`server/notificaciones/push.js`). Llegan aunque AlertMe esté cerrado, en Chrome, Edge, Firefox y en iPhone si AlertMe está agregado a la pantalla de inicio.
+
+- **Equipo (Prevención):** botón «Activar notificaciones push» en la Bitácora de avisos. Reciben push cuando el ciclo genera una alerta nueva (prueba) o un aviso por aprobar (real), una vez por zona y hora, y pueden mandarse una prueba.
+- **Ciudadanía:** en la landing, «Recibir alertas en este dispositivo» con su barrio, sin dar número. Reciben la alerta cuando Prevención aprueba un aviso de su zona. En modo prueba no se envía nada a la ciudadanía.
+- Rutas: `GET /api/push/clave`, `POST /api/push/suscribir`, `POST /api/push/baja`, `POST /api/push/probar` (Prevención).
+
+La app de escritorio (Electron) y la móvil (Capacitor) no admiten Web Push dentro de su vista web; ahí el botón no aparece. La móvil ya tiene avisos locales; un push nativo necesitaría Firebase Cloud Messaging.
