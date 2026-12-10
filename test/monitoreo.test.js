@@ -132,3 +132,16 @@ test('lista blanca por canal: cada canal va solo a su número', async () => {
     }
   }
 });
+
+test('llamada de alerta por Twilio: lee el aviso con la voz local, sin IA en la nube', async () => {
+  const { llamarTwilio } = await import('../server/notificaciones/proveedores/twilio.js');
+  let cuerpo;
+  const fetchImpl = async (url, o) => { cuerpo = { url: String(url), body: new URLSearchParams(String(o.body)) }; return new Response(JSON.stringify({ sid: 'CA' + 'a'.repeat(32), status: 'queued' }), { status: 201 }); };
+  const config = { sid: 'AC' + 'b'.repeat(32), token: 't', remitenteLlamada: '+15550001111', vozUrl: 'https://alertme.ejemplo' };
+  const r = await llamarTwilio({ destino: '+573001110001', mensaje: 'PRUEBA. Lluvia fuerte' }, config, fetchImpl, { estadoHablar: () => ({ disponible: true }) });
+  assert.equal(r.estado, 'en_cola');
+  assert.match(cuerpo.url, /\/Calls\.json$/);
+  assert.match(cuerpo.body.get('Twiml'), /<Play>https:\/\/alertme\.ejemplo\/api\/canales\/voz\/audio\/[0-9a-f-]+<\/Play>/);
+  assert.doesNotMatch(cuerpo.body.get('Twiml'), /<Say|<Gather|input="speech"/);
+  await assert.rejects(llamarTwilio({ destino: '+573001110001', mensaje: 'x' }, config, fetchImpl, { estadoHablar: () => ({ disponible: false, motivo: 'sin modelo' }) }), /voz local/);
+});

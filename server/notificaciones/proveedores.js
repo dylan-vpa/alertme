@@ -12,7 +12,7 @@ import { configuracionTwilio, enviarTwilio } from './proveedores/twilio.js';
 export const E164 = /^\+[1-9]\d{1,14}$/;
 export const NOMBRES_PROVEEDOR = { zommia: 'ZommIA', sendblue: 'Sendblue', twilio: 'Twilio' };
 export const CANALES_AVISO = ['whatsapp', 'sms', 'llamada'];
-export const PROVEEDORES_POR_CANAL = { whatsapp: ['zommia', 'twilio'], sms: ['zommia', 'sendblue', 'twilio'], llamada: ['zommia'] };
+export const PROVEEDORES_POR_CANAL = { whatsapp: ['zommia', 'twilio'], sms: ['zommia', 'sendblue', 'twilio'], llamada: ['zommia', 'twilio'] };
 export const PLANTILLA_WHATSAPP = 'Falta una plantilla de WhatsApp aprobada por Meta';
 // Las llamadas de ZommIA las hace un agente de voz conversacional con IA en la nube de terceros. El reto prohíbe
 // dependencias de IA en la nube, así que quedan apagadas (NOTIF_LLAMADAS_ZOMMIA=0) hasta después del hackathon.
@@ -22,7 +22,7 @@ export const VARIABLES_MENSAJERIA = [
   'NOTIF_PROVEEDOR_WHATSAPP', 'NOTIF_PROVEEDOR_SMS', 'NOTIF_PROVEEDOR_LLAMADA', 'NOTIF_WHATSAPP_PLANTILLA', 'NOTIF_LLAMADAS_ZOMMIA',
   'ZOMMIA_API_URL', 'ZOMMIA_API_KEY', 'ZOMMIA_AGENT_ID',
   'SENDBLUE_API_KEY_ID', 'SENDBLUE_API_SECRET', 'SENDBLUE_FROM_NUMBER', 'SENDBLUE_API_URL',
-  'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_SMS', 'TWILIO_FROM_WHATSAPP', 'NOTIF_AUTOMATICO',
+  'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_SMS', 'TWILIO_FROM_WHATSAPP', 'TWILIO_FROM_LLAMADA', 'NOTIF_VOZ_URL', 'NOTIF_AUTOMATICO',
   'NOTIF_ENTRANTES', 'NOTIF_ENTRANTE_URL', 'NOTIF_DB',
 ];
 // Plantilla aprobada por Meta con el formato de ZommIA: «nombre:idioma» (p. ej. alerta_lluvia:es).
@@ -54,7 +54,7 @@ export function configurarNotificaciones(env = process.env) {
     const proveedor = proveedores[canal];
     let lista;
     if (!PROVEEDORES_POR_CANAL[canal].includes(proveedor)) lista = [`NOTIF_PROVEEDOR_${canal.toUpperCase()}`];
-    else if (canal === 'llamada' && env.NOTIF_LLAMADAS_ZOMMIA?.trim() !== '1') lista = ['NOTIF_LLAMADAS_ZOMMIA'];
+    else if (canal === 'llamada' && proveedor === 'zommia' && env.NOTIF_LLAMADAS_ZOMMIA?.trim() !== '1') lista = ['NOTIF_LLAMADAS_ZOMMIA'];
     else if (proveedor === 'zommia') {
       lista = [
         ...faltantesZommia,
@@ -67,11 +67,12 @@ export function configurarNotificaciones(env = process.env) {
         sendblue.remitente && !E164.test(sendblue.remitente) && 'SENDBLUE_FROM_NUMBER',
       ];
     } else {
-      const remitente = canal === 'whatsapp' ? twilio.remitenteWhatsapp : twilio.remitente;
+      const remitente = canal === 'whatsapp' ? twilio.remitenteWhatsapp : canal === 'llamada' ? twilio.remitenteLlamada : twilio.remitente;
       lista = [
         !/^AC[0-9a-f]{32}$/i.test(twilio.sid ?? '') && 'TWILIO_ACCOUNT_SID',
         !twilio.token && 'TWILIO_AUTH_TOKEN',
-        !E164.test(remitente ?? '') && (canal === 'whatsapp' ? 'TWILIO_FROM_WHATSAPP' : 'TWILIO_FROM_SMS'),
+        !E164.test(remitente ?? '') && (canal === 'whatsapp' ? 'TWILIO_FROM_WHATSAPP' : canal === 'llamada' ? 'TWILIO_FROM_LLAMADA' : 'TWILIO_FROM_SMS'),
+        canal === 'llamada' && !twilio.vozUrl && 'NOTIF_VOZ_URL',
       ];
     }
     // En modo prueba los únicos destinos posibles son los números autorizados.

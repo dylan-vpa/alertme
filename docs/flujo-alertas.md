@@ -59,3 +59,7 @@ npm start
 5. Abra **Plan territorial**.
 
 Pruebas automáticas: `node --test test/monitoreo.test.js`. Usan proveedores simulados y nunca envían nada.
+
+## Llamada de alerta (Twilio + voz local)
+
+Con `NOTIF_PROVEEDOR_LLAMADA=twilio`, la llamada de alerta la hace Twilio y solo lee el aviso dos veces, sin conversación. El audio lo genera este equipo con la voz local de QVAC (Supertonic) y Twilio lo pide en `NOTIF_VOZ_URL/api/canales/voz/audio/:id`. No usa la voz sintética ni el reconocimiento de Twilio, así que no hay inferencia en la nube. Necesita `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_LLAMADA` (o `TWILIO_FROM_SMS`) y `NOTIF_VOZ_URL` con HTTPS público. En prueba solo llama a `NOTIF_NUMEROS_PRUEBA_LLAMADA`.

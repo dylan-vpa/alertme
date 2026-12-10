@@ -8,7 +8,6 @@
 // Las llamadas usan <Gather> por teclado y <Play> con audio generado en este equipo (Supertonic, QVAC): ni
 // reconocimiento de voz ni voz sintética de la nube. Se habilitan con NOTIF_ENTRANTES=1, credenciales de Twilio y
 // NOTIF_VOZ_URL (origen público HTTPS de este servidor); la firma X-Twilio-Signature se verifica en cada webhook.
-import { randomUUID } from 'node:crypto';
 import { ErrorHttp, leerBinario, leerBody } from '../api/http.js';
 import { exigir } from '../api/permisos.js';
 import { E164 } from '../notificaciones/proveedores.js';
@@ -19,9 +18,9 @@ import { listaBarrios } from '../api/publico.js';
 import { normalizarTexto } from '../api/privacidad.js';
 import { estadoHablar, hablar } from '../ia/voz.js';
 import { responderCiudadano, respuestaVoz, MENU_VOZ } from './agente-ciudadano.js';
+import { nuevoAudio, obtenerAudio } from './audios.js';
 
 const CANALES = ['sms', 'whatsapp', 'llamada'];
-const VIDA_AUDIO_MS = 15 * 60_000;
 
 /** Respuesta del agente a un SMS o WhatsApp entrante. «BAJA» borra el número de las inscripciones. */
 export function agenteEntrante(datos, obtenerBitacora, opciones) {
@@ -64,16 +63,6 @@ export function rutasCanales(r, datos, { env = process.env, voz = { estadoHablar
   });
 
   // ---- llamada entrante (Twilio Voice)
-  const audios = new Map(); // id → { texto, vence, wav? }
-  const nuevoAudio = (texto) => {
-    const ahora = Date.now();
-    for (const [k, v] of audios) if (v.vence <= ahora) audios.delete(k);
-    if (audios.size >= 500) audios.delete(audios.keys().next().value);
-    const id = randomUUID();
-    audios.set(id, { texto, vence: ahora + VIDA_AUDIO_MS });
-    return id;
-  };
-
   function verificarTwilio(ctx, campos) {
     if (env.NOTIF_ENTRANTES !== '1') throw new ErrorHttp(404, 'Las llamadas entrantes están desactivadas.');
     const base = URL.parse(env.NOTIF_VOZ_URL ?? '');
@@ -131,8 +120,8 @@ export function rutasCanales(r, datos, { env = process.env, voz = { estadoHablar
   });
 
   r.get('/api/canales/voz/audio/:id', async (ctx) => {
-    const a = audios.get(ctx.params.id);
-    if (!a || a.vence <= Date.now()) throw new ErrorHttp(404, 'El audio venció.');
+    const a = obtenerAudio(ctx.params.id);
+    if (!a) throw new ErrorHttp(404, 'El audio venció.');
     if (!a.wav) a.wav = (await voz.hablar(a.texto)).wav;
     ctx.res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': a.wav.length, 'Cache-Control': 'no-store' });
     ctx.res.end(a.wav);
