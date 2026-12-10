@@ -189,6 +189,7 @@ interface Calidad {
   confiabilidad_por_zona: { id_zona, nombre_zona, inmuebles, con_hallazgos, excluidos, confiable_pct, nivel: 'alta'|'media'|'baja' }[]; // de menor a mayor
   impacto: { sin_validar: Cifras; validado: Cifras; diferencia: Partial<Cifras> };   // mismo modelo con y sin las reglas
   reglas: Record<string, string>;                       // id de regla → nombre legible
+  contraste_real: ContrasteReal | { error } | null;     // contraste con la geografía real, solo marca (docs/contraste-muestra.md); público: sin `casos`
   // Solo funcionario:
   total_registro: number;
   registro: { tabla, id_registro, regla, campo, valor_original, valor_corregido, accion: 'corregido'|'imputado'|'excluido'|'marcado', motivo }[];

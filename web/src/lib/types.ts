@@ -126,6 +126,17 @@ export interface Calidad {
   confiabilidad_global_pct?: number;
   por_tipo?: Record<string, { registros: number; corregidos: number; imputados: number; excluidos: number; marcados: number }>;
   impacto?: { sin_validar: CifrasImpacto; validado: CifrasImpacto; diferencia: Partial<CifrasImpacto> };
+  contraste_real?: ContrasteReal | { error: string } | null;
+}
+/** Contraste con la geografía real (solo marca; no cambia el registro ni la confiabilidad). */
+export interface ContrasteReal {
+  nota: string; reglas: Record<string, string>; fuentes: string[];
+  resumen: { inmuebles: number; con_barrio_real: number; con_sector_real: number; barrio_coincide: number; localidad_coincide: number; en_cuerpo_de_agua: number; fuera_del_distrito: number; direccion_evaluada: number; direccion_no_cuadra: number };
+  por_zona: { id_zona: string; tipo_amenaza: string; inmuebles: number; en_cuerpo_de_agua: number; fuera_del_distrito: number; direccion_no_cuadra: number; localidad_no_cuadra: number; barrios_reales: { nombre: string; inmuebles: number }[]; arroyo_real_mediana_m?: number | null; distancia_cauce_dato_mediana_m?: number | null }[];
+  barrios: { barrio_muestra: string; inmuebles: number; barrios_reales: { nombre: string; inmuebles: number }[] }[];
+  eventos: { total: number; en_cuerpo_de_agua: number; fuera_del_distrito: number };
+  estaciones: { total: number; en_cuerpo_de_agua: number; fuera_del_distrito: number };
+  casos?: { tabla: string; id_registro: string; regla: string; accion: 'marcado'; detalle: string }[];
 }
 export interface CifrasImpacto {
   inmuebles: number; personas: number; criticos: number; criticos_despues_del_plan: number; personas_criticas: number;

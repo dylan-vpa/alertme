@@ -72,10 +72,13 @@ export function crearRutas(datos, opcionesNotificaciones) {
   // (ni sus ejemplos). Público: solo agregados, sin ids ni ejemplos.
   const zonaDeInmueble = new Map(datos.inmuebles.map((x) => [x.id_inmueble, x.id_zona]));
   r.get('/api/calidad', ({ url, rol }) => {
-    const { registro, por_regla, ...resumen } = datos.calidad;
+    const { registro, por_regla, contraste_real: cr, ...resumen } = datos.calidad;
     if (rol === 'publico') {
-      return { ...resumen, por_regla: por_regla.map(({ ejemplo, ...x }) => x) }; // eslint-disable-line no-unused-vars
+      // Contraste con la geografía real: solo cifras agregadas (sin ids ni casos).
+      const contraste = cr && !cr.error ? (({ casos, ...x }) => x)(cr) : cr; // eslint-disable-line no-unused-vars
+      return { ...resumen, contraste_real: contraste, por_regla: por_regla.map(({ ejemplo, ...x }) => x) }; // eslint-disable-line no-unused-vars
     }
+    resumen.contraste_real = cr;
     const permitida = (t) => rol === 'funcionario' || t !== 'hogares';
     const f = (k) => url.searchParams.get(k);
     const zona = f('zona') && f('zona').toUpperCase();
