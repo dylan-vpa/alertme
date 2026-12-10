@@ -204,7 +204,7 @@ export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, al
   const huella = (config, plan) => createHmac('sha256', claveBorrador)
     .update(JSON.stringify([config.modo, [...config.numeros].sort(), config.confirmado, config.limite,
       config.proveedores, config.faltantes, config.plantilla, config.zommia.base, config.zommia.agente,
-      config.twilio.sid, config.twilio.remitente, config.twilio.remitenteWhatsapp, config.sendblue.id, config.sendblue.remitente, plan])).digest('hex');
+      config.twilio.sid, config.twilio.remitente, config.twilio.remitenteWhatsapp, config.sendblue.id, config.sendblue.remitente, config.meta?.telefono, plan])).digest('hex');
 
   r.post('/api/notificaciones/borrador', async (ctx) => {
     exigir(ctx, 'notificaciones');

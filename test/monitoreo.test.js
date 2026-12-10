@@ -145,3 +145,19 @@ test('llamada de alerta por Twilio: lee el aviso con la voz local, sin IA en la 
   assert.doesNotMatch(cuerpo.body.get('Twiml'), /<Say|<Gather|input="speech"/);
   await assert.rejects(llamarTwilio({ destino: '+573001110001', mensaje: 'x' }, config, fetchImpl, { estadoHablar: () => ({ disponible: false, motivo: 'sin modelo' }) }), /voz local/);
 });
+
+test('WhatsApp por la línea oficial de Meta: texto libre o plantilla', async () => {
+  const { enviarMeta } = await import('../server/notificaciones/proveedores/meta.js');
+  let pedido;
+  const fetchImpl = async (url, o) => { pedido = { url: String(url), body: JSON.parse(o.body), auth: o.headers.Authorization }; return new Response(JSON.stringify({ messages: [{ id: 'wamid.HBgM=' }] }), { status: 200 }); };
+  const config = { telefono: '123456789012345', token: 'tok', version: 'v27.0' };
+  const r = await enviarMeta({ destino: '+573001110002', mensaje: 'PRUEBA. Lluvia' }, config, fetchImpl);
+  assert.equal(r.id, 'wamid.HBgM=');
+  assert.equal(pedido.url, 'https://graph.facebook.com/v27.0/123456789012345/messages');
+  assert.deepEqual(pedido.body.text, { preview_url: false, body: 'PRUEBA. Lluvia' });
+  assert.equal(pedido.body.to, '573001110002');
+  await enviarMeta({ destino: '+573001110002', mensaje: 'x', plantilla: 'alerta_lluvia:es' }, config, fetchImpl);
+  assert.equal(pedido.body.template.name, 'alerta_lluvia');
+  const c = configurarNotificaciones({ NOTIF_MODO: 'prueba', NOTIF_NUMEROS_PRUEBA: '+573001110002', NOTIF_PROVEEDOR_WHATSAPP: 'meta' });
+  assert.deepEqual(c.faltantes.whatsapp, ['META_WHATSAPP_PHONE_ID', 'META_WHATSAPP_TOKEN']);
+});
