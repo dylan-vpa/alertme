@@ -8,6 +8,7 @@ import { bitacoraCompartida } from '../notificaciones/almacen.js';
 import { obtenerFlujo, variablesZona, vistaPrevia } from '../agente/flujos.js';
 import { MAX_MENSAJE_LLAMADA } from '../notificaciones/proveedores/zommia.js';
 import { recibirSms } from '../notificaciones/entrantes.js';
+import { recibirSendblue } from '../notificaciones/sendblue-entrante.js';
 import { agenteEntrante } from '../canales/rutas.js';
 
 const VIGENCIA_MS = 30 * 60_000;
@@ -86,6 +87,63 @@ function preparar(datos, zona, nivel, config, disponibles, { textos, inscritos =
   return { vista_previa: Object.values(lotes), destinatarios: hogares.length + inscritos.length, inscritos: inscritos.length, intentos, destinos };
 }
 
+/** Envía los destinos preparados de a 5 y guarda cada resultado en la ficha. */
+async function despachar(ficha, destinos, db, config, fetchImpl) {
+  const pendientes = destinos.filter((d) => d.envio);
+  for (let inicio = 0; inicio < pendientes.length; inicio += 5) {
+    await Promise.all(pendientes.slice(inicio, inicio + 5).map(async ({ fila, envio }) => {
+      try {
+        const resultado = await enviar(envio, { config, fetchImpl });
+        fila.estado = resultado.estado;
+        fila.proveedor_id = resultado.id;
+        if (resultado.servicio) fila.servicio = resultado.servicio;
+      } catch (error) {
+        fila.estado = 'error';
+        fila.motivo = error.message;
+      }
+      db.guardar(ficha);
+    }));
+  }
+  if (ficha.estado === 'procesando') {
+    ficha.estado = ficha.resultados.some((r) => r.proveedor === 'zommia' && r.estado === 'en_cola') ? 'seguimiento' : 'finalizado';
+    db.guardar(ficha);
+  }
+}
+
+/**
+ * Aviso del ciclo de monitoreo (server/monitoreo/ciclo.js). Solo en modo prueba y solo a NOTIF_NUMEROS_PRUEBA: ahí no hay
+ * ningún hogar real del otro lado, así que no espera la aprobación de una persona. En modo real nunca envía: devuelve
+ * `requiere_aprobacion` y el aviso se prepara y aprueba en la app como siempre. `clave` evita repetir el aviso de la
+ * misma zona para la misma hora de lluvia.
+ */
+export async function avisoAutomatico(datos, zona, nivel, { env = process.env, fetchImpl = globalThis.fetch, db, clave, motivo }) {
+  const config = configurarNotificaciones(env);
+  if (config.modo !== 'prueba') return { estado: 'requiere_aprobacion', motivo: 'En modo real cada aviso lo aprueba una persona de Prevención.' };
+  if (['0', 'off', 'no'].includes(String(env.NOTIF_AUTOMATICO ?? '').trim().toLowerCase())) {
+    return { estado: 'requiere_aprobacion', motivo: 'El envío automático de prueba está apagado (NOTIF_AUTOMATICO=0).' };
+  }
+  if (clave && db.yaAvisado(clave)) return { estado: 'ya_avisado' };
+  const ahora = Date.now();
+  const { textos, version } = await textosAviso(datos, zona, nivel);
+  let plan;
+  try {
+    plan = preparar(datos, zona, nivel, config, db.disponibles(ahora, config.limite), { textos });
+  } catch (error) {
+    return { estado: 'sin_configurar', motivo: error.message, faltantes: error.detalles?.faltantes ?? error.faltantes ?? [] };
+  }
+  const ficha = {
+    id: randomUUID(), id_zona: zona.id_zona, nombre_zona: zona.nombre_zona, nivel, origen: 'automatico', motivo: motivo ?? null,
+    clave_ciclo: clave ?? null, modo: config.modo, numeros_prueba: config.numeros.size,
+    destinatarios: plan.destinatarios, inscritos: plan.inscritos, intentos: plan.intentos, plantilla_version: version, limite: config.limite,
+    vista_previa: plan.vista_previa, creado_en: new Date(ahora).toISOString(), creado_por: 'ciclo de monitoreo',
+    aprobado_por: 'automático (modo prueba)', aprobado_en: new Date(ahora).toISOString(),
+    estado: plan.intentos ? 'procesando' : 'finalizado', reservados: plan.intentos, resultados: plan.destinos.map((d) => d.fila),
+  };
+  db.crearAprobado(ficha, ahora);
+  await despachar(ficha, plan.destinos, db, config, fetchImpl);
+  return { estado: ficha.estado, ficha: fichaPublica(ficha) };
+}
+
 function fichaPublica({ huella, reservados, resultados, ...ficha }, ahora = Date.now()) {
   if (resultados) ficha.resultados = resultados.map(({ proveedor_id, ...r }) => r);
   if (ficha.estado === 'borrador' && Date.parse(ficha.vence_en) <= ahora) return { ...ficha, estado: 'vencido' };
@@ -141,7 +199,7 @@ export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, al
   const huella = (config, plan) => createHmac('sha256', claveBorrador)
     .update(JSON.stringify([config.modo, [...config.numeros].sort(), config.confirmado, config.limite,
       config.proveedores, config.faltantes, config.plantilla, config.zommia.base, config.zommia.agente,
-      config.twilio.sid, config.twilio.remitente, config.sendblue.id, plan])).digest('hex');
+      config.twilio.sid, config.twilio.remitente, config.twilio.remitenteWhatsapp, config.sendblue.id, config.sendblue.remitente, plan])).digest('hex');
 
   r.post('/api/notificaciones/borrador', async (ctx) => {
     exigir(ctx, 'notificaciones');
@@ -198,24 +256,7 @@ export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, al
       delete f.huella;
     }, ahora);
 
-    const pendientes = destinos.filter((d) => d.envio);
-    for (let inicio = 0; inicio < pendientes.length; inicio += 5) {
-      await Promise.all(pendientes.slice(inicio, inicio + 5).map(async ({ fila, envio }) => {
-        try {
-          const resultado = await enviar(envio, { config, fetchImpl });
-          fila.estado = resultado.estado;
-          fila.proveedor_id = resultado.id;
-        } catch (error) {
-          fila.estado = 'error';
-          fila.motivo = error.message;
-        }
-        db.guardar(ficha);
-      }));
-    }
-    if (ficha.estado === 'procesando') {
-      ficha.estado = ficha.resultados.some((r) => r.proveedor === 'zommia' && r.estado === 'en_cola') ? 'seguimiento' : 'finalizado';
-      db.guardar(ficha);
-    }
+    await despachar(ficha, destinos, db, config, fetchImpl);
     return fichaPublica(ficha);
   });
 
@@ -244,6 +285,7 @@ export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, al
   // Con AGENTE_CIUDADANO=0 solo se registra el mensaje; si no, el agente ciudadano contesta en el mismo TwiML.
   const agente = env.AGENTE_CIUDADANO === '0' ? null : agenteEntrante(datos, obtenerBitacora);
   r.post('/api/notificaciones/entrante', (ctx) => recibirSms(ctx, env, obtenerBitacora, agente));
+  r.post('/api/canales/sendblue/entrante', (ctx) => recibirSendblue(ctx, { env, fetchImpl, obtenerBitacora, agente }));
   return detener;
   }
 }

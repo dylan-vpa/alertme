@@ -16,6 +16,7 @@ import { registrarUbicacion } from './ubicacion.js';
 import { rutasCiudadania } from './ciudadania.js';
 import { fotoAutorizada, rutasFotos } from './fotos.js';
 import { rutasNotificaciones } from './notificaciones.js';
+import { rutasMonitoreo } from '../monitoreo/rutas.js';
 import { exigir } from './permisos.js';
 import { alertasLluviaReal, climaPublico, climaZonas } from '../clima/openmeteo.js';
 import { rutasAgente } from '../agente/rutas.js';
@@ -38,6 +39,7 @@ const igual = (a, b) => normalizarTexto(a) === normalizarTexto(b);
 export function crearRutas(datos, opcionesNotificaciones) {
   const r = crearRouter();
   rutasNotificaciones(r, datos, opcionesNotificaciones);
+  rutasMonitoreo(r, datos, opcionesNotificaciones);
   const inmueble = (id) => datos.inmuebles.find((x) => x.id_inmueble.toUpperCase() === String(id).toUpperCase());
   const zonaIds = new Set(datos.plan.map((z) => z.id_zona));
 

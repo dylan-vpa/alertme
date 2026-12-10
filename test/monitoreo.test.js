@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { cargarTodo } from '../server/datos/index.js';
+import { correrCiclo } from '../server/monitoreo/ciclo.js';
+import { buscarPredios } from '../server/monitoreo/rutas.js';
+import { planTerritorial } from '../server/datos/territorial.js';
+import { abrirBitacora } from '../server/notificaciones/almacen.js';
+import { configurarNotificaciones, enviar } from '../server/notificaciones/proveedores.js';
+import { recibirSendblue } from '../server/notificaciones/sendblue-entrante.js';
+import { fechaDemo } from '../server/integraciones/index.js';
+
+// La alerta se evalúa con los datos de muestra en la fecha de la demo (sin red): el clima en tiempo real queda apagado.
+process.env.CLIMA_TIEMPO_REAL = '0';
+const MIO = '+573001110001';
+const SID = `AC${'0'.repeat(32)}`;
+const ENV = {
+  NOTIF_MODO: 'prueba', NOTIF_NUMEROS_PRUEBA: MIO,
+  NOTIF_PROVEEDOR_SMS: 'sendblue', SENDBLUE_API_KEY_ID: 'id-ficticio', SENDBLUE_API_SECRET: 'secreto-ficticio', SENDBLUE_FROM_NUMBER: '+16465550100',
+  NOTIF_PROVEEDOR_WHATSAPP: 'twilio', TWILIO_ACCOUNT_SID: SID, TWILIO_AUTH_TOKEN: 'token-ficticio', TWILIO_FROM_WHATSAPP: '+14155238886',
+};
+
+function proveedorFalso() {
+  const llamadas = [];
+  const fetchImpl = async (url, o) => {
+    llamadas.push({ url: String(url), headers: o.headers, body: String(o.body) });
+    const sendblue = String(url).includes('sendblue');
+    return new Response(JSON.stringify(sendblue ? { message_handle: 'sb-1', status: 'QUEUED', service: 'SMS' } : { sid: 'SM1', status: 'queued' }),
+      { status: sendblue ? 200 : 201, headers: { 'content-type': 'application/json' } });
+  };
+  return { llamadas, fetchImpl };
+}
+
+test('sendblue: manda from_number y twilio manda WhatsApp por el sandbox', async () => {
+  const config = configurarNotificaciones(ENV);
+  assert.deepEqual(config.faltantes.sms, []);
+  assert.deepEqual(config.faltantes.whatsapp, []);
+  const { llamadas, fetchImpl } = proveedorFalso();
+  const sms = await enviar({ canal: 'sms', destino: MIO, mensaje: 'hola' }, { config, fetchImpl });
+  assert.equal(sms.estado, 'en_cola');
+  assert.deepEqual(JSON.parse(llamadas[0].body), { number: MIO, content: 'hola', from_number: '+16465550100' });
+  assert.equal(llamadas[0].url, 'https://api.sendblue.co/api/send-message');
+  await enviar({ canal: 'whatsapp', destino: MIO, mensaje: 'hola' }, { config, fetchImpl });
+  const form = new URLSearchParams(llamadas[1].body);
+  assert.equal(form.get('From'), 'whatsapp:+14155238886');
+  assert.equal(form.get('To'), `whatsapp:${MIO}`);
+  await assert.rejects(enviar({ canal: 'sms', destino: '+573009999999', mensaje: 'x' }, { config, fetchImpl }), /no está autorizado/);
+  assert.deepEqual(configurarNotificaciones({ ...ENV, TWILIO_FROM_WHATSAPP: '' }).faltantes.whatsapp, ['TWILIO_FROM_WHATSAPP']);
+});
+
+test('ciclo: analiza, mide, alerta y en prueba avisa solo al número autorizado, sin repetir', async () => {
+  const datos = await cargarTodo();
+  const db = abrirBitacora(':memory:');
+  const { llamadas, fetchImpl } = proveedorFalso();
+  const r = await correrCiclo(datos, { env: ENV, fetchImpl, db });
+  assert.deepEqual(r.pasos.map((p) => p.id), ['analizar', 'medir', 'alertar', 'avisar']);
+  const zonas = r.pasos[2].datos.zonas;
+  assert.ok(zonas.length > 0, `la hora de la demo (${fechaDemo(datos)}) debe tener zonas en alerta`);
+  assert.ok(llamadas.length > 0);
+  for (const l of llamadas) assert.ok(l.body.includes(MIO.slice(1)) || l.body.includes(encodeURIComponent(MIO)), 'solo al número de prueba');
+  const avisos = r.pasos[3].datos.avisos;
+  assert.ok(avisos.some((a) => a.enviados > 0));
+  const antes = llamadas.length;
+  const r2 = await correrCiclo(datos, { env: ENV, fetchImpl, db });
+  assert.equal(llamadas.length, antes, 'la misma zona y hora no se avisa dos veces');
+  assert.ok(r2.pasos[3].datos.avisos.every((a) => ['ya_avisado', 'sin_destinatarios', 'requiere_aprobacion'].includes(a.estado)));
+});
+
+test('ciclo: en modo real nunca envía solo', async () => {
+  const datos = await cargarTodo();
+  const { llamadas, fetchImpl } = proveedorFalso();
+  const r = await correrCiclo(datos, { env: { ...ENV, NOTIF_MODO: 'real', NOTIF_REAL_CONFIRMADO: '1' }, fetchImpl, db: abrirBitacora(':memory:') });
+  assert.equal(llamadas.length, 0);
+  assert.ok(r.pasos[3].datos.avisos.every((a) => a.estado !== 'finalizado'));
+});
+
+test('predios: busca por dirección y plan territorial proyecta por zona', async () => {
+  const datos = await cargarTodo();
+  const id = datos.inmuebles[0].id_inmueble;
+  const mapa = new Map([[id, 'Calle 60 # 28-12']]);
+  const exacta = buscarPredios(datos, mapa, 'cl 60 no 28 12');
+  assert.equal(exacta.coincidencia, 'exacta');
+  assert.equal(exacta.predios[0].id_inmueble, id);
+  assert.equal(buscarPredios(datos, mapa, 'hola').coincidencia, 'no_entendida');
+  const plan = planTerritorial(datos);
+  assert.equal(plan.zonas.length, datos.plan.length);
+  for (const z of plan.zonas) {
+    assert.ok(z.proyeccion.probabilidad_proximo_anio_pct >= 0 && z.proyeccion.probabilidad_proximo_anio_pct <= 100);
+    assert.ok(z.acciones.some((a) => a.proceso === 'Conocimiento del riesgo'));
+    assert.ok(z.acciones.some((a) => a.proceso === 'Manejo del desastre'));
+  }
+  assert.ok(plan.temporadas.meses_criticos.includes('octubre') || plan.temporadas.meses_criticos.includes('noviembre'));
+});
+
+test('sendblue entrante: exige el secreto y solo contesta al número de prueba', async () => {
+  const env = { ...ENV, SENDBLUE_WEBHOOK_SECRET: 'secreto-webhook' };
+  const db = abrirBitacora(':memory:');
+  const { llamadas, fetchImpl } = proveedorFalso();
+  const { Readable } = await import('node:stream');
+  const ctx = (cuerpo, secreto) => {
+    const req = Readable.from([JSON.stringify(cuerpo)]);
+    req.headers = secreto ? { 'sb-signing-secret': secreto } : {};
+    return { req, res: { setHeader() {} } };
+  };
+  const agente = async ({ texto }) => `Respuesta a: ${texto}`;
+  const op = { env, fetchImpl, obtenerBitacora: () => db, agente };
+  await assert.rejects(recibirSendblue(ctx({}, 'otro'), op), /inválido/);
+  await assert.rejects(recibirSendblue(ctx({}, null), { ...op, env: ENV }), /apagado/);
+  const ajeno = await recibirSendblue(ctx({ from_number: '+573009999999', content: 'hola', message_handle: 'h1' }, 'secreto-webhook'), op);
+  assert.equal(ajeno.respondido, false);
+  const mio = await recibirSendblue(ctx({ from_number: MIO, content: '¿Qué hago si llueve?', message_handle: 'h2' }, 'secreto-webhook'), op);
+  assert.equal(mio.respondido, true);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(llamadas.length, 1);
+  assert.match(JSON.parse(llamadas[0].body).content, /PRUEBA\. Respuesta a: ¿Qué hago si llueve\?/);
+  const repetido = await recibirSendblue(ctx({ from_number: MIO, content: 'x', message_handle: 'h2' }, 'secreto-webhook'), op);
+  assert.equal(repetido.respondido, false);
+});

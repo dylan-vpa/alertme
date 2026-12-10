@@ -37,6 +37,8 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
   }
   const buscar = db.prepare('SELECT ficha FROM avisos WHERE id = ?');
   const insertar = db.prepare('INSERT INTO avisos (id, creado_ms, ficha) VALUES (?, ?, ?)');
+  const insertarAprobado = db.prepare('INSERT INTO avisos (id, creado_ms, aprobado_ms, ficha) VALUES (?, ?, ?, ?)');
+  const porClave = db.prepare("SELECT 1 FROM avisos WHERE json_extract(ficha, '$.clave_ciclo') = ? LIMIT 1");
   const guardar = db.prepare('UPDATE avisos SET ficha = ? WHERE id = ?');
   const aprobar = db.prepare('UPDATE avisos SET ficha = ?, aprobado_ms = ? WHERE id = ?');
   const recientes = db.prepare('SELECT ficha FROM avisos ORDER BY creado_ms DESC, rowid DESC LIMIT 30');
@@ -119,6 +121,10 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
       return ficha;
     }),
     guardar: (ficha) => guardar.run(JSON.stringify(ficha), ficha.id),
+    /** Aviso del ciclo automático (solo modo prueba): nace aprobado y cuenta en el tope diario. */
+    crearAprobado: (ficha, ahora) => transaccion(() => insertarAprobado.run(ficha.id, ahora, ahora, JSON.stringify(ficha))),
+    /** ¿Ya salió un aviso automático para esta zona y esta hora de lluvia? */
+    yaAvisado: (clave) => Boolean(porClave.get(clave)),
   };
 }
 
