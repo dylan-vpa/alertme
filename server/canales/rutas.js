@@ -20,7 +20,7 @@ import { estadoHablar, hablar } from '../ia/voz.js';
 import { responderCiudadano, respuestaVoz, MENU_VOZ } from './agente-ciudadano.js';
 import { nuevoAudio, obtenerAudio } from './audios.js';
 
-const CANALES = ['sms', 'whatsapp', 'llamada'];
+const CANALES = ['sms', 'whatsapp', 'llamada', 'chat'];
 
 /** Respuesta del agente a un SMS o WhatsApp entrante. «BAJA» borra el número de las inscripciones. */
 export function agenteEntrante(datos, obtenerBitacora, opciones) {
@@ -43,7 +43,7 @@ export function rutasCanales(r, datos, { env = process.env, voz = { estadoHablar
     exigir(ctx, 'notificaciones');
     const b = (await leerBody(ctx.req, 4 * 1024)) ?? {};
     const canal = CANALES.includes(b.canal) ? b.canal : null;
-    if (!canal) throw new ErrorHttp(400, 'canal debe ser sms, whatsapp o llamada.');
+    if (!canal) throw new ErrorHttp(400, 'canal debe ser sms, whatsapp, chat o llamada.');
     let barrio = null;
     if (b.barrio) {
       barrio = listaBarrios(datos).find((x) => normalizarTexto(x.nombre) === normalizarTexto(b.barrio))?.nombre ?? null;
