@@ -37,3 +37,10 @@ data/integraciones/
 
 # Casos por muestra subidos desde la app (locales)
 data/casos/
+
+# Pitch (guion y láminas): se guarda fuera del repo, en el Escritorio
+docs/pitch/
+docs/deck/
+docs/pitch.md
+docs/pitch-entrega.md
+docs/pitch-jurado.md

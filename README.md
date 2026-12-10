@@ -248,7 +248,7 @@ Detalle de las rutas: `docs/api.md`.
 contrato/CONTRATO.md      forma de los datos y de la API (base común del equipo)
 data/sample/              datos sintéticos del reto (solo lectura)
 data/derivados/           salidas de scripts/modelo.js. Los entregables (resultados_riesgo.csv, plan_por_zona.csv, indicadores.json, registro_calidad.csv) van en el repositorio; el resto está ignorado
-docs/                     modelo, API, arquitectura, seguridad, uso por rol, integración y pitch
+docs/                     modelo, API, arquitectura, seguridad, uso por rol, integración y auditoría
 scripts/                  modelo.js, verificar-contrato.js, generar-mocks.js
 server/
   datos/                  limpieza, modelo de riesgo, plan, capa oficial y propagación
@@ -269,7 +269,7 @@ web/                      interfaz (Vite + React + TypeScript + Tailwind + MapLi
 | 2 | Resultados de riesgo por inmueble (`id_inmueble, puntaje, nivel, posicion`) | `data/derivados/resultados_riesgo.csv` (lo genera `node scripts/modelo.js`) |
 | 3 | Plan por zona (medida, cobertura, orden, regla y meta) | `data/derivados/plan_por_zona.csv` (lo genera `node scripts/modelo.js`) |
 | 4 | Documento de integración con los sistemas institucionales | `docs/integracion.md` |
-| 5 | Pitch | `docs/pitch.md`, láminas en `docs/deck/index.html` y `docs/auditoria/slides-alertme.pdf` |
+| 5 | Pitch | Se presenta en vivo; el guion y las láminas se entregan aparte |
 | — | Metodología para auditoría (PDF carta) | `docs/auditoria/metodologia-alertme.pdf` |
 
 ## Licencia

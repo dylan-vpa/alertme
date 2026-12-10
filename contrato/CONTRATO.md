@@ -23,7 +23,7 @@ Si un worktree necesita un cambio, lo pide en su informe final y no lo edita.
 | `server/datos/`, `scripts/`, `docs/modelo.md` | worktree **datos-modelo** |
 | `server/ia/`, `server/api/`, `server/index.js` | worktree **qvac-api** |
 | `web/` | worktree **interfaz** |
-| `docs/integracion.md`, `docs/pitch.md`, `README.md` | integrador |
+| `docs/integracion.md`, `README.md` | integrador |
 
 ## Módulo de datos (`server/datos/index.js`)
 Exporta `cargarTodo(): Promise<Datos>`. Lo implementa datos-modelo; hay un stub con datos de ejemplo para que nadie se bloquee.
