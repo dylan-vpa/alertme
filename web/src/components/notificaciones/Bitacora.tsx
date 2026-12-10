@@ -9,7 +9,7 @@ const estadoAviso: Record<Aviso['estado'], string> = {
   cancelado: 'Cancelado', interrumpido: 'Interrumpido',
 };
 const modos = { prueba: 'Prueba', real: 'Real' };
-const canales: Record<string, string> = { whatsapp: 'WhatsApp', sms: 'SMS', llamada: 'Llamada', app: 'App', telegram: 'Telegram' };
+const canales: Record<string, string> = { whatsapp: 'WhatsApp', sms: 'SMS', llamada: 'Llamada', app: 'App', telegram: 'Telegram', correo: 'Correo' };
 const estadoDestino: Record<EstadoDestino, string> = {
   pendiente: 'Pendiente', en_cola: 'En cola del proveedor', aceptado: 'Aceptado por el proveedor', enviado: 'Enviado',
   entregado: 'Entregado', completado: 'Llamada completada', rechazado: 'No enviado', error: 'Error',

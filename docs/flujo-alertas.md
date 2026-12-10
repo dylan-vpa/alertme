@@ -96,3 +96,13 @@ La app de escritorio (Electron) y la móvil (Capacitor) no admiten Web Push dent
 - Webhooks: `ngrok http 4420` (la URL va en `NOTIF_VOZ_URL` y en SendBlue/Meta).
 - Red local (mismo wifi, sin túnel): `PUERTA_HOST=<IP del PC> PUERTA_PUERTO=4422 PUERTA_ESQUEMA=http node scripts/puerta-tunel.mjs` y abrir el puerto 4422 en el firewall solo para la subred local. Por http se usa y se agrega a la pantalla de inicio, pero sin push.
 - App instalable en el iPhone: `cloudflared tunnel --url http://127.0.0.1:4420`. ngrok gratis pone una página de aviso que impide instalar la PWA; Cloudflare no. En Safari: Compartir → Agregar a pantalla de inicio. El push en iPhone solo funciona con la app instalada (iOS 16.4 o más).
+
+## Correo (Resend)
+
+El ciclo manda la alerta también por correo, con plantilla HTML (color por nivel, botón «Emergencia: llame al 123» y enlace opcional a AlertMe), una vez por aviso nuevo y solo a `NOTIF_CORREOS_PRUEBA`.
+
+1. En resend.com › API Keys crea una llave y ponla en `.env` como `RESEND_API_KEY`.
+2. `NOTIF_CORREOS_PRUEBA` = tu correo (el mismo de la cuenta de Resend si usas el remitente de prueba `onboarding@resend.dev`).
+3. Para enviar a otros correos hay que verificar un dominio propio en Resend y cambiar `NOTIF_CORREO_REMITENTE`.
+
+Prevención puede mandar un correo de prueba con `POST /api/canales/correo/probar`.

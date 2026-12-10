@@ -11,6 +11,7 @@
 import { ErrorHttp, leerBinario, leerBody } from '../api/http.js';
 import { exigir } from '../api/permisos.js';
 import { E164, configurarNotificaciones, enviar } from '../notificaciones/proveedores.js';
+import { alertaCorreo, configuracionCorreo } from './correo.js';
 import { configuracionTwilio } from '../notificaciones/proveedores/twilio.js';
 import { firmaValida } from '../notificaciones/entrantes.js';
 import { bitacoraCompartida } from '../notificaciones/almacen.js';
@@ -74,6 +75,18 @@ export function rutasCanales(r, datos, { env = process.env, voz = { estadoHablar
       const r = await enviar({ canal: 'llamada', destino, mensaje }, { config });
       return { ok: true, estado: r.estado };
     } catch (e) { throw new ErrorHttp(e.status ?? 502, e.message, e.detalles); }
+  });
+
+  // ---- correo de prueba (Prevención): a la lista blanca NOTIF_CORREOS_PRUEBA.
+  r.post('/api/canales/correo/probar', async (ctx) => {
+    exigir(ctx, 'notificaciones');
+    if (!configuracionCorreo(env).activo) throw new ErrorHttp(503, 'Falta RESEND_API_KEY o NOTIF_CORREOS_PRUEBA en el .env.');
+    const enviados = await alertaCorreo({
+      titulo: 'Alerta de lluvia en Puerto Nuevo', nivel: 'alto', zona: 'Puerto Nuevo · Barranquilla', url: env.NOTIF_ENLACE_APP,
+      texto: 'Se espera lluvia fuerte en su zona en las próximas horas.\nNo cruce arroyos ni pase por calles inundadas, aléjese de los cauces y tenga lista su bolsa de emergencia.\nSi hay peligro, llame al 123.',
+    }, { env });
+    if (!enviados) throw new ErrorHttp(502, 'Resend no aceptó el correo. Revise la llave y el remitente.');
+    return { ok: true, enviados };
   });
 
   // ---- llamada entrante (Twilio Voice)
