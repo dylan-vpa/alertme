@@ -2,6 +2,8 @@
 
 AlertMe participa con el mismo proyecto en dos retos: el **reto QVAC del Tether Caribe Hack 2026** y el **reto «Territorio Previene» de la Alcaldía de Barranquilla**. Esta página dice qué leer según quién evalúa.
 
+**Resumen técnico de todo el proyecto:** [cómo funciona AlertMe](como-funciona.md) ([PDF](como-funciona.pdf)).
+
 ## Si evalúa el reto QVAC (Tether)
 
 1. [Auditoría: qué hace la app, cómo reproducirla y cómo comprobar que toda la IA es QVAC](../auditoria/README.md), con la [metodología en PDF](../auditoria/metodologia-alertme.pdf).
