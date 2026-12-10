@@ -7,7 +7,7 @@ import { iniciarServidor } from './servidor.js';
 
 const local = import.meta.dirname;
 const raiz = app.isPackaged ? path.join(process.resourcesPath, 'servidor') : path.resolve(local, '../..');
-const icono = app.isPackaged ? path.join(process.resourcesPath, 'icono.png') : path.join(raiz, 'web/public/favicon.svg');
+const icono = app.isPackaged ? path.join(process.resourcesPath, 'icono.png') : path.join(raiz, 'web/public/icon-512.png');
 const carga = pathToFileURL(path.join(local, 'cargando.html')).href;
 let ventana, servidor, origen;
 let cerrando = false;
@@ -132,6 +132,7 @@ if (!app.requestSingleInstanceLock()) {
     void inicio.catch(() => {}).then(() => servidor?.cerrar()).finally(() => { cerrado = true; app.quit(); });
     if (servidor) void servidor.cerrar();
   });
+  app.setAppUserModelId('co.alertme.escritorio'); // Windows agrupa la barra de tareas con el icono de AlertMe y no con el de Electron.
   const inicio = app.whenReady().then(abrir);
   void inicio.catch(() => fallo('No se pudo iniciar AlertMe. Compruebe que la instalación esté completa y vuelva a abrir la aplicación.'));
 }

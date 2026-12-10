@@ -6,6 +6,7 @@ import { NIVEL, NIVELES, n } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { MarcaNivel } from './ui/nivel';
 import { ContextoMunicipal } from './ContextoMunicipal';
+import { CifrasAnuales } from './CifrasAnuales';
 
 export function VistaIndicadores({ rol, d }: { rol: Rol; d: Datos }) {
   const [unidad, setUnidad] = useState<'inmuebles' | 'personas'>('inmuebles');
@@ -135,6 +136,7 @@ export function VistaIndicadores({ rol, d }: { rol: Rol; d: Datos }) {
             </section>
           </div>
         </div>
+        <CifrasAnuales rol={rol} />
         <ContextoMunicipal rol={rol} />
       </div>
     </div>

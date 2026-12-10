@@ -41,8 +41,8 @@ const RE_PREGUNTA = /^(por que|porque|cuando|cuanto|cuantos|cuantas|quien|quiene
 const RE_DESPUES = /\b(despues|ya paso|paso la|termino|volver|regresar|bajo el agua|limpiar)\b/;
 
 const MENU = {
-  sms: 'AlertMe (Gestion del Riesgo). Escriba: RIESGO y su barrio, ALERTA, INUNDACION, DESLIZAMIENTO, INCENDIO o su pregunta. BAJA para no recibir mas. Si hay peligro, llame al 123.',
-  whatsapp: '*AlertMe · Gestión del Riesgo*\nEscríbame:\n• *RIESGO* y su barrio (o su dirección)\n• *ALERTA* para saber si hay alerta por lluvia\n• *INUNDACION*, *DESLIZAMIENTO* o *INCENDIO* para saber qué hacer\n• O su pregunta con sus palabras.\n*BAJA* para no recibir más mensajes. Si hay peligro, llame al 123.',
+  sms: 'AlertMe (Gestion del Riesgo). Escriba: RIESGO y su barrio o direccion, ALERTA, REPORTAR, QUIERO ALERTAS, INUNDACION, DESLIZAMIENTO, INCENDIO o su pregunta. BAJA para no recibir mas. Si hay peligro, llame al 123.',
+  whatsapp: '*AlertMe · Gestión del Riesgo*\nEscríbame:\n• *RIESGO* y su barrio (o su dirección)\n• *ALERTA* para saber si hay alerta por lluvia\n• *REPORTAR* para reportar un arroyo tapado, una grieta u otro caso\n• *QUIERO ALERTAS* para que le avisemos por aquí\n• *INUNDACION*, *DESLIZAMIENTO* o *INCENDIO* para saber qué hacer\n• O su pregunta con sus palabras.\n*BAJA* para no recibir más mensajes. Si hay peligro, llame al 123.',
 };
 
 /** Texto final en el formato del canal. */
@@ -62,7 +62,7 @@ const titulo = (canal, t) => (canal === 'whatsapp' ? `*${t}*` : `${t}.`);
  * Barrio nombrado en el texto, o deducido de una dirección (Calle 60 # 28-12) por el tramo de vía (k-anonimato,
  * server/api/direcciones.js). { barrio } si hay uno, { candidatos } si la vía pasa por varios, o null.
  */
-async function barrioDelTexto(datos, texto) {
+export async function barrioDelTexto(datos, texto) {
   const t = sin(texto);
   const barrios = listaBarrios(datos).map((b) => b.nombre).sort((a, b) => b.length - a.length);
   const nombrado = barrios.find((b) => b.length > 3 && t.includes(sin(b)));
@@ -130,7 +130,7 @@ async function preguntarIA(datos, texto, canal, ms, turnos = [], apoyo = null) {
     const previo = contextoConversacion(turnos);
     if (previo) tarea.usuario += `\n\n${previo}\nSi el mensaje es corto o ambiguo («sí», «¿y?», «qué hago»), respóndelo según la última alerta o lo último que se habló.`;
     if (apoyo) tarea.usuario += `\n\nInformación verificada de AlertMe para este mensaje (úsala como base y no inventes otra; no la copies tal cual, explícala con tus palabras):\n${apoyo}`;
-    tarea.usuario += `\n\nEres AlertMe, el asistente de Gestión del Riesgo de Barranquilla. Habla cálido y claro, de usted, como en un chat. Responde en ${canal === 'sms' ? 'máximo 2 frases cortas' : 'máximo 4 frases'}, sin citas ni listas largas, para un mensaje de ${canal === 'llamada' ? 'voz' : 'texto'} a una persona del barrio. Si hay peligro, recuerda la línea 123.`;
+    tarea.usuario += `\n\nEres AlertMe, el asistente de Gestión del Riesgo de Barranquilla. Habla cálido y claro, de usted, como en un chat. Responde en ${canal === 'sms' ? 'máximo 2 frases cortas' : 'máximo 4 frases'}, sin citas ni listas largas, para un mensaje de ${canal === 'llamada' ? 'voz' : 'texto'} a una persona del barrio. Si hay peligro, recuerda la línea 123. Por este chat la persona también puede: preguntar el riesgo de su barrio o dirección, escribir REPORTAR para reportar un caso (arroyo tapado, grieta, agua represada…, es anónimo y le damos radicado) y escribir QUIERO ALERTAS para suscribirse; si viene al caso, menciónalo.`;
     const r = await transmitir(tarea, () => {}, { signal: control.signal });
     if (r.cancelado || r.origen === 'plantilla' || !r.texto.trim()) return null;
     return { texto: r.texto, origen: r.proveedor === 'fabric' ? 'fabric' : 'qvac_local', modelo: r.modelo };
@@ -172,7 +172,7 @@ export async function responderCiudadano(datos, { texto, canal = 'sms', barrioIn
   if (ubicado?.sin_coincidencia && !barrioInscrito) {
     return fin({ texto: 'No encontramos esa dirección en los datos del territorio. Escríbame RIESGO y el nombre de su barrio.', intencion: 'pedir_barrio' });
   }
-  if (RE_REPORTE.test(t)) return fin({ texto: 'Puede reportar una grieta, un arroyo tapado o una inundación en la página de AlertMe, opción «Reportar». Es anónimo y le damos un radicado. Si hay peligro, llame al 123.', intencion: 'reportar' });
+  if (RE_REPORTE.test(t)) return fin({ texto: 'Escriba REPORTAR y lo hacemos aquí mismo (es anónimo y le damos un radicado), o use la opción «Reportar» de la página de AlertMe. Si hay peligro, llame al 123.', intencion: 'reportar' });
   if (RE_ALERTA.test(t) && !tipo) return fin(await respuestaAlerta(datos, canal, barrio));
   // Una pregunta abierta sobre la amenaza («¿por qué se inundan…?») va primero a la IA; si no responde, consejos.
   if (tipo && !RE_RIESGO.test(t) && ia && RE_PREGUNTA.test(t.replace(/^[¿¡\s]+/, ''))) {
