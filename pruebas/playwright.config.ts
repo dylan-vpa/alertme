@@ -52,6 +52,7 @@ export default defineConfig({
       QVAC_FABRIC_URL: 'https://64.226.114.64', QVAC_FABRIC_TOKEN: FABRIC_TOKEN, // proveedor sigue local: solo para ver que el token no se expone
       AGENTE_ARCHIVO: path.join(os.tmpdir(), `tp-e2e-agente-${PORT}-${Date.now()}.json`), AGENTE_MOTOR: 'off', // flujos del agente fuera de data/
       DATOS_ABIERTOS: 'off', // sin consultas a datos.gov.co al arrancar (las pruebas no dependen de la red)
+      QVAC_PROVEEDOR: 'local', // la suite nunca llama a Fabric aunque el .env de este equipo lo elija (la prueba real está en docs/arquitectura.md)
       NOTIF_DB: path.join(os.tmpdir(), `tp-e2e-notificaciones-${PORT}-${Date.now()}.db`), // inscripciones y bitácora fuera de data/
       NOTIF_PROVEEDOR: 'zommia', NOTIF_MODO: 'prueba', NOTIF_NUMEROS_PRUEBA: '', ZOMMIA_API_KEY: 'clave-ficticia-de-prueba-123' }, // prueba sin números: nunca envío real
     url: `${BASE}/api/estado`,

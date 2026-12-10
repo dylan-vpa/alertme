@@ -4,6 +4,7 @@ import * as qvac from './qvac.js';
 import * as tareas from './tareas.js';
 import { responder, ejecutar, transmitir } from './respuestas.js';
 import { actualizarRecursos } from './recursos.js';
+import { proveedor, estadoFabric } from './fabric.js';
 
 export { tareas, responder, transmitir };
 
@@ -13,10 +14,12 @@ export function estadoIA() {
     llm: e.llm, embeddings: e.embeddings, error: e.error,
     indice: { documentos: e.documentos, indexados: e.indexados, pct: e.documentos ? Math.round((100 * e.indexados) / e.documentos) : 0 },
     ms_carga: e.ms_carga, llm_id: e.llm_id, cancelaciones: e.cancelaciones, reintentos: e.reintentos,
+    // Dónde se genera el texto (sin URL ni token): fabric con el local de respaldo, o solo local.
+    proveedor: proveedor(), fabric_listo: proveedor() === 'fabric' && estadoFabric().listo,
   };
 }
 // `llm` es un getter: cambia si recursos.js elige Qwen3 4B al arrancar.
-export const MODELOS = { get llm() { return qvac.MODELOS.llm; }, embeddings: qvac.MODELOS.embeddings, motor: 'QVAC SDK 0.26 (Tether), 100 % local' };
+export const MODELOS = { get llm() { return qvac.MODELOS.llm; }, embeddings: qvac.MODELOS.embeddings, get motor() { return proveedor() === 'fabric' ? 'QVAC Fabric del evento + QVAC SDK 0.26 (Tether) en este equipo' : 'QVAC SDK 0.26 (Tether), 100 % local'; } };
 
 export async function iniciarIA(datos) {
   // Con IA=off igual se arma el corpus: el chat busca por palabras (incluida la base de conocimiento).
