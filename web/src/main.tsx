@@ -5,7 +5,7 @@ import App from './App';
 import PaginaLogin from './components/PaginaLogin';
 import { TooltipProvider } from './components/ui/tooltip';
 
-// Rutas: /app/login (ingreso del equipo; /login redirige ahí) y /app (la app; sin sesión es Ciudadanía).
+// Rutas: /app/login (ingreso del equipo; /login redirige ahí) y /app (la app del equipo; sin sesión va al ingreso, salvo DEMO=1).
 const ruta = window.location.pathname.replace(/\/+$/, '');
 if (ruta === '/login') window.history.replaceState(null, '', '/app/login' + window.location.search);
 const esLogin = ruta === '/login' || ruta === '/app/login';

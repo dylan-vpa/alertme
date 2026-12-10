@@ -40,14 +40,27 @@ if (auth.demo) console.log('[auth] modo demo: el rol puede venir de la cabecera 
 
 // Si existe la interfaz compilada (web/dist), se sirve en la misma URL.
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json','.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
-async function estatico(res, pathname) {
-  // La landing enlaza «Iniciar sesión» a /login; el login vive en la app.
-  if (pathname === '/login' || pathname === '/login/') { res.writeHead(302, { Location: '/app/login' }); return res.end(); }
+// APP_HOST (p. ej. app.alertme.gov.co; en local app.localhost:4321) separa la app interna de la web pública:
+// la app, el login y /api/auth solo responden en ese subdominio; en cualquier otro host son 404 y la web pública
+// no enlaza a la app por ningún lado. Sin APP_HOST (escritorio, pruebas) todo sigue en el mismo origen, bajo /app.
+const APP_HOST = String(process.env.APP_HOST ?? '').trim().toLowerCase();
+const RUTA_APP = /^\/app(\/|$)/;
+const esHostApp = (req) => !APP_HOST || String(req.headers.host ?? '').toLowerCase() === APP_HOST;
+function noEncontrado(res) { json(res, { error: 'No encontrado.' }, 404); }
+
+async function estatico(res, pathname, enApp = true) {
+  const login = pathname === '/login' || pathname === '/login/';
+  if (APP_HOST && !enApp && (login || RUTA_APP.test(pathname))) return noEncontrado(res);
+  if (login) { res.writeHead(302, { Location: '/app/login' }); return res.end(); }
   const f = path.resolve(WEB, '.' + path.posix.normalize(pathname));
   if (f !== WEB && !f.startsWith(WEB + path.sep)) return json(res, { error: 'Prohibido' }, 403);
   // Fallback de SPA: /app/* → la app interna (web/app/index.html); lo demás → la landing pública (web/index.html).
-  const shell = /^\/app(\/|$)/.test(pathname) ? 'app/index.html' : 'index.html';
+  const shell = RUTA_APP.test(pathname) ? 'app/index.html' : 'index.html';
+  // En el subdominio de la app no hay landing: lo que no sea un archivo ni /app/* lleva a /app/.
+  const aApp = () => { res.writeHead(302, { Location: '/app/' }); res.end(); };
+  if (APP_HOST && enApp && pathname === '/') return aApp();
   for (const c of [f, path.join(WEB, shell)]) {
+    if (APP_HOST && enApp && c !== f && shell === 'index.html') return aApp();
     try {
       const st = await fs.stat(c);
       if (!st.isFile()) continue;
@@ -98,9 +111,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     const ctx = auth.contexto(req);
     res.setHeader('X-Rol-Efectivo', ctx.rol);
+    const enApp = esHostApp(req);
+    if (!enApp && url.pathname.startsWith('/api/auth/')) return noEncontrado(res);
     if (url.pathname.startsWith('/api/')) return (await auth.manejar(req, res, url, ctx)) || (await conversaciones.manejar(req, res, url, ctx)) || await manejar(req, res, url, ctx.rol);
     if (url.pathname.startsWith('/basemap/')) return await basemap(res, url.pathname);
-    return await estatico(res, url.pathname);
+    return await estatico(res, url.pathname, enApp);
   } catch (e) {
     const status = e.status || 500;
     if (status >= 500 && !e.detalles?.codigo) console.error(e);

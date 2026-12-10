@@ -97,7 +97,7 @@ test('webhook SMS: apagado por defecto, verifica URL y formulario firmados y ded
   for (let i = 0; i < 2; i++) {
     const r = await post(campos);
     assert.equal(r.status, 200);
-    assert.match(await r.text(), /<Response\/>/);
+    assert.match(await r.text(), /<Response><Message>[^<]+<\/Message><\/Response>/); // responde el agente ciudadano
   }
   const { data } = await s.pedir();
   assert.equal(data.sms_entrantes.length, 1);

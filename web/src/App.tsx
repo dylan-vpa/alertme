@@ -10,6 +10,7 @@ import { PanelesFlotantes, usePanelesAbiertos, useRellenoPaneles } from './compo
 import { Paleta } from './components/espacio/Paleta';
 import { useConversacionActual } from './components/espacio/conversacion-actual';
 import './components/espacio/paneles-base';
+import './components/campanas/paneles-campanas';
 import { EVENTO_SESION_VENCIDA, RUTA_LOGIN, useSesion } from './lib/sesion';
 import { useConversaciones } from './lib/conversaciones';
 import { puedeVer, type ParamsPanel } from './lib/paneles';
@@ -27,15 +28,18 @@ export interface Datos {
 }
 
 export default function App() {
-  // El rol sale de la sesión. Sin sesión es Ciudadanía, salvo en modo demo, donde se elige en el sidebar.
+  // La app es solo para el equipo (Prevención y Campo). El rol sale de la sesión; en modo demo se elige en el sidebar.
+  // Sin sesión y sin modo demo se va al ingreso: la ciudadanía usa la página pública (/), SMS, WhatsApp y llamada.
   const { sesion } = useSesion();
   useTemaOscuro();
   const [rolDemo, setRol] = useState<Rol>(() => {
     const r = localStorage.getItem('rol');
-    return r === 'funcionario' || r === 'campo' || r === 'publico' ? r : 'funcionario';
+    return r === 'funcionario' || r === 'campo' ? r : 'funcionario';
   });
-  const rol: Rol = sesion?.autenticado ? sesion.rol : sesion?.demo ? rolDemo : 'publico';
+  const sinAcceso = !!sesion && !sesion.autenticado && !sesion.demo;
+  const rol: Rol = sesion?.autenticado ? sesion.rol : rolDemo;
   useEffect(() => {
+    if (sinAcceso) window.location.replace(RUTA_LOGIN);
     if (sesion?.debe_cambiar) window.location.assign(RUTA_LOGIN); // clave temporal: primero la cambia
     const vencida = () => window.location.assign(`${RUTA_LOGIN}?vencida=1`);
     window.addEventListener(EVENTO_SESION_VENCIDA, vencida);
@@ -50,7 +54,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem('rol', rolDemo); }, [rolDemo]);
 
   useEffect(() => {
-    if (!sesion) return; // espera a saber el rol: nunca pide datos con un rol que no es el suyo
+    if (!sesion || sinAcceso) return; // espera a saber el rol: nunca pide datos con un rol que no es el suyo
     let vivo = true;
     setSel(null);
     // Al cambiar de rol se descartan de inmediato los inmuebles en memoria: cada rol recibe solo lo que puede ver
@@ -108,6 +112,8 @@ export default function App() {
       base={{ rol, d, sel, alInmueble: abrir, alZona: (z) => control.current?.aplicar({ tipo: 'zona', id_zona: z }), abrirPanel, preguntar: (t) => control.current?.enviar(t) }} />
   );
   const titulo = vista === 'config' ? 'Configuración' : vista === 'usuarios' ? 'Usuarios' : conv.titulo;
+
+  if (!sesion || sinAcceso) return null;
 
   return (
     <MotionConfig reducedMotion="user">

@@ -53,12 +53,17 @@ El rol de datos sale de la **sesión** (login en `/app/login`, cookie `tp_sesion
 | `GET /api/publico/clima?barrio=Las%20Garzas` o `?zona=ZI-07` | todos | Clima de las zonas asociadas al barrio, o de una zona por código o nombre. Indique exactamente un filtro (400) y use un barrio o zona con cobertura (404). |
 | `GET /api/propagacion?zona=` | todos | Propagación en cascada por zona (ver abajo). Sin `zona`, todas; con `zona=ZI-01`, una sola (404 si no existe). El rol público recibe solo agregados |
 | `GET /api/alertas/lluvia/cap?fecha_hora=&zona=` | todos | La misma alerta en **CAP 1.2** (OASIS), `Content-Type: application/xml`. Un `<info>` por zona en alerta. Sin `fecha_hora`: lluvia real de Open-Meteo (`<status>Actual</status>`), con el umbral vigente del flujo «Alerta por lluvia» del agente; sin ningún dato real, 503 `CLIMA_SIN_DATOS`. Con `fecha_hora`: histórico del reto (`<status>Exercise</status>`). Ver abajo |
-| `POST /api/notificaciones/simular` `{ id_zona, niveles? }` | funcionario | `{ simulado, enviados, omitidos_sin_consentimiento, omitidos_por_nivel, canales, por_canal, proveedor, via?, mensaje_individual, alerta_general, nota }`. No envía nada (ver «Notificaciones y canales») |
 | `POST /api/notificaciones/borrador` `{ id_zona, nivel }` | funcionario | 201 con identificador, modo, conteos y vista previa por canal |
 | `POST /api/notificaciones/:id/aprobar` | funcionario con sesión y CSRF | Registra quién aprobó y devuelve el resultado por destinatario |
 | `POST /api/notificaciones/:id/cancelar` | funcionario | Cancela un borrador y devuelve su estado |
 | `GET /api/notificaciones` | funcionario | Bitácora reciente con teléfonos enmascarados |
-| `POST /api/notificaciones/entrante` | Twilio con firma válida | Recibe SMS con formulario y responde con TwiML vacío. Desactivado por defecto |
+| `POST /api/notificaciones/entrante` | Twilio con firma válida | Recibe SMS o WhatsApp («whatsapp:+57…») y responde con la respuesta del agente ciudadano en `<Message>` (con `AGENTE_CIUDADANO=0`, TwiML vacío). Desactivado por defecto |
+| `GET /api/campanas/plantillas` · `POST` · `PUT /:id` · `DELETE /:id` | funcionario | Plantillas de campañas por canal (ver «Campañas, alerta temprana urgente y agente ciudadano») |
+| `POST /api/campanas/audiencia` `{ barrios?, zonas?, canales }` | funcionario | Conteo por canal de inscritos y hogares con consentimiento. Sin números |
+| `GET /api/campanas/alerta-urgente` | funcionario | Zonas con lluvia real sobre el umbral y sus barrios |
+| `POST /api/campanas/borrador` `{ plantilla, barrios?, zonas?, canales }` · `POST /api/campanas/:id/aprobar` | funcionario (aprobar: con sesión y CSRF) | Borrador con vista previa por canal; la aprobación envía por el proveedor configurado |
+| `POST /api/canales/agente/probar` `{ canal, texto \| digito, barrio? }` | funcionario | Lo que respondería el agente ciudadano. No envía nada |
+| `POST /api/canales/voz/entrante` · `POST /api/canales/voz/opcion` · `GET /api/canales/voz/audio/:id` | Twilio con firma válida | Llamada entrante con menú por teclado y voz local. Desactivado por defecto |
 | `POST /api/ia/explicar` `{ id_inmueble }` | funcionario | NDJSON: por qué el inmueble tiene ese puntaje (solo con sus contribuciones, componentes y medida) |
 | `POST /api/ia/plan-zona` `{ id_zona }` | funcionario | NDJSON: justificación del orden, la medida, la meta y el costo de la zona |
 | `POST /api/ia/ficha-familia` `{ id_inmueble }` | funcionario | NDJSON: ficha en lenguaje sencillo (nivel, por qué, qué hacer antes y durante), sin datos personales |
@@ -277,18 +282,13 @@ for (;;) {
 }
 ```
 
-## Notificaciones y canales (`POST /api/notificaciones/simular`)
-El simulador anterior calcula la cobertura y formatea los mensajes sin llamar a proveedores:
+## Notificaciones y canales
 
-- `por_canal`: `[{ canal, nombre, hogares, mensaje_formateado }]`. Siempre los cinco canales (`whatsapp`, `telegram`, `sms`, `llamada`, `app`), aunque tengan 0 hogares, y `sin_canal` si hay hogares cuyo canal no es digital o está vacío (`mensaje_formateado: null`).
-- `proveedor`: `{ id: 'zommia' | 'simulado', nombre, modo: 'simulado' }`.
-- `via: 'ZommIA'`: solo si el proveedor es zommia.
+Canales de aviso: WhatsApp, SMS y llamada (`server/notificaciones/canales.js`). Ya no existe un modo que finja envíos: el texto se arma con plantillas locales y solo sale por el proveedor configurado (ZommIA, Sendblue o Twilio) tras la aprobación de una persona de Prevención. Si falta configuración, el borrador responde **503** `{ codigo: 'MENSAJERIA_SIN_CONFIGURAR', faltantes: [nombres de variables] }` con el mensaje «Falta configurar …».
 
-Mapeo de `canal_contacto_preferido`: `WhatsApp` → whatsapp, `SMS` → sms, `Llamada` → llamada; `Visita presencial`, vacío o desconocido → sin_canal. Hoy ningún hogar tiene Telegram ni App.
+Mapeo de `canal_contacto_preferido` de los hogares: `WhatsApp` → whatsapp, `SMS` → sms, `Llamada` → llamada; `Visita presencial`, vacío o desconocido → sin canal (se cubren con visita o alerta general). Formato: WhatsApp hasta 1024 caracteres, SMS 306 sin tildes (2 segmentos GSM-7) y llamada como guion de voz (300 en ZommIA), que empieza con «Mensaje de la Alcaldía.» y lee el 123 cifra por cifra.
 
-Formato por canal: WhatsApp hasta 1024 caracteres, Telegram 4096, SMS 306 sin tildes (2 segmentos GSM-7), Llamada como guion de voz (600), App como push (178).
-
-Ejemplo ZI-01: 96 enviados (WhatsApp 61, SMS 17, Llamada 18, Telegram 0, App 0), 10 no notificables por mensaje (`no_notificables_sin_canal`: sin canal digital; se les avisa por visita o alerta general) y 25 omitidos sin consentimiento. `por_canal` ya no incluye «sin canal».
+Destinatarios: los hogares del territorio con `acepta_notificaciones` y teléfono verificado, y los ciudadanos inscritos en la página pública (`POST /api/publico/alertas`, con consentimiento). En modo `prueba` van solo a `NOTIF_NUMEROS_PRUEBA`. Los hogares de la muestra sintética nunca reciben.
 
 ### Flujo de avisos con aprobación
 
@@ -298,6 +298,21 @@ Ejemplo ZI-01: 96 enviados (WhatsApp 61, SMS 17, Llamada 18, Telegram 0, App 0),
 - Cada aprobación admite hasta 20 solicitudes a Twilio. Los destinos duplicados en el mismo canal y los que exceden el límite quedan como rechazados. El servicio permite hasta 15 borradores y 3 aprobaciones por minuto en total. Al superar el límite devuelve 429 con `Retry-After`. Si el aviso ya se tramitó, si venció o si cambió el plan, responde 409.
 - `GET /api/notificaciones` devuelve `{ avisos, sms_entrantes }`, con hasta 30 registros de cada clase. Cada aviso aprobado registra fecha y usuario, y `resultados[]` incluye `{ canal, telefono, estado, motivo? }`. Los teléfonos están enmascarados. Los estados por destino son `enviado` (Twilio aceptó la solicitud), `rechazado`, `error`, `simulado` y `pendiente` (aprobación en curso). Los envíos inciertos tras una interrupción se muestran como errores y no se reintentan automáticamente.
 - El webhook se habilita con `NOTIF_ENTRANTES=1`, recibe `application/x-www-form-urlencoded` y verifica `X-Twilio-Signature` contra la URL pública exacta. Responde 404 si está apagado y 403 si la firma es inválida. [Configuración de Twilio y del webhook](integracion.md#sms-entrantes).
+
+## Campañas, alerta temprana urgente y agente ciudadano
+
+Solo Prevención. Código en `server/campanas/` y `server/canales/`.
+
+**Plantillas** (`/api/campanas/plantillas`): `{ id, nombre, tipo: 'prevencion' | 'alerta', descripcion, textos: { sms?, whatsapp?, llamada? }, urgente?, fabrica, editada? }`. Hay 7 de fábrica (alerta temprana urgente, alerta preventiva, fin de alerta, temporada de lluvias, arroyos limpios, grietas y laderas, no quemar). Las de fábrica se editan y `DELETE` las restaura; las propias se crean y se borran. Se guardan en `data/campanas/plantillas.json` (fuera de git; `CAMPANAS_ARCHIVO` para otra ruta). Variables, todas por barrio: `{barrio}`, `{zonas}`, `{amenaza}`, `{nivel}`, `{accion}`, `{lluvia_mm_h}` (lluvia real de Open-Meteo, ahora o en 24 h), `{umbral_mm_h}`, `{linea_emergencia}` y `{responder}` (cómo escribirle al agente; vacío si `NOTIF_ENTRANTES` no es 1). Una variable desconocida da 400.
+
+**Borrador y aprobación** (`/api/campanas/borrador`, `/api/campanas/:id/aprobar`): mismas reglas que los avisos por zona (vigencia de 30 min, una sola aprobación con sesión y CSRF, 409 si cambió algo, tope diario y límites por minuto). Cada destinatario recibe el texto de su barrio. Con una plantilla `urgente` el orden es llamada, SMS y WhatsApp. La respuesta trae `tipo: 'campana'`, `plantilla`, `barrios`, `canales`, `inscritos`, `hogares`, `intentos`, `rechazados` y `vista_previa[]` con `{ canal, mensaje, ejemplo_barrio, caracteres, max, proveedor, configuracion }`. La campaña queda en la misma bitácora de `GET /api/notificaciones` y se cancela con `POST /api/notificaciones/:id/cancelar`.
+
+**Alerta temprana urgente** (`GET /api/campanas/alerta-urgente`): `{ disponible, zonas: [{ id_zona, nombre_zona, lluvia_mm_h, max_24h_mm_h, umbral_mm_h }], barrios, plantilla: 'alerta-temprana-urgente', canales, mensaje }`. Sin datos de clima: `disponible: false` y el motivo. No envía nada: el panel la usa para llenar el borrador.
+
+**Agente ciudadano** (`server/canales/agente-ciudadano.js`): responde por SMS y WhatsApp (webhook de Twilio en `/api/notificaciones/entrante`) y por llamada (menú por teclado).
+- Reglas fijas primero: emergencia (llame al 123), menú (`AYUDA`), `BAJA` (borra el número de las inscripciones, Ley 1581), consejos antes, durante o después por amenaza, riesgo y alerta del barrio (nombrado, deducido de una dirección por el tramo de vía, o el de su inscripción) y cómo reportar.
+- Lo demás va a la tarea `preguntar` del rol público, con tope de `AGENTE_CIUDADANO_MS` (9 s por defecto): QVAC Fabric si está elegido y el texto no trae datos de vivienda, hogar, teléfono ni dirección; si no, el modelo local. Si no llega a tiempo, responde con el menú. El número nunca entra al texto de la IA.
+- Llamada: `<Gather input="dtmf">` y `<Play>` con audio de la voz local (Supertonic, QVAC); nunca `<Say>` ni reconocimiento de voz en la nube. Opciones: 1 riesgo y alerta del barrio, 2 inundación, 3 deslizamiento, 4 incendio, 9 repetir. Requiere `NOTIF_ENTRANTES=1`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` y `NOTIF_VOZ_URL` (origen público HTTPS); la firma se verifica en cada webhook y sin la voz local responde 503.
 
 ## Ejemplos con curl
 
@@ -309,7 +324,7 @@ curl "$B/api/alertas/lluvia?fecha_hora=2026-09-20%2013:00"
 curl -H "X-Rol: funcionario" "$B/api/inmuebles?zona=ZI-01&nivel=critico"
 curl -H "X-Rol: funcionario" $B/api/inmuebles/INM-00062
 curl $B/api/inmuebles/INM-00062                     # 403 para el rol público
-curl -X POST -H "X-Rol: funcionario" -H "Content-Type: application/json" -d '{"id_zona":"ZI-01"}' $B/api/notificaciones/simular
+curl -X POST -H "X-Rol: funcionario" -H "Content-Type: application/json" -d '{"canal":"sms","texto":"riesgo El Mirador"}' $B/api/canales/agente/probar
 curl -N -X POST -H "X-Rol: funcionario" -d '{"id_inmueble":"INM-00062"}' $B/api/ia/explicar
 curl -N -X POST -H "X-Rol: funcionario" -d '{"id_zona":"ZI-01"}' $B/api/ia/plan-zona
 curl -N -X POST -H "X-Rol: funcionario" -d '{"id_inmueble":"INM-00062"}' $B/api/ia/ficha-familia

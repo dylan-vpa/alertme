@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'motion/react';
 import {
   CheckCircle2,
-  ArrowRight, BellRing, CloudRain, Hand, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Globe2, HardHat, LogIn, Menu, Phone, RadioTower, ShieldCheck, X,
+  ArrowRight, BellRing, CloudRain, Hand, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Globe2, HardHat, Menu, Phone, RadioTower, ShieldCheck, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -104,7 +104,7 @@ const EXT = { target: '_blank', rel: 'noreferrer' } as const;
 const COLUMNAS: { t: string; items: { n: string; href?: string; ext?: boolean }[] }[] = [
   { t: 'Servicios', items: [{ n: 'Consultar mi barrio', href: '#top' }, { n: 'Alertas por lluvia', href: '#alertas' }, { n: 'Reportar una situación', href: '#reportar' }, { n: '¿Qué hago ahora?', href: '#que-hago' }] },
   { t: 'Ciudadanía', items: [{ n: 'Las tres amenazas', href: '#amenazas' }, { n: 'Prepare su hogar', href: '#preparacion' }, { n: 'Cómo funciona', href: '#como-funciona' }, { n: 'Preguntas frecuentes', href: '#preguntas' }, { n: 'Accesibilidad', href: '#accesibilidad' }] },
-  { t: 'Entidades', items: [{ n: 'Para entidades', href: '#entidades' }, { n: 'Iniciar sesión', href: '/login' }, { n: 'Acceso solo para funcionarios autorizados' }] },
+  { t: 'Entidades', items: [{ n: 'Para entidades', href: '#entidades' }] },
   { t: 'Fuentes oficiales', items: [
     { n: 'UNGRD · Plan Familiar de Emergencias', href: 'https://portal.gestiondelriesgo.gov.co/simulacro/Documents/FORMATO-PLAN-FAMILIAR.pdf', ext: true },
     { n: 'UNGRD · Gestión del riesgo', href: 'https://portal.gestiondelriesgo.gov.co/', ext: true },
@@ -294,9 +294,6 @@ export function Landing() {
           <div className="flex items-center gap-1.5 sm:gap-2">
             <MenuAccesibilidad />
             <BotonTema className="hidden sm:inline-flex" />
-            <Button asChild size="lg" className="hidden h-10 rounded-full px-4 sm:inline-flex">
-              <a href="/login"><LogIn data-icon="inline-start" aria-hidden />Iniciar sesión</a>
-            </Button>
             <Button variant="ghost" size="icon" className="size-11 lg:hidden" aria-expanded={menu} aria-controls="menu-movil" aria-label={menu ? 'Cerrar menú' : 'Abrir menú'} onClick={() => setMenu((v) => !v)}>
               {menu ? <X aria-hidden /> : <Menu aria-hidden />}
             </Button>
@@ -306,7 +303,6 @@ export function Landing() {
           <nav id="menu-movil" aria-label="Principal (móvil)" className="mx-auto mt-2 max-w-[88rem] rounded-3xl border bg-background/95 shadow-lg backdrop-blur-md lg:hidden">
             <ul className="grid gap-1 p-3">
               {NAV.map((x) => <li key={x.href}><a href={x.href} onClick={() => setMenu(false)} className="flex min-h-11 items-center rounded-lg px-3 text-base hover:bg-muted">{x.nombre}</a></li>)}
-              <li><a href="/login" className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-base font-medium hover:bg-muted"><LogIn className="size-4" aria-hidden />Iniciar sesión</a></li>
             </ul>
             <div className="flex items-center justify-between gap-2 border-t px-3 py-3 sm:hidden">
               <span className="text-sm text-muted-foreground">Apariencia</span>
@@ -577,12 +573,7 @@ export function Landing() {
               </motion.article>
             ))}
           </div>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <Button asChild size="lg" className="h-12 rounded-xl px-5 text-base">
-              <a href="/login"><LogIn data-icon="inline-start" aria-hidden />Iniciar sesión</a>
-            </Button>
-            <p className="flex items-center gap-2 text-sm text-muted-foreground"><ClipboardCheck className="size-4" aria-hidden />Acceso solo para funcionarios autorizados.</p>
-          </div>
+          <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><ClipboardCheck className="size-4" aria-hidden />La herramienta interna se usa en una dirección aparte, solo para funcionarios autorizados.</p>
         </Seccion>
 
         {/* FAQ */}
@@ -623,7 +614,6 @@ export function Landing() {
             <h2 id="cierre-t" className="titulo mx-auto max-w-4xl text-4xl font-semibold tracking-tight text-balance text-white sm:text-6xl"><TituloGota texto="Que la próxima lluvia no lo tome por sorpresa." /></h2>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <a href="#top" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#5ee6c0] px-6 font-semibold text-[#0a1628] hover:bg-[#7cf0d0]">Buscar mi barrio</a>
-              <a href="/login" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 px-6 text-white hover:bg-white/10"><LogIn className="size-4" aria-hidden />Soy funcionario</a>
             </div>
           </div>
         </section>

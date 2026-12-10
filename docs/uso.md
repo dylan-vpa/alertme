@@ -9,7 +9,15 @@ Cómo se usa AlertMe en el día a día. Qué ve cada rol y por qué: [seguridad.
 3. La primera vez, o después de un restablecimiento, la app pide cambiar la contraseña temporal. Mínimo 10 caracteres.
 4. Para salir o cambiar la contraseña después, use el menú de su nombre en la barra superior.
 
-La ciudadanía no necesita usuario: usa la página pública en http://localhost:4321.
+La app (`/app`) es solo para el equipo: Prevención y Campo. Sin sesión lleva al ingreso. La ciudadanía no necesita usuario: usa la página pública en http://localhost:4321 y los canales de SMS, WhatsApp y llamada.
+
+La página pública no enlaza a la app por ningún lado. En producción la app vive en su propio subdominio (`APP_HOST`, por ejemplo `app.alertme.gov.co`): el equipo entra escribiendo esa dirección, y en el dominio público `/app` y `/login` responden 404. Para probarlo en este equipo:
+
+```powershell
+$env:APP_HOST='app.localhost:4321'; npm start
+```
+
+Luego abra http://app.localhost:4321 (lleva al ingreso de la app) y http://localhost:4321 (solo la web pública; `/app` da 404). Los navegadores resuelven `*.localhost` a este equipo sin tocar el archivo hosts.
 
 ## La pantalla
 
@@ -28,6 +36,11 @@ La ciudadanía no necesita usuario: usa la página pública en http://localhost:
 - **Priorizar:** la Lista priorizada ordena los inmuebles por puntaje. Al tocar uno se ve el desglose del riesgo y su explicación con IA.
 - **Planear:** Plan por zona muestra la medida (reubicar, mitigar, vigilar o comunicar), la cobertura, el costo y la meta. Indicadores compara los críticos de hoy con los que quedan después del plan.
 - **Lluvia y alertas:** Alerta por lluvia cruza el pronóstico con el umbral de cada zona y descarga la alerta CAP 1.2.
+- **Campañas y alertas** (panel con el ícono de megáfono, o «campañas» en Ctrl+K):
+  - **Plantillas** de SMS, WhatsApp y guion de llamada, de dos tipos: alertas (alerta temprana urgente, preventiva y fin de alerta) y campañas de prevención (temporada de lluvias, arroyos limpios, grietas y laderas, quemas). Se editan con datos entre llaves que se llenan por barrio: `{barrio}`, `{nivel}`, `{zonas}`, `{lluvia_mm_h}`, `{accion}`… Las de fábrica se pueden restaurar.
+  - **Enviar:** se eligen barrios (o los de una zona) y canales. La app cuenta los inscritos y los hogares con consentimiento, prepara un borrador con la vista previa real de cada canal y una persona con sesión lo aprueba. Sin la llave del proveedor dice «Falta configurar ZommIA» y no envía nada.
+  - **Alerta temprana urgente:** arriba del panel aparecen las zonas con lluvia real (Open-Meteo) sobre su umbral. «Preparar alerta urgente» llena los barrios, los tres canales y la plantilla urgente (la llamada va primero).
+- **Agente ciudadano** (panel con el ícono de mensajes): pruebe lo que AlertMe le responde a la ciudadanía por SMS, WhatsApp o llamada (menú por teclado). No envía nada.
 - **Avisos a hogares:** se prepara un borrador desde el chat («Prepara un aviso por SMS para ZI-01») o desde el panel. Siempre lo aprueba una persona con sesión. Sin `ZOMMIA_API_KEY` la app muestra «Falta configurar» y no envía nada.
 - **Configuración** (al pie de la barra lateral):
   - **Servicios:** estado de QVAC, Fabric del evento o este equipo, mensajería y datos abiertos.
@@ -62,9 +75,12 @@ node scripts/crear-admin.js <usuario>
 - Registra visitas técnicas y fotos con ubicación. Quedan pendientes hasta que Prevención las revisa.
 - Ve el clima por zona para planear el recorrido.
 
-## Ciudadanía (sin login)
+## Ciudadanía (sin login, fuera de la app)
 
-Página pública: nivel de riesgo de su barrio, alertas de lluvia, qué hacer antes y durante, y el formulario de reportes. Solo ve cifras agregadas, nunca datos de una vivienda o un hogar.
+- **Página pública** (`/`): escribe su dirección o su barrio y ve su nivel de riesgo, si hay alerta por lluvia y qué hacer antes y durante. Desde ahí se inscribe a las alertas (SMS, WhatsApp o llamada) y hace reportes. Solo ve cifras agregadas, nunca datos de una vivienda o un hogar.
+- **SMS y WhatsApp:** recibe las alertas y campañas que aprueba Prevención, y puede escribirle al agente: «AYUDA», «RIESGO» y su barrio o su dirección, «ALERTA», «INUNDACION», «DESLIZAMIENTO», «INCENDIO» o su pregunta. «BAJA» borra su número.
+- **Llamada:** al llamar oye un menú con voz generada en este equipo: 1 riesgo y alerta de su barrio, 2 inundación, 3 deslizamiento, 4 incendio, 9 repetir. Requiere Twilio (ver [integracion.md](integracion.md)).
+- Si hay peligro para la vida, el agente siempre responde primero: llame al 123.
 
 ## La IA
 

@@ -10,7 +10,10 @@ test('landing: buscar un barrio muestra solo agregados, alerta y qué hacer', as
   await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('¿Su barrio está en riesgo?');
-  await expect(page.getByRole('link', { name: 'Iniciar sesión' }).first()).toHaveAttribute('href', '/login');
+  // La web pública no enlaza a la app interna por ningún lado: vive en su propio subdominio (APP_HOST).
+  const enlaces = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
+  expect(enlaces.filter((h) => /^\/(app|login)(\/|$)/.test(h))).toEqual([]);
+  await expect(page.getByText(/Iniciar sesión|Soy funcionario/)).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Mi barrio' }).click();
   const caja = page.locator('#top').getByRole('combobox', { name: 'Barrio' });

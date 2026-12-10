@@ -76,7 +76,7 @@ La prueba [`sin-nube`](../test/sin-nube.test.js) comprueba reglas de dependencia
 
 | Pieza | Dónde | Qué hace |
 |---|---|---|
-| Servidor | `server/index.js` | HTTP en `127.0.0.1:4321` por defecto. `/api/*` → API; `/basemap/*` → teselas locales; `/app/*` → app interna; el resto → landing. `/login` redirige a `/app/login`. |
+| Servidor | `server/index.js` | HTTP en `127.0.0.1:4321` por defecto. `/api/*` → API; `/basemap/*` → teselas locales; `/app/*` → app interna; el resto → landing. `/login` redirige a `/app/login`. Con `APP_HOST` (subdominio de la app), `/app/*`, `/login` y `/api/auth/*` solo responden en ese host y dan 404 en la web pública; la raíz del subdominio lleva a `/app/`. |
 | Auth | `server/auth/` | Usuarios locales (scrypt), sesión en cookie httpOnly, CSRF, roles admin · prevención · campo. Ciudadanía no necesita login. `DEMO=1` permite elegir rol con `X-Rol` para el jurado. |
 | Permisos y privacidad | `server/api/permisos.js`, `privacidad.js`, `publico.js` | El rol `publico` solo recibe agregados por barrio o zona: nunca ids de inmueble u hogar, coordenadas, teléfonos ni puntajes. |
 | Modelo de riesgo | `scripts/modelo.js`, `server/datos/` | Limpieza trazable, riesgo 0–100 por inmueble, plan por zona con costeo y propagación. |
