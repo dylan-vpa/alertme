@@ -6,6 +6,12 @@ import * as qvac from './qvac.js';
 import { normalizarTexto, redactarPublico } from '../api/privacidad.js';
 import { puedeVerDoc } from '../api/permisos.js';
 import { activo as rerankActivo, config as rerankConfig, reordenar } from './rerank.js';
+import { entornoZona, entornoPunto, textoEntorno, FUENTE_ABIERTOS } from '../datos_abiertos/barranquilla.js';
+import { lineaMunicipal } from '../datos_abiertos/index.js';
+
+// Contexto real de Barranquilla (datos abiertos), recortado al lugar. Nunca cambia las cifras del modelo.
+const CABECERA_ABIERTOS = 'Datos abiertos de Barranquilla (referencia real; no cambian las cifras del modelo):';
+const REGLA_ABIERTOS = 'Los datos abiertos del CONTEXTO (arroyos, barrios del POT, planes comunitarios) son reales: puedes nombrar un arroyo, un punto de encuentro o una ruta de evacuación tal como aparecen, sin inventar otros. No los mezcles con las cifras del modelo.';
 
 const n2 = (x) => (x === null || x === undefined ? 's.d.' : Number(x).toFixed(2));
 const pts = (x) => `${x >= 0 ? '+' : ''}${Number(x).toLocaleString('es-CO', { maximumFractionDigits: 1 })}`;
@@ -40,14 +46,16 @@ export function explicar(datos, x) {
     r1m ? `La medida es reubicar porque es ${R1M_TEXTO}: con obra y mejoramiento seguiría en riesgo alto o crítico.` : '',
     x.alertas_calidad?.length ? `Alertas de calidad del dato: ${x.alertas_calidad.join('; ')}.` : '',
   ].filter(Boolean).join('\n');
+  const entorno = textoEntorno(entornoPunto(x.lon, x.lat), { max: 450 });
+  const ctxCompleto = entorno ? `${ctx}\n${CABECERA_ABIERTOS}\n${entorno}` : ctx;
   const [cMax, vMax] = componenteMayor(x.componentes) || [];
   return {
     tipo: 'explicar', id: x.id_inmueble,
-    fuentes: [{ n: 1, fuente: `Modelo de riesgo, inmueble ${x.id_inmueble}` }, { n: 2, fuente: `Modelo ${datos.modelo.version}` }],
+    fuentes: [{ n: 1, fuente: `Modelo de riesgo, inmueble ${x.id_inmueble}` }, { n: 2, fuente: `Modelo ${datos.modelo.version}` }, ...(entorno ? [{ n: 3, fuente: FUENTE_ABIERTOS }] : [])],
     sistema: `Eres analista de gestión del riesgo de desastres. Explicas en español, en 4 a 6 líneas de texto corrido (sin títulos ni viñetas), por qué un inmueble tiene su puntaje de riesgo.
 Usa SOLO las cifras del CONTEXTO, tal como aparecen. No inventes cifras, nombres ni causas.
-Menciona: el puntaje y el nivel, los 2 o 3 factores que más aportan con sus puntos, el componente más alto, la medida recomendada y su efecto con la frase "con esa medida el puntaje pasa de X a Y" usando los dos valores del CONTEXTO. No digas "reduce en". No menciones pesos ni exponentes.${r1m ? `\nAl explicar la reubicación di que es «${R1M_TEXTO}», con esas palabras.` : ''}`,
-    usuario: `CONTEXTO:\n${ctx}\n\nExplica el puntaje de este inmueble.`,
+Menciona: el puntaje y el nivel, los 2 o 3 factores que más aportan con sus puntos, el componente más alto, la medida recomendada y su efecto con la frase "con esa medida el puntaje pasa de X a Y" usando los dos valores del CONTEXTO. No digas "reduce en". No menciones pesos ni exponentes.${r1m ? `\nAl explicar la reubicación di que es «${R1M_TEXTO}», con esas palabras.` : ''}${entorno ? `\nSi ayuda, cierra con una frase sobre el entorno real (por ejemplo, el arroyo más cercano). ${REGLA_ABIERTOS}` : ''}`,
+    usuario: `CONTEXTO:\n${ctxCompleto}\n\nExplica el puntaje de este inmueble.`,
     predict: 300,
     plantilla: () => `El inmueble ${x.id_inmueble} (${x.barrio}) tiene ${x.puntaje}/100 puntos, nivel ${nivelTexto(x.nivel)}, y ocupa la posición ${x.posicion} de ${total}. ` +
       `Lo que más suma: ${contrib.slice(0, 3).map((c) => `${c.etiqueta.toLowerCase()} (${c.valor ?? 'sin dato'}, ${pts(c.aporte)} pts)`).join('; ')}. ` +
@@ -68,21 +76,35 @@ export function planZona(datos, z) {
     z.umbral_lluvia_mm_h ? `Umbral de lluvia para alerta temprana: ${z.umbral_lluvia_mm_h} mm/h.` : '',
     `Regla que justifica la medida y el orden: ${z.regla}`,
   ].filter(Boolean).join('\n');
+  const e = entornoZona(datos, z.id_zona);
+  const entorno = textoEntorno(e, { zona: true, max: 1000 });
+  const municipal = lineaMunicipal(260);
+  const ctxCompleto = [ctx, entorno && `${CABECERA_ABIERTOS}\n${entorno}`, municipal].filter(Boolean).join('\n');
   const meta = z.criticos ? Math.round((100 * (z.criticos - z.criticos_post)) / z.criticos) : 0;
   return {
     tipo: 'plan-zona', id: z.id_zona,
-    fuentes: [{ n: 1, fuente: `Plan por zona ${z.id_zona}` }, { n: 2, fuente: 'Costos de referencia' }],
-    sistema: `Eres asesor técnico de la Oficina de Gestión del Riesgo. Redactas en español una justificación del plan de una zona en 5 a 7 líneas de texto corrido, para presentarla a un comité.
+    fuentes: [{ n: 1, fuente: `Plan por zona ${z.id_zona}` }, { n: 2, fuente: 'Costos de referencia' }, ...(entorno ? [{ n: 3, fuente: FUENTE_ABIERTOS }] : []), ...(municipal ? [{ n: entorno ? 4 : 3, fuente: 'datos.gov.co (agregados del municipio)' }] : [])],
+    sistema: `Eres asesor técnico de la Oficina de Gestión del Riesgo. Redactas en español una justificación del plan de una zona en 5 a 8 líneas de texto corrido, para presentarla a un comité.
 Usa SOLO las cifras del CONTEXTO. No inventes cifras ni obras.
-Explica: por qué la zona va en ese orden, por qué esa medida principal, a cuántas personas protege (destaca la población vulnerable), cuánto cuesta y cuál es la meta de reducción de inmuebles críticos.`,
-    usuario: `CONTEXTO:\n${ctx}\n\nRedacta la justificación del plan de esta zona.`,
-    predict: 340,
+Explica: por qué la zona va en ese orden, por qué esa medida principal, a cuántas personas protege (destaca la población vulnerable), cuánto cuesta y cuál es la meta de reducción de inmuebles críticos.${entorno ? `\nCierra con una frase sobre el entorno real: el arroyo principal que la cruza y su estado, y, si un barrio tiene plan comunitario, su punto de encuentro. ${REGLA_ABIERTOS}` : ''}`,
+    usuario: `CONTEXTO:\n${ctxCompleto}\n\nRedacta la justificación del plan de esta zona.`,
+    predict: entorno ? 400 : 340,
     plantilla: () => `La zona ${z.nombre_zona} (${z.id_zona}) va en el puesto ${z.orden} de ${datos.plan.length}. ` +
       `Su medida principal es ${z.medida_principal}: cubre ${fmt(z.inmuebles)} inmuebles y ${fmt(z.personas)} personas. ` +
       `Hoy tiene ${fmt(z.criticos)} inmuebles críticos y, con el plan, quedarían ${fmt(z.criticos_post)}${z.criticos ? ` (reducción del ${meta}%)` : ''}. ` +
       `En los inmuebles críticos viven ${fmt(z.personas_vulnerables_criticas.menores_5)} menores de 5 años, ${fmt(z.personas_vulnerables_criticas.adultos_mayores)} adultos mayores y ${fmt(z.personas_vulnerables_criticas.discapacidad)} personas con discapacidad. ` +
-      `Costo estimado: ${cop(z.costo_total_cop)}. Regla: ${z.regla}`,
+      `Costo estimado: ${cop(z.costo_total_cop)}. Regla: ${z.regla}` + fraseEntornoZona(e),
   };
+}
+
+/** Una frase determinista con el arroyo principal y el plan comunitario (para la plantilla). */
+function fraseEntornoZona(e) {
+  if (!e) return '';
+  const a = e.arroyos[0], p = e.planes_comunitarios[0];
+  const partes = [];
+  if (a) partes.push(`Según los datos abiertos de la Alcaldía, ${a.distancia_m === 0 ? 'por la zona pasa' : 'cerca de la zona pasa'} el ${a.nombre} (${a.estado})${e.arroyos.length > 1 ? ` y ${e.arroyos.length - 1} arroyo${e.arroyos.length > 2 ? 's' : ''} más` : ''}.`);
+  if (p?.puntos_de_encuentro) partes.push(`El barrio ${p.barrio} ya tiene plan comunitario de gestión del riesgo, con punto de encuentro en ${p.puntos_de_encuentro.split(';')[0].trim()}.`);
+  return partes.length ? ' ' + partes.join(' ') : '';
 }
 
 // ---------- Ficha para la familia ----------
@@ -107,21 +129,29 @@ export function fichaFamilia(datos, x) {
   const razones = x.contribuciones.slice(0, 3).map((c) => `${c.etiqueta}: ${c.valor ?? 'sin dato'}`);
   const hayVulnerables = [x.menores_5 && 'niños menores de 5 años', x.adultos_mayores && 'adultos mayores', x.personas_discapacidad && 'personas con discapacidad'].filter(Boolean);
   const zona = datos.plan.find((z) => z.id_zona === x.id_zona);
+  const e = entornoPunto(x.lon, x.lat);
+  const arroyo = e?.arroyos?.[0];
+  const plan = e?.plan_comunitario;
+  const encuentro = plan?.puntos_de_encuentro ? plan.puntos_de_encuentro.split(';')[0].trim() : null;
+  const ruta = plan?.rutas_de_evacuacion ? plan.rutas_de_evacuacion.split(';')[0].trim() : null;
   const ctx = [
     `Riesgo de la vivienda: ${SENCILLO[x.nivel]} (${x.puntaje} de 100). Peligro principal: ${amenazaTexto(x.tipo_amenaza)}.`,
     `Razones principales: ${razones.join('; ')}.`,
     hayVulnerables.length ? `En la vivienda hay ${hayVulnerables.join(', ')}: necesitan ayuda primero.` : '',
     `Lo que hará la Alcaldía: ${MEDIDA[x.medida] || x.medida}.`,
     zona?.umbral_lluvia_mm_h ? `En su zona se activa la alerta cuando llueve más de ${zona.umbral_lluvia_mm_h} milímetros en una hora.` : '',
+    arroyo ? `Arroyo cercano (datos de la Alcaldía): ${arroyo.nombre}, ${arroyo.distancia_m === 0 ? 'pasa junto a la vivienda' : `a unos ${Math.round(arroyo.distancia_m / 10) * 10} metros`}.` : '',
+    encuentro ? `Punto de encuentro del plan comunitario del barrio: ${encuentro}.` : '',
+    ruta ? `Ruta de evacuación del plan comunitario: ${ruta}.` : '',
     `Qué hacer ANTES: ${guia.antes}`,
     `Qué hacer DURANTE la emergencia: ${guia.durante}`,
     `Teléfono de emergencias: 123.`,
   ].filter(Boolean).join('\n');
   return {
     tipo: 'ficha-familia', id: x.id_inmueble,
-    fuentes: [{ n: 1, fuente: 'Modelo de riesgo (nivel y factores de la vivienda)' }, { n: 2, fuente: `Guía de preparación por ${amenazaTexto(x.tipo_amenaza)}` }],
-    sistema: `Escribes una ficha para una familia, en español muy sencillo, con frases cortas y trato de "usted". Sin palabras técnicas, sin códigos, sin nombres, sin teléfonos personales ni direcciones.
-Usa SOLO el CONTEXTO. No inventes datos ni números.
+    fuentes: [{ n: 1, fuente: 'Modelo de riesgo (nivel y factores de la vivienda)' }, { n: 2, fuente: `Guía de preparación por ${amenazaTexto(x.tipo_amenaza)}` }, ...(arroyo || encuentro ? [{ n: 3, fuente: FUENTE_ABIERTOS }] : [])],
+    sistema: `Escribes una ficha para una familia, en español muy sencillo, con frases cortas y trato de "usted". Sin palabras técnicas, sin códigos, sin nombres de personas, sin teléfonos personales ni la dirección de la vivienda.
+Usa SOLO el CONTEXTO. No inventes datos ni números.${arroyo || encuentro ? '\nSi el CONTEXTO trae el arroyo cercano, el punto de encuentro o la ruta de evacuación del barrio, úsalos tal cual en las viñetas de antes o durante: son lugares públicos.' : ''}
 Estructura exacta:
 **Su vivienda** (2 líneas: nivel de riesgo y por qué, en palabras simples)
 **Antes de la emergencia** (3 viñetas cortas)
@@ -130,8 +160,8 @@ Estructura exacta:
     usuario: `CONTEXTO:\n${ctx}\n\nEscribe la ficha para esta familia.`,
     predict: 350,
     plantilla: () => `**Su vivienda**\nSu riesgo es ${SENCILLO[x.nivel]} por ${amenazaTexto(x.tipo_amenaza)}. ${razones.length ? `Pesa sobre todo: ${razones.join('; ').toLowerCase()}.` : ''}${hayVulnerables.length ? ` En su casa hay ${hayVulnerables.join(', ')}: ayúdelos primero.` : ''}\n\n` +
-      `**Antes de la emergencia**\n${guia.antes.split('. ').slice(0, 3).map((s) => `- ${s.replace(/\.$/, '')}.`).join('\n')}\n\n` +
-      `**Durante la emergencia**\n${guia.durante.split('. ').slice(0, 3).map((s) => `- ${s.replace(/\.$/, '')}.`).join('\n')}\n\n` +
+      `**Antes de la emergencia**\n${guia.antes.split('. ').slice(0, 3).map((s) => `- ${s.replace(/\.$/, '')}.`).join('\n')}${encuentro ? `\n- Su punto de encuentro: ${encuentro}.` : ''}\n\n` +
+      `**Durante la emergencia**\n${guia.durante.split('. ').slice(0, 3).map((s) => `- ${s.replace(/\.$/, '')}.`).join('\n')}${arroyo ? `\n- No cruce el ${arroyo.nombre} cuando llueva.` : ''}${ruta ? `\n- Salga por la ruta del barrio: ${ruta}.` : ''}\n\n` +
       `**Recuerde**\nLlame al 123. La Alcaldía va a ${MEDIDA[x.medida] || x.medida}.`,
   };
 }
@@ -167,7 +197,12 @@ export async function preguntar(datos, pregunta, rol) {
   // Si la pregunta nombra una zona, un barrio o (para funcionarios) un inmueble, se asegura su ficha.
   const q = normalizarTexto(pregunta);
   const fijos = [];
-  for (const z of datos.plan) if (q.includes(normalizarTexto(z.id_zona)) || q.includes(normalizarTexto(z.nombre_zona))) fijos.push(`zona:${z.id_zona}`);
+  for (const z of datos.plan) if (q.includes(normalizarTexto(z.id_zona)) || q.includes(normalizarTexto(z.nombre_zona))) fijos.push(`zona:${z.id_zona}`, `abiertos:zona:${z.id_zona}`);
+  // Un barrio con plan comunitario (datos abiertos) nombrado en la pregunta trae su plan.
+  for (const d of qvac.docsDe((d) => d.tipo === 'datos_abiertos' && d.id.startsWith('abiertos:plan:'))) {
+    const nombre = normalizarTexto(d.id.slice('abiertos:plan:'.length).split('#')[0].replace(/-/g, ' '));
+    if (nombre.length > 3 && q.includes(nombre)) fijos.push(d.id.split('#')[0]);
+  }
   for (const b of new Set(datos.inmuebles.map((x) => x.barrio))) if (b && b.length > 3 && q.includes(normalizarTexto(b))) fijos.push(`barrio:${b}`);
   if (rol === 'funcionario') for (const m of pregunta.toUpperCase().matchAll(/INM-\d+/g)) fijos.push(`inmueble:${m[0]}`);
   const extra = qvac.docsDe((d) => filtro(d) && fijos.includes(d.id.split('#')[0]) && !contexto.some((c) => c.id === d.id));

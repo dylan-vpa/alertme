@@ -3,6 +3,8 @@
 import { agregar, eventosPorZona } from '../api/privacidad.js';
 import { horaPico } from '../api/alertas.js';
 import { fragmentosKb } from '../kb/index.js';
+import { documentosAbiertos } from '../datos_abiertos/barranquilla.js';
+import { resumenGuardado, explicarDatosAbiertos } from '../datos_abiertos/index.js';
 
 const MAX = 700; // tamaño máximo de un documento (límite de entrada de GTE-Large)
 
@@ -93,6 +95,14 @@ export async function construirCorpus(datos) {
   // 7. Base de conocimiento editable (data/kb): normas, guías, planes y protocolos ya troceados.
   //    Incluye la Ley 1523 de 2012 por artículo. Solo entran los documentos activos; los internos van con publico: false.
   try { docs.push(...await fragmentosKb(datos)); } catch (e) { console.warn('[corpus] sin base de conocimiento:', e.message); }
+
+  // 7b. Datos abiertos reales de Barranquilla (públicos): planes comunitarios, entorno de cada zona y arroyos.
+  try { for (const d of documentosAbiertos(datos)) add(d.id, d.texto, d.fuente, d.tipo); } catch (e) { console.warn('[corpus] sin datos abiertos de Barranquilla:', e.message); }
+  // 7c. Agregados del municipio en datos.gov.co, de la copia guardada (sin red). Son de Prevención, como su panel.
+  try {
+    const r = await resumenGuardado(datos);
+    if (r) add('abiertos:municipio', explicarDatosAbiertos(r), 'datos.gov.co: agregados del municipio (Sisbén, DANE, MEN, UNGRD, IDEAM)', 'datos_abiertos', false);
+  } catch (e) { console.warn('[corpus] sin agregados de datos.gov.co:', e.message); }
 
   // 8. Solo funcionarios: inmuebles críticos (sin hogares ni teléfonos)
   for (const x of datos.inmuebles.filter((i) => i.nivel === 'critico').slice(0, 150)) {

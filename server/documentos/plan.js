@@ -74,6 +74,7 @@ function cuerpoZona(z, t, total) {
   <div class="dos">
     <div>
       <p class="txt">${esc(t?.escenario ?? '')}</p>
+      ${t?.datos_abiertos?.texto ? `<div class="caja" style="margin-top:4mm"><h3>Entorno real (datos abiertos de Barranquilla)</h3>${t.datos_abiertos.texto.split('\n').map((l) => `<p class="txt" style="margin:1mm 0">${esc(l)}</p>`).join('')}</div>` : ''}
       <div class="caja suave" style="margin-top:4mm">
         <h3>Inmuebles en riesgo crítico: antes y después del plan</h3>
         <div class="antes"><span>Hoy</span><div class="barra"><i style="width:100%;background:#b91c1c"></i></div><b>${num(z.criticos)}</b></div>

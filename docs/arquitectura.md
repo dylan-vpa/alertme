@@ -81,6 +81,7 @@ La prueba [`sin-nube`](../test/sin-nube.test.js) comprueba reglas de dependencia
 | Permisos y privacidad | `server/api/permisos.js`, `privacidad.js`, `publico.js` | El rol `publico` solo recibe agregados por barrio o zona: nunca ids de inmueble u hogar, coordenadas, teléfonos ni puntajes. |
 | Modelo de riesgo | `scripts/modelo.js`, `server/datos/` | Limpieza trazable, riesgo 0–100 por inmueble, plan por zona con costeo y propagación. |
 | IA local | `server/ia/` | QVAC: Qwen3 1.7B Q4 para redactar y responder, GTE-Large para búsqueda semántica sobre el corpus y la base de conocimiento. Carga en segundo plano; mientras tanto responde con plantillas armadas con los mismos datos. |
+| Datos abiertos como contexto | `server/datos_abiertos/barranquilla.js` | Cruza en este equipo las capas reales de Barranquilla (arroyos, barrios y sectores del POT, planes comunitarios, suelo de protección, ciénagas) con cada zona o punto y entrega un texto recortado para el prompt. Ver [datos-abiertos-barranquilla.md](datos-abiertos-barranquilla.md#cómo-los-usa-la-ia). |
 | Base de conocimiento | `server/kb/`, `server/api/kb.js` | Documentos editables por Prevención (normas, guías, protocolos). Se indexan con QVAC y el chat los cita como fuente. |
 | Chat | `server/api/chat.js` | Streaming hacia `useChat`. El paquete `ai` solo se usa para el formato del stream de la interfaz; no llama a ningún modelo remoto. |
 | Notificaciones | `server/notificaciones/` | Simulación por canal (WhatsApp, SMS, llamada, Telegram, app) solo a hogares con consentimiento. No envía nada real. |
