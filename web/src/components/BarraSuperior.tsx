@@ -244,7 +244,7 @@ export function BarraSuperior({ rol, titulo, abiertos, alPanel, alPaleta, alNuev
           return (
             <Tooltip key={p.id}>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={`Abrir ${p.titulo}`} aria-pressed={on} onClick={() => alPanel(p.id)}
+                <Button variant="ghost" size="icon" aria-label={p.accion ? `Mostrar ${p.titulo.toLowerCase()}` : `Abrir ${p.titulo}`} aria-pressed={on} onClick={() => alPanel(p.id)}
                   className={cn('size-9 text-muted-foreground [&_svg]:size-[1.125rem]', on && 'bg-muted text-foreground')}>
                   <p.icono />
                 </Button>

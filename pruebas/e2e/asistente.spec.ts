@@ -1,4 +1,4 @@
-// El Asistente como pantalla única: las vistas se abren como paneles sobre el mapa (desde las tarjetas del chat,
+// El Asistente como pantalla única: las vistas se abren como ventanas flotantes sobre el chat y el mapa (desde las tarjetas del chat,
 // los comandos «/», el encabezado o la paleta Ctrl/Cmd+K) y la barra lateral es el historial de conversaciones.
 // Corre a 1440 y 800 px con DEMO=1 (cada rol tiene su propio historial en el servidor).
 import { test, expect, type Page } from '@playwright/test';
@@ -30,7 +30,23 @@ async function verBarra(page: Page) {
   await expect(historial(page)).toBeVisible();
 }
 
-test.describe('paneles sobre el mapa', () => {
+const ventana = (page: Page, nombre: string | RegExp) => page.getByRole('dialog', { name: typeof nombre === 'string' ? new RegExp(`^${nombre}`) : nombre });
+const caja = async (l: import('@playwright/test').Locator) => { const b = await l.boundingBox(); expect(b).not.toBeNull(); return b!; };
+
+/** Abre una vista con la paleta (Ctrl/Cmd+K). */
+async function abrirPorPaleta(page: Page, nombre: string) {
+  const paleta = page.getByRole('dialog', { name: 'Buscar o abrir' });
+  // Justo después de cargar, el atajo puede llegar antes de que la app escuche el teclado: se reintenta solo si no abrió.
+  await expect(async () => {
+    if (!(await paleta.count())) await page.keyboard.press('ControlOrMeta+k');
+    await expect(paleta.getByRole('combobox')).toBeFocused({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+  await page.keyboard.type(nombre);
+  await page.keyboard.press('Enter');
+  await expect(ventana(page, nombre)).toBeVisible();
+}
+
+test.describe('ventanas sobre el chat y el mapa', () => {
   test('desde la tarjeta: abre el plan de la zona, el mapa vuela a ella, Esc cierra y el foco vuelve', async ({ page }) => {
     const errores: string[] = [];
     page.on('pageerror', (x) => errores.push(x.message));
@@ -40,11 +56,10 @@ test.describe('paneles sobre el mapa', () => {
     const mapa = page.getByRole('region', { name: /Mapa de zonas/ }).first();
     const antes = await mapa.screenshot({ animations: 'disabled' });
     await boton.click();
-    const pestana = page.getByRole('tab', { name: /^Plan por zona · ZI-01/ });
-    await expect(pestana).toHaveAttribute('aria-selected', 'true');
-    await expect(pestana, 'el foco pasa al panel').toBeFocused();
-    await expect(paneles(page).getByRole('heading', { name: 'Plan de prevención por zona' })).toBeAttached();
-    await expect(paneles(page).locator('#plan-ZI-01 [aria-expanded="true"]'), 'la zona viene abierta').toBeVisible();
+    const v = ventana(page, /^Plan por zona · ZI-01/);
+    await expect(v, 'el foco pasa a la ventana').toBeFocused();
+    await expect(v.getByRole('heading', { name: 'Plan de prevención por zona' })).toBeAttached();
+    await expect(v.locator('#plan-ZI-01 [aria-expanded="true"]'), 'la zona viene abierta').toBeVisible();
     await page.waitForTimeout(1800);
     expect(Buffer.compare(antes, await mapa.screenshot({ animations: 'disabled' })), 'el mapa se movió').not.toBe(0);
     await page.keyboard.press('Escape');
@@ -53,39 +68,52 @@ test.describe('paneles sobre el mapa', () => {
     expect(errores).toEqual([]);
   });
 
-  test('comandos «/»: /indicadores abre su panel y /mapa deja ver el mapa sin preguntar al asistente; una vista amplia es modal', async ({ page }) => {
+  test('el mapa se cierra, se abre y se maximiza; /mapa lo muestra sin preguntar al asistente; las ventanas no bloquean', async ({ page }) => {
     await abrir(page);
     await preguntar(page, '/indicadores');
-    await expect(page.getByRole('tab', { name: /^Indicadores/, selected: true })).toBeVisible();
+    await expect(ventana(page, 'Indicadores')).toBeVisible();
     await expect(entrada(page), 'escribir un comando no le quita el foco al chat').toBeFocused();
+    const mapa = page.getByRole('region', { name: /Mapa de zonas/ }).first();
+    const iconoMapa = page.getByRole('navigation', { name: 'Vistas' }).getByRole('button', { name: 'Mostrar mapa' });
+    const conIcono = await iconoMapa.isVisible(); // el encabezado muestra los íconos desde 1024 px
+    // Cerrar el mapa: queda el chat solo, y la ventana sigue abierta.
+    // (A 800 px la ventana tapa los botones del mapa: se usan con el teclado, que también vale.)
+    await page.getByRole('button', { name: 'Cerrar el mapa' }).press('Enter');
+    await expect(mapa).toBeHidden();
+    await expect(entrada(page)).toBeVisible();
+    await expect(ventana(page, 'Indicadores')).toBeVisible();
+    if (conIcono) {
+      await expect(iconoMapa).toHaveAttribute('aria-pressed', 'false');
+      await iconoMapa.click();
+      await expect(mapa).toBeVisible();
+      await expect(iconoMapa).toHaveAttribute('aria-pressed', 'true');
+      await iconoMapa.click();
+      await expect(mapa, 'el ícono del mapa lo abre y lo cierra').toBeHidden();
+    }
+    // «/mapa» lo vuelve a mostrar, sin ir al asistente.
     const mensajes = await page.locator('.is-user').count();
-    // «/mapa» no abre otro mapa: minimiza las vistas y deja a la vista el mapa de fondo.
     await entrada(page).fill('/mapa');
     await entrada(page).press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Mapa' })).toHaveCount(0);
-    await expect(paneles(page)).toHaveCount(0);
-    await page.getByRole('button', { name: /^Mostrar las vistas abiertas \(1\)/ }).click();
-    await expect(page.getByRole('tab', { name: /^Indicadores/, selected: true })).toBeVisible();
+    await expect(mapa).toBeVisible();
     expect(await page.locator('.is-user').count(), '/mapa no va al asistente').toBe(mensajes);
-    // Una vista amplia (trae su propio mapa) abre como ventana modal.
-    await page.keyboard.press('ControlOrMeta+k');
-    await expect(page.getByRole('dialog', { name: 'Buscar o abrir' }).getByRole('combobox')).toBeFocused();
-    await page.keyboard.type('Alerta por lluvia');
-    await page.keyboard.press('Enter');
-    const ventana = page.getByRole('dialog', { name: /^Alerta por lluvia/ });
-    await expect(ventana).toBeVisible();
-    await expect(ventana.getByRole('tab', { name: /^Indicadores/ }), 'varios paneles se ven como pestañas').toBeVisible();
-    // Modal: el foco queda atrapado adentro.
-    for (let i = 0; i < 12; i++) {
-      await page.keyboard.press('Tab');
-      expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), 'Tab no sale de la ventana').toBe(true);
-    }
+    // Maximizado: ocupa el lugar del chat; se restaura igual.
+    await page.getByRole('button', { name: 'Maximizar el mapa' }).press('Enter');
+    await expect(page.getByRole('region', { name: 'Asistente' })).toBeHidden();
+    const m = await caja(mapa);
+    expect(m.width, 'el mapa ocupa casi todo el ancho').toBeGreaterThan((page.viewportSize()!.width - 300) * 0.85);
+    await expect(ventana(page, 'Indicadores'), 'la ventana sigue encima').toBeVisible();
+    await page.getByRole('button', { name: 'Restaurar el mapa junto al chat' }).press('Enter');
+    await expect(page.getByRole('region', { name: 'Asistente' })).toBeVisible();
+    // Una vista amplia (trae su propio mapa) también es una ventana más: no es modal y conviven.
+    await abrirPorPaleta(page, 'Alerta por lluvia');
+    await expect(ventana(page, 'Indicadores'), 'varias ventanas abiertas a la vez').toBeAttached();
+    await expect(ventana(page, 'Alerta por lluvia')).toHaveAttribute('aria-modal', 'false');
     await page.keyboard.press('Escape');
-    await expect(ventana).toHaveCount(0);
-    await expect(page.getByRole('tab', { name: /^Indicadores/, selected: true }), 'queda el otro panel').toBeVisible();
+    await expect(ventana(page, 'Alerta por lluvia')).toHaveCount(0);
+    await expect(ventana(page, 'Indicadores'), 'queda la otra ventana, con el foco').toBeFocused();
   });
 
-  test('paleta Ctrl/Cmd+K: abre el plan de una zona y se maneja con teclado', async ({ page }) => {
+  test('paleta Ctrl/Cmd+K: abre el plan de una zona; la última abierta queda al frente y Esc la cierra', async ({ page }) => {
     await abrir(page);
     await page.keyboard.press('ControlOrMeta+k');
     const paleta = page.getByRole('dialog', { name: 'Buscar o abrir' });
@@ -94,121 +122,83 @@ test.describe('paneles sobre el mapa', () => {
     await page.keyboard.type('ZI-06');
     await page.keyboard.press('Enter');
     await expect(paleta).toHaveCount(0);
-    await expect(page.getByRole('tab', { name: /^Plan por zona · ZI-06/, selected: true })).toBeFocused();
-    // Pestañas con flechas y cierre con Supr.
-    await page.keyboard.press('ControlOrMeta+k');
-    await page.keyboard.type('Calidad de datos');
-    await page.keyboard.press('Enter');
-    const calidad = page.getByRole('tab', { name: /^Calidad de datos/ });
-    await expect(calidad).toBeFocused();
-    await page.keyboard.press('ArrowLeft');
-    await expect(page.getByRole('tab', { name: /^Plan por zona/ })).toBeFocused();
-    await expect(page.getByRole('tab', { name: /^Plan por zona/ })).toHaveAttribute('aria-selected', 'true');
-    await page.keyboard.press('Delete');
-    await expect(page.getByRole('tab', { name: /^Plan por zona/ })).toHaveCount(0);
-    await expect(calidad).toBeFocused();
-  });
-
-  test('el panel lateral se redimensiona con teclado', async ({ page }) => {
-    await abrir(page);
-    await page.keyboard.press('ControlOrMeta+k');
-    await expect(page.getByRole('dialog', { name: 'Buscar o abrir' }).getByRole('combobox')).toBeFocused();
-    await page.keyboard.type('Indicadores');
-    await page.keyboard.press('Enter');
-    const asa = paneles(page).getByRole('separator', { name: 'Ancho del panel' });
-    await expect(asa).toBeVisible();
-    const a0 = Number(await asa.getAttribute('aria-valuenow'));
-    await asa.focus();
-    await page.keyboard.press('Home');
-    const min = Number(await asa.getAttribute('aria-valuenow'));
-    expect(min).toBeLessThanOrEqual(a0);
-    await page.keyboard.press('ArrowLeft');
-    // Crece hasta el máximo que deja el mapa (a 800 px el mapa es angosto y el máximo puede ser el mismo mínimo).
-    const max = Number(await asa.getAttribute('aria-valuemax'));
-    const ahora = Number(await asa.getAttribute('aria-valuenow'));
-    if (max > min) expect(ahora).toBeGreaterThan(min); else expect(ahora).toBe(min);
-    expect(ahora).toBeLessThanOrEqual(max);
-    await page.keyboard.press('End');
-    expect(Number(await asa.getAttribute('aria-valuenow'))).toBe(max);
+    await expect(ventana(page, /^Plan por zona · ZI-06/)).toBeFocused();
+    await abrirPorPaleta(page, 'Calidad de datos');
+    await expect(ventana(page, 'Calidad de datos')).toBeFocused();
+    const z = (n: string | RegExp) => ventana(page, n).evaluate((e) => Number(getComputedStyle(e).zIndex));
+    expect(await z('Calidad de datos'), 'la última abierta queda al frente').toBeGreaterThan(await z(/^Plan por zona/));
+    // Tocar la de atrás la trae al frente.
+    await ventana(page, /^Plan por zona/).locator(`#ventana-t-plan`).click();
+    expect(await z(/^Plan por zona/)).toBeGreaterThan(await z('Calidad de datos'));
+    await ventana(page, /^Plan por zona/).focus();
+    await page.keyboard.press('Escape');
+    await expect(ventana(page, /^Plan por zona/)).toHaveCount(0);
+    await expect(ventana(page, 'Calidad de datos')).toBeFocused();
   });
 });
 
-test.describe('pestañas de los paneles', () => {
-  const abrirPorPaleta = async (page: Page, nombre: string) => {
-    const paleta = page.getByRole('dialog', { name: 'Buscar o abrir' });
-    // Justo después de cargar, el atajo puede llegar antes de que la app escuche el teclado: se reintenta solo si no abrió.
-    await expect(async () => {
-      if (!(await paleta.count())) await page.keyboard.press('ControlOrMeta+k');
-      await expect(paleta.getByRole('combobox')).toBeFocused({ timeout: 2000 });
-    }).toPass({ timeout: 15_000 });
-    await page.keyboard.type(nombre);
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('tab', { name: new RegExp(`^${nombre}`), selected: true })).toBeVisible();
-  };
-  const orden = (page: Page) => paneles(page).getByRole('tab').evaluateAll((ts) => ts.map((t) => t.id.replace('pestana-', '')));
-
-  test('se reordenan arrastrando y con Ctrl+Mayús+flechas', async ({ page }) => {
+test.describe('ventanas: mover, tamaño, minimizar y maximizar', () => {
+  test('se mueven arrastrando la barra y con teclado; cambian de tamaño y lo recuerdan', async ({ page }) => {
     await abrir(page);
-    for (const v of ['Plan por zona', 'Indicadores', 'Calidad de datos']) await abrirPorPaleta(page, v);
-    expect(await orden(page)).toEqual(['plan', 'indicadores', 'calidad']);
-    // Arrastrar «Indicadores» sobre la mitad izquierda de «Plan por zona» la deja primera.
-    // (En pantallas angostas las pestañas se desplazan: se lleva la lista al inicio para que ambas se vean.)
-    await paneles(page).getByRole('tablist').evaluate((el) => { el.scrollLeft = 0; });
-    const plan = page.locator('#pestana-plan').locator('..');
-    const caja = (await plan.boundingBox())!;
-    await page.locator('#pestana-indicadores').locator('..').dragTo(plan, { targetPosition: { x: Math.round(caja.width * 0.3), y: caja.height / 2 } });
-    expect(await orden(page)).toEqual(['indicadores', 'plan', 'calidad']);
-    // Teclado: la pestaña activa se mueve con Ctrl+Mayús+flecha y conserva el foco.
-    await page.locator('#pestana-calidad').click();
-    await page.keyboard.press('Control+Shift+ArrowLeft');
-    expect(await orden(page)).toEqual(['indicadores', 'calidad', 'plan']);
-    await expect(page.locator('#pestana-calidad')).toBeFocused();
-  });
-
-  test('cada panel recuerda su ancho', async ({ page }) => {
-    await abrir(page);
-    await abrirPorPaleta(page, 'Plan por zona');
-    const asa = paneles(page).getByRole('separator', { name: 'Ancho del panel' });
-    await asa.focus();
-    await page.keyboard.press('Home');
-    const min = Number(await asa.getAttribute('aria-valuenow'));
     await abrirPorPaleta(page, 'Indicadores');
-    await asa.focus();
-    await page.keyboard.press('End');
-    const max = Number(await asa.getAttribute('aria-valuenow'));
-    test.skip(max === min, 'a esta resolución el mapa no deja margen para dos anchos distintos');
-    await page.locator('#pestana-plan').click();
-    await expect(asa).toHaveAttribute('aria-valuenow', String(min));
-    await page.locator('#pestana-indicadores').click();
-    await expect(asa).toHaveAttribute('aria-valuenow', String(max));
+    const v = ventana(page, 'Indicadores');
+    await page.waitForTimeout(300); // fin de la animación de entrada
+    // Teclado: flechas sobre el botón de tamaño (más angosta y más baja) y sobre el de mover.
+    const a = await caja(v);
+    await v.getByRole('button', { name: 'Cambiar el tamaño de «Indicadores» con las flechas' }).focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowLeft');
+    const b = await caja(v);
+    expect(Math.round(a.width - b.width), 'más angosta, sin bajar de 320 px').toBe(Math.min(24, Math.round(a.width) - 320));
+    expect(Math.round(a.height - b.height)).toBe(96);
+    await v.getByRole('button', { name: 'Mover «Indicadores» con las flechas' }).focus();
+    await page.keyboard.press('ArrowLeft');
+    expect(Math.round(b.x - (await caja(v)).x)).toBe(24);
+    // Arrastrar la barra de título.
+    const b2 = await caja(v);
+    const t = await caja(v.locator('#ventana-t-indicadores'));
+    await page.mouse.move(t.x + 20, t.y + t.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(t.x - 20, t.y + t.height / 2 + 30, { steps: 6 });
+    await page.mouse.move(t.x - 80, t.y + t.height / 2 + 60, { steps: 6 });
+    await page.mouse.up();
+    const c = await caja(v);
+    expect(Math.round(b2.x - c.x), 'se movió a la izquierda').toBe(100);
+    expect(Math.round(c.y - b2.y), 'y hacia abajo').toBe(60);
+    // Se recuerda: al cerrarla y abrirla otra vez (y al recargar) vuelve donde estaba.
+    await page.keyboard.press('Escape');
+    await expect(v).toHaveCount(0);
+    await abrirPorPaleta(page, 'Indicadores');
+    await page.waitForTimeout(300);
+    const d = await caja(v);
+    expect([Math.round(d.x), Math.round(d.width), Math.round(d.height)]).toEqual([Math.round(c.x), Math.round(c.width), Math.round(c.height)]);
+    await page.reload();
+    await abrirPorPaleta(page, 'Indicadores');
+    await page.waitForTimeout(300);
+    expect(Math.round((await caja(v)).width), 'tras recargar').toBe(Math.round(c.width));
   });
 
-  test('«Ver al lado» muestra dos paneles en columnas sin taparse', async ({ page }) => {
+  test('minimizar va a la barra de abajo; maximizar llena el espacio y doble clic la restaura', async ({ page }) => {
     await abrir(page);
     await abrirPorPaleta(page, 'Plan por zona');
     await abrirPorPaleta(page, 'Indicadores');
-    const dividir = paneles(page).getByRole('button', { name: 'Ver otra pestaña al lado' });
-    const mapa = (await page.getByRole('region', { name: /Mapa de zonas/ }).first().boundingBox())!;
-    if (mapa.width < 300 * 2 + 36) {
-      // Sin espacio para dos columnas el botón no se ofrece.
-      await expect(dividir).toHaveCount(0);
-      return;
-    }
-    await dividir.click();
-    const lado = page.getByRole('region', { name: 'Al lado: Plan por zona' });
-    await expect(lado).toBeVisible();
-    await expect(paneles(page).getByRole('tab', { name: /^Indicadores/, selected: true })).toBeVisible();
-    await page.waitForTimeout(500); // fin de la animación de entrada
-    const a = (await lado.boundingBox())!;
-    const b = (await page.getByRole('region', { name: 'Paneles abiertos' }).boundingBox())!;
-    expect(a.x + a.width, 'las columnas no se tapan').toBeLessThanOrEqual(b.x);
-    expect(a.x, 'quedan dentro del mapa').toBeGreaterThanOrEqual(mapa.x);
-    // Intercambiar y quitar de al lado.
-    await lado.getByRole('button', { name: 'Intercambiar con el panel principal' }).click();
-    await expect(page.getByRole('region', { name: 'Al lado: Indicadores' })).toBeVisible();
-    await page.getByRole('region', { name: 'Al lado: Indicadores' }).getByRole('button', { name: /^Quitar «Indicadores» de al lado/ }).click();
-    await expect(page.getByRole('region', { name: /^Al lado:/ })).toHaveCount(0);
-    expect((await orden(page)).sort()).toEqual(['indicadores', 'plan']);
+    const v = ventana(page, 'Indicadores');
+    await v.getByRole('button', { name: 'Minimizar «Indicadores»' }).click();
+    await expect(v).toHaveCount(0);
+    const barra = page.getByRole('navigation', { name: 'Ventanas minimizadas' });
+    await expect(ventana(page, 'Plan por zona'), 'el foco pasa a la que queda').toBeFocused();
+    await barra.getByRole('button', { name: 'Restaurar «Indicadores»' }).click();
+    await expect(v).toBeFocused();
+    await expect(barra).toHaveCount(0);
+    // Maximizar: ocupa todo el espacio de trabajo.
+    await v.getByRole('button', { name: 'Maximizar «Indicadores»' }).click();
+    await page.waitForTimeout(250);
+    const area = await caja(paneles(page));
+    const m = await caja(v);
+    expect([Math.round(m.x), Math.round(m.y), Math.round(m.width), Math.round(m.height)]).toEqual([Math.round(area.x), Math.round(area.y), Math.round(area.width), Math.round(area.height)]);
+    await v.locator('#ventana-t-indicadores').dblclick();
+    await expect(v.getByRole('button', { name: 'Maximizar «Indicadores»' })).toBeVisible();
+    expect(Math.round((await caja(v)).width)).toBeLessThan(Math.round(area.width));
   });
 });
 
@@ -223,7 +213,7 @@ test.describe('historial de conversaciones', () => {
     // Conversación 1: meta + panel de indicadores
     await preguntar(page, META);
     await page.getByRole('button', { name: 'Abrir indicadores' }).last().click();
-    await expect(page.getByRole('tab', { name: /^Indicadores/, selected: true })).toBeVisible();
+    await expect(ventana(page, 'Indicadores')).toBeVisible();
     await page.waitForTimeout(700); // los paneles se guardan con una pausa corta
     // Conversación 2
     await verBarra(page);
@@ -241,7 +231,7 @@ test.describe('historial de conversaciones', () => {
     await verBarra(page);
     await historial(page).getByRole('button', { name: META, exact: true }).click();
     await expect(page.locator('.is-user').getByText(META, { exact: true })).toBeVisible();
-    await expect(page.getByRole('tab', { name: /^Indicadores/ })).toBeVisible();
+    await expect(ventana(page, 'Indicadores')).toBeVisible();
 
     // Renombrar con el menú de la conversación
     await verBarra(page);

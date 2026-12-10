@@ -10,10 +10,10 @@ import { VistaCalidad } from '../VistaCalidad';
 
 const zonaDe = (p: PropsPanel) => (typeof p.params.zona === 'string' ? p.params.zona : null);
 
-// «Mapa» es una acción, no un panel: App la intercepta y muestra el mapa de fondo (sin abrir otro mapa encima).
+// «Mapa» es una acción, no un panel: App la intercepta y muestra el mapa del Asistente (el ícono del encabezado lo abre y lo cierra).
 registrarPanel({
   id: 'mapa', titulo: 'Mapa', icono: MapaIcono, orden: 1, accion: true,
-  descripcion: 'Ver todo el territorio en el mapa (minimiza las vistas abiertas)',
+  descripcion: 'Ver todo el territorio en el mapa del Asistente',
   palabras: ['capas', 'filtros', 'leyenda', 'niveles', 'territorio'],
   componente: () => null,
 });

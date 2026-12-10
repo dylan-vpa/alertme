@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { BarraLateral, BarraSuperior, type Vista } from './components/BarraSuperior';
 import { SidebarInset, SidebarProvider } from './components/ui/sidebar';
-import { VistaChat, type ControlChat } from './components/chat/VistaChat';
+import { VistaChat, type ControlChat, type EstadoMapa } from './components/chat/VistaChat';
 import { DetalleInmueble } from './components/DetalleInmueble';
 import { VistaConfig } from './components/VistaConfig';
 import { VistaUsuarios } from './components/VistaUsuarios';
-import { PanelesFlotantes, usePanelesAbiertos, useRellenoPaneles } from './components/espacio/PanelesFlotantes';
+import { PanelesFlotantes, usePanelesAbiertos } from './components/espacio/PanelesFlotantes';
 import { Paleta } from './components/espacio/Paleta';
 import { useConversacionActual } from './components/espacio/conversacion-actual';
 import './components/espacio/paneles-base';
@@ -77,19 +77,27 @@ export default function App() {
   const paneles = usePanelesAbiertos();
   const { conv, nueva, elegir, guardar, alBorrada } = useConversacionActual(historial, paneles, rol);
   const control = useRef<ControlChat | null>(null);
-  const refMapa = useRef<HTMLDivElement>(null);
-  const relleno = useRellenoPaneles(paneles, rol);
+  // El mapa se abre, se cierra o se maximiza (y se recuerda en este navegador).
+  const [estadoMapa, setEstadoMapaEstado] = useState<EstadoMapa>(() => {
+    try { const v = localStorage.getItem('tp:mapa'); return v === 'cerrado' || v === 'max' ? v : 'abierto'; } catch { return 'abierto'; }
+  });
+  const setEstadoMapa = useCallback((e: EstadoMapa) => {
+    setEstadoMapaEstado(e);
+    try { localStorage.setItem('tp:mapa', e); } catch { /* sin almacenamiento */ }
+  }, []);
+  const enfocarMapa = () => requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-mapa-fondo] .maplibregl-canvas')?.focus()));
   const [paleta, setPaleta] = useState(false);
 
   // Abrir un panel: con zona, el mapa vuela a ella. Desde Configuración vuelve al Asistente.
   const abrirPanel = useCallback((id: string, params: ParamsPanel = {}, op?: { enfocar?: boolean }) => {
     if (id === 'config') { if (rol === 'funcionario') setVista('config'); return; } // la herramienta abrir_panel también lleva a Configuración
     if (id === 'chat') { setVista('asistente'); return; }
-    // «Mapa» no abre un segundo mapa: minimiza los paneles y deja a la vista el mapa de fondo, con todo el territorio.
+    // «Mapa» no abre un segundo mapa: muestra el mapa del Asistente (si estaba cerrado) con todo el territorio.
     if (id === 'mapa') {
-      setVista('asistente'); paneles.ocultar();
+      setVista('asistente');
+      setEstadoMapaEstado((e) => { if (e === 'cerrado') { try { localStorage.setItem('tp:mapa', 'abierto'); } catch { /* */ } return 'abierto'; } return e; });
       control.current?.aplicar({ tipo: 'general' });
-      if (op?.enfocar !== false) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-mapa-fondo] .maplibregl-canvas')?.focus());
+      if (op?.enfocar !== false) enfocarMapa();
       return;
     }
     if (!puedeVer(rol, id)) return;
@@ -97,6 +105,11 @@ export default function App() {
     paneles.abrir(id, params, op);
     if (typeof params.zona === 'string') control.current?.aplicar({ tipo: 'zona', id_zona: params.zona });
   }, [rol, paneles.abrir]); // eslint-disable-line react-hooks/exhaustive-deps
+  // El ícono del mapa en el encabezado lo abre y lo cierra.
+  const alPanelBarra = useCallback((id: string, params?: ParamsPanel) => {
+    if (id !== 'mapa' || vista !== 'asistente') { abrirPanel(id, params); return; }
+    if (estadoMapa === 'cerrado') { setEstadoMapa('abierto'); enfocarMapa(); } else setEstadoMapa('cerrado');
+  }, [abrirPanel, vista, estadoMapa, setEstadoMapa]); // eslint-disable-line react-hooks/exhaustive-deps
   const irANueva = useCallback(() => { nueva(); setVista('asistente'); requestAnimationFrame(() => document.querySelector<HTMLElement>('textarea[aria-label="Mensaje para el asistente"]')?.focus()); }, [nueva]);
   const irA = useCallback((id: string) => { setVista('asistente'); elegir(id); }, [elegir]);
 
@@ -107,8 +120,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', f);
   }, []);
 
-  const sobreMapa = (
-    <PanelesFlotantes p={paneles} rol={rol} contenedor={refMapa}
+  const ventanas = (
+    <PanelesFlotantes p={paneles} rol={rol}
       base={{ rol, d, sel, alInmueble: abrir, alZona: (z) => control.current?.aplicar({ tipo: 'zona', id_zona: z }), abrirPanel, preguntar: (t) => control.current?.enviar(t) }} />
   );
   const titulo = vista === 'config' ? 'Configuración' : vista === 'usuarios' ? 'Usuarios' : conv.titulo;
@@ -121,14 +134,16 @@ export default function App() {
       <BarraLateral rol={rol} setRol={setRol} vista={vista} setVista={setVista} sesion={sesion}
         historial={historial} actual={conv.id} alNueva={irANueva} alElegir={irA} alBorrada={alBorrada} />
       <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
-      <BarraSuperior rol={rol} titulo={titulo} abiertos={vista === 'asistente' ? paneles.abiertos.map((x) => x.id) : []} alPanel={abrirPanel} alPaleta={() => setPaleta(true)} alNueva={irANueva} />
+      <BarraSuperior rol={rol} titulo={titulo} abiertos={vista === 'asistente' ? [...paneles.abiertos.map((x) => x.id), ...(estadoMapa !== 'cerrado' ? ['mapa'] : [])] : []} alPanel={alPanelBarra} alPaleta={() => setPaleta(true)} alNueva={irANueva} />
       <main className="relative min-h-0 flex-1">
         {/* El Asistente queda montado (oculto) mientras se ve Configuración: no se pierde la conversación en curso. */}
         <div className="absolute inset-0" hidden={vista !== 'asistente'}>
           {conv.cargando ? null : (
             <VistaChat rol={rol} d={d} alInmueble={abrir} clave={conv.clave} inicial={conv.mensajes} alGuardar={guardar}
-              alAbrirPanel={abrirPanel} sobreMapa={sobreMapa} refMapa={refMapa} rellenoDerecho={relleno} control={control} />
+              alAbrirPanel={abrirPanel} control={control} estadoMapa={estadoMapa} alEstadoMapa={setEstadoMapa} />
           )}
+          {/* Ventanas flotantes: sobre el chat y el mapa, sin bloquearlos. */}
+          {ventanas}
         </div>
         {vista === 'config' && rol === 'funcionario' && <VistaConfig rol={rol} />}
         {vista === 'usuarios' && sesion?.admin && sesion.usuario && <VistaUsuarios yo={sesion.usuario} />}

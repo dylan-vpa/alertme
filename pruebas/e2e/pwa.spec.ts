@@ -68,7 +68,7 @@ test('pwa: el service worker guarda el shell, los recursos y el fondo de calles;
     for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) urls.push(new URL(r.url).pathname);
     return { caches: await caches.keys(), urls };
   });
-  expect(guardado.caches).toContain('alertme-shell-v3');
+  expect(guardado.caches).toContain('alertme-shell-v4');
   for (const u of ['/', '/index.html', '/app/', '/app/index.html', '/manifest.webmanifest', '/icon-512.png']) expect(guardado.urls).toContain(u);
   expect(guardado.urls.some((u) => u.startsWith('/assets/') && u.endsWith('.js'))).toBe(true);
   expect(guardado.urls.some((u) => u.startsWith('/api/'))).toBe(false);

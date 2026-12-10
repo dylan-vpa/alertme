@@ -415,7 +415,7 @@ async function irAVista(page: Page, nombre: string) {
   await expect(paleta).toBeVisible();
   await paleta.getByRole('combobox').fill(nombre);
   await paleta.getByRole('option', { name: new RegExp(`^${nombre}`) }).first().click();
-  await expect(page.getByRole('tab', { name: new RegExp(`^${nombre}`), selected: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: new RegExp(`^${nombre}`) })).toBeVisible();
 }
 
 test.describe('vistas', () => {
@@ -462,9 +462,14 @@ test.describe('divisor del panel', () => {
     test(`${c.vista}: arrastrar, persistir, teclado y restablecer`, async ({ page }) => {
       await abrir(page, 'funcionario');
       if (c.vista !== 'Asistente') await irAVista(page, c.vista);
-      // Mapa y lluvia abren en la ventana amplia (modal): su divisor es el de adentro, no el del chat que queda detrás.
+      // Lluvia abre en una ventana amplia: su divisor es el de adentro, no el del chat que queda detrás.
       const raiz = c.vista === 'Asistente' ? page.locator('main') : page.locator('[data-paneles]');
       const div = raiz.getByRole('separator', { name: /Ancho/ }).filter({ visible: true }).first();
+      if (c.vista !== 'Asistente') {
+        // Dentro de una ventana el corte es el ancho de la ventana: por debajo de 768 px la vista va en una sola columna, sin divisor.
+        const ancho = await page.locator(`[data-ventana="${c.clave}"]`).evaluate((e) => e.clientWidth); // sin bordes, como su contenido
+        if (ancho < 768) { await expect(raiz.getByRole('separator', { name: /Ancho/ }).filter({ visible: true })).toHaveCount(0); return; }
+      }
       await expect(div).toBeVisible();
       // Tras recargar, el divisor puede volver a montarse entre la comprobación y la medida: se espera a tener caja.
       const x = async () => {

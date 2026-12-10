@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import {
   ArrowUp, ClipboardCheck, Loader2, Paperclip, CloudRain, Database, ExternalLink, FileText, HardHat, Map as MapaIcono, MapPin, RotateCcw, Search,
   Sparkles, Square, Target, TrendingDown, Waves, type LucideIcon,
+  Maximize2 as MaximizarIcono, Minimize2 as RestaurarIcono, X as CerrarIcono,
 } from 'lucide-react';
 import type { Datos } from '@/App';
 import type { Agregado, InmuebleRiesgo, Nivel, Rol } from '@/lib/types';
@@ -119,7 +120,10 @@ function descargar(url: string, nombre?: string) {
 /** Lo que el espacio del Asistente puede pedirle al chat y al mapa desde fuera (paneles, paleta). */
 export interface ControlChat { aplicar: (a: Accion) => void; enviar: (texto: string) => void; capa: (id: IdCapa, v: boolean) => void }
 
-export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbrirPanel, sobreMapa, refMapa, rellenoDerecho = 0, control }: {
+/** El mapa del Asistente: abierto junto al chat, cerrado (solo el chat) o maximizado (solo el mapa). */
+export type EstadoMapa = 'abierto' | 'cerrado' | 'max';
+
+export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbrirPanel, sobreMapa, refMapa, rellenoDerecho = 0, control, estadoMapa = 'abierto', alEstadoMapa }: {
   rol: Rol; d: Datos; alInmueble?: (id: string) => void;
   /** Conversación: clave estable (cambia al elegir otra o empezar una nueva), mensajes iniciales y cómo guardarlos. */
   clave: string; inicial: MensajeChat[]; alGuardar: (ms: MensajeChat[]) => void;
@@ -127,6 +131,7 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
   /** Paneles flotantes: van dentro del recuadro del mapa. */
   sobreMapa?: React.ReactNode; refMapa?: React.Ref<HTMLDivElement>; rellenoDerecho?: number;
   control?: React.MutableRefObject<ControlChat | null>;
+  estadoMapa?: EstadoMapa; alEstadoMapa?: (e: EstadoMapa) => void;
 }) {
   /* ---------- estado del mapa controlado por el chat ---------- */
   const [encuadre, setEncuadre] = useState<{ bbox?: BBox; centro?: [number, number]; zoom?: number; n: number } | null>(null);
@@ -281,21 +286,32 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
   const mapaConCapas = (
     <div data-mapa-fondo className="contents">
       {mapa}
-      <SelectorCapas capas={capas} alCambiar={cambiarCapa} sinClima={publico} estadoClima={estadoClima} />
+      <SelectorCapas capas={capas} alCambiar={cambiarCapa} sinClima={publico} estadoClima={estadoClima}
+        antes={alEstadoMapa && (
+          // Van a la izquierda: las ventanas flotantes se abren a la derecha y taparían estos botones.
+          <div className="flex shrink-0 gap-0.5 rounded-lg border bg-background/95 p-1 shadow-sm supports-backdrop-filter:backdrop-blur">
+            <Button variant="ghost" size="icon-sm" onClick={() => alEstadoMapa(estadoMapa === 'max' ? 'abierto' : 'max')}
+              aria-label={estadoMapa === 'max' ? 'Restaurar el mapa junto al chat' : 'Maximizar el mapa'} title={estadoMapa === 'max' ? 'Restaurar' : 'Maximizar'}>
+              {estadoMapa === 'max' ? <RestaurarIcono /> : <MaximizarIcono />}
+            </Button>
+            <Button variant="ghost" size="icon-sm" onClick={() => alEstadoMapa('cerrado')} aria-label="Cerrar el mapa" title="Cerrar el mapa"><CerrarIcono /></Button>
+          </div>
+        )} />
     </div>
   );
   return (
     <PanelChat key={`${rol}:${clave}`} rol={rol} d={d} aplicar={aplicar} alInmueble={rol === 'funcionario' ? alInmueble : undefined} enviarRef={enviarRef} mapa={mapaConCapas} alCapa={cambiarCapa}
-      inicial={inicial} alGuardar={alGuardar} alAbrirPanel={alAbrirPanel} sobreMapa={sobreMapa} refMapa={refMapa} />
+      inicial={inicial} alGuardar={alGuardar} alAbrirPanel={alAbrirPanel} sobreMapa={sobreMapa} refMapa={refMapa} estadoMapa={estadoMapa} />
   );
 }
 
 /* ---------- panel del chat (se monta de nuevo por rol y por conversación) ---------- */
-function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, alCapa, inicial, alGuardar, alAbrirPanel, sobreMapa, refMapa }: {
+function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, alCapa, inicial, alGuardar, alAbrirPanel, sobreMapa, refMapa, estadoMapa }: {
   rol: Rol; d: Datos; aplicar: (a: Accion) => void; alInmueble?: (id: string) => void; enviarRef: React.MutableRefObject<(t: string) => void>; mapa: React.ReactNode; alCapa: (id: IdCapa, v: boolean) => void;
   inicial: MensajeChat[]; alGuardar: (ms: MensajeChat[]) => void;
   alAbrirPanel: (id: string, params?: ParamsPanel, op?: { enfocar?: boolean }) => void;
   sobreMapa?: React.ReactNode; refMapa?: React.Ref<HTMLDivElement>;
+  estadoMapa: EstadoMapa;
 }) {
   const [ficha, setFicha] = useState<InmuebleRiesgo | null>(null);
   const transporte = useMemo(() => crearTransporte(() => rol), [rol]);
@@ -409,13 +425,19 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, alCapa, inici
 
   return (
     <Conversation className="scroll-fino absolute inset-0 overflow-y-hidden">
-      <ConversationContent style={anchoPanel.estilo} className={cn('grid min-h-full gap-0 p-0', anchoPanel.columnas ?? 'md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]')}>
-      {/* Mapa: arriba en móvil y a la derecha en tablet y escritorio; queda fijo mientras el chat se desplaza. */}
-      <div className="sticky top-0 z-20 h-[34dvh] bg-background md:order-last md:h-[calc(100dvh-3.5rem)] md:self-start md:p-3 md:pt-0 md:pl-1">
-        <DivisorPanel panel={anchoPanel} etiqueta="Ancho del chat" />
-        <div ref={refMapa} className="relative size-full overflow-hidden md:rounded-xl md:border md:shadow-xs">{mapa}{sobreMapa}</div>
+      <ConversationContent style={estadoMapa === 'abierto' ? anchoPanel.estilo : undefined}
+        className={cn('grid min-h-full gap-0 p-0', estadoMapa !== 'abierto' ? 'grid-cols-1' : anchoPanel.columnas ?? 'md:grid-cols-[minmax(0,45%)_minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]')}>
+      {/* Mapa: arriba en móvil y a la derecha en tablet y escritorio; queda fijo mientras el chat se desplaza.
+          Cerrado no se desmonta (conserva capas y encuadre); maximizado ocupa todo el espacio del chat. */}
+      <div hidden={estadoMapa === 'cerrado'}
+        className={cn('sticky top-0 z-20 bg-background md:order-last md:self-start md:p-3 md:pt-0', estadoMapa === 'max' ? 'h-[calc(100dvh-3.5rem)] p-2 pt-0' : 'h-[34dvh] md:h-[calc(100dvh-3.5rem)] md:pl-1')}>
+        {estadoMapa === 'abierto' && <DivisorPanel panel={anchoPanel} etiqueta="Ancho del chat" />}
+        <div ref={refMapa} className={cn('relative size-full overflow-hidden md:rounded-xl md:border md:shadow-xs', estadoMapa === 'max' && 'rounded-xl border')}>
+          {mapa}{sobreMapa}
+        </div>
       </div>
-    <section className="flex min-h-[calc(100dvh-3.5rem-34dvh)] min-w-0 flex-col bg-background md:min-h-[calc(100dvh-3.5rem)]" aria-label="Asistente">
+    <section hidden={estadoMapa === 'max'} aria-label="Asistente"
+      className={cn('flex min-h-[calc(100dvh-3.5rem-34dvh)] min-w-0 flex-col bg-background md:min-h-[calc(100dvh-3.5rem)]', estadoMapa === 'cerrado' && 'mx-auto w-full max-w-3xl min-h-[calc(100dvh-3.5rem)]')}>
         <div className="flex flex-1 flex-col gap-6 px-4 py-5 sm:px-5" aria-live="polite" aria-relevant="additions text" aria-busy={ocupado}>
           {messages.length === 0 ? (
             <Bienvenida rol={rol} d={d} alElegir={enviar} alPanel={(id) => alAbrirPanel(id)} />
@@ -548,7 +570,8 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, alCapa, inici
       </div>
     </section>
       </ConversationContent>
-      <ConversationScrollButton aria-label="Ir al final" style={anchoPanel.ancho != null ? { left: anchoPanel.ancho / 2 } : undefined} className="bottom-36 md:left-[22.5%] lg:left-[210px] xl:left-[240px]" />
+      {estadoMapa === 'abierto' && <ConversationScrollButton aria-label="Ir al final" style={anchoPanel.ancho != null ? { left: anchoPanel.ancho / 2 } : undefined} className="bottom-36 md:left-[22.5%] lg:left-[210px] xl:left-[240px]" />}
+      {estadoMapa === 'cerrado' && <ConversationScrollButton aria-label="Ir al final" className="bottom-36" />}
       {ficha && <FichaFamilia x={ficha} alCerrar={() => setFicha(null)} />}
     </Conversation>
   );

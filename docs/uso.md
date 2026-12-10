@@ -23,12 +23,15 @@ Luego abra http://app.localhost:4321 (lleva al ingreso de la app) y http://local
 
 - **Chat al centro.** Se pregunta en lenguaje natural («¿Qué pasa si llueve 47 mm?», «Abre el plan de ZI-06») o con comandos «/» (`/plan ZI-06`, `/lluvia 47`, `/indicadores`, `/mapa`…).
 - **Mapa a la derecha.** El selector de capas cambia entre Riesgo, Clima (lluvia pronosticada de Open-Meteo) y Puntos de alerta. Al tocar un punto se abre su panel.
-- **Paneles sobre el mapa.** Plan por zona, Indicadores, Alerta por lluvia, Lista priorizada y Calidad de datos se abren desde los íconos de la barra superior, con **Ctrl+K** o desde el chat.
-  - Si hay varios abiertos, salen como **pestañas**. Arrástrelas para cambiar el orden, o use Ctrl+Mayús+flechas.
-  - Arrastre el borde izquierdo para cambiar el ancho. Cada panel recuerda el suyo.
-  - **Ver al lado** (o arrastrar una pestaña hacia la izquierda) muestra dos paneles en columnas, si el mapa tiene espacio.
-  - **Mapa** minimiza las vistas abiertas y deja a la vista todo el territorio. El botón «Mostrar las vistas abiertas» las trae de vuelta.
-  - **Esc** cierra el panel activo.
+  - El ícono del mapa en la barra superior lo **abre y lo cierra**; cerrado, el chat queda solo y centrado.
+  - Los botones a la izquierda de las capas lo **maximizan** (ocupa el lugar del chat) o lo cierran. `/mapa` y «Mapa» en Ctrl+K lo vuelven a mostrar.
+  - La app recuerda cómo lo dejó.
+- **Ventanas flotantes.** Plan por zona, Indicadores, Alerta por lluvia, Lista priorizada, Calidad de datos, Campañas y Agente ciudadano se abren desde los íconos de la barra superior, con **Ctrl+K** o desde el chat, como ventanas sobre el chat y el mapa. No bloquean: se pueden tener varias abiertas y seguir usando el chat.
+  - **Mover:** arrastre la barra de título, o enfoque el botón de mover (⋯) y use las flechas (Mayús para pasos largos).
+  - **Tamaño:** arrastre los bordes o la esquina inferior derecha, o enfoque la esquina y use las flechas.
+  - **Minimizar** la manda a la barra de abajo, de donde se restaura. **Maximizar** (o doble clic en la barra) llena el espacio; otra vez la restaura.
+  - La que se toca pasa al frente. Cada ventana recuerda su posición y tamaño en ese navegador.
+  - **Esc** cierra la ventana con el foco. En el celular se ven como una hoja inferior con pestañas.
 - **Conversaciones.** En la barra lateral: nueva, buscar, renombrar, fijar y borrar. Cada conversación guarda sus paneles.
 
 ## Prevención (`prevencion` y `admin`)

@@ -93,7 +93,7 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
   return (
     // Un solo lienzo que se desplaza (como el Asistente): el mapa queda fijo arriba en móvil y a la derecha desde tablet.
     <div className="scroll-fino absolute inset-0 overflow-y-auto bg-background">
-    <div ref={anchoPanel.contenedor} style={anchoPanel.estilo} className={cn('grid min-h-full', anchoPanel.columnas ?? '@3xl:grid-cols-[minmax(0,45%)_minmax(0,1fr)] @5xl:grid-cols-[440px_minmax(0,1fr)] @7xl:grid-cols-[480px_minmax(0,1fr)]')}>
+    <div ref={anchoPanel.contenedor} style={anchoPanel.estilo} className={cn('grid min-h-full', anchoPanel.columnas ? '@3xl:[grid-template-columns:var(--ancho-panel)_minmax(0,1fr)]' : '@3xl:grid-cols-[minmax(0,45%)_minmax(0,1fr)] @5xl:grid-cols-[440px_minmax(0,1fr)] @7xl:grid-cols-[480px_minmax(0,1fr)]')}>
       <div className="min-w-0 px-4 py-5 @2xl:px-5">
         <h1 className="text-xl font-semibold tracking-tight">Alerta por lluvia</h1>
         <p className="mt-1 text-sm text-muted-foreground">Lluvia por hora en las 4 estaciones, septiembre de 2026. Elija una hora para ver qué zonas superan su umbral.</p>
@@ -186,7 +186,8 @@ export function VistaLluvia({ rol, d }: { rol: Rol; d: Datos }) {
       </div>
       {/* Mapa: arriba en móvil y a la derecha desde tablet, en caja redondeada con margen como en el Asistente. */}
       <div className="sticky top-0 z-20 order-first h-[34dvh] bg-background px-3 pb-1 @3xl:order-last @3xl:h-[calc(100dvh-3.5rem)] @3xl:self-start @3xl:p-3 @3xl:pt-0 @3xl:pl-1">
-        <DivisorPanel panel={anchoPanel} etiqueta="Ancho del panel de lluvia" />
+        {/* En una ventana angosta (una sola columna) no hay divisor: el corte es el del contenedor, no el de la pantalla. */}
+        <DivisorPanel panel={anchoPanel} etiqueta="Ancho del panel de lluvia" className="md:hidden @3xl:block" />
         <div className="relative size-full overflow-hidden rounded-xl border shadow-xs">
           <Mapa zonas={d.zonas} rellenoIzquierdo={40} zonasAlerta={enAlerta.map((a) => a.id_zona)} />
           {enAlerta.length > 0 && (

@@ -12,15 +12,19 @@ const DEF: { id: IdCapa; nombre: string; corto?: string; ayuda: string; Icono: t
 ];
 
 /** Botones de capas sobre el mapa del Asistente. Cada uno es un interruptor (aria-pressed) que se usa con Tab y Enter. */
-export function SelectorCapas({ capas, alCambiar, sinClima, estadoClima }: {
+export function SelectorCapas({ capas, alCambiar, sinClima, estadoClima, antes }: {
   capas: Capas; alCambiar: (id: IdCapa, v: boolean) => void;
   /** Ciudadanía: el pronóstico por zona es interno (en público se consulta por barrio). */
   sinClima?: boolean;
   estadoClima?: { cargando: boolean; error: string | null };
+  /** Controles que van a la izquierda de las capas (maximizar o cerrar el mapa). */
+  antes?: React.ReactNode;
 }) {
   const visibles = DEF.filter((c) => !(sinClima && c.id === 'clima'));
   return (
     <div className="absolute top-3 left-3 z-10 flex max-w-[calc(100%-6rem)] flex-col items-start gap-1.5">
+      <div className="flex items-start gap-1.5">
+      {antes}
       <div role="group" aria-label="Capas del mapa" className="flex flex-wrap gap-1 rounded-lg border bg-background/95 p-1 shadow-sm supports-backdrop-filter:backdrop-blur">
         {visibles.map(({ id, nombre, corto, ayuda, Icono }) => {
           const activa = capas[id];
@@ -34,6 +38,7 @@ export function SelectorCapas({ capas, alCambiar, sinClima, estadoClima }: {
             </button>
           );
         })}
+      </div>
       </div>
       {capas.clima && estadoClima?.error && (
         <p role="status" className="rounded-md border bg-background/95 px-2 py-1 text-xs text-destructive shadow-sm">{estadoClima.error}</p>
