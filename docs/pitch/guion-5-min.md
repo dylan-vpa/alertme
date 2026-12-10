@@ -1,53 +1,74 @@
-# AlertMe: guion del pitch de 5 minutos con demo en vivo
+# AlertMe: guion del pitch de 5 minutos (historia + demo en vivo)
 
-Para el Tether Caribe Hack 2026 (reto QVAC) y el reto «Territorio Previene» de la Alcaldía de Barranquilla. Los dos piden **demo en vivo dentro de los 5 minutos**, así que el pitch es: **unos 2 minutos de láminas y 3 de demo**, con el wifi apagado.
+Para el Tether Caribe Hack 2026 (reto QVAC) y el reto «Territorio Previene» de la Alcaldía de Barranquilla. Hay una sola idea que el jurado tiene que llevarse: **que el aviso llegue antes que el arroyo, sin que la Alcaldía gaste lo que no tiene.**
 
-- **Láminas:** [pitch-alertme.pptx](pitch-alertme.pptx) (textos editables; las notas del orador traen este guion) y [pitch-alertme.pdf](pitch-alertme.pdf). Las láminas 1 a 7 se presentan; de la 8 a la 15 son **anexo para las preguntas**.
-- **Fuente:** [deck/index.html](deck/index.html). Flechas o clic para avanzar, F para pantalla completa. `python docs/pitch/generar_pitch.py` vuelve a crear el PPTX y el PDF.
-- **Preparación de la demo, caché y plan B:** [../demo.md](../demo.md) (sección «Antes de subir al escenario» y «Plan B»). **Preguntas difíciles:** [../pitch-jurado.md](../pitch-jurado.md).
+El pitch sigue este orden: **primero la historia (1 min), luego el problema, la solución en cuatro golpes, la demo de 90 s, el impacto y el costo, el equipo y el cierre.** El detalle técnico se deja para las preguntas, en las láminas 12 a 21.
+
+- **Láminas:** [pitch-alertme.pptx](pitch-alertme.pptx) (los textos son editables y las notas del orador traen este guion) y [pitch-alertme.pdf](pitch-alertme.pdf). Se presentan las láminas 1 a 11; de la 12 a la 21 son el **anexo para las preguntas**.
+- **Fuente:** [deck/index.html](deck/index.html). Se avanza con las flechas o con clic, y F pone pantalla completa. `python docs/pitch/generar_pitch.py` vuelve a crear el PPTX y el PDF.
+- **Foto del equipo:** si se guarda una foto en `docs/pitch/capturas/equipo.jpg` (vertical, por ejemplo exponiendo), aparece en la lámina 10. Si no hay foto, la lámina muestra la tarjeta de una vivienda.
+- **Preparación de la demo y plan B:** [../demo.md](../demo.md). **Preguntas difíciles:** [../pitch-jurado.md](../pitch-jurado.md).
+
+## Cómo decirlo
+
+- **El momento de los cinco segundos** es «ese día entendí que esto no se trata de números, se trata de vidas». Todo el primer minuto lleva a esa frase y a «hasta hoy». Antes de cada una, una pausa de dos segundos.
+- **Ideas, no libreto.** Lo que va entre comillas es una guía: hay que saberse las ideas y las cifras, no las palabras. Si una frase se olvida, se pasa a la siguiente lámina.
+- **El primer minuto, sin mirar la pantalla.** Las láminas 1 a 3 solo acompañan. Se cuenta mirando al jurado.
+- **La historia no se adorna.** Solo se dice lo que pasó: los estudiantes contaron cómo perdieron sus electrodomésticos por un arroyo. No se inventan nombres ni detalles.
 
 ## Antes de empezar (T − 10 min)
 
-1. Servidor arrancado con la versión final de `main` y `QVAC_PROVEEDOR=local` (así la barra dice «IA local · QVAC · sin internet»), caché de la IA calentada con las cuatro preguntas de la demo y modelos QVAC listos (`/api/estado`).
-2. Tres pestañas: deck (lámina 1), landing (`http://localhost:4321`) y app con rol **Prevención** y «Nueva conversación».
-3. **Apagar el wifi** y dejar visible el icono de red sin conexión.
+1. Arrancar el servidor con la versión final de `main` y `QVAC_PROVEEDOR=local`, para que la barra diga «IA local · QVAC · sin internet». Calentar la caché con las preguntas de la demo.
+2. Abrir tres pestañas: el deck en la lámina 1, la landing (`http://localhost:4321`) y la app con el rol **Prevención** y «Nueva conversación».
+3. **Apagar el wifi.**
 
 ## Minuto a minuto
 
-| Tiempo | Pantalla | Qué se dice o se hace |
+| Tiempo | Lámina | Qué se dice o se hace |
 |---|---|---|
-| 0:00 – 0:10 | **Lámina 1 · AlertMe** | «Somos AlertMe. **La lluvia no avisa. AlertMe sí.**» *(pausa)* |
-| 0:10 – 0:30 | **Lámina 2 · 188 %** | «20 de septiembre, una de la tarde. En Puerto Nuevo caen 47 milímetros por hora y el límite es 25: **188 % de su umbral**. ¿Quién vive ahí? ¿A quién aviso primero? Hoy esa respuesta está en fichas y mapas que no se hablan.» |
-| 0:30 – 0:55 | **Lámina 3 · Cuatro trabajos** | «AlertMe **limpia** los datos, **mide** el riesgo de cada vivienda, **planea** y **avisa**.» Frase obligatoria: «**Toda la IA que van a ver es QVAC: en este portátil y en el servidor Fabric del evento. Lo que trae datos de un hogar nunca sale del equipo. Cero IAs cerradas en la nube.**» |
-| 0:55 – 1:20 | **Lámina 4 · 110 → 5** | «Con el plan, las viviendas en riesgo crítico pasan **de 110 a 5**. Y donde más importa: los **niños menores de 5 años** en riesgo crítico pasan **de 149 a 3**, los adultos mayores **de 77 a 8** y las personas con discapacidad **de 13 a 0**.» |
-| 1:20 – 1:25 | **Lámina 5 · Demo** | «Apagué el wifi. Todo lo que van a ver corre en este portátil.» Cambiar a la landing. |
-| 1:25 – 1:50 | **Demo 1 · Landing** | Tocar el ejemplo de dirección o escribir una de Puerto Nuevo. «Cualquier persona escribe su dirección y sabe si está en zona de amenaza y qué hacer. La web pública nunca muestra una vivienda ni un hogar.» |
-| 1:50 – 2:30 | **Demo 2 · App, Prevención** | Pulsar **«¿Por qué INM-00352 es crítico?»**. «90,1, crítico. Las barras dicen por qué: 15 personas, amenaza alta, cerca del cauce. El texto lo escribe Qwen3 aquí, sin internet.» Pulsar **«Ficha para la familia»**: «La misma explicación, en lenguaje sencillo, para imprimir y entregar en la visita.» |
-| 2:30 – 3:15 | **Demo 3 · Plan** | Pulsar **«Plan para San Isidro»** y abrir el panel **Plan**. «La zona 1 de 14: mitigar con limpieza del cauce y mejoramiento, reubicar 15 viviendas. Críticos de 20 a 1. Cada zona trae su medida, su orden, su costo y la regla que lo justifica. Todo el plan cuesta 34.705 millones, la mitad de reubicar a todos.» |
-| 3:15 – 4:00 | **Demo 4 · Lluvia** | Pulsar **«¿Qué pasa si llueve 47 mm?»** y en la tarjeta **«Simular notificación»** en ZI-06 Puerto Nuevo. «Puerto Nuevo al 188 %. Cada 15 minutos AlertMe hace esto solo. Avisa por SMS, WhatsApp, Telegram, llamada y push, **solo a quien aceptó**, como manda la Ley 1581. En modo real, Prevención aprueba antes de enviar.» Si hay tiempo, pulsar **«Escuchar»**: «Y la voz también la genera QVAC en este PC.» |
-| 4:00 – 4:20 | Barra superior de la app | Señalar «IA local · QVAC · sin internet». «Todo esto pasó con el wifi apagado.» Volver al deck. |
-| 4:20 – 4:45 | **Lámina 6 · Toda la IA es QVAC** | «Cada pregunta pasa por un filtro: si trae datos de un hogar, la responde Qwen3 en este PC; si no, puede ir a Fabric del evento. Sin red, sigue funcionando, como acaban de ver. **Seis modelos QVAC en CPU**: chat, búsqueda, rerank, dictado, voz y OCR.» |
-| 4:45 – 5:00 | **Lámina 7 · Cierre** | *(Más lento, mirando al jurado.)* «**Prevenir es decidir antes.** AlertMe dice dónde, con qué y en qué orden. **Y cuando llueve, avisa.** Gracias.» |
+| 0:00 – 0:25 | **1 · Un arroyo se les metió a la casa** | Sin saludo. «Hace cuatro años me senté con estudiantes de un colegio de Soledad. Nos contaron cómo un arroyo se les metió a la casa y se llevó sus electrodomésticos.» *(pausa)* «**Ese día entendí que esto no se trata de números. Se trata de vidas.**» |
+| 0:25 – 0:45 | **2 · 117 / 1.260** | «Y los números también duelen. En un siglo, los arroyos de Barranquilla han matado **al menos a 117 personas**. En junio de este año, en Soledad, **1.260 familias** quedaron damnificadas, con agua de hasta un metro dentro de la casa.» |
+| 0:45 – 1:00 | **3 · Hasta hoy** | «Con lo que escuchamos ese día armamos un prototipo de alerta temprana y lo presentamos en la Americana. Nunca tomó forma.» *(pausa larga)* «**Hasta hoy.**» |
+| 1:00 – 1:05 | **4 · AlertMe** | «Esto es AlertMe. **La lluvia no avisa. AlertMe sí.**» |
+| 1:05 – 1:30 | **5 · 188 %** | «20 de septiembre, una de la tarde. En Puerto Nuevo caen 47 milímetros por hora y el límite es 25: 188 % del umbral. ¿Quién vive ahí? ¿A quién aviso primero? Hoy esa respuesta está en fichas, mapas y teléfonos que no se hablan. **La lluvia tarda minutos; la respuesta, horas.**» |
+| 1:30 – 2:05 | **6 · Lo que recibe la Secretaría** | «Cuatro cosas. **Una red de contactos:** SMS, WhatsApp, Telegram, llamada y push, solo a quien aceptó. **Un agente de IA con flujos propios:** ustedes definen la regla, él prioriza, redacta y pide aprobación. **Un mapa y un plan con costo** para cada zona.» Frase obligatoria: «**Y toda la IA es QVAC: en este portátil y en el servidor Fabric del evento. Lo que trae datos de un hogar nunca sale del equipo. Cero IAs cerradas en la nube.**» |
+| 2:05 – 2:10 | **7 · Demo** | «Apagué el wifi. Todo lo que van a ver corre aquí.» Cambiar a la landing. |
+| 2:10 – 2:25 | Demo 1 · Landing | Tocar el ejemplo de dirección. «Cualquier persona escribe su dirección y sabe si está en riesgo y qué hacer.» |
+| 2:25 – 2:55 | Demo 2 · App, Prevención | Pulsar **«¿Por qué INM-00352 es crítico?»** «90,1, crítico. Las barras dicen por qué: 15 personas, amenaza alta, cerca del cauce. Lo escribe la IA aquí, sin internet.» |
+| 2:55 – 3:35 | Demo 3 · Lluvia | Pulsar **«¿Qué pasa si llueve 47 mm?»** y luego **«Simular notificación»** en Puerto Nuevo. «Cada 15 minutos AlertMe hace esto solo y avisa por todos los canales, solo a quien aceptó. Prevención aprueba antes de enviar.» Señalar «IA local · QVAC · sin internet» y volver al deck. |
+| 3:35 – 3:50 | **8 · 110 → 5** | «Con el plan, las viviendas en riesgo crítico pasan **de 110 a 5**. Y los **niños menores de 5 años** en riesgo crítico, **de 149 a 3**.» |
+| 3:50 – 4:15 | **9 · Prevenir cuesta menos** | «Sabemos que no hay plata a la lata. Por eso AlertMe es prevención: el plan cuesta **la mitad** de reubicar a todos. **Cero pesos** en licencias y por consulta de IA. Se opera desde **un portátil**. Y para llevarlo a otro distrito o municipio basta **un archivo** de configuración.» |
+| 4:15 – 4:40 | **10 · Un equipo de uno** | «¿El equipo? Lo tienen enfrente. Soy uno. Joven investigador, estuve en la COP16 en Cali, y llevo cuatro años con esa casa de Soledad en la cabeza. **Lo que construyó una persona con QVAC, imagínenlo con la Secretaría detrás.**» |
+| 4:40 – 5:00 | **11 · Cierre** | Lento, mirando al jurado. «**Que el aviso llegue antes que el arroyo.** La lluvia no avisa. AlertMe sí. Gracias.» |
 
 ## Si el tiempo aprieta
 
-- En el minuto 4:00, si la demo no ha terminado, saltar directo a la lámina 6.
-- Lo primero que se recorta es la landing (Demo 1): basta decirlo en una frase. Después, la ficha para la familia.
-- **Nunca se recortan** la frase de QVAC (lámina 3), el dato de los vulnerables (lámina 4) ni la frase «todo esto pasó con el wifi apagado».
-- En la demo no pulsar «Explicar de nuevo» ni «Reintentar»: vuelven a generar y se saltan la caché.
+- Lo primero que se recorta es la landing (Demo 1): basta decirla en una frase. Después se recorta el «¿A quién aviso primero?» de la lámina 5.
+- **Nunca se recortan** el primer minuto, la frase de QVAC (lámina 6), «Apagué el wifi» ni la lámina 9 (el costo, que es lo que le importa a la Alcaldía).
+- En la demo no se pulsa «Explicar de nuevo» ni «Reintentar», porque generan otra vez la respuesta y se saltan la caché.
 
-## Anexo para las preguntas (láminas 8 a 15)
+## Anexo para las preguntas (láminas 12 a 21)
 
 | Lámina | Para responder |
 |---|---|
-| 8 · ¿A quién aviso primero? | El problema: datos dispersos |
-| 9 · R = A × V × E | ¿Cómo se calcula el riesgo? ¿Qué pesos usan? |
-| 10 · La mitad del costo | ¿Cuánto cuesta? ¿Por qué no reubicar a todos? |
-| 11 · Vigila solo | ¿Cómo funciona la alerta por lluvia? |
-| 12 · Seis canales | ¿Por dónde avisa? ¿Los proveedores usan IA? (No: solo transportan) |
-| 13 · Le llega al celular | ¿Qué recibe la familia? |
-| 14 · Esto ya funciona | 303 pruebas, seis modelos QVAC, tres apps |
-| 15 · Para la Alcaldía | ¿Quién lo opera? ¿Sirve para otro municipio? |
+| 12 · Cuatro trabajos | ¿Qué hace exactamente? Limpia, mide, planea y avisa |
+| 13 · Toda la IA es QVAC | ¿Qué modelos usan? ¿Qué pasa sin internet? |
+| 14 · ¿A quién aviso primero? | El problema: datos dispersos |
+| 15 · R = A × V × E | ¿Cómo se calcula el riesgo? ¿Qué pesos usan? |
+| 16 · La mitad del costo | ¿Cuánto cuesta? ¿Por qué no reubicar a todos? |
+| 17 · Vigila solo | ¿Cómo funciona la alerta por lluvia? |
+| 18 · Seis canales | ¿Por dónde avisa? ¿Los proveedores usan IA? (No, solo transportan el mensaje) |
+| 19 · Le llega al celular | ¿Qué recibe la familia? |
+| 20 · Esto ya funciona | 303 pruebas, seis modelos QVAC, tres apps |
+| 21 · Para la Alcaldía | ¿Quién lo opera? ¿Sirve para otro municipio? |
+
+## De dónde sale la historia
+
+| Dato | Fuente |
+|---|---|
+| Al menos 117 muertes por arroyos en Barranquilla | Observatorio ciudadano Proyecto Arroyos de Barranquilla, conteo hasta octubre de 2025, citado por [Infobae, 20-jul-2026](https://www.infobae.com/colombia/2026/07/20/asi-evolucionaron-los-famosos-y-peligrosos-arroyos-de-barranquilla-117-personas-fueron-arrastradas-en-el-ultimo-siglo/). El sitio del proyecto decía 115 en junio de 2024 ([estadísticas](https://www.arroyosdebarranquilla.co/estadisticas/estadisticas-y-cifras)); los arroyos más letales son el de Rebolo (Cra. 21), con 32 muertes, y el de la Calle 84, con 15. |
+| 1.260 familias damnificadas en Soledad, agua de hasta un metro, colchones y electrodomésticos | Oficina de Gestión del Riesgo de Soledad, citada por [El Espectador, 19-jun-2026](https://www.elespectador.com/colombia/barranquilla/lluvias-dejaron-a-mas-de-1200-familias-damnificadas-en-soledad/) (se desbordaron los arroyos Platanal, Villegas y El Salao). |
+| Reunión en el colegio de Soledad, prototipo en la Americana, COP16 en Cali | Lo cuenta Dylan. No hay fuente pública: decirlo tal como pasó. |
 
 ## De dónde sale cada cifra (modelo 1.2.0 sobre el sample sintético)
 
