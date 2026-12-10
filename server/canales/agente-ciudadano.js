@@ -122,13 +122,14 @@ function respuestaConsejos(canal, tipo, t) {
 }
 
 /** Pregunta libre a la IA (rol público) con tope de tiempo. Devuelve null si no hay respuesta útil a tiempo. */
-async function preguntarIA(datos, texto, canal, ms, turnos = []) {
+async function preguntarIA(datos, texto, canal, ms, turnos = [], apoyo = null) {
   const control = new AbortController();
   const reloj = setTimeout(() => control.abort(), ms);
   try {
     const tarea = await tareas.preguntar(datos, texto.slice(0, 300), 'publico');
     const previo = contextoConversacion(turnos);
     if (previo) tarea.usuario += `\n\n${previo}\nSi el mensaje es corto o ambiguo («sí», «¿y?», «qué hago»), respóndelo según la última alerta o lo último que se habló.`;
+    if (apoyo) tarea.usuario += `\n\nInformación verificada de AlertMe para este mensaje (úsala como base y no inventes otra; no la copies tal cual, explícala con tus palabras):\n${apoyo}`;
     tarea.usuario += `\n\nEres AlertMe, el asistente de Gestión del Riesgo de Barranquilla. Habla cálido y claro, de usted, como en un chat. Responde en ${canal === 'sms' ? 'máximo 2 frases cortas' : 'máximo 4 frases'}, sin citas ni listas largas, para un mensaje de ${canal === 'llamada' ? 'voz' : 'texto'} a una persona del barrio. Si hay peligro, recuerda la línea 123.`;
     const r = await transmitir(tarea, () => {}, { signal: control.signal });
     if (r.cancelado || r.origen === 'plantilla' || !r.texto.trim()) return null;
@@ -145,10 +146,15 @@ export async function responderCiudadano(datos, { texto, canal = 'sms', barrioIn
   const t = sin(crudo);
   const fin = (r, origen = 'reglas') => ({ ...r, origen: r.origen ?? origen, texto: formatoCanal(canal, r.texto) });
 
-  // Con una conversación en curso, un «hola» o «¿sí?» se contesta en contexto (IA), no con el menú.
-  if (ia && turnos.length && (!t || RE_MENU.test(t) || t.split(' ').length <= 3) && !RE_BAJA.test(t) && !RE_EMERGENCIA.test(t)) {
-    const r = await preguntar(datos, crudo || '¿?', canal, ms, turnos);
-    if (r) return fin({ texto: r.texto, intencion: 'pregunta', origen: r.origen, modelo: r.modelo });
+  // Chat (Sendblue): conversa como agente de IA. Las reglas siguen decidiendo el dato (riesgo del barrio, alerta,
+  // qué hacer) y la IA lo explica en tono de conversación, con la alerta y lo hablado antes. Emergencia y BAJA no
+  // pasan por la IA: son inmediatas y siempre iguales. Si la IA no llega a tiempo, sale la respuesta de las reglas.
+  if (canal === 'chat' && ia) {
+    const base = await responderCiudadano(datos, { texto, canal, barrioInscrito, turnos }, { ia: false });
+    if (['emergencia', 'baja'].includes(base.intencion)) return base;
+    const apoyo = ['menu', 'no_entendido'].includes(base.intencion) ? null : base.texto;
+    const r = await preguntar(datos, crudo || 'hola', canal, ms, turnos, apoyo);
+    return r ? fin({ texto: r.texto, intencion: ['menu', 'no_entendido'].includes(base.intencion) ? 'conversacion' : base.intencion, origen: r.origen, modelo: r.modelo }) : base;
   }
   if (!t || RE_MENU.test(t) && t.split(' ').length <= 3) return fin({ texto: MENU[canal] ?? (canal === 'chat' ? MENU.whatsapp : MENU.sms), intencion: 'menu' });
   if (RE_BAJA.test(t)) return fin({ texto: 'Listo: no le enviaremos más alertas a este número. Para volver a inscribirse, entre a la página de AlertMe.', intencion: 'baja' });

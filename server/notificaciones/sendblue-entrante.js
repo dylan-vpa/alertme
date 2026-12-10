@@ -37,7 +37,7 @@ export async function recibirSendblue(ctx, { env, fetchImpl = globalThis.fetch, 
     const pregunta = String(m.content ?? '').slice(0, 1000);
     const turnos = historial(telefono);
     anotar(telefono, 'ciudadano', pregunta);
-    try { texto = agente ? await agente({ texto: pregunta, canal: 'chat', telefono, turnos }) : null; } catch (e) {
+    try { texto = agente ? await agente({ texto: pregunta, canal: 'chat', telefono, turnos, ms: 25_000 }) : null; } catch (e) {
       console.error('[sendblue] El agente ciudadano no respondió:', e?.message);
     }
     texto ||= 'AlertMe: no pudimos responder en este momento. Si hay peligro, llame al 123.';

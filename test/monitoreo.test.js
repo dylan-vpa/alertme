@@ -169,8 +169,14 @@ test('chat: con una alerta previa, «¿sí?» va a la IA con la conversación, n
   const datos = await cargarTodo();
   const turnos = [{ rol: 'alerta', texto: 'Alerta de lluvia en Las Garzas', t: Date.now() }];
   const r = await responderCiudadano(datos, { texto: 'Si?', canal: 'chat', turnos }, { preguntar });
-  assert.equal(r.intencion, 'pregunta');
+  assert.equal(r.intencion, 'conversacion');
   assert.equal(visto.turnos.length, 1);
+  // Con un dato de las reglas (qué hacer), la IA lo recibe como apoyo y lo dice con sus palabras.
+  await responderCiudadano(datos, { texto: 'que hago si se crece el arroyo', canal: 'chat' }, { preguntar: async (...a) => { visto.apoyo = a[5]; return { texto: 'ok', origen: 'qvac_local' }; } });
+  assert.match(visto.apoyo, /inundaci/i);
+  // Emergencia: sin IA, inmediata.
+  const e = await responderCiudadano(datos, { texto: 'auxilio estamos atrapados', canal: 'chat' }, { preguntar: async () => { throw new Error('no debe llamar a la IA'); } });
+  assert.equal(e.intencion, 'emergencia');
   assert.match(r.texto, /Aléjese/); // el chat conserva las tildes
   const menu = await responderCiudadano(datos, { texto: 'hola', canal: 'chat' }, { preguntar: async () => null });
   assert.equal(menu.intencion, 'menu');
