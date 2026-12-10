@@ -141,6 +141,11 @@ export async function avisoAutomatico(datos, zona, nivel, { env = process.env, f
   };
   db.crearAprobado(ficha, ahora);
   await despachar(ficha, plan.destinos, db, config, fetchImpl);
+  // Si ningún proveedor aceptó el mensaje, la zona se puede volver a intentar en el próximo ciclo.
+  if (!ficha.resultados.some((r) => ['en_cola', 'aceptado', 'enviado', 'entregado', 'completado'].includes(r.estado))) {
+    ficha.clave_ciclo = null;
+    db.guardar(ficha);
+  }
   return { estado: ficha.estado, ficha: fichaPublica(ficha) };
 }
 
