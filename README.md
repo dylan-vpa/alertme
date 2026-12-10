@@ -8,7 +8,7 @@ Herramienta para que una Oficina de Gestión del Riesgo sepa **qué viviendas at
 2. Calcula un riesgo explicable de 0 a 100 por inmueble: Riesgo = Amenaza × Vulnerabilidad × Exposición (Ley 1523 de 2012).
 3. Arma un plan por zona (reubicar, mitigar, vigilar o comunicar) con meta de reducción y costeo.
 4. Muestra dónde empieza el riesgo y hasta dónde puede propagarse.
-5. Explica los resultados con IA QVAC (de Tether). La inferencia es **100 % local** por defecto. QVAC Fabric es un modo opcional para tareas de texto filtradas.
+5. Explica los resultados con IA QVAC (de Tether): el texto lo genera **QVAC Fabric del evento** (la API que nos dio QVAC) y el modelo local Qwen3 1.7B queda de respaldo. Lo sensible (inmuebles, hogares, teléfonos y direcciones) nunca sale del equipo. Ver [IA: QVAC Fabric y local](#ia-qvac-fabric-y-local).
 
 Con el sample del reto, el plan baja los inmuebles en riesgo crítico de **110 a 5**: reubica 91 inmuebles y cuesta **$34.705 millones**.
 
@@ -40,7 +40,28 @@ Para comprobar que los datos cumplen el contrato:
 node scripts/verificar-contrato.js
 ```
 
-La arquitectura describe el flujo local y el filtro de texto para Fabric. `npm test` incluye comprobaciones de dependencias, destinos y tareas permitidas. Consulta la [arquitectura](docs/arquitectura.md) y las [pruebas con QVAC real (`npm run test:qvac`)](pruebas/README.md).
+## IA: QVAC Fabric y local
+
+| Qué | Dónde corre |
+|---|---|
+| Respuestas del chat, resúmenes de zona e indicadores y la decisión de herramientas | **QVAC Fabric del evento** (`QVAC_PROVEEDOR=fabric`), en 1 a 2 s |
+| Todo lo que menciona un inmueble (`INM-`), un hogar, un teléfono, una dirección o una cédula | **Siempre en este equipo**: Qwen3 1.7B con `@qvac/sdk` |
+| Si Fabric no responde (sin red, llave inválida, caída) | El modelo local toma el relevo solo, en 10 a 35 s. Si tampoco está, sale una plantilla con los datos del modelo |
+| Embeddings, búsqueda, voz, OCR y reranking | Siempre en este equipo |
+
+**La llave no se pega en el chat ni en el código.** Va en el `.env`, que no está en git:
+
+```bash
+QVAC_PROVEEDOR=fabric
+QVAC_FABRIC_URL=https://…           # servidor del evento (solo se admite ese host)
+QVAC_FABRIC_TOKEN=…                 # la llave que entregó QVAC
+```
+
+- Prevención puede cambiar entre Fabric y local en **Configuración → Servicios**. El cambio vive en memoria: al reiniciar se vuelve a `QVAC_PROVEEDOR`.
+- Con Fabric elegido, el modelo local también carga, para lo sensible y como respaldo. En equipos con poca memoria, `IA_RESPALDO_LOCAL=off` lo omite: lo sensible responde entonces con la plantilla.
+- Nunca se usa una IA cerrada en la nube. `npm test` (prueba `sin-nube`) lo comprueba.
+
+La arquitectura describe el flujo y el filtro de texto para Fabric. `npm test` incluye comprobaciones de dependencias, destinos y tareas permitidas. Consulta la [arquitectura](docs/arquitectura.md) y las [pruebas con QVAC real (`npm run test:qvac`)](pruebas/README.md).
 
 ### Comprobación desde cero
 
@@ -178,7 +199,7 @@ Además de la PWA hay dos apps nativas, descritas en [docs/apps.md](docs/apps.md
 
 ## Roles y privacidad (Ley 1581 de 2012)
 
-El equipo entra con usuario y contraseña en **`/app/login`**; la ciudadanía usa **`/app`** sin login. Todo es local (SQLite + scrypt, sin internet). Hay 3 roles de usuario: `admin` (todo lo de prevención + la vista **Usuarios**: crear, cambiar rol, desactivar, resetear clave y auditoría), `prevencion` y `campo`.
+El equipo entra con usuario y contraseña en **`/app/login`**; la ciudadanía usa la página pública sin login. Todo es local (SQLite + scrypt, sin internet). Hay 3 roles de usuario: `admin` (todo lo de prevención + la vista **Usuarios**: crear, cambiar rol, desactivar, resetear clave y auditoría), `prevencion` y `campo`.
 
 **Primer admin** (una vez, en su terminal; la contraseña no se muestra ni se guarda en ningún archivo):
 
@@ -186,7 +207,10 @@ El equipo entra con usuario y contraseña en **`/app/login`**; la ciudadanía us
 node scripts/crear-admin.js
 ```
 
-**Modo demo para el jurado:** `DEMO=1 node server/index.js` permite cambiar de rol en la barra lateral sin login (cabecera `X-Rol`). Está apagado por defecto. Detalle de sesiones, CSRF y límite de intentos en `docs/api.md`.
+**Modo demo para el jurado:** `DEMO=1 node server/index.js` permite cambiar de rol en la barra lateral sin login (cabecera `X-Rol`). Está apagado por defecto y solo arranca en este equipo.
+
+- [Seguridad y roles](docs/seguridad.md): sesiones, CSRF, límite de intentos, contraseña temporal, auditoría y cabeceras.
+- [Guía de uso por rol](docs/uso.md): qué hace cada persona en la app, paso a paso.
 
 Los 3 roles de datos son los 3 actores del reto:
 
@@ -197,8 +221,8 @@ Los 3 roles de datos son los 3 actores del reto:
 | `publico` | Ciudadanía | Familias | Agregados por zona o barrio: nivel de riesgo del barrio, alertas de lluvia, plan e indicadores en lenguaje simple, qué hacer antes y durante | Cualquier dato por inmueble u hogar (403) |
 
 - Las visitas que registra el funcionario de campo quedan en `data/visitas/visitas.json` como **pendientes de revisión por el equipo de prevención**: no recalculan el modelo.
-- El chat guarda el historial **por rol** en el navegador (`localStorage`) y tiene comandos con «/» (`/zona`, `/inmueble`, `/plan`, `/indicadores`, `/lluvia`, `/propagacion`, `/ficha`, `/alerta-cap`, `/visitas`, `/reviso`, `/calidad`, `/barrio`).
-- Las notificaciones son simuladas. Solo van a hogares con `acepta_notificaciones = True`.
+- Las conversaciones del chat se guardan en el servidor, cada una con sus paneles abiertos. El chat tiene comandos con «/» (`/zona`, `/inmueble`, `/plan`, `/indicadores`, `/lluvia`, `/mapa`, `/propagacion`, `/ficha`, `/alerta-cap`, `/visitas`, `/reviso`, `/calidad`, `/barrio`).
+- Los avisos a hogares siempre pasan por un borrador y una aprobación humana, y solo van a hogares con `acepta_notificaciones = True`. Sin `ZOMMIA_API_KEY` la app muestra «Falta configurar» y no envía nada.
 
 Detalle de las rutas: `docs/api.md`.
 
@@ -208,12 +232,14 @@ Detalle de las rutas: `docs/api.md`.
 contrato/CONTRATO.md      forma de los datos y de la API (base común del equipo)
 data/sample/              datos sintéticos del reto (solo lectura)
 data/derivados/           salidas de scripts/modelo.js. Los entregables (resultados_riesgo.csv, plan_por_zona.csv, indicadores.json, registro_calidad.csv) van en el repositorio; el resto está ignorado
-docs/                     modelo, API, integración y pitch
+docs/                     modelo, API, arquitectura, seguridad, uso por rol, integración y pitch
 scripts/                  modelo.js, verificar-contrato.js, generar-mocks.js
 server/
   datos/                  limpieza, modelo de riesgo, plan, capa oficial y propagación
   api/                    rutas REST, privacidad, alertas y exportación CAP 1.2
-  ia/                     QVAC: LLM, embeddings, RAG y caché de respuestas
+  auth/                   usuarios, sesiones, CSRF y auditoría (SQLite)
+  agente/                 flujos del agente (disparador, pasos, aprobación y envío)
+  ia/                     QVAC: Fabric y LLM local, embeddings, RAG, herramientas y caché de respuestas
   index.js                servidor HTTP (API + interfaz compilada)
 territorios/              configuración por municipio (DIVIPOLA, archivos, supuestos, capas abiertas)
 web/                      interfaz (Vite + React + TypeScript + Tailwind + MapLibre)

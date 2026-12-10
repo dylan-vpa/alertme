@@ -75,7 +75,7 @@ const COMANDOS: Comando[] = [
   { cmd: 'reviso', descripcion: 'Lista de verificación de la visita', plantilla: 'INM-', roles: ['funcionario', 'campo'] },
   { cmd: 'calidad', descripcion: 'Qué errores tenía la data y qué se corrigió', roles: TODOS, panel: 'calidad' },
   { cmd: 'barrio', descripcion: 'Nivel de riesgo de un barrio y qué hacer', plantilla: '', roles: TODOS },
-  { cmd: 'mapa', descripcion: 'Abre el panel del mapa con filtros y leyenda', roles: TODOS, panel: 'mapa', local: true },
+  { cmd: 'mapa', descripcion: 'Muestra todo el territorio en el mapa (minimiza las vistas abiertas)', roles: TODOS, panel: 'mapa', local: true },
   { cmd: 'lista', descripcion: 'Abre la lista priorizada de inmuebles', roles: ['funcionario'], panel: 'prioridad', local: true },
 ];
 // Preguntas que encienden la capa de clima además de responder: «¿dónde va a llover fuerte?», «¿va a llover hoy?».
@@ -279,10 +279,10 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
       />
   );
   const mapaConCapas = (
-    <>
+    <div data-mapa-fondo className="contents">
       {mapa}
       <SelectorCapas capas={capas} alCambiar={cambiarCapa} sinClima={publico} estadoClima={estadoClima} />
-    </>
+    </div>
   );
   return (
     <PanelChat key={`${rol}:${clave}`} rol={rol} d={d} aplicar={aplicar} alInmueble={rol === 'funcionario' ? alInmueble : undefined} enviarRef={enviarRef} mapa={mapaConCapas} alCapa={cambiarCapa}
@@ -331,7 +331,7 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, alCapa, inici
   const enviar = useCallback((texto: string) => {
     const t = texto.trim();
     if (!t) return;
-    // Comandos de panel: «/plan ZI-06» abre el plan en esa zona (y el mapa vuela a ella); «/mapa» solo abre el panel.
+    // Comandos de panel: «/plan ZI-06» abre el plan en esa zona (y el mapa vuela a ella); «/mapa» minimiza las vistas y deja a la vista el mapa.
     const m = /^\/([\w-]+)\s*(.*)$/.exec(t);
     const cc = m && COMANDOS.find((x) => x.cmd === m[1].toLowerCase() && x.roles.includes(rol) && x.capa);
     if (cc?.capa) alCapa(cc.capa, true);

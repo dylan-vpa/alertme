@@ -85,6 +85,13 @@ export default function App() {
   const abrirPanel = useCallback((id: string, params: ParamsPanel = {}, op?: { enfocar?: boolean }) => {
     if (id === 'config') { if (rol === 'funcionario') setVista('config'); return; } // la herramienta abrir_panel también lleva a Configuración
     if (id === 'chat') { setVista('asistente'); return; }
+    // «Mapa» no abre un segundo mapa: minimiza los paneles y deja a la vista el mapa de fondo, con todo el territorio.
+    if (id === 'mapa') {
+      setVista('asistente'); paneles.ocultar();
+      control.current?.aplicar({ tipo: 'general' });
+      if (op?.enfocar !== false) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-mapa-fondo] .maplibregl-canvas')?.focus());
+      return;
+    }
     if (!puedeVer(rol, id)) return;
     setVista('asistente');
     paneles.abrir(id, params, op);

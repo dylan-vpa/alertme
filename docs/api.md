@@ -114,7 +114,7 @@ El flujo normal abre con `start`, entrega el texto entre `text-start`, `text-del
 
 Solo Prevención (incluido `admin`, cuyo rol de datos es `funcionario`). El cuerpo `{ proveedor }` acepta `local`, `fabric` o `null` para volver a la configuración de `QVAC_PROVEEDOR`. El cambio afecta a todo el proceso y vive en memoria. Al reiniciar se aplica la configuración de entorno.
 
-Devuelve el mismo objeto que `GET /api/servicios` → `ia.inferencia`: `{ proveedor, texto, url_configurada, token_configurado, fabric_disponible, motivo_fabric, local_disponible }`. Responde 400 para un proveedor inválido, 403 para un rol insuficiente y 409 al solicitar `fabric` sin una URL válida o sin token configurado. Si se arrancó en modo Fabric, el LLM local no se carga al inicio. [Flujo de inferencia](arquitectura.md#diagrama-ruta-de-datos-e-inferencia).
+Devuelve el mismo objeto que `GET /api/servicios` → `ia.inferencia`: `{ proveedor, texto, url_configurada, token_configurado, fabric_disponible, motivo_fabric, local_disponible }`. Responde 400 para un proveedor inválido, 403 para un rol insuficiente y 409 al solicitar `fabric` sin una URL válida o sin token configurado. En modo Fabric el LLM local también carga, como respaldo y para lo sensible, salvo con `IA_RESPALDO_LOCAL=off`. [Flujo de inferencia](arquitectura.md#diagrama-ruta-de-datos-e-inferencia).
 
 ## Clima por zona
 
@@ -318,6 +318,8 @@ curl -N -X POST -d '{"pregunta":"¿Cuántas personas están en riesgo crítico e
 
 ## IA local con QVAC
 
+Con `QVAC_PROVEEDOR=fabric` (lo recomendado), el texto apto sale a QVAC Fabric del evento y lo de esta sección es el respaldo y la vía de todo lo sensible. Ver [README → IA: QVAC Fabric y local](../README.md#ia-qvac-fabric-y-local).
+
 - Motor: `@qvac/sdk` 0.26, forzado a CPU (`gpuLayers: 0, device: 'cpu'`; la GPU Radeon 780M hace caer el worker).
 - Texto: `QWEN3_1_7B_INST_Q4` (ctx 8192) con `/no_think`; se filtran los bloques `<think>`. Contexto corto (menos de ~1.500 tokens) y `predict` ≤ 350.
 - Embeddings: `GTE_LARGE_FP16`, máximo ~700 caracteres por documento. QVAC acepta una petición a la vez por modelo, así que embeddings y LLM van en colas separadas.
@@ -450,6 +452,7 @@ Todo local: usuarios, sesiones y auditoría en SQLite (`node:sqlite`, archivo `A
 - **Sesión vencida, cerrada, de un usuario desactivado o al que le cambiaron el rol** → **401** `{ error, sesion_vencida: true }` en cualquier ruta `/api` y se borran las cookies. Sin cookie se sigue como público.
 - **Límite de intentos:** 5 fallos por usuario e IP (o 30 por IP) en 15 min → **429** con `Retry-After`.
 - **Clave temporal:** el usuario creado o reseteado por el admin entra con `debe_cambiar: true` y rol de datos `publico` hasta cambiarla.
+- **Cabeceras de seguridad** en todas las respuestas: `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy` (cámara, micrófono y ubicación solo para la propia app) y `Cross-Origin-Opener-Policy: same-origin`. Con `COOKIE_SEGURA=1`, además `Strict-Transport-Security`. Resumen en [seguridad.md](seguridad.md).
 - **Primer admin:** `node scripts/crear-admin.js` (la contraseña se escribe en la terminal, sin eco). Opcional: `ADMIN_USUARIO`/`ADMIN_CLAVE` en `.env` (solo si no hay ningún admin; debe cambiarla al entrar).
 
 | Método y ruta | Quién | Cuerpo → respuesta |

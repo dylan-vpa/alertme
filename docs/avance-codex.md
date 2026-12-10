@@ -51,7 +51,7 @@ $env:DEMO='1'; npm start      # para probar sin login (solo en este equipo)
 - **Llave de ZommIA (SMS):** `ZOMMIA_API_KEY` y `ZOMMIA_API_URL=https://sales.ikoodi.com/api/ext/v1` en el `.env`.
 - **Número de prueba:** `NOTIF_MODO=prueba` y `NOTIF_NUMEROS_PRUEBA=+57…` en el `.env`.
 - **Teléfonos del equipo para el agente (opcional):** `AGENTE_TELEFONOS_PREVENCION` y `AGENTE_TELEFONOS_CAMPO` (E.164, separados por coma).
-- **Primer admin:** `node scripts/crear-admin.js dylan`. La aprobación de avisos exige iniciar sesión con una cuenta de Prevención.
+- ~~**Primer admin**~~ Hecho el 9-dic-2026: usuario `dylan` en `data/auth/auth.db`, con la contraseña temporal en un archivo local fuera del repo (`AlertMe-admin-inicial.txt` en la carpeta de usuario). Al entrar en `/app/login` (sin `DEMO=1`) pide cambiarla; después se borra ese archivo. La aprobación de avisos exige iniciar sesión con una cuenta de Prevención.
 - **GitHub Actions no arranca en el repo privado:** los flujos `android.yml` y `escritorio.yml` terminan en `startup_failure` con 0 trabajos (runs 48413641391 y 48415042191). Suele ser un límite de gasto o un problema de facturación de Actions en la cuenta: revisar Settings → Billing and plans. Al hacer público el repo, Actions es gratis.
 - **Firma de código para Windows (opcional):** el instalador sin firma no abre en un Windows con el Control inteligente de aplicaciones activo (como este PC). Mientras tanto, la app se usa desde `apps/escritorio/dist/win-unpacked/AlertMe.exe` o el `.zip`.
 - **Token de Socrata (opcional):** `SOCRATA_APP_TOKEN` en el `.env` (se pide gratis en datos.gov.co con una cuenta). Sin él funciona, pero el portal limita las consultas por IP.

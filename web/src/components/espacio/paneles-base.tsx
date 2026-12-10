@@ -2,7 +2,6 @@
 // Para sumar otro (clima, avisos…): registrarPanel({ id, titulo, icono, componente }) desde su propio módulo.
 import { BarChart3, ClipboardList, CloudRain, Database, ListOrdered, Map as MapaIcono } from 'lucide-react';
 import { registrarPanel, type PropsPanel } from '@/lib/paneles';
-import { VistaMapa } from '../VistaMapa';
 import { VistaPlan } from '../VistaPlan';
 import { VistaIndicadores } from '../VistaIndicadores';
 import { VistaLluvia } from '../VistaLluvia';
@@ -11,11 +10,12 @@ import { VistaCalidad } from '../VistaCalidad';
 
 const zonaDe = (p: PropsPanel) => (typeof p.params.zona === 'string' ? p.params.zona : null);
 
+// «Mapa» es una acción, no un panel: App la intercepta y muestra el mapa de fondo (sin abrir otro mapa encima).
 registrarPanel({
-  id: 'mapa', titulo: 'Mapa', icono: MapaIcono, orden: 1, tamano: 'amplio',
-  descripcion: 'Niveles de riesgo, filtros por amenaza y los más urgentes',
-  palabras: ['capas', 'filtros', 'leyenda', 'niveles'],
-  componente: (p) => <VistaMapa rol={p.rol} d={p.d} sel={p.sel} alInmueble={p.alInmueble} />,
+  id: 'mapa', titulo: 'Mapa', icono: MapaIcono, orden: 1, accion: true,
+  descripcion: 'Ver todo el territorio en el mapa (minimiza las vistas abiertas)',
+  palabras: ['capas', 'filtros', 'leyenda', 'niveles', 'territorio'],
+  componente: () => null,
 });
 registrarPanel({
   id: 'plan', titulo: 'Plan por zona', icono: ClipboardList, orden: 2,

@@ -1,0 +1,66 @@
+# Guía de uso por rol
+
+Cómo se usa AlertMe en el día a día. Qué ve cada rol y por qué: [seguridad.md](seguridad.md) y [api.md](api.md#roles-y-privacidad-ley-1581-de-2012).
+
+## Entrar
+
+1. Arranque el servidor con `npm start` (sin `DEMO=1`).
+2. Abra http://localhost:4321/app/login y escriba su usuario y su contraseña.
+3. La primera vez, o después de un restablecimiento, la app pide cambiar la contraseña temporal. Mínimo 10 caracteres.
+4. Para salir o cambiar la contraseña después, use el menú de su nombre en la barra superior.
+
+La ciudadanía no necesita usuario: usa la página pública en http://localhost:4321.
+
+## La pantalla
+
+- **Chat al centro.** Se pregunta en lenguaje natural («¿Qué pasa si llueve 47 mm?», «Abre el plan de ZI-06») o con comandos «/» (`/plan ZI-06`, `/lluvia 47`, `/indicadores`, `/mapa`…).
+- **Mapa a la derecha.** El selector de capas cambia entre Riesgo, Clima (lluvia pronosticada de Open-Meteo) y Puntos de alerta. Al tocar un punto se abre su panel.
+- **Paneles sobre el mapa.** Plan por zona, Indicadores, Alerta por lluvia, Lista priorizada y Calidad de datos se abren desde los íconos de la barra superior, con **Ctrl+K** o desde el chat.
+  - Si hay varios abiertos, salen como **pestañas**. Arrástrelas para cambiar el orden, o use Ctrl+Mayús+flechas.
+  - Arrastre el borde izquierdo para cambiar el ancho. Cada panel recuerda el suyo.
+  - **Ver al lado** (o arrastrar una pestaña hacia la izquierda) muestra dos paneles en columnas, si el mapa tiene espacio.
+  - **Mapa** minimiza las vistas abiertas y deja a la vista todo el territorio. El botón «Mostrar las vistas abiertas» las trae de vuelta.
+  - **Esc** cierra el panel activo.
+- **Conversaciones.** En la barra lateral: nueva, buscar, renombrar, fijar y borrar. Cada conversación guarda sus paneles.
+
+## Prevención (`prevencion` y `admin`)
+
+- **Priorizar:** la Lista priorizada ordena los inmuebles por puntaje. Al tocar uno se ve el desglose del riesgo y su explicación con IA.
+- **Planear:** Plan por zona muestra la medida (reubicar, mitigar, vigilar o comunicar), la cobertura, el costo y la meta. Indicadores compara los críticos de hoy con los que quedan después del plan.
+- **Lluvia y alertas:** Alerta por lluvia cruza el pronóstico con el umbral de cada zona y descarga la alerta CAP 1.2.
+- **Avisos a hogares:** se prepara un borrador desde el chat («Prepara un aviso por SMS para ZI-01») o desde el panel. Siempre lo aprueba una persona con sesión. Sin `ZOMMIA_API_KEY` la app muestra «Falta configurar» y no envía nada.
+- **Configuración** (al pie de la barra lateral):
+  - **Servicios:** estado de QVAC, Fabric del evento o este equipo, mensajería y datos abiertos.
+  - **Base de conocimiento:** documentos que el chat puede citar.
+  - **Agente:** flujos automáticos. Cada uno tiene un disparador (lluvia o una hora fija), condiciones, pasos, una aprobación humana, el envío, los destinatarios y los mensajes. Se ve una vista previa antes de guardar, y cada versión queda en un historial que se puede restaurar.
+- **Campo:** revisa las visitas y las fotos que registra el equipo de Campo. No recalculan el modelo hasta que Prevención las acepta.
+
+## Admin
+
+Todo lo de Prevención, más **Usuarios** en la barra lateral:
+
+- **Crear:** se escribe usuario, nombre y rol (`prevencion`, `campo` o `admin`). La app muestra la contraseña temporal una sola vez, para entregarla en persona.
+- **Restablecer contraseña:** da otra temporal y cierra las sesiones de esa persona.
+- **Cambiar el rol o desactivar:** se aplica de inmediato, porque cierra sus sesiones. Siempre queda al menos un admin activo.
+- **Auditoría:** ingresos, fallos, bloqueos y cambios, con fecha e IP.
+
+Si se pierde el acceso de admin, recupérelo en la terminal del servidor:
+
+```powershell
+node scripts/crear-admin.js <usuario>
+```
+
+## Campo (`campo`)
+
+- Ve los inmuebles con sus datos físicos y **solo conteos** de personas. No ve hogares, teléfonos ni SISBÉN.
+- Desde el chat: «¿Qué reviso en INM-00352?» o `/visitas`.
+- Registra visitas técnicas y fotos con ubicación. Quedan pendientes hasta que Prevención las revisa.
+- Ve el clima por zona para planear el recorrido.
+
+## Ciudadanía (sin login)
+
+Página pública: nivel de riesgo de su barrio, alertas de lluvia, qué hacer antes y durante, y el formulario de reportes. Solo ve cifras agregadas, nunca datos de una vivienda o un hogar.
+
+## La IA
+
+El texto lo genera **QVAC Fabric del evento**, con el modelo local Qwen3 1.7B de respaldo. Lo que nombra una vivienda o un hogar se responde siempre en este equipo. Si Fabric no responde, la app sigue funcionando con el modelo local: tarda más, pero no se detiene. Detalle en el [README](../README.md#ia-qvac-fabric-y-local).

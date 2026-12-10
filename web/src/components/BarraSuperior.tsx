@@ -54,25 +54,28 @@ function useEstadoIA(rol: Rol) {
   const ok = (v: unknown) => v === true || v === 'listo' || v === 'ok' || (typeof v === 'object' && v != null && (v as { listo?: boolean }).listo === true);
   const llm = estado && ok(estado.ia.llm);
   const tono = fuente === 'respaldo' ? 'apagado' : llm ? 'listo' : estado ? 'cargando' : 'apagado';
-  const detalle = fuente === 'respaldo' ? 'API sin conexión: datos de respaldo' : llm ? 'Modelo cargado en este equipo' : 'Cargando el modelo local';
-  return { estado, tono, detalle };
+  const fabric = !!(estado?.ia as { fabric_listo?: boolean } | undefined)?.fabric_listo;
+  const detalle = fuente === 'respaldo' ? 'API sin conexión: datos de respaldo'
+    : fabric ? `Responde QVAC Fabric del evento. Lo que nombra una vivienda o un hogar, y el respaldo si Fabric falla, corren en este equipo${llm ? '' : ' (el modelo local todavía carga)'}.`
+    : llm ? 'Modelo cargado en este equipo' : 'Cargando el modelo local';
+  return { estado, tono: fabric && fuente !== 'respaldo' ? 'listo' : tono, detalle, fabric };
 }
 
 /** Indicador discreto de la IA local (va debajo del cuadro de texto del chat). */
 export function ChipIA({ rol, className }: { rol: Rol; className?: string }) {
-  const { estado, tono, detalle } = useEstadoIA(rol);
+  const { estado, tono, detalle, fabric } = useEstadoIA(rol);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button type="button" className={cn('inline-flex items-center gap-1.5 rounded-full px-1.5 text-[0.6875rem] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring', className)}
-          aria-label={`IA local con QVAC, sin internet. ${detalle}`}>
+          aria-label={`${fabric ? 'IA QVAC: Fabric del evento con respaldo local' : 'IA local con QVAC, sin internet'}. ${detalle}`}>
           <span className={cn('size-1.5 shrink-0 rounded-full', tono === 'listo' ? 'bg-acento' : tono === 'cargando' ? 'animate-pulso bg-amber-600' : 'bg-muted-foreground/60')} />
-          IA local · QVAC · sin internet
+          {fabric ? 'IA QVAC · Fabric del evento' : 'IA local · QVAC · sin internet'}
         </button>
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-64 text-left">
         <p className="font-medium">{detalle}</p>
-        <p className="mt-1 opacity-80">Responde Qwen3 1.7B en este computador, sin enviar datos a la nube.</p>
+        {!fabric && <p className="mt-1 opacity-80">Responde Qwen3 1.7B en este computador, sin enviar datos a la nube.</p>}
         {estado?.datos && <p className="mt-1 tabular-nums opacity-80">{estado.datos.inmuebles} inmuebles · {estado.datos.zonas} zonas</p>}
       </TooltipContent>
     </Tooltip>
