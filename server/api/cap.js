@@ -68,8 +68,11 @@ export async function alertaCap(datos, { fechaHora, zona } = {}) {
     if (p.elemento === 'zona' && p.nivel_amenaza === 'alta') alta.set(p.id_zona, f.geometry.coordinates[0]);
   }
 
-  const real = !fechaHora;
-  const filas = real ? (await alertasLluviaReal(datos)).map(filaReal) : alertasLluvia(datos, fechaHora);
+  const vigentes = fechaHora ? null : await alertasLluviaReal(datos);
+  // Con los datos de muestra (clima en tiempo real apagado) el mensaje es un ejercicio, no una alerta real.
+  const muestra = vigentes?.[0]?.fuente === 'muestra';
+  const real = !fechaHora && !muestra;
+  const filas = vigentes ? vigentes.map(filaReal) : alertasLluvia(datos, fechaHora);
   const fh = filas[0]?.fecha_hora ?? null;
   // Una zona puede estar cubierta por varias estaciones: se toma la de mayor % del umbral.
   const porZona = new Map();

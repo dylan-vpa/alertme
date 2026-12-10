@@ -300,10 +300,10 @@ async function filasLluvia(datos, mm) {
     return {
       id_zona: f.id_zona, nombre_zona: f.nombre_zona, tipo_amenaza: f.tipo_amenaza, umbral: f.umbral, mm: max,
       lluvia_actual_mm_h: f.lluvia_mm_h, pct_umbral: f.umbral ? Math.round((100 * max) / f.umbral) : null, en_alerta: f.en_alerta,
-      accion: accionDe(f.id_zona), estacion: 'Open-Meteo', fecha_hora: f.fecha_hora,
+      accion: accionDe(f.id_zona), estacion: f.etiqueta_fuente ?? 'Open-Meteo', fecha_hora: f.fecha_hora,
     };
   }).sort((a, b) => Number(b.en_alerta) - Number(a.en_alerta) || (b.pct_umbral ?? -1) - (a.pct_umbral ?? -1));
-  return { filas, fuente: 'open-meteo', actualizado_en: reales[0]?.actualizado_en ?? null, desactualizado: !!reales[0]?.desactualizado };
+  return { filas, fuente: reales[0]?.fuente ?? 'open-meteo', actualizado_en: reales[0]?.actualizado_en ?? null, desactualizado: !!reales[0]?.desactualizado };
 }
 
 // ---------------- Propagación (efecto cascada) ----------------

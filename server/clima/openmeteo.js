@@ -2,7 +2,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { umbralesLluvia, zonaProps } from '../api/alertas.js';
+import { umbralesLluvia, zonaProps, zonasCubiertas } from '../api/alertas.js';
+import { integracionActiva, fechaDemo } from '../integraciones/index.js';
+import { consultarOpenWeather } from './openweather.js';
 import { ErrorHttp } from '../api/http.js';
 import { umbralesVigentes } from '../agente/flujos.js';
 
@@ -21,7 +23,10 @@ const CAMPOS = {
 };
 const cache = new WeakMap();
 const archivoClima = () => process.env.CLIMA_ARCHIVO || path.resolve(import.meta.dirname, '../../data/clima/ultima.json');
-export const sinClima = () => new ErrorHttp(503, 'Sin conexión al servicio de clima', { codigo: 'CLIMA_SIN_DATOS' });
+/** Nombre visible de cada fuente de clima. */
+export const ETIQUETA_FUENTE = { 'open-meteo': 'Open-Meteo', openweather: 'OpenWeather', muestra: 'Datos de muestra' };
+export const etiquetaFuente = (f) => ETIQUETA_FUENTE[f] ?? f ?? 'Sin fuente';
+export const sinClima =() => new ErrorHttp(503, 'Sin conexión al servicio de clima', { codigo: 'CLIMA_SIN_DATOS' });
 const horaIso = (ms) => new Date(ms).toISOString().slice(0, 16);
 const horaBogota = (ms) => horaIso(Math.floor(ms / HORA) * HORA - 5 * HORA);
 
@@ -149,7 +154,43 @@ export function estadoClima(datos) {
   };
 }
 
+/**
+ * Clima con los datos de muestra en la fecha exacta de la demo (Configuración → Integraciones): se usa cuando
+ * las APIs de clima en tiempo real están apagadas. La lluvia de cada zona es la mayor de las estaciones del
+ * sample que la cubren, hora por hora, desde la fecha de la demo. Siempre va marcado como `fuente: 'muestra'`.
+ */
+/** Zonas con su centro, para probar una integración de clima. */
+export const zonasClima = (datos) => cache.get(datos)?.zonas ?? zonasDe(datos);
+
+export async function climaMuestra(datos, fecha = fechaDemo(datos)) {
+  const zonas = cache.get(datos)?.zonas ?? zonasDe(datos);
+  const inicio = Date.parse(`${fecha.replace(' ', 'T')}:00Z`); // hora local del sample, tratada como reloj de pared
+  const porHora = new Map();
+  for (const r of datos.lluvia) {
+    if (!porHora.has(r.fecha_hora)) porHora.set(r.fecha_hora, new Map());
+    porHora.get(r.fecha_hora).set(r.id_estacion, Number(r.lluvia_mm));
+  }
+  const estaciones = new Map(zonas.map((z) => [z.id_zona, datos.estaciones.filter((e) => zonasCubiertas(e).includes(z.id_zona)).map((e) => e.id_estacion)]));
+  const umbrales = await umbralesAgente(datos);
+  const ahora = inicio + 5 * HORA; // el mismo instante en UTC
+  const actualizado_en = new Date(ahora).toISOString();
+  return {
+    fuente: 'muestra', actualizado_en, desactualizado: false, zona_horaria: ZONA_HORARIA, fecha_demo: fecha,
+    zonas: zonas.map((z) => {
+      const serie = Array.from({ length: 48 }, (_, i) => {
+        const hora = horaIso(inicio + i * HORA);
+        const lecturas = porHora.get(hora.replace('T', ' '));
+        const valores = (estaciones.get(z.id_zona) ?? []).map((id) => lecturas?.get(id)).filter(Number.isFinite);
+        return { hora, lluvia_mm_h: valores.length ? Math.max(...valores) : null, probabilidad_pct: null, temperatura_c: null, viento_km_h: null, codigo_tiempo: null };
+      });
+      return resumirClima(umbrales.has(z.id_zona) ? { ...z, umbral_mm_h: umbrales.get(z.id_zona) } : z, serie, 'muestra', actualizado_en, ahora);
+    }),
+  };
+}
+
 export async function climaZonas(datos) {
+  const conOpenMeteo = integracionActiva('open_meteo'), conOpenWeather = integracionActiva('openweather');
+  if (!conOpenMeteo && !conOpenWeather) return climaMuestra(datos);
   let entrada = cache.get(datos);
   if (!entrada || (!entrada.pendiente && Date.now() >= entrada.vence)) {
     const zonas = entrada?.zonas ?? zonasDe(datos);
@@ -162,10 +203,17 @@ export async function climaZonas(datos) {
       let lote;
       try {
         if (!zonas.length) throw sinClima();
+        if (!conOpenMeteo) throw new Error('Open-Meteo apagado');
         const series = await consultarLote(zonas);
         lote = { fuente: 'open-meteo', actualizado_en: new Date(Date.now()).toISOString(), huella, series };
       } catch {
-        try {
+        // Respaldo en tiempo real: OpenWeather, si está activo y tiene llave.
+        if (conOpenWeather && zonas.length) {
+          try {
+            lote = { fuente: 'openweather', actualizado_en: new Date(Date.now()).toISOString(), huella, series: await consultarOpenWeather(zonas) };
+          } catch (e) { console.warn('[clima] OpenWeather no respondió:', e?.message ?? e); }
+        }
+        if (!lote) try {
           const respaldo = JSON.parse(await fs.readFile(archivo, 'utf8'));
           if (respaldo.fuente === 'open-meteo' && respaldo.huella === huella &&
             Number.isFinite(Date.parse(respaldo.actualizado_en)) && respaldo.series?.length === zonas.length &&
@@ -175,7 +223,7 @@ export async function climaZonas(datos) {
           }
         } catch { /* No hay una descarga anterior utilizable. */ }
       }
-      if (lote && !lote.desactualizado) {
+      if (lote && !lote.desactualizado && lote.fuente === 'open-meteo') {
         const temporal = `${archivo}.${randomUUID()}.tmp`;
         try {
           await fs.mkdir(path.dirname(archivo), { recursive: true });
@@ -230,13 +278,14 @@ export async function alertasLluviaReal(datos) {
     const umbral = z.umbral_mm_h ?? null;
     return {
       id_zona: z.id_zona, nombre_zona: z.nombre_zona, tipo_amenaza: z.tipo_amenaza ?? null,
-      estacion: 'open-meteo', nombre_estacion: 'Open-Meteo (centro de la zona)',
+      estacion: clima.fuente, nombre_estacion: clima.fuente === 'muestra' ? 'Estaciones de los datos de muestra' : `${etiquetaFuente(clima.fuente)} (centro de la zona)`,
       fecha_hora: z.actual ? z.actual.hora.replace('T', ' ') : null,
       lluvia_mm_h: mm, umbral,
       en_alerta: z.estado === 'alerta',
       pct_umbral: umbral && mm !== null ? Math.round((100 * mm) / umbral) : null,
-      fuente: 'open-meteo', etiqueta_fuente: 'Open-Meteo',
+      fuente: clima.fuente, etiqueta_fuente: etiquetaFuente(clima.fuente),
       actualizado_en: clima.actualizado_en, desactualizado: clima.desactualizado,
+      ...(clima.fecha_demo ? { fecha_demo: clima.fecha_demo } : {}),
       pronostico: climaPublico(z),
     };
   }).sort((a, b) => Number(b.en_alerta) - Number(a.en_alerta) || (b.pronostico.pct_umbral ?? -1) - (a.pronostico.pct_umbral ?? -1));

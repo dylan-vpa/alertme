@@ -12,6 +12,8 @@ import { estadoServicios } from './servicios.js';
 import { elegirProveedor } from '../ia/fabric.js';
 import { rutasVoz } from './voz.js';
 import { registrarPublico } from './publico.js';
+import { registrarUbicacion } from './ubicacion.js';
+import { rutasCiudadania } from './ciudadania.js';
 import { fotoAutorizada, rutasFotos } from './fotos.js';
 import { rutasNotificaciones } from './notificaciones.js';
 import { exigir } from './permisos.js';
@@ -207,7 +209,10 @@ export function crearRutas(datos, opcionesNotificaciones) {
   });
 
   // ---- API pública de la landing: solo agregados por barrio o zona (server/api/publico.js) ----
-  registrarPublico(r, datos);
+  registrarPublico(r, datos, opcionesNotificaciones);
+  registrarUbicacion(r, datos, opcionesNotificaciones);
+  // ---- Lo que la ciudadanía consultó y quién se inscribió (solo Prevención), e integraciones en tiempo real ----
+  rutasCiudadania(r, datos, opcionesNotificaciones);
 
   // ---- Chat que maneja el mapa (protocolo de stream UI del AI SDK; ver docs/chat.md) ----
   r.post('/api/chat', crearChat(datos));

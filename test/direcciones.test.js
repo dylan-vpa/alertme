@@ -86,10 +86,12 @@ test('API pública de dirección: POST, solo agregados y sin datos de vivienda',
     const r = await pedir('POST', '/api/publico/direccion', { body: { texto } });
     assert.equal(r.status, 200, texto);
     const s = JSON.stringify(r.json);
-    assert.doesNotMatch(s, /INM-|HOG-|"lat|"lon|latitud|longitud|puntaje|personas|viviendas|\d{1,2}\.\d{4,}/, texto);
-    assert.deepEqual(Object.keys(r.json).sort(), ['candidatos', 'direccion', 'estado', 'mensaje']);
+    // El punto que devuelve es el cruce de la vía que la persona escribió, nunca la coordenada de una vivienda.
+    assert.doesNotMatch(s, /INM-|HOG-|latitud|longitud|puntaje|telefono/, texto);
+    for (const k of ['candidatos', 'direccion', 'estado', 'lugares', 'mensaje']) assert.ok(k in r.json, `${texto}: falta ${k}`);
   }
-  const g = await pedir('POST', '/api/publico/direccion', { body: { texto: 'Calle 5 # 3-20, Las Garzas' } });
+  // Una vía que no está en el mapa de calles cae en la capa de demostración (vías y barrios de la muestra).
+  const g = await pedir('POST', '/api/publico/direccion', { body: { texto: 'Calle 999 # 3-20, Las Garzas' } });
   assert.equal(g.json.estado, 'barrio');
   assert.equal(g.json.candidatos[0].nombre, 'Las Garzas');
 });
@@ -97,7 +99,7 @@ test('API pública de dirección: POST, solo agregados y sin datos de vivienda',
 test('estado de la lluvia en portada: solo zonas, sin viviendas', async () => {
   const r = await pedir('GET', '/api/publico/estado');
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.json).sort(), ['codigo', 'desactualizado', 'fecha_hora', 'fuente', 'hora_pico', 'zonas_en_alerta', 'zonas_en_alerta_pico']);
+  assert.deepEqual(Object.keys(r.json).sort(), ['codigo', 'desactualizado', 'fecha_demo', 'fecha_hora', 'fuente', 'hora_pico', 'zonas_en_alerta', 'zonas_en_alerta_pico']);
   assert.equal(r.json.codigo, 'CLIMA_SIN_DATOS', 'sin red ni descarga guardada no se inventa la lluvia vigente');
   for (const id of [...r.json.zonas_en_alerta, ...r.json.zonas_en_alerta_pico]) assert.match(id, /^Z[A-Z]-\d+$/);
   assert.doesNotMatch(JSON.stringify(r.json), /INM-|HOG-/);

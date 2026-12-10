@@ -31,3 +31,6 @@ data/kb/*.tmp
 data/clima/
 data/notificaciones/
 data/campanas/
+
+# Interruptores de integraciones y fecha de la demo (Configuración → Integraciones).
+data/integraciones/

@@ -22,10 +22,19 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
       telefono TEXT NOT NULL, barrio TEXT NOT NULL, canal TEXT NOT NULL, creado TEXT NOT NULL,
       PRIMARY KEY (telefono, barrio)
     );
+    CREATE TABLE IF NOT EXISTS consultas (
+      dia TEXT NOT NULL, origen TEXT NOT NULL, exposicion TEXT NOT NULL, id_zona TEXT NOT NULL, n INTEGER NOT NULL,
+      PRIMARY KEY (dia, origen, exposicion, id_zona)
+    );
     CREATE TABLE IF NOT EXISTS sms_entrantes (
       sid TEXT PRIMARY KEY, recibido TEXT NOT NULL, telefono TEXT NOT NULL
     );
   `);
+  // Inscripciones hechas desde una dirección: zona, exposición y la cuadra aproximada (nunca la dirección exacta).
+  const columnas = new Set(db.prepare('PRAGMA table_info(inscripciones)').all().map((c) => c.name));
+  for (const [nombre, tipo] of [['id_zona', 'TEXT'], ['exposicion', 'TEXT'], ['referencia', 'TEXT'], ['lon', 'REAL'], ['lat', 'REAL']]) {
+    if (!columnas.has(nombre)) db.exec(`ALTER TABLE inscripciones ADD COLUMN ${nombre} ${tipo}`);
+  }
   const buscar = db.prepare('SELECT ficha FROM avisos WHERE id = ?');
   const insertar = db.prepare('INSERT INTO avisos (id, creado_ms, ficha) VALUES (?, ?, ?)');
   const guardar = db.prepare('UPDATE avisos SET ficha = ? WHERE id = ?');
@@ -35,8 +44,13 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
   const diario = db.prepare("SELECT COALESCE(SUM(json_extract(ficha, '$.reservados')), 0) AS n FROM avisos WHERE aprobado_ms >= ?");
   const recibidos = db.prepare('SELECT recibido, telefono FROM sms_entrantes ORDER BY rowid DESC LIMIT 30');
   const recibir = db.prepare('INSERT OR IGNORE INTO sms_entrantes VALUES (?, ?, ?)');
-  const inscribirStmt = db.prepare(`INSERT INTO inscripciones (telefono, barrio, canal, creado) VALUES (?, ?, ?, ?)
-    ON CONFLICT (telefono, barrio) DO UPDATE SET canal = excluded.canal, creado = excluded.creado`);
+  const inscribirStmt = db.prepare(`INSERT INTO inscripciones (telefono, barrio, canal, creado, id_zona, exposicion, referencia, lon, lat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (telefono, barrio) DO UPDATE SET canal = excluded.canal, creado = excluded.creado, id_zona = excluded.id_zona,
+      exposicion = excluded.exposicion, referencia = excluded.referencia, lon = excluded.lon, lat = excluded.lat`);
+  const todasInscripciones = db.prepare('SELECT telefono, barrio, canal, creado, id_zona, exposicion, referencia, lon, lat FROM inscripciones ORDER BY creado DESC LIMIT 2000');
+  const contarConsulta = db.prepare(`INSERT INTO consultas (dia, origen, exposicion, id_zona, n) VALUES (?, ?, ?, ?, 1)
+    ON CONFLICT (dia, origen, exposicion, id_zona) DO UPDATE SET n = n + 1`);
+  const consultasDesde = db.prepare('SELECT dia, origen, exposicion, id_zona, n FROM consultas WHERE dia >= ? ORDER BY dia');
   const inscritosStmt = db.prepare('SELECT telefono, barrio, canal FROM inscripciones');
   const inscripcionStmt = db.prepare('SELECT barrio, canal FROM inscripciones WHERE telefono = ? ORDER BY creado DESC LIMIT 1');
   const desinscribirStmt = db.prepare('DELETE FROM inscripciones WHERE telefono = ?');
@@ -74,7 +88,14 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
     },
     recibidos: () => recibidos.all(),
     /** Inscripción ciudadana con consentimiento (Ley 1581): el número solo se usa para avisos aprobados. */
-    inscribir: ({ telefono, barrio, canal }) => inscribirStmt.run(telefono, barrio, canal, new Date().toISOString()),
+    inscribir: ({ telefono, barrio, canal, id_zona = null, exposicion = null, referencia = null, lon = null, lat = null }) =>
+      inscribirStmt.run(telefono, barrio, canal, new Date().toISOString(), id_zona, exposicion, referencia, lon, lat),
+    /** Todas las inscripciones, para el panel de Prevención. Quien las muestre debe enmascarar el teléfono. */
+    inscripciones: () => todasInscripciones.all().map((r) => ({ ...r })),
+    /** Cuenta una consulta ciudadana. Solo guarda el día, cómo se buscó, el resultado y la zona: nunca la dirección ni el punto. */
+    contarConsulta: ({ origen, exposicion, id_zona = '' }, ahora = Date.now()) =>
+      contarConsulta.run(new Date(ahora - 5 * 3600_000).toISOString().slice(0, 10), origen, exposicion, id_zona || ''),
+    consultas: (desdeDia) => consultasDesde.all(desdeDia).map((r) => ({ ...r })),
     /** Inscritos de estos barrios. Uso interno del envío: los números nunca salen en una respuesta. */
     inscritos: (barrios) => { const b = new Set(barrios); return inscritosStmt.all().filter((r) => b.has(r.barrio)); },
     /** Barrio y canal más recientes de un número inscrito (para que el agente ciudadano sepa de qué barrio le escriben). */
@@ -102,6 +123,15 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
 }
 
 const abiertas = new Map();
+/**
+ * Dónde se cuentan las consultas ciudadanas: el almacén inyectado o el compartido. En `node --test`, sin almacén
+ * inyectado ni NOTIF_DB, devuelve null para que las pruebas no escriban en la base real del equipo.
+ */
+export function almacenConsultas(opciones = {}) {
+  if (opciones.almacen) return opciones.almacen;
+  if (process.env.NODE_TEST_CONTEXT && !process.env.NOTIF_DB) return null;
+  return bitacoraCompartida();
+}
 /** Una sola conexión por archivo, compartida por las rutas de avisos y la inscripción pública. */
 export function bitacoraCompartida(archivo = process.env.NOTIF_DB) {
   const clave = archivo || RUTA;

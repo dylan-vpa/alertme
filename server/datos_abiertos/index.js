@@ -5,12 +5,15 @@
 import { ErrorHttp } from '../api/http.js';
 import { crearClienteSoda, HOST_SODA } from './socrata.js';
 import { ideamEstaciones, ideamLluvia } from './fuentes/ideam.js';
+import { integracionActiva } from '../integraciones/index.js';
 import { ungrd } from './fuentes/ungrd.js';
 import { sisbenGrupos } from './fuentes/dnp.js';
 import { viviendasDane } from './fuentes/dane.js';
 import { poblacionEscolar } from './fuentes/men.js';
 
 export const FUENTES = [sisbenGrupos, viviendasDane, poblacionEscolar, ungrd, ideamLluvia, ideamEstaciones];
+/** Las fuentes del IDEAM se consultan solo con la integración «ideam» activa (Configuración → Integraciones). */
+const fuentesActivas = () => FUENTES.filter((f) => !f.id.startsWith('ideam') || integracionActiva('ideam'));
 
 export const CONVENIO = [
   { id: 'sisben_nominal', nombre: 'Sisbén IV nominal (hogar por hogar)', entidad: 'DNP y Alcaldía',
@@ -60,14 +63,14 @@ export async function resumenDatosAbiertos(datos) {
   const divipola = divipolaDe(datos);
   return {
     divipola, municipio: datos.territorio?.municipio ?? null, portal: `https://${HOST_SODA}`,
-    fuentes: await Promise.all(FUENTES.map((f) => cargarFuente(f, divipola))),
+    fuentes: await Promise.all(fuentesActivas().map((f) => cargarFuente(f, divipola))),
     convenio: convenio(),
   };
 }
 
 export async function fuenteDatosAbiertos(datos, id) {
   const divipola = divipolaDe(datos);
-  const f = FUENTES.find((x) => x.id === id);
+  const f = fuentesActivas().find((x) => x.id === id);
   if (f) return cargarFuente(f, divipola);
   const c = convenio().find((x) => x.id === id);
   if (c) return c;
@@ -77,7 +80,7 @@ export async function fuenteDatosAbiertos(datos, id) {
 /** Estado sin consultar la red (para Configuración → Servicios): lo último que se supo de cada fuente. */
 export function estadoDatosAbiertos() {
   return [
-    ...FUENTES.map((f) => {
+    ...fuentesActivas().map((f) => {
       const u = ultimo.get(f.id);
       return u ? (({ datos, ...resto }) => resto)(u)
         : { id: f.id, nombre: f.nombre, entidad: f.entidad, dataset: f.dataset, licencia: f.licencia, alimenta: f.alimenta,
