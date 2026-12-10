@@ -41,6 +41,96 @@ export function estiloLocal(origen: string): StyleSpecification {
   };
 }
 
+/** Vista satelital: imágenes de Esri World Imagery (sin llave, con atribución). Solo viajan las coordenadas de las teselas.
+ *  Se cambia con VITE_MAPA_SATELITE_URL al compilar (plantilla {z}/{x}/{y}). */
+export const URL_SATELITE = (import.meta.env?.VITE_MAPA_SATELITE_URL as string | undefined)
+  || 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+export const ATRIBUCION_SATELITE = 'Imágenes © <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics';
+const CLAVE_FONDO = 'mapa-fondo';
+export const fondoSatelital = () => { try { return localStorage.getItem(CLAVE_FONDO) === 'satelite'; } catch { return false; } };
+
+/** Botón del mapa que alterna entre calles y satélite. La elección se recuerda en el equipo. */
+export class ControlSatelite {
+  private caja?: HTMLDivElement;
+  onAdd(m: { getLayer: (id: string) => unknown; setLayoutProperty: (id: string, p: string, v: string) => void }) {
+    const caja = this.caja = document.createElement('div');
+    caja.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.fondo = 'boton';
+    const pintar = (sat: boolean) => {
+      b.setAttribute('aria-pressed', String(sat));
+      b.title = sat ? 'Ver mapa de calles' : 'Ver imagen satelital';
+      b.setAttribute('aria-label', b.title);
+      b.innerHTML = sat
+        ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin:auto"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin:auto"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+    };
+    pintar(fondoSatelital());
+    b.addEventListener('click', () => {
+      const sat = !fondoSatelital();
+      try { localStorage.setItem(CLAVE_FONDO, sat ? 'satelite' : 'calles'); } catch { /* sin almacenamiento: vale para esta vista */ }
+      if (m.getLayer('satelite')) m.setLayoutProperty('satelite', 'visibility', sat ? 'visible' : 'none');
+      pintar(m.getLayer('satelite') ? sat : false);
+    });
+    caja.append(b);
+    return caja;
+  }
+  onRemove() { this.caja?.remove(); }
+}
+
+/** Arroyos reales de Barranquilla (capa abierta de la Alcaldía, ver docs/datos-abiertos-barranquilla.md).
+ *  Es una capa de referencia que se enciende con su botón: no entra al cálculo de riesgo ni cambia los datos de muestra. */
+const CLAVE_ARROYOS = 'mapa-arroyos';
+export const arroyosVisibles = () => { try { return localStorage.getItem(CLAVE_ARROYOS) === '1'; } catch { return false; } };
+type MapaArroyos = {
+  getLayer: (id: string) => unknown; getSource: (id: string) => unknown;
+  addSource: (id: string, s: object) => void; addLayer: (c: object, antes?: string) => void;
+  setLayoutProperty: (id: string, p: string, v: string) => void;
+};
+export function mostrarArroyos(m: MapaArroyos, ver: boolean) {
+  if (ver && !m.getSource('arroyos-reales')) {
+    m.addSource('arroyos-reales', { type: 'geojson', data: '/abiertos/arroyos-barranquilla.geojson', attribution: 'Arroyos: Alcaldía de Barranquilla' });
+    const antes = m.getLayer('cauces-casco') ? 'cauces-casco' : undefined;
+    m.addLayer({ id: 'arroyos-reales-casco', type: 'line', source: 'arroyos-reales', layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 7], 'line-opacity': 0.75 } }, antes);
+    m.addLayer({ id: 'arroyos-reales', type: 'line', source: 'arroyos-reales', layout: { 'line-cap': 'round', 'line-join': 'round' },
+      // Canalizados en azul pleno; sin canalizar (o sin dato), en azul más oscuro: son los que más preocupan en lluvia.
+      paint: { 'line-color': ['match', ['get', 'estado'], ['CANALIZADO', 'VIACANAL', 'CANALETA'], '#38a3e8', 'EN EJECUCION', '#8b5cf6', '#1d4ed8'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.2, 16, 4.5] } }, antes);
+  }
+  for (const id of ['arroyos-reales-casco', 'arroyos-reales']) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', ver ? 'visible' : 'none');
+}
+
+/** Botón del mapa que muestra u oculta los arroyos reales. */
+export class ControlArroyos {
+  private caja?: HTMLDivElement;
+  onAdd(m: MapaArroyos) {
+    const caja = this.caja = document.createElement('div');
+    caja.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.arroyos = 'boton';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin:auto"><path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>';
+    const pintar = (ver: boolean) => {
+      b.setAttribute('aria-pressed', String(ver));
+      b.title = ver ? 'Ocultar arroyos reales de Barranquilla' : 'Ver arroyos reales de Barranquilla';
+      b.setAttribute('aria-label', b.title);
+      b.style.color = ver ? '#1d4ed8' : '';
+    };
+    pintar(arroyosVisibles());
+    b.addEventListener('click', () => {
+      const ver = !arroyosVisibles();
+      try { localStorage.setItem(CLAVE_ARROYOS, ver ? '1' : '0'); } catch { /* sin almacenamiento */ }
+      mostrarArroyos(m, ver);
+      pintar(ver);
+    });
+    caja.append(b);
+    return caja;
+  }
+  onRemove() { this.caja?.remove(); }
+}
+
 export const ACENTO = '#0d9488';
 export const CAUCE = '#2b86d9';
 

@@ -45,8 +45,9 @@ async function abrir() {
   const propia = (url) => Boolean(origen) && URL.canParse(String(url ?? '')) && new URL(url).origin === origen;
   sesion.webRequest.onBeforeRequest(({ url }, responder) => {
     const protocolo = URL.canParse(url) ? new URL(url).protocol : '';
-    // Único destino externo: las teselas del mapa de calles (sin datos del territorio). Sin internet, el mapa usa su fondo liso.
-    const mapa = URL.canParse(url) && new URL(url).protocol === 'https:' && new URL(url).hostname === 'tiles.openfreemap.org';
+    // Únicos destinos externos: las teselas del mapa de calles y de la vista satelital (solo viajan coordenadas de teselas,
+    // ningún dato del territorio). Sin internet, el mapa usa su fondo liso.
+    const mapa = URL.canParse(url) && new URL(url).protocol === 'https:' && ['tiles.openfreemap.org', 'server.arcgisonline.com'].includes(new URL(url).hostname);
     responder({ cancel: !(propia(url) || mapa || url === carga || protocolo === 'data:' || protocolo === 'blob:') });
   });
   sesion.setPermissionCheckHandler((contenido, permiso, solicitante) =>
