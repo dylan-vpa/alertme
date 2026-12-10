@@ -1,5 +1,7 @@
 # Pitch: AlertMe (5 minutos con demo en vivo, más 5 de preguntas)
 
+> **Versión anterior.** El guion vigente es [pitch/guion-5-min.md](pitch/guion-5-min.md) y las láminas vigentes están en [pitch/](pitch/).
+
 > **AlertMe** es nuestra solución al reto «Territorio Previene» de la Alcaldía de Barranquilla y al reto QVAC de Tether. Actualizado el 10 de diciembre de 2026: nombre, uso honesto de QVAC Fabric y flujo de alertas por SMS, WhatsApp y llamada. Láminas en PDF: `docs/auditoria/slides-alertme.pdf`.
 
 > Las cifras salen del modelo 1.2.0 sobre el sample de los mentores, que son datos sintéticos.

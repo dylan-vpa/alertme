@@ -324,7 +324,7 @@ Destinatarios: los hogares del territorio con `acepta_notificaciones` y teléfon
 - En `simulado` la aprobación queda registrada y se realizan cero solicitudes a Twilio. En `prueba` se usa exclusivamente la lista E.164 de `NOTIF_NUMEROS_PRUEBA`. En `real` el servidor exige además `NOTIF_REAL_CONFIRMADO=1`. Los hogares de la muestra quedan excluidos de los envíos. La llamada se muestra como guion de voz.
 - Cada aprobación admite hasta 20 solicitudes a Twilio. Los destinos duplicados en el mismo canal y los que exceden el límite quedan como rechazados. El servicio permite hasta 15 borradores y 3 aprobaciones por minuto en total. Al superar el límite devuelve 429 con `Retry-After`. Si el aviso ya se tramitó, si venció o si cambió el plan, responde 409.
 - `GET /api/notificaciones` devuelve `{ avisos, sms_entrantes }`, con hasta 30 registros de cada clase. Cada aviso aprobado registra fecha y usuario, y `resultados[]` incluye `{ canal, telefono, estado, motivo? }`. Los teléfonos están enmascarados. Los estados por destino son `enviado` (Twilio aceptó la solicitud), `rechazado`, `error`, `simulado` y `pendiente` (aprobación en curso). Los envíos inciertos tras una interrupción se muestran como errores y no se reintentan automáticamente.
-- El webhook se habilita con `NOTIF_ENTRANTES=1`, recibe `application/x-www-form-urlencoded` y verifica `X-Twilio-Signature` contra la URL pública exacta. Responde 404 si está apagado y 403 si la firma es inválida. [Configuración de Twilio y del webhook](integracion.md#sms-entrantes).
+- El webhook se habilita con `NOTIF_ENTRANTES=1`, recibe `application/x-www-form-urlencoded` y verifica `X-Twilio-Signature` contra la URL pública exacta. Responde 404 si está apagado y 403 si la firma es inválida. [Configuración de Twilio y del webhook](integracion-anexo.md#sms-entrantes).
 
 ## Ciclo de alertas, predios y plan territorial
 
@@ -498,7 +498,7 @@ Estado de servicios e integraciones para la vista **Configuración**. Nunca devu
 
 ## GET /api/datos-abiertos (solo Prevención)
 
-Contexto del municipio activo con datos abiertos de datos.gov.co, siempre agregados (ver la tabla de fuentes en [integracion.md](integracion.md#datos-abiertos-conectados-datosgovco)). Campo y Ciudadanía reciben 403.
+Contexto del municipio activo con datos abiertos de datos.gov.co, siempre agregados (ver la tabla de fuentes en [integracion.md](integracion-anexo.md#datos-abiertos-conectados-datosgovco)). Campo y Ciudadanía reciben 403.
 
 ```json
 { "divipola": "08001", "municipio": "Barranquilla", "portal": "https://www.datos.gov.co",

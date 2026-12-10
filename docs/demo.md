@@ -1,5 +1,7 @@
 # Guion de la demo en vivo (5 minutos)
 
+> **Guion vigente:** el pitch de 5 minutos con la demo dentro está en [pitch/guion-5-min.md](pitch/guion-5-min.md). De este archivo sirven la preparación («Antes de subir al escenario»), el plan B y las preguntas de respaldo; el minuto a minuto de abajo es un recorrido más largo, para ensayar o para las preguntas.
+
 El pitch dura 5 minutos con demo en vivo y luego hay 5 minutos de preguntas. Ver `docs/pitch.md` (guion hablado), `docs/deck/index.html` (láminas) y `docs/pitch-jurado.md` (preguntas).
 
 Cifras: modelo 1.2.0 sobre el sample sintético, con la validación de datos, comprobadas contra la API el 9 de diciembre de 2026 (`main` con `feat/roles` integrada). Interfaz: barra lateral con vistas, 3 roles (Prevención, Campo, Ciudadanía) y comandos «/» en el chat.

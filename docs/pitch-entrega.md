@@ -12,8 +12,8 @@ Estado revisado el 9 de diciembre de 2026 sobre `main` fc0a135; la parte de repo
 | 2 | Modelo: variables, pesos, rangos de nivel y justificación | `docs/modelo.md` | ☐ Revisar que las cifras sean las finales |
 | 2 | Archivo de resultados `id_inmueble, puntaje, nivel, posicion` | `data/derivados/resultados_riesgo.csv` | ☑ Versionado en git desde `main` 11acdea. Regenerarlo con la versión final |
 | 3 | Plan por zona: medida, inmuebles y personas, orden, justificación y meta de reducción | Vista «Plan por zona» y `data/derivados/plan_por_zona.csv` | ☑ Versionado en git (`main` 11acdea) |
-| 4 | Documento de integración, **máximo 3 páginas** | `docs/integracion.md` (unas 960 palabras) | ☐ Exportar a PDF y comprobar que no pase de 3 páginas |
-| 5 | Pitch: 5 minutos con demo en vivo, más 5 de preguntas | `docs/deck/index.html`, `docs/pitch.md`, `docs/demo.md`, `docs/pitch-jurado.md` | ☐ Ensayo cronometrado |
+| 4 | Documento de integración, **máximo 3 páginas** | `docs/integracion.md` y `docs/integracion.pdf` (2 páginas); detalle en `docs/integracion-anexo.md` | ☑ 10-dic-2026 |
+| 5 | Pitch: 5 minutos con demo en vivo, más 5 de preguntas | `docs/pitch/guion-5-min.md` (2 min de láminas + 3 de demo), `docs/pitch/pitch-alertme.pptx`, `docs/demo.md`, `docs/pitch-jurado.md` | ☐ Ensayo cronometrado |
 
 ## Reto QVAC (Tether)
 

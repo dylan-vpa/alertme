@@ -21,20 +21,21 @@ EMU = 6350          # 1 px de la lámina de 1920 × 1080 en EMU (13,333 × 7,5 p
 PT = 0.5            # 1 px en puntos
 
 NOTAS = {
-    1: '[0:00–0:12] «Somos AlertMe. La lluvia no avisa. AlertMe sí.» Pausa.',
-    2: '[0:12–0:35] «20 de septiembre, una de la tarde. En Puerto Nuevo caen 47 milímetros por hora y el límite es 25. La zona está al 188 % de su umbral.»',
-    3: '[0:35–0:55] «¿Quién vive ahí? ¿Dónde hay niños o adultos mayores? ¿A quién aviso primero? Hoy esa respuesta está repartida en fichas, predios, eventos y mapas que no se hablan.»',
-    4: '[0:55–1:20] «AlertMe hace cuatro trabajos: limpia los datos, mide el riesgo de cada vivienda, arma el plan y avisa.» FRASE OBLIGATORIA: «Toda la IA que van a ver es QVAC: en este portátil y en el servidor Fabric del evento. Lo que trae datos de un hogar nunca sale del equipo. Cero IAs cerradas en la nube.»',
-    5: '[1:20–1:50] «Riesgo es amenaza por vulnerabilidad por exposición. Esta vivienda de El Porvenir tiene 90,1: crítico. Las barras dicen por qué: 15 personas, amenaza alta, cerca del cauce. La explicación la redacta QVAC en el equipo. Con reubicación baja a cero.»',
-    6: '[1:50–2:10] «Con el plan, las viviendas en riesgo crítico pasan de 110 a 5. Menos 95 %. 1.791 personas bajan de nivel.»',
-    7: '[2:10–2:30] «Canalizar todo costaría 252 mil millones; reubicar todo, 68 mil. El plan cuesta 34.705 millones: la mitad.» Los costos son de referencia del reto.',
-    8: '[2:30–2:55] «Cada 15 minutos lee la lluvia y la compara con el umbral de cada zona. Si se pasa, arma la alerta; en modo real, Prevención la aprueba. Solo a quien aceptó recibirla.»',
-    9: '[2:55–3:25] «Un aviso, seis canales: SMS, WhatsApp oficial de Meta, Telegram, llamada, push al celular y la web pública. Si la persona contesta, responde nuestro agente con QVAC, y lo primero que dice ante peligro es: llame al 123.»',
-    10: '[3:25–3:45] «Esto es lo que recibe la familia: qué hacer y a dónde llamar. Y la llamada habla con una voz generada aquí mismo, con QVAC, en medio segundo.»',
-    11: '[3:45–4:15] «Cada pregunta pasa por un filtro. Si trae datos de un hogar, la responde Qwen3 en este PC. Si no, va a Fabric del evento, que contesta en uno o dos segundos. Sin wifi, sigue funcionando. Y no es solo chat: búsqueda, rerank, dictado, voz y OCR. Seis modelos QVAC en CPU.»',
-    12: '[4:15–4:30] «Esto ya funciona: 249 pruebas automáticas, seis modelos QVAC, seis canales, web, Windows y Android. Cero pesos en licencias.»',
-    13: '[4:30–4:48] «La Alcaldía lo opera mañana, en un portátil, sin nube obligatoria. Ya probamos las capas oficiales de amenaza de Barranquilla. Otro municipio es un archivo de configuración.»',
-    14: '[4:48–5:00] Lento. «Prevenir es decidir antes. AlertMe dice dónde, con qué y en qué orden. Y cuando llueve, avisa. Gracias.»',
+    1: '[0:00–0:10] «Somos AlertMe. La lluvia no avisa. AlertMe sí.» Pausa.',
+    2: '[0:10–0:30] «20 de septiembre, una de la tarde. En Puerto Nuevo caen 47 milímetros por hora y el límite es 25: la zona está al 188 % de su umbral. ¿Quién vive ahí? ¿A quién aviso primero? Hoy esa respuesta está repartida en fichas y mapas que no se hablan.»',
+    3: '[0:30–0:55] «AlertMe hace cuatro trabajos: limpia los datos, mide el riesgo de cada vivienda, arma el plan y avisa.» FRASE OBLIGATORIA: «Toda la IA que van a ver es QVAC: en este portátil y en el servidor Fabric del evento. Lo que trae datos de un hogar nunca sale del equipo. Cero IAs cerradas en la nube.»',
+    4: '[0:55–1:20] «Con el plan, las viviendas en riesgo crítico pasan de 110 a 5. Y donde más importa: los niños menores de 5 años en riesgo crítico pasan de 149 a 3, los adultos mayores de 77 a 8 y las personas con discapacidad de 13 a 0.»',
+    5: '[1:20–4:20] DEMO EN VIVO (ver guion-5-min.md). Antes de empezar: «Apagué el wifi. Todo lo que van a ver corre en este portátil.» 1) Landing: dirección. 2) ¿Por qué INM-00352 es crítico? + ficha. 3) Plan para San Isidro + panel Plan. 4) ¿Qué pasa si llueve 47 mm? + Simular notificación.',
+    6: '[4:20–4:45] «Cada pregunta pasa por un filtro. Si trae datos de un hogar, la responde Qwen3 en este PC; si no, puede ir a Fabric del evento. Sin wifi, como acaban de ver, sigue funcionando. Seis modelos QVAC en CPU: chat, búsqueda, rerank, dictado, voz y OCR.»',
+    7: '[4:45–5:00] Lento. «Prevenir es decidir antes. AlertMe dice dónde, con qué y en qué orden. Y cuando llueve, avisa. Gracias.»',
+    8: 'ANEXO para preguntas: el problema (datos dispersos).',
+    9: 'ANEXO: R = A × V × E. INM-00352 de El Porvenir, 90,1 crítico; las barras dicen por qué. Con reubicación baja a 0.',
+    10: 'ANEXO: costo. Canalizar todo, 252.741 M; reubicar todo, 67.905 M; plan AlertMe, 34.705 M. Costos de referencia del reto.',
+    11: 'ANEXO: ciclo cada 15 min; en modo real Prevención aprueba; solo a quien aceptó (Ley 1581); CAP 1.2.',
+    12: 'ANEXO: seis canales; los proveedores solo transportan, responde el agente con QVAC; ante peligro, llame al 123.',
+    13: 'ANEXO: lo que recibe la familia y la llamada con voz QVAC generada en el PC.',
+    14: 'ANEXO: 303 pruebas automáticas, seis modelos QVAC, seis canales, tres apps, 0 pesos en licencias.',
+    15: 'ANEXO: la Alcaldía lo opera en un portátil; capas oficiales probadas; otro municipio es un archivo de configuración.',
 }
 
 EXTRAER = r"""() => {
