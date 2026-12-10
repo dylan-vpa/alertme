@@ -48,6 +48,9 @@ const aparece = {
   viewport: { once: true, margin: '-80px' },
   transition: { duration: 0.5, ease: [0.2, 0.8, 0.2, 1] as const },
 };
+// Con movimiento reducido no hay aparición gradual: el contenido está desde el principio (sin texto a medio opacar).
+const QUIETO = { initial: false as const };
+const useAparece = () => (useQuieto() ? QUIETO : aparece);
 
 /** Marca AlertMe: una gota con ondas de aviso. */
 function Marca({ className }: { className?: string }) {
@@ -178,10 +181,11 @@ function Footer() {
 }
 
 function Seccion({ id, eyebrow, titulo, texto, children, className }: { id: string; eyebrow: string; titulo: string; texto?: string; children: React.ReactNode; className?: string }) {
+  const ap = useAparece();
   return (
     <section id={id} aria-labelledby={`${id}-t`} className={cn('scroll-mt-20 py-16 sm:py-24', className)}>
       <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24">
-        <motion.div {...aparece} className="max-w-2xl">
+        <motion.div {...ap} className="max-w-2xl">
           <p className="text-sm font-medium text-acento">{eyebrow}</p>
           <h2 id={`${id}-t`} tabIndex={-1} className="outline-none titulo mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-[2.75rem] sm:leading-[1.05]"><TituloGota texto={titulo} /></h2>
           {texto && <p className="mt-3 text-lg text-pretty text-muted-foreground">{texto}</p>}
@@ -194,6 +198,7 @@ function Seccion({ id, eyebrow, titulo, texto, children, className }: { id: stri
 
 export function Landing() {
   const quieto = useQuieto();
+  const ap = quieto ? QUIETO : aparece;
   const [barrios, setBarrios] = useState<BarrioLista[]>([]);
   const [zonas, setZonas] = useState<GeoJSON.FeatureCollection | null>(null);
   const [colores, setColores] = useState<Record<string, string> | undefined>(undefined);
@@ -444,7 +449,7 @@ export function Landing() {
         {/* Servicios */}
         <section id="servicios" aria-labelledby="servicios-t" className="scroll-mt-20 py-14 sm:py-20">
           <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24">
-            <motion.div {...aparece} className="flex flex-wrap items-end justify-between gap-4">
+            <motion.div {...ap} className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-acento">Servicios para la ciudadanía</p>
                 <h2 id="servicios-t" className="titulo mt-2 text-3xl font-semibold text-balance sm:text-4xl">¿Qué necesita hacer hoy?</h2>
@@ -453,7 +458,7 @@ export function Landing() {
             </motion.div>
             <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {SERVICIOS.map((x, i) => (
-                <motion.li key={x.href} {...aparece} transition={{ ...aparece.transition, delay: i * 0.06 }}>
+                <motion.li key={x.href} {...ap} transition={{ ...aparece.transition, delay: i * 0.06 }}>
                   <a href={x.href} className="group flex h-full flex-col rounded-2xl border bg-card p-5 transition-colors hover:border-acento/50 hover:bg-acento/[0.03]">
                     <span className="flex size-11 items-center justify-center rounded-xl bg-acento/10 text-acento"><x.icono className="size-5" aria-hidden /></span>
                     <span className="mt-4 font-semibold text-pretty">{x.t}</span>
@@ -476,7 +481,7 @@ export function Landing() {
           <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-14">
             <ol className="grid">
               {PASOS.map((p, i) => (
-                <motion.li key={p.titulo} {...aparece} transition={{ ...aparece.transition, delay: i * 0.08 }} className="grid grid-cols-[3.25rem_1fr] gap-4 border-t py-6 first:border-t-0 first:pt-0">
+                <motion.li key={p.titulo} {...ap} transition={{ ...aparece.transition, delay: i * 0.08 }} className="grid grid-cols-[3.25rem_1fr] gap-4 border-t py-6 first:border-t-0 first:pt-0">
                   <span className="titulo text-5xl leading-none font-semibold text-acento tabular-nums" aria-hidden>{i + 1}</span>
                   <div>
                     <h3 className="text-lg font-semibold">{p.titulo}</h3>
@@ -485,7 +490,7 @@ export function Landing() {
                 </motion.li>
               ))}
             </ol>
-            <motion.div {...aparece}><FichaAlerta /></motion.div>
+            <motion.div {...ap}><FichaAlerta /></motion.div>
           </div>
         </Seccion>
 
@@ -493,7 +498,7 @@ export function Landing() {
         <Seccion id="amenazas" eyebrow="Las tres amenazas" titulo="Qué puede pasar y cómo reconocerlo" className="bg-muted/40">
           <div className="grid gap-4 md:grid-cols-3">
             {Object.entries(AMENAZAS).map(([k, a], i) => (
-              <motion.article key={k} {...aparece} transition={{ ...aparece.transition, delay: i * 0.08 }} className="flex flex-col rounded-2xl border bg-card p-6">
+              <motion.article key={k} {...ap} transition={{ ...aparece.transition, delay: i * 0.08 }} className="flex flex-col rounded-2xl border bg-card p-6">
                 <span className="flex size-11 items-center justify-center rounded-xl" style={{ background: `color-mix(in oklab, ${a.tono} 14%, transparent)`, color: a.tono }}>
                   <a.icono className="size-5" aria-hidden />
                 </span>
@@ -512,13 +517,13 @@ export function Landing() {
         {/* Asistente */}
         <section id="que-hago" aria-labelledby="que-hago-t" className="relative z-10 -mt-8 scroll-mt-16 rounded-t-[2rem] bg-[#0a1628] py-16 sm:py-24 dark:bg-[#060b16]">
           <div className="mx-auto grid max-w-[90rem] px-6 md:px-12 xl:px-24 gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
-            <motion.div {...aparece}>
+            <motion.div {...ap}>
               <p className="text-sm font-medium text-[#5ee6c0]">Asistente</p>
               <h2 id="que-hago-t" className="titulo mt-2 text-3xl font-semibold tracking-tight text-balance text-white sm:text-[2.75rem]"><TituloGota texto="¿Qué hago ahora?" /></h2>
               <p className="mt-3 text-lg text-pretty text-white/70">Responda tres preguntas y le decimos qué hacer, paso a paso. No pedimos ni guardamos ningún dato.</p>
               <p className="mt-6 text-sm text-white/60">Si hay peligro inmediato no espere: llame al <a href="tel:123" className="font-semibold text-white underline underline-offset-4">123</a>.</p>
             </motion.div>
-            <motion.div {...aparece}><Asistente /></motion.div>
+            <motion.div {...ap}><Asistente /></motion.div>
           </div>
         </section>
 
@@ -531,7 +536,7 @@ export function Landing() {
         <Seccion id="alertas" className="bg-muted/40" eyebrow="Alertas por lluvia" titulo="Le avisamos cuando la lluvia pase el umbral de su zona"
           texto="Las estaciones miden la lluvia cada hora. Si supera el límite de su zona, le llega un aviso corto con qué hacer.">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start">
-            <motion.ul {...aparece} className="space-y-4">
+            <motion.ul {...ap} className="space-y-4">
               {[
                 [BellRing, 'Solo alertas de su barrio', 'Nada de publicidad ni cadenas. Un aviso cuando hay riesgo real.'],
                 [ShieldCheck, 'Con su permiso', 'Solo si usted lo autoriza (Ley 1581 de 2012). Puede darse de baja cuando quiera.'],
@@ -546,7 +551,7 @@ export function Landing() {
                 );
               })}
             </motion.ul>
-            <motion.div {...aparece}><Alertas barrios={barrios} barrioInicial={barrioAlertas} /></motion.div>
+            <motion.div {...ap}><Alertas barrios={barrios} barrioInicial={barrioAlertas} /></motion.div>
           </div>
         </Seccion>
 
@@ -566,7 +571,7 @@ export function Landing() {
               { i: Globe2, t: 'Sirve en cualquier municipio', d: 'Otros municipios pueden usarla con sus propios mapas y datos, sin volver a construir la herramienta.' },
               { i: RadioTower, t: 'Sigue funcionando si se cae la red', d: 'Corre en los equipos de la oficina: en plena emergencia, el equipo puede seguir consultando y avisando.' },
             ].map(({ i: Icono, t, d }, k) => (
-              <motion.article key={t} {...aparece} transition={{ ...aparece.transition, delay: k * 0.08 }} className="rounded-2xl border bg-card p-6">
+              <motion.article key={t} {...ap} transition={{ ...aparece.transition, delay: k * 0.08 }} className="rounded-2xl border bg-card p-6">
                 <Icono className="size-6 text-acento" aria-hidden />
                 <h3 className="mt-4 text-lg font-semibold">{t}</h3>
                 <p className="mt-1.5 text-pretty text-muted-foreground">{d}</p>
