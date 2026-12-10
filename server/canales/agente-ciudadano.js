@@ -14,6 +14,7 @@ import { listaBarrios, resumenBarrio, estadoLluvia } from '../api/publico.js';
 import { consejosAmenaza } from '../api/campo-ciudadania.js';
 import { cargarVias, ubicarDireccion } from '../api/direcciones.js';
 import { tareas, transmitir } from '../ia/index.js';
+import { contextoConversacion } from './conversaciones.js';
 
 export const MS_IA = Number(process.env.AGENTE_CIUDADANO_MS) || 9000;
 const sin = (s) => normalizarTexto(s); // minúsculas y sin tildes
@@ -48,6 +49,8 @@ const MENU = {
 export function formatoCanal(canal, texto) {
   const limpio = String(texto ?? '').replace(/\s*\[\d+(?:,\s*\d+)*\]/g, '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
   if (canal === 'sms') return CANALES.sms.formatear(limpio.replace(/\*/g, ''));
+  // Chat por Sendblue (iMessage o SMS largo): con tildes y sin el formato *negrita* de WhatsApp.
+  if (canal === 'chat') { const c = limpio.replace(/\*/g, ''); return c.length <= 1200 ? c : `${c.slice(0, 1199)}…`; }
   if (canal === 'llamada') return limpio.replace(/[*_•]/g, '').replace(/\n+/g, '. ').replace(/\.\s*\./g, '.').slice(0, 600);
   return limpio.length <= 1024 ? limpio : `${limpio.slice(0, 1023)}…`;
 }
@@ -119,12 +122,14 @@ function respuestaConsejos(canal, tipo, t) {
 }
 
 /** Pregunta libre a la IA (rol público) con tope de tiempo. Devuelve null si no hay respuesta útil a tiempo. */
-async function preguntarIA(datos, texto, canal, ms) {
+async function preguntarIA(datos, texto, canal, ms, turnos = []) {
   const control = new AbortController();
   const reloj = setTimeout(() => control.abort(), ms);
   try {
     const tarea = await tareas.preguntar(datos, texto.slice(0, 300), 'publico');
-    tarea.usuario += `\n\nResponde en ${canal === 'sms' ? 'máximo 2 frases cortas' : 'máximo 4 frases'}, sin citas ni listas largas, para un mensaje de ${canal === 'llamada' ? 'voz' : 'texto'} a una persona del barrio. Si hay peligro, recuerda la línea 123.`;
+    const previo = contextoConversacion(turnos);
+    if (previo) tarea.usuario += `\n\n${previo}\nSi el mensaje es corto o ambiguo («sí», «¿y?», «qué hago»), respóndelo según la última alerta o lo último que se habló.`;
+    tarea.usuario += `\n\nEres AlertMe, el asistente de Gestión del Riesgo de Barranquilla. Habla cálido y claro, de usted, como en un chat. Responde en ${canal === 'sms' ? 'máximo 2 frases cortas' : 'máximo 4 frases'}, sin citas ni listas largas, para un mensaje de ${canal === 'llamada' ? 'voz' : 'texto'} a una persona del barrio. Si hay peligro, recuerda la línea 123.`;
     const r = await transmitir(tarea, () => {}, { signal: control.signal });
     if (r.cancelado || r.origen === 'plantilla' || !r.texto.trim()) return null;
     return { texto: r.texto, origen: r.proveedor === 'fabric' ? 'fabric' : 'qvac_local', modelo: r.modelo };
@@ -135,12 +140,17 @@ async function preguntarIA(datos, texto, canal, ms) {
  * Responde un mensaje de la ciudadanía. `barrioInscrito`: barrio con el que la persona se inscribió (si se conoce).
  * Devuelve { texto, intencion, origen: 'reglas' | 'fabric' | 'qvac_local', barrio? }.
  */
-export async function responderCiudadano(datos, { texto, canal = 'sms', barrioInscrito = null }, { ia = true, ms = MS_IA, preguntar = preguntarIA } = {}) {
+export async function responderCiudadano(datos, { texto, canal = 'sms', barrioInscrito = null, turnos = [] }, { ia = true, ms = MS_IA, preguntar = preguntarIA } = {}) {
   const crudo = String(texto ?? '').slice(0, 500).trim();
   const t = sin(crudo);
   const fin = (r, origen = 'reglas') => ({ ...r, origen: r.origen ?? origen, texto: formatoCanal(canal, r.texto) });
 
-  if (!t || RE_MENU.test(t) && t.split(' ').length <= 3) return fin({ texto: MENU[canal] ?? MENU.sms, intencion: 'menu' });
+  // Con una conversación en curso, un «hola» o «¿sí?» se contesta en contexto (IA), no con el menú.
+  if (ia && turnos.length && (!t || RE_MENU.test(t) || t.split(' ').length <= 3) && !RE_BAJA.test(t) && !RE_EMERGENCIA.test(t)) {
+    const r = await preguntar(datos, crudo || '¿?', canal, ms, turnos);
+    if (r) return fin({ texto: r.texto, intencion: 'pregunta', origen: r.origen, modelo: r.modelo });
+  }
+  if (!t || RE_MENU.test(t) && t.split(' ').length <= 3) return fin({ texto: MENU[canal] ?? (canal === 'chat' ? MENU.whatsapp : MENU.sms), intencion: 'menu' });
   if (RE_BAJA.test(t)) return fin({ texto: 'Listo: no le enviaremos más alertas a este número. Para volver a inscribirse, entre a la página de AlertMe.', intencion: 'baja' });
   const tipo = amenazaDe(t);
   if (RE_EMERGENCIA.test(t)) {
@@ -160,7 +170,7 @@ export async function responderCiudadano(datos, { texto, canal = 'sms', barrioIn
   if (RE_ALERTA.test(t) && !tipo) return fin(await respuestaAlerta(datos, canal, barrio));
   // Una pregunta abierta sobre la amenaza («¿por qué se inundan…?») va primero a la IA; si no responde, consejos.
   if (tipo && !RE_RIESGO.test(t) && ia && RE_PREGUNTA.test(t.replace(/^[¿¡\s]+/, ''))) {
-    const r = await preguntar(datos, crudo, canal, ms);
+    const r = await preguntar(datos, crudo, canal, ms, turnos);
     // Si la IA no encuentra el dato, sirve más decir qué hacer que «no hay información».
     if (r && !/no est[aá] en la informaci[oó]n/i.test(r.texto)) return fin({ texto: r.texto, intencion: 'pregunta', origen: r.origen, modelo: r.modelo });
   }
@@ -171,7 +181,7 @@ export async function responderCiudadano(datos, { texto, canal = 'sms', barrioIn
   }
   if (RE_RIESGO.test(t)) return fin({ texto: 'Escríbame el nombre de su barrio o su dirección (por ejemplo: Calle 60 # 28-12) y le digo su nivel de riesgo.', intencion: 'pedir_barrio' });
   if (ia) {
-    const r = await preguntar(datos, crudo, canal, ms);
+    const r = await preguntar(datos, crudo, canal, ms, turnos);
     if (r) return fin({ texto: r.texto, intencion: 'pregunta', origen: r.origen, modelo: r.modelo });
   }
   return fin({ texto: `No le entendí. ${MENU.sms.replace(/^AlertMe \(Gestion del Riesgo\)\. /, '')}`, intencion: 'no_entendido' });

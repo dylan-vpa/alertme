@@ -9,6 +9,7 @@ import { ErrorHttp, leerBody } from '../api/http.js';
 import { enmascararTelefono } from '../api/privacidad.js';
 import { configurarNotificaciones, E164 } from './proveedores.js';
 import { enviarSendblue } from './proveedores/sendblue.js';
+import { anotar, historial } from '../canales/conversaciones.js';
 
 const igual = (a, b) => {
   const x = Buffer.from(String(a ?? '')), y = Buffer.from(String(b ?? ''));
@@ -33,12 +34,17 @@ export async function recibirSendblue(ctx, { env, fetchImpl = globalThis.fetch, 
   // Se contesta después de devolver el 200, para no pasar el tiempo de espera de Sendblue.
   setImmediate(async () => {
     let texto;
-    try { texto = agente ? await agente({ texto: String(m.content ?? '').slice(0, 1000), canal: 'sms', telefono }) : null; } catch (e) {
+    const pregunta = String(m.content ?? '').slice(0, 1000);
+    const turnos = historial(telefono);
+    anotar(telefono, 'ciudadano', pregunta);
+    try { texto = agente ? await agente({ texto: pregunta, canal: 'chat', telefono, turnos }) : null; } catch (e) {
       console.error('[sendblue] El agente ciudadano no respondió:', e?.message);
     }
     texto ||= 'AlertMe: no pudimos responder en este momento. Si hay peligro, llame al 123.';
     try {
-      await enviarSendblue({ destino: telefono, mensaje: `${config.modo === 'prueba' ? 'PRUEBA. ' : ''}${texto}`.slice(0, 1500) }, config.sendblue, fetchImpl);
+      // La conversación no lleva «PRUEBA.»: el modo prueba ya limita a quién se contesta. Las alertas sí lo llevan.
+      await enviarSendblue({ destino: telefono, mensaje: texto.slice(0, 1500) }, config.sendblue, fetchImpl);
+      anotar(telefono, 'agente', texto);
     } catch (e) { console.error('[sendblue] No se pudo enviar la respuesta:', e?.message); }
   });
   return { ok: true, respondido: true };

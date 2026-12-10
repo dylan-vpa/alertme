@@ -9,6 +9,7 @@ import { baseZommia, consultarZommia, enviarZommia, LLAVE_ZOMMIA } from './prove
 import { baseSendblue, enviarSendblue } from './proveedores/sendblue.js';
 import { configuracionTwilio, enviarTwilio } from './proveedores/twilio.js';
 import { configuracionMeta, enviarMeta } from './proveedores/meta.js';
+import { anotar } from '../canales/conversaciones.js';
 
 export const E164 = /^\+[1-9]\d{1,14}$/;
 export const NOMBRES_PROVEEDOR = { zommia: 'ZommIA', sendblue: 'Sendblue', twilio: 'Twilio', meta: 'WhatsApp de Meta' };
@@ -133,7 +134,9 @@ export async function enviar({ canal, destino, mensaje, plantilla, variables },
   const proveedor = config.proveedores[canal];
   const plantillaActiva = plantilla ?? config.plantilla;
   if (canal === 'whatsapp' && proveedor === 'zommia' && plantillaActiva !== config.plantilla) throw new Error(PLANTILLA_WHATSAPP);
-  return adaptadores[proveedor]({ canal, destino, mensaje, plantilla: plantillaActiva, variables }, config[proveedor], fetchImpl);
+  const r = await adaptadores[proveedor]({ canal, destino, mensaje, plantilla: plantillaActiva, variables }, config[proveedor], fetchImpl);
+  if (canal !== 'llamada') anotar(destino, 'alerta', mensaje); // para que el chat entienda la respuesta a la alerta
+  return r;
 }
 
 /** Estado de una campaña de ZommIA (no hay webhooks: se consulta por polling). */

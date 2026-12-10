@@ -111,7 +111,7 @@ test('sendblue entrante: exige el secreto y solo contesta al número de prueba',
   assert.equal(mio.respondido, true);
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(llamadas.length, 1);
-  assert.match(JSON.parse(llamadas[0].body).content, /PRUEBA\. Respuesta a: ¿Qué hago si llueve\?/);
+  assert.match(JSON.parse(llamadas[0].body).content, /^Respuesta a: ¿Qué hago si llueve\?/);
   const repetido = await recibirSendblue(ctx({ from_number: MIO, content: 'x', message_handle: 'h2' }, 'secreto-webhook'), op);
   assert.equal(repetido.respondido, false);
 });
@@ -160,4 +160,18 @@ test('WhatsApp por la línea oficial de Meta: texto libre o plantilla', async ()
   assert.equal(pedido.body.template.name, 'alerta_lluvia');
   const c = configurarNotificaciones({ NOTIF_MODO: 'prueba', NOTIF_NUMEROS_PRUEBA: '+573001110002', NOTIF_PROVEEDOR_WHATSAPP: 'meta' });
   assert.deepEqual(c.faltantes.whatsapp, ['META_WHATSAPP_PHONE_ID', 'META_WHATSAPP_TOKEN']);
+});
+
+test('chat: con una alerta previa, «¿sí?» va a la IA con la conversación, no al menú', async () => {
+  const { responderCiudadano } = await import('../server/canales/agente-ciudadano.js');
+  let visto;
+  const preguntar = async (_d, texto, canal, _ms, turnos) => { visto = { texto, canal, turnos }; return { texto: 'Sí: en su zona hay alerta. Aléjese del arroyo.', origen: 'qvac_local' }; };
+  const datos = await cargarTodo();
+  const turnos = [{ rol: 'alerta', texto: 'Alerta de lluvia en Las Garzas', t: Date.now() }];
+  const r = await responderCiudadano(datos, { texto: 'Si?', canal: 'chat', turnos }, { preguntar });
+  assert.equal(r.intencion, 'pregunta');
+  assert.equal(visto.turnos.length, 1);
+  assert.match(r.texto, /Aléjese/); // el chat conserva las tildes
+  const menu = await responderCiudadano(datos, { texto: 'hola', canal: 'chat' }, { preguntar: async () => null });
+  assert.equal(menu.intencion, 'menu');
 });
