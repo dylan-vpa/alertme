@@ -1,6 +1,6 @@
 // Service worker de AlertMe (landing / y app /app/). Guarda el "app shell" y el fondo de calles local; nunca /api/*.
 // Las respuestas de la API que el ciudadano consultó se guardan en el navegador desde src/lib/publico.ts, no aquí.
-const SHELL_CACHE = 'alertme-shell-v3';
+const SHELL_CACHE = 'alertme-shell-v4';
 const TESELAS_CACHE = 'alertme-teselas-v1';
 const MAX_TESELAS = 3000; // tope de teselas .mvt guardadas; al pasarse se borran las más antiguas
 const PAGINAS = ['/', '/index.html', '/app/', '/app/index.html'];
@@ -13,16 +13,24 @@ const SHELL = [
 // JS y CSS que cada página pide al cargar (llevan hash), para que el shell abra sin conexión desde la primera visita.
 const recursosDe = (html) => [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
 
+async function guardar(c, urls) {
+  await Promise.all(urls.map(async (u) => {
+    try { const r = await fetch(u, { cache: 'no-cache' }); if (r.ok && !r.redirected) await c.put(u, r); } catch {}
+  }));
+}
+
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(SHELL_CACHE);
-    await c.addAll(SHELL);
+    // Con APP_HOST la web pública no sirve /app/* (404) y el subdominio de la app manda / a /app/ (302):
+    // se guarda solo lo que este host sirve de verdad, sin fallar la instalación por lo demás.
+    await guardar(c, SHELL);
     const extra = new Set();
     for (const p of ['/index.html', '/app/index.html']) {
       const r = await c.match(p);
       if (r) for (const u of recursosDe(await r.text())) extra.add(u);
     }
-    await c.addAll([...extra]);
+    await guardar(c, [...extra]);
     await self.skipWaiting();
   })());
 });
@@ -49,7 +57,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.mode === 'navigate') {
     const shell = /^\/app(\/|$)/.test(url.pathname) ? '/app/index.html' : '/index.html';
     e.respondWith(fetch(e.request).then((res) => {
-      if (res.ok && (url.pathname === '/' || url.pathname === '/app/')) {
+      if (res.ok && !res.redirected && (url.pathname === '/' || url.pathname === '/app/')) {
         const copia = res.clone();
         caches.open(SHELL_CACHE).then((c) => c.put(shell, copia));
       }
