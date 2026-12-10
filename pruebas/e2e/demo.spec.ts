@@ -7,10 +7,10 @@ import { PREGUNTAS } from '../utiles';
 const RE_ID = /INM-\d{3,5}|HOG-\d+/;
 
 /** Abre la app con un rol, sin teselas de OpenStreetMap (el mapa queda determinista y no depende de internet). */
-const BIENVENIDA = { funcionario: '¿Qué quiere revisar hoy?', campo: '¿Qué visita hoy?', publico: /Escribe tu barrio/ } as const;
+const BIENVENIDA = { funcionario: '¿Qué quiere revisar hoy?', campo: '¿Qué visita hoy?' } as const;
 type Rol = keyof typeof BIENVENIDA;
 
-async function abrir(page: Page, rol: Rol = 'funcionario') {
+async function abrir(page: Page, rol: Exclude<Rol, 'publico'> = 'funcionario') {
   await page.addInitScript((r) => { try { if (!sessionStorage.getItem('tp-init')) { localStorage.setItem('rol', r); sessionStorage.setItem('tp-init', '1'); } } catch {} }, rol);
   await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
   await page.goto('/app/');
@@ -50,8 +50,8 @@ async function fotoMapa(page: Page) {
   return mapa(page).screenshot({ animations: 'disabled' });
 }
 
-/** Cambia de rol con el menú de la barra lateral (Prevención = funcionario, Campo, Ciudadanía = publico). */
-async function cambiarRol(page: Page, nombre: 'Prevención' | 'Campo' | 'Ciudadanía') {
+/** Cambia de rol con el menú de la barra lateral (la app solo tiene Prevención = funcionario y Campo). */
+async function cambiarRol(page: Page, nombre: 'Prevención' | 'Campo') {
   const boton = page.getByRole('button', { name: /Cambiar de rol/ }).filter({ visible: true });
   if (!(await boton.count())) await page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first().click();
   await boton.first().click();
@@ -153,8 +153,8 @@ test.describe('ficha de la familia', () => {
 });
 
 test.describe('alerta CAP', () => {
-  test('el XML CAP se descarga desde el navegador', async ({ page }) => {
-    await abrir(page, 'publico');
+  test('el XML CAP se descarga desde el navegador (página pública, sin rol)', async ({ page }) => {
+    await page.goto('/');
     const r = await page.evaluate(async () => {
       const x = await fetch('/api/alertas/lluvia/cap?fecha_hora=2026-09-20%2013:00');
       return { status: x.status, tipo: x.headers.get('content-type'), cuerpo: await x.text() };
@@ -188,62 +188,41 @@ test.describe('alerta CAP', () => {
 });
 
 test.describe('roles y privacidad (Ley 1581)', () => {
-  test('consulta pública nunca muestra ni recibe un inmueble ni un hogar', async ({ page }) => {
-    test.setTimeout(180_000);
-    const fugas: string[] = [];
-    const pedidas: string[] = [];
-    page.on('request', (r) => pedidas.push(r.url()));
-    page.on('response', async (r: Response) => {
-      if (!r.url().includes('/api/')) return;
-      let cuerpo = await r.text().catch(() => '');
-      // El historial guarda lo que escribió el propio usuario («/inmueble INM-00352»): eso no es una fuga.
-      // Se revisa todo lo demás de la conversación (respuestas del asistente, paneles, título).
-      if (new URL(r.url()).pathname.startsWith('/api/conversaciones')) {
-        try {
-          const j = JSON.parse(cuerpo);
-          const sinUsuario = (c: { titulo?: string; mensajes?: { role: string }[] }) => ({ ...c, titulo: undefined, mensajes: c.mensajes?.filter((x) => x.role !== 'user') });
-          cuerpo = JSON.stringify(Array.isArray(j) ? j.map(sinUsuario) : sinUsuario(j));
-        } catch { /* no es JSON: se revisa tal cual */ }
-      }
-      const m = cuerpo.match(RE_ID);
-      if (m) fugas.push(`${new URL(r.url()).pathname} → ${m[0]}`);
-    });
-    await abrir(page, 'publico');
-    await expect(page.getByRole('button', { name: PREGUNTAS.inmueble })).toHaveCount(0);
-
-    const preguntas = [...Object.values(PREGUNTAS), '¿Hasta dónde llega si se derrumba la ladera?', '¿Hasta dónde llega si se incendia la zona de Villa Linda?',
-      '¿Mi barrio está en riesgo?', 'Mi barrio San Isidro', '/calidad', '/inmueble INM-00352'];
-    for (const q of preguntas) {
-      await preguntar(page, q);
-      // Todo lo visible menos lo que escribió el propio usuario (sus burbujas .is-user)
-      const visible = await page.evaluate(() => {
-        const c = document.body.cloneNode(true) as HTMLElement;
-        c.querySelectorAll('.is-user').forEach((e) => e.remove());
-        return c.innerText;
-      });
-      expect(visible.match(RE_ID)?.[0] ?? null, `id visible en pantalla tras «${q}»`).toBeNull();
-    }
-    await expect(page.getByText('Datos protegidos').first()).toBeVisible(); // aviso de privacidad del INM
-    expect(pedidas.filter((u) => /\/api\/inmuebles|\/assets\/inmuebles-/.test(u)), 'el rol público no debe pedir inmuebles').toEqual([]);
-    expect([...new Set(fugas)], 'respuestas de la API con ids de vivienda u hogar en rol público').toEqual([]);
+  test('la app no ofrece Ciudadanía: el selector solo tiene Prevención y Campo', async ({ page }) => {
+    await abrir(page, 'funcionario');
+    const boton = page.getByRole('button', { name: /Cambiar de rol/ }).filter({ visible: true });
+    if (!(await boton.count())) await page.getByRole('button', { name: /(Abrir|Cerrar o abrir) barra lateral/ }).filter({ visible: true }).first().click();
+    await boton.first().click();
+    const opciones = page.getByRole('menuitemradio');
+    await expect(opciones).toHaveCount(2);
+    await expect(opciones.filter({ hasText: /Ciudadan/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
   });
 
-  test('pasar de funcionario a público borra el inmueble de la pantalla', async ({ page }) => {
+  test('un rol guardado como «publico» abre la app como Prevención', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('rol', 'publico'));
+    await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
+    await page.goto('/app/');
+    await expect(page.getByRole('heading', { name: BIENVENIDA.funcionario })).toBeVisible();
+  });
+
+  test('pasar de Prevención a Campo deja la conversación de Prevención y quita sus vistas', async ({ page }) => {
     await abrir(page, 'funcionario');
     await preguntar(page, PREGUNTAS.inmueble);
     await expect(chatRegion(page)).toContainText('INM-00352');
-    await cambiarRol(page, 'Ciudadanía');
-    await expect(page.getByRole('heading', { name: BIENVENIDA.publico })).toBeVisible();
-    expect((await page.locator('body').innerText()).match(RE_ID)).toBeNull();
-    // Tampoco se ofrece la lista priorizada (ni en el encabezado ni en la bienvenida)
+    await cambiarRol(page, 'Campo');
+    await expect(page.getByRole('heading', { name: BIENVENIDA.campo })).toBeVisible();
+    await expect(chatRegion(page)).not.toContainText('¿Por qué INM-00352 es crítico?');
+    // Campo no ve la lista priorizada ni las campañas (ni en el encabezado ni en la bienvenida)
     await expect(page.getByRole('button', { name: /Lista priorizada/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Campañas y alertas/ })).toHaveCount(0);
   });
 
   test('el rol elegido se conserva al recargar', async ({ page }) => {
     await abrir(page, 'funcionario');
-    await cambiarRol(page, 'Ciudadanía');
+    await cambiarRol(page, 'Campo');
     await page.reload();
-    await expect(page.getByRole('heading', { name: BIENVENIDA.publico })).toBeVisible();
+    await expect(page.getByRole('heading', { name: BIENVENIDA.campo })).toBeVisible();
   });
 });
 
@@ -344,7 +323,7 @@ test.describe('rol campo', () => {
 });
 
 test.describe('tarjeta de propagación', () => {
-  for (const rol of ['funcionario', 'publico'] as const) {
+  for (const rol of ['funcionario'] as const) {
     test(`ZI-01: el histórico trae los números de la API (${rol})`, async ({ page }) => {
       const api = await (await page.request.get('/api/propagacion?zona=ZI-01', { headers: { 'X-Rol': rol } })).json();
       const h = api.historico;
@@ -440,9 +419,9 @@ async function irAVista(page: Page, nombre: string) {
 }
 
 test.describe('vistas', () => {
-  for (const rol of ['funcionario', 'publico'] as const) {
+  for (const rol of ['funcionario', 'campo'] as const) {
     const vistas = Object.keys(TITULO).filter((v) => rol === 'funcionario' || !['Lista priorizada', 'Configuración'].includes(v));
-    test(`${rol}: cada vista abre sin errores, sin scroll horizontal${rol === 'publico' ? ' y sin inmuebles' : ''}`, async ({ page }) => {
+    test(`${rol}: cada vista abre sin errores y sin scroll horizontal`, async ({ page }) => {
       test.setTimeout(120_000);
       const errores: string[] = [];
       const pedidas: string[] = [];
@@ -457,17 +436,16 @@ test.describe('vistas', () => {
         await page.waitForTimeout(600);
         await sinScrollHorizontal(page);
         await page.screenshot({ path: test.info().outputPath(`${rol}-${v.replace(/\s+/g, '-')}.png`) });
-        if (rol === 'publico') expect((await page.locator('body').innerText()).match(RE_ID)?.[0] ?? null, `id visible en «${v}»`).toBeNull();
       }
-      if (rol === 'publico') {
+      if (rol === 'campo') {
         await expect(page.getByRole('button', { name: /Lista priorizada/ })).toHaveCount(0);
         await page.keyboard.press('ControlOrMeta+k');
         await page.getByRole('dialog', { name: 'Buscar o abrir' }).getByRole('combobox').fill('Lista priorizada');
         await expect(page.getByRole('option', { name: /^Lista priorizada/ }), 'la paleta tampoco la ofrece').toHaveCount(0);
         await page.keyboard.press('Escape');
-        await expect(page.getByRole('button', { name: 'Configuración', exact: true }), 'Ciudadanía no ve Configuración (ni su pestaña de base de conocimiento)').toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Configuración', exact: true }), 'Campo no ve Configuración (ni su pestaña de base de conocimiento)').toHaveCount(0);
         await expect(page.getByRole('tab', { name: /Base de conocimiento/ })).toHaveCount(0);
-        expect(pedidas.filter((u) => /^\/api\/(inmuebles|hogares|servicios|kb)|\/assets\/inmuebles-/.test(u))).toEqual([]);
+        expect(pedidas.filter((u) => /^\/api\/(hogares|servicios|kb|campanas)/.test(u))).toEqual([]);
       }
       expect(errores).toEqual([]);
     });

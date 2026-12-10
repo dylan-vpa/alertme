@@ -7,7 +7,7 @@ export function iniciarServidor({ raiz, node = 'node', cwd = raiz, env = {}, con
   // ADMIN_USUARIO y ADMIN_CLAVE para crear el primer administrador. HOST y PORT no se pueden cambiar.
   const hijo = spawn(node, [`--env-file-if-exists=${path.join(cwd, '.env')}`, path.join(raiz, 'server/index.js')], {
     cwd,
-    env: { ...process.env, ...env, HOST: '127.0.0.1', PORT: '0', QVAC_PROVEEDOR: 'local', QVAC_FABRIC_URL: '', QVAC_FABRIC_TOKEN: '' },
+    env: { ...process.env, ...env, HOST: '127.0.0.1', PORT: '0', QVAC_PROVEEDOR: 'local', QVAC_FABRIC_URL: '', QVAC_FABRIC_TOKEN: '', APP_HOST: '' },
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
     windowsHide: true,
   });

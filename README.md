@@ -32,7 +32,7 @@ node scripts/modelo.js      # limpia, calcula y exporta los entregables a data/d
 npm start                   # API e interfaz en http://127.0.0.1:4321
 ```
 
-Abra **http://localhost:4321** (consulta ciudadana) y **http://localhost:4321/app/** (app de Gestión del Riesgo; ingreso en `/app/login`, o `DEMO=1` para elegir el rol sin login). El servidor responde de inmediato; los modelos de IA cargan en segundo plano y `GET /api/estado` muestra el progreso. Mientras cargan, las explicaciones salen de una plantilla armada con los mismos datos del modelo.
+Abra **http://localhost:4321** (consulta ciudadana) y **http://localhost:4321/app/** (app de Gestión del Riesgo; ingreso en `/app/login`, o `DEMO=1` para elegir el rol sin login). La página pública no enlaza a la app: en producción la app va en su propio subdominio con `APP_HOST` (por ejemplo `app.alertme.gov.co`; en local `APP_HOST=app.localhost:4321` y abra http://app.localhost:4321). Ver [docs/uso.md](docs/uso.md#entrar). El servidor responde de inmediato; los modelos de IA cargan en segundo plano y `GET /api/estado` muestra el progreso. Mientras cargan, las explicaciones salen de una plantilla armada con los mismos datos del modelo.
 
 Para comprobar que los datos cumplen el contrato:
 
@@ -199,7 +199,7 @@ Además de la PWA hay dos apps nativas, descritas en [docs/apps.md](docs/apps.md
 
 ## Roles y privacidad (Ley 1581 de 2012)
 
-El equipo entra con usuario y contraseña en **`/app/login`**; la ciudadanía usa la página pública sin login. Todo es local (SQLite + scrypt, sin internet). Hay 3 roles de usuario: `admin` (todo lo de prevención + la vista **Usuarios**: crear, cambiar rol, desactivar, resetear clave y auditoría), `prevencion` y `campo`.
+El equipo entra con usuario y contraseña en **`/app/login`**: la app `/app` es solo para Prevención y Campo, y sin sesión lleva al ingreso. La ciudadanía no entra a la app: usa la página pública (`/`), SMS, WhatsApp y llamada, sin login. Todo es local (SQLite + scrypt, sin internet). Hay 3 roles de usuario: `admin` (todo lo de prevención + la vista **Usuarios**: crear, cambiar rol, desactivar, resetear clave y auditoría), `prevencion` y `campo`.
 
 **Primer admin** (una vez, en su terminal; la contraseña no se muestra ni se guarda en ningún archivo):
 
@@ -207,7 +207,7 @@ El equipo entra con usuario y contraseña en **`/app/login`**; la ciudadanía us
 node scripts/crear-admin.js
 ```
 
-**Modo demo para el jurado:** `DEMO=1 node server/index.js` permite cambiar de rol en la barra lateral sin login (cabecera `X-Rol`). Está apagado por defecto y solo arranca en este equipo.
+**Modo demo para el jurado:** `DEMO=1 node server/index.js` permite cambiar entre Prevención y Campo en la barra lateral sin login (cabecera `X-Rol`). Está apagado por defecto y solo arranca en este equipo.
 
 - [Seguridad y roles](docs/seguridad.md): sesiones, CSRF, límite de intentos, contraseña temporal, auditoría y cabeceras.
 - [Guía de uso por rol](docs/uso.md): qué hace cada persona en la app, paso a paso.
@@ -218,7 +218,7 @@ Los 3 roles de datos son los 3 actores del reto:
 |---|---|---|---|---|
 | `funcionario` | Prevención | Equipo que planea zonas, medidas y orden | Todo: inmuebles completos (puntaje, contribuciones, medida), hogares con el teléfono **enmascarado** (`GET /api/hogares`), plan, propagación con viviendas, registro completo de calidad. Simula notificaciones, descarga la alerta CAP y genera la ficha para la familia | — |
 | `campo` | Campo | Funcionario que programa y registra visitas | Datos físicos del inmueble (material, estado, pendiente, muro, distancias al cauce y a la vegetación, año, visita, nivel, puntaje, medida y motivo) y **solo conteos** de personas (`num_personas`, `num_vulnerables`). Visitas pendientes y registro de visitas. Registro de calidad sin la tabla de hogares | Hogares, SISBÉN, tenencia, teléfonos, desglose por hogar, explicación del puntaje (IA) |
-| `publico` | Ciudadanía | Familias | Agregados por zona o barrio: nivel de riesgo del barrio, alertas de lluvia, plan e indicadores en lenguaje simple, qué hacer antes y durante | Cualquier dato por inmueble u hogar (403) |
+| `publico` | Página pública, SMS, WhatsApp y llamada (no entra a `/app`) | Familias | Agregados por zona o barrio: nivel de riesgo del barrio, alertas de lluvia, plan e indicadores en lenguaje simple, qué hacer antes y durante | Cualquier dato por inmueble u hogar (403) |
 
 - Las visitas que registra el funcionario de campo quedan en `data/visitas/visitas.json` como **pendientes de revisión por el equipo de prevención**: no recalculan el modelo.
 - Las conversaciones del chat se guardan en el servidor, cada una con sus paneles abiertos. El chat tiene comandos con «/» (`/zona`, `/inmueble`, `/plan`, `/indicadores`, `/lluvia`, `/mapa`, `/propagacion`, `/ficha`, `/alerta-cap`, `/visitas`, `/reviso`, `/calidad`, `/barrio`).
