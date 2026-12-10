@@ -140,12 +140,17 @@ test.describe('ficha de la familia', () => {
     await preguntar(page, PREGUNTAS.inmueble);
     await page.getByRole('button', { name: /Ficha para la familia/ }).click();
     const ficha = page.getByRole('dialog');
-    await expect(ficha.getByRole('heading', { name: 'Información para su familia' })).toBeVisible();
-    await expect(ficha).toContainText('INM-00352');
-    await expect(ficha.getByText('Lista para imprimir')).toBeVisible({ timeout: 45_000 });
+    await expect(ficha.getByRole('heading', { name: 'Ficha para la familia' })).toBeVisible();
+    await expect(ficha.getByText('Lista para descargar')).toBeVisible({ timeout: 45_000 });
     await expect(ficha.getByRole('button', { name: /Imprimir/ })).toBeEnabled();
-    const texto = await ficha.locator('#ficha-imprimible').innerText();
+    // Al terminar la IA se muestra la hoja final (la misma que se descarga en PDF).
+    const hoja = ficha.frameLocator('iframe[title="Vista previa de la ficha para la familia"]');
+    await expect(hoja.getByRole('heading', { name: 'Información para cuidar a su familia' })).toBeVisible();
+    await expect(hoja.locator('body')).toContainText('INM-00352');
+    const texto = await hoja.locator('body').innerText();
     expect(texto.length).toBeGreaterThan(200);
+    const [pdf] = await Promise.all([page.waitForEvent('download'), ficha.getByRole('button', { name: 'Descargar PDF' }).click()]);
+    expect(pdf.suggestedFilename()).toBe('ficha-familia-inm-00352.pdf');
     expect(texto).not.toMatch(/HOG-\d+|\b3\d{2}[\s-]?\d{3}[\s-]?\d{4}\b/); // sin ids de hogar ni celulares
     await ficha.getByRole('button', { name: /Cerrar/ }).click();
     await expect(ficha).toHaveCount(0);

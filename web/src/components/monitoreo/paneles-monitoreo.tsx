@@ -6,6 +6,7 @@ import { registrarPanel, type PropsPanel } from '@/lib/paneles';
 import { AMENAZA, MEDIDA, cop, n } from '@/lib/dominio';
 import { cn } from '@/lib/utils';
 import { Boton } from '../ui/boton';
+import { BotonDescarga } from '../ui/boton-descarga';
 import { EtiquetaNivel } from '../ui/nivel';
 import {
   buscarPredios, correrCiclo, leerMonitoreo, leerPlanTerritorial,
@@ -199,7 +200,10 @@ function PanelPlanTerritorial({ rol, alZona }: PropsPanel) {
 
   return (
     <Envoltura>
-      <h1 className="text-xl font-semibold tracking-tight">Plan de prevención y acción territorial</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">Plan de prevención y acción territorial</h1>
+        <BotonDescarga variante="primario" ruta="/api/documentos/plan" rol={rol} nombre="plan-de-prevencion-territorial">Descargar plan completo (PDF)</BotonDescarga>
+      </div>
       <p className="mt-1 text-sm text-tinta-2">{plan.resumen}</p>
       <div className="mt-4 grid grid-cols-2 gap-3 @2xl:grid-cols-4">
         {[
@@ -252,7 +256,10 @@ function PanelPlanTerritorial({ rol, alZona }: PropsPanel) {
                       </li>
                     ))}
                   </ol>
-                  <Boton className="mt-3" tam="sm" onClick={() => alZona(z.id_zona)}><MapPin className="size-4" /> Ver la zona en el mapa</Boton>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Boton tam="sm" onClick={() => alZona(z.id_zona)}><MapPin className="size-4" /> Ver la zona en el mapa</Boton>
+                    <BotonDescarga ruta={`/api/documentos/plan/${z.id_zona}`} rol={rol} nombre={`plan-${z.id_zona.toLowerCase()}`}>Descargar PDF de la zona</BotonDescarga>
+                  </div>
                 </div>
               )}
             </li>

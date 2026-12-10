@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import { Printer, X, Phone } from 'lucide-react';
 import type { InmuebleRiesgo } from '@/lib/types';
 import { AMENAZA, MEDIDA, NIVEL } from '@/lib/dominio';
 import { useIA } from '@/lib/useIA';
+import { htmlDocumento, imprimirHtml } from '@/lib/documentos';
+import { BotonDescarga } from './ui/boton-descarga';
 import { Boton } from './ui/boton';
 import { MessageResponse } from './ai-elements/message';
 
@@ -14,12 +16,23 @@ const PALABRAS: Record<string, string> = {
   bajo: 'Bajo. Mantenga las precauciones de siempre.',
 };
 
-// Ficha en lenguaje sencillo para entregar a la familia. Se ve como una hoja y se imprime con window.print().
+// Ficha en lenguaje sencillo para entregar a la familia. Mientras la IA local escribe se ve el borrador;
+// al terminar se muestra la hoja final (server/documentos/ficha.js), que se descarga en PDF o se imprime.
 export function FichaFamilia({ x, alCerrar }: { x: InmuebleRiesgo; alCerrar: () => void }) {
   const ia = useIA('ficha-familia', 'funcionario');
   const { iniciar } = ia;
   useEffect(() => { iniciar({ id_inmueble: x.id_inmueble }); }, [x.id_inmueble, iniciar]);
   const escribiendo = ia.estado === 'pensando' || ia.estado === 'escribiendo';
+  // Hoja final: la arma el servidor con el texto de la IA (o con un texto base si la IA no respondió).
+  const [hoja, setHoja] = useState<string | null>(null);
+  const cuerpo = { id_inmueble: x.id_inmueble, texto: ia.texto };
+  useEffect(() => {
+    setHoja(null);
+    if (ia.estado !== 'listo' && ia.estado !== 'error') return;
+    let vivo = true;
+    htmlDocumento('/api/documentos/ficha', 'funcionario', { id_inmueble: x.id_inmueble, texto: ia.texto }).then((h) => { if (vivo) setHoja(h); }, () => {});
+    return () => { vivo = false; };
+  }, [ia.estado, ia.texto, x.id_inmueble]);
   const hoy = new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
@@ -29,14 +42,20 @@ export function FichaFamilia({ x, alCerrar }: { x: InmuebleRiesgo; alCerrar: () 
         <Dialog.Content className="ficha-contenedor fixed inset-0 z-[70] overflow-y-auto px-4 py-6 focus:outline-none" aria-describedby={undefined}>
           <div className="no-imprimir mx-auto mb-4 flex max-w-[720px] items-center gap-2">
             <Dialog.Title className="titulo text-lg font-semibold text-tinta">Ficha para la familia</Dialog.Title>
-            <span className="text-sm text-tinta-3">{escribiendo ? 'La IA local está escribiendo…' : 'Lista para imprimir'}</span>
+            <span className="text-sm text-tinta-3">{escribiendo ? 'La IA local está escribiendo…' : 'Lista para descargar'}</span>
             <div className="ml-auto flex gap-2">
-              <Boton variante="primario" tam="sm" disabled={escribiendo} onClick={() => window.print()}><Printer className="size-4" /> Imprimir</Boton>
+              <BotonDescarga variante="primario" ruta="/api/documentos/ficha" rol="funcionario" nombre={`ficha-familia-${x.id_inmueble.toLowerCase()}`} cuerpo={cuerpo} disabled={escribiendo}>Descargar PDF</BotonDescarga>
+              <Boton variante="secundario" tam="sm" disabled={escribiendo} onClick={() => (hoja ? imprimirHtml(hoja) : window.print())}><Printer className="size-4" /> Imprimir</Boton>
               <Dialog.Close asChild><Boton variante="secundario" tam="sm"><X className="size-4" /> Cerrar</Boton></Dialog.Close>
             </div>
           </div>
 
-          <article id="ficha-imprimible" className="mx-auto max-w-[720px] animate-aparece rounded-sm bg-[#fbfcfd] p-10 text-[#0d1b2e] shadow-[0_30px_80px_-20px_rgb(0_0_0/.7)] print:max-w-none print:p-0">
+          {hoja && (
+            <div className="mx-auto max-w-full overflow-x-auto" style={{ width: '214mm' }}>
+              <iframe title="Vista previa de la ficha para la familia" srcDoc={hoja} className="block animate-aparece rounded-sm bg-white shadow-[0_30px_80px_-20px_rgb(0_0_0/.7)]" style={{ width: '214mm', height: '318mm', border: 0 }} />
+            </div>
+          )}
+          <article id="ficha-imprimible" hidden={!!hoja} className="mx-auto max-w-[720px] animate-aparece rounded-sm bg-[#fbfcfd] p-10 text-[#0d1b2e] shadow-[0_30px_80px_-20px_rgb(0_0_0/.7)] print:max-w-none print:p-0">
             <header className="flex items-start justify-between gap-6 border-b-2 border-[#0d1b2e] pb-5">
               <div>
                 <p className="text-sm text-[#4a5d78]">Alcaldía, gestión del riesgo</p>

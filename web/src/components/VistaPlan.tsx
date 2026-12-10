@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { Boton } from './ui/boton';
 import { Card, CardContent } from './ui/card';
 import { RespuestaIA } from './RespuestaIA';
+import { BotonDescarga } from './ui/boton-descarga';
 
 const ICONO = { inundacion: Waves, deslizamiento: MountainSnow, incendio_forestal: Flame } as const;
 const TONO_MEDIDA: Record<string, string> = {
@@ -33,9 +34,12 @@ export function VistaPlan({ rol, d, zona, alZona }: { rol: Rol; d: Datos; zona?:
   return (
     <div className="scroll-fino absolute inset-0 overflow-y-auto bg-background">
       <div className="mx-auto max-w-6xl space-y-5 p-4 @2xl:p-6">
-        <div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
           <h1 className="text-xl font-semibold tracking-tight">Plan de prevención por zona</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Las zonas van en el orden en que conviene intervenirlas. Cada una lleva la medida principal, a quién cubre, cuánto cuesta y la regla que justifica el orden.</p>
+          </div>
+          {(rol === 'funcionario' || rol === 'campo') && <BotonDescarga variante="primario" ruta="/api/documentos/plan" rol={rol} nombre="plan-de-prevencion-territorial">Descargar plan completo (PDF)</BotonDescarga>}
         </div>
         <dl className="grid gap-3 @2xl:grid-cols-3">
           <Card size="sm" className="shadow-xs"><CardContent><dt className="text-xs text-muted-foreground">Inmuebles críticos</dt><dd className="num text-2xl font-semibold"><span className="text-critico">{n(tot.criticos)}</span><span className="mx-1.5 text-tinta-3">→</span><span className="text-menta">{n(tot.post)}</span></dd></CardContent></Card>
@@ -125,8 +129,11 @@ function FilaZona({ z, rol, maxCrit, abierta, alAlternar }: { z: ZonaPlan; rol: 
               ) : <p className="mt-1 text-sm text-tinta-3">Aún sin desglose por medida.</p>}
             </div>
           </div>
+          {(rol === 'funcionario' || rol === 'campo') && (
+            <div className="mt-5"><BotonDescarga ruta={`/api/documentos/plan/${z.id_zona}`} rol={rol} nombre={`plan-${z.id_zona.toLowerCase()}`}>Descargar el plan de esta zona (PDF)</BotonDescarga></div>
+          )}
           {rol === 'funcionario' && (
-            <div className="mt-5">
+            <div className="mt-3">
               <Boton variante={ia.estado === 'inactivo' ? 'primario' : 'secundario'} tam="sm" disabled={escribiendo} onClick={() => ia.iniciar({ id_zona: z.id_zona })}>
                 <Sparkles className="size-4" /> {escribiendo ? 'Escribiendo…' : ia.estado === 'listo' ? 'Justificar de nuevo' : 'Justificar con IA'}
               </Boton>
