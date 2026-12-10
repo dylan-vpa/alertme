@@ -25,20 +25,14 @@ export const VISTAS: { id: Vista; nombre: string; Icono: LucideIcon; soloFuncion
 ];
 
 // Roles de la app interna: equipo de prevención y funcionario de campo. La ciudadanía usa la página pública (/), SMS, WhatsApp y llamada.
+import { Marca } from './ui/marca';
 export const ROLES: { id: Rol; nombre: string; detalle: string; Icono: LucideIcon }[] = [
   { id: 'funcionario', nombre: 'Prevención', detalle: 'Planea zonas, medidas y orden', Icono: ShieldCheck },
   { id: 'campo', nombre: 'Campo', detalle: 'Programa y registra visitas', Icono: HardHat },
 ];
 
 export function Logo() {
-  return (
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground" aria-hidden>
-      <svg viewBox="0 0 32 32" className="size-5">
-        <path d="M5.5 22c4.2-7.4 8.3-10.6 10.5-10.6S22.3 14.6 26.5 22" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-        <circle cx="16" cy="11.4" r="2.8" fill="var(--acento)" />
-      </svg>
-    </span>
-  );
+  return <Marca className="size-8 shrink-0" />;
 }
 
 function useEstadoIA(rol: Rol) {

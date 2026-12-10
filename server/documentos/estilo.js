@@ -53,8 +53,8 @@ export const ICONO = {
   ubicacion: trazo('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
   campana: trazo('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>'),
 };
-/** Marca de AlertMe: arco con sol, igual a la de la app. */
-export const marca = (tam = 30, claro = true) => `<svg viewBox="0 0 32 32" width="${tam}" height="${tam}" aria-hidden="true"><rect width="32" height="32" rx="8" fill="${claro ? 'rgba(255,255,255,.1)' : '#0a1628'}"/><path d="M6.5 22c3.9-6.9 7.6-9.8 9.5-9.8s5.6 2.9 9.500 9.800" fill="none" stroke="#5ee6c0" stroke-width="2.3" stroke-linecap="round"/><circle cx="16" cy="10.800" r="2.4" fill="#f5c542"/></svg>`;
+/** Marca de AlertMe: mapa blanco con pin verde, igual a la de la app (web/public/favicon.svg). */
+export const marca = (tam = 30) => `<svg viewBox="0 0 64 64" width="${tam}" height="${tam}" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#fff"/><rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#e2e8f0" stroke-width="1.5"/><path d="M8 24 56 14M8 46l48-10M20 8l8 48M44 8l6 48" fill="none" stroke="#cbd5e1" stroke-width="2.6" stroke-linecap="round"/><path d="M32 12c-8.3 0-15 6.6-15 14.8C17 38 32 53 32 53s15-15 15-26.2C47 18.6 40.3 12 32 12z" fill="#0d9488" transform="translate(4.8 3.5) scale(.85)"/><circle cx="32" cy="26.2" r="5.2" fill="#fff"/></svg>`;
 
 let fuente;
 /** Geist incrustada (va dentro del HTML: el PDF no depende de la red). Si no está compilada la web, usa la fuente del sistema. */

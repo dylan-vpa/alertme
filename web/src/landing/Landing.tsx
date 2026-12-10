@@ -54,15 +54,7 @@ const QUIETO = { initial: false as const };
 const useAparece = () => (useQuieto() ? QUIETO : aparece);
 
 /** Marca AlertMe: una gota con ondas de aviso. */
-function Marca({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect width="32" height="32" rx="9" className="fill-[#0a1628] dark:fill-[#5ee6c0]" />
-      <path d="M16 7.5c3.6 4.6 5.6 7.9 5.6 10.6a5.6 5.6 0 0 1-11.2 0c0-2.7 2-6 5.6-10.6Z" className="fill-[#5ee6c0] dark:fill-[#0a1628]" />
-      <path d="M23.5 9.5a7 7 0 0 1 2 3.6M8.5 9.5a7 7 0 0 0-2 3.6" fill="none" strokeWidth="1.8" strokeLinecap="round" className="stroke-[#5ee6c0]/70 dark:stroke-[#0a1628]/70" />
-    </svg>
-  );
-}
+import { Marca } from '@/components/ui/marca';
 
 function Logo() {
   return (
