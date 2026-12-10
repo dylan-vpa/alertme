@@ -1,6 +1,6 @@
 // Service worker de AlertMe (landing / y app /app/). Guarda el "app shell" y el fondo de calles local; nunca /api/*.
 // Las respuestas de la API que el ciudadano consultó se guardan en el navegador desde src/lib/publico.ts, no aquí.
-const SHELL_CACHE = 'alertme-shell-v7';
+const SHELL_CACHE = 'alertme-shell-v8';
 const TESELAS_CACHE = 'alertme-teselas-v1';
 const MAX_TESELAS = 3000; // tope de teselas .mvt guardadas; al pasarse se borran las más antiguas
 const PAGINAS = ['/', '/index.html', '/app/', '/app/index.html'];
