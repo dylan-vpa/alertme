@@ -10,6 +10,7 @@
 // Acción: por los tres procesos de la Ley 1523 de 2012 (conocimiento, reducción y manejo del desastre), con horizonte
 // (antes de la temporada, durante, en el año), responsable y meta medible. Las medidas y costos son los del plan por zona.
 import { aceptaNotificaciones } from '../api/privacidad.js';
+import { entornoZona, textoEntorno } from '../datos_abiertos/barranquilla.js';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const NOMBRE_AMENAZA = { inundacion: 'inundación', deslizamiento: 'deslizamiento', incendio: 'incendio de cobertura vegetal' };
@@ -26,6 +27,7 @@ const mediana = (xs) => {
 };
 
 export const FUENTES_PLAN = [
+  { titulo: 'Datos abiertos de Barranquilla: arroyos y capas del POT (Alcaldía), planes comunitarios de gestión del riesgo (datos.gov.co)', ref: 'docs/datos-abiertos-barranquilla.md' },
   { titulo: 'Ley 1523 de 2012: procesos de conocimiento, reducción del riesgo y manejo de desastres', ref: 'data/kb/ley-1523-2012.md' },
   { titulo: 'UNGRD 2025: guía para formular el Plan Municipal de Gestión del Riesgo de Desastres (PMGRD)', ref: 'data/kb/ungrd-2025-guia-pmgrd.md' },
   { titulo: 'Decreto 1807 de 2014: estudios de riesgo y riesgo no mitigable', ref: 'data/kb/decreto-1807-2014.md' },
@@ -94,7 +96,13 @@ export function planZona(datos, zona, rango) {
     + (lluvia.horas_sobre_umbral != null ? ` En septiembre de 2026 la lluvia pasó el umbral de ${lluvia.umbral_mm_h} mm/h durante ${lluvia.horas_sobre_umbral} hora${lluvia.horas_sobre_umbral === 1 ? '' : 's'} (máximo ${lluvia.max_mm_h} mm/h).` : '')
     + ` Si ocurre, las ${fmt(suma(enRiesgo, (x) => x.num_personas))} personas de ${enRiesgo.length} viviendas en riesgo crítico o alto son las primeras expuestas.`;
 
-  const tipoObra = zona.tipo_amenaza === 'inundacion' ? 'limpieza y mantenimiento del cauce y del arroyo, y revisión del drenaje'
+  // Datos abiertos reales: arroyos que cruzan la zona y planes comunitarios de sus barrios (referencia; no cambian cifras).
+  const abiertos = entornoZona(datos, zona.id_zona);
+  const arroyosZona = (abiertos?.arroyos ?? []).slice(0, 3);
+  const sinCanalizar = arroyosZona.filter((a) => /sin canalizar|en obra/.test(a.estado));
+  const conPlan = abiertos?.planes_comunitarios ?? [];
+  const tipoObra = zona.tipo_amenaza === 'inundacion'
+    ? `limpieza y mantenimiento ${arroyosZona.length ? `de ${arroyosZona.map((a) => `el ${a.nombre} (${a.estado})`).join(', ')}` : 'del cauce y del arroyo'}, y revisión del drenaje${sinCanalizar.length ? `; priorizar los tramos sin canalizar o en obra de ${sinCanalizar.map((a) => a.nombre).join(', ')}` : ''}`
     : zona.tipo_amenaza === 'deslizamiento' ? 'manejo de aguas de escorrentía, drenajes y muros de contención'
       : 'franjas cortafuego y control de quemas';
   const acciones = [
@@ -111,7 +119,8 @@ export function planZona(datos, zona, rango) {
       accion: `Iniciar el reasentamiento de ${medida.reubicar.inmuebles} viviendas (${fmt(medida.reubicar.personas)} personas) en riesgo no mitigable (Decreto 1807 de 2014).`,
       meta: `${medida.reubicar.inmuebles} hogares con ruta de reasentamiento`, costo_cop: medida.reubicar.costo_cop, indicador: 'Hogares reasentados' }] : []),
     { proceso: 'Manejo del desastre', horizonte: 'Antes de la temporada (0–30 días)', responsable: 'Gestión del Riesgo con juntas de acción comunal',
-      accion: `Censo de evacuación prioritaria: ${vulnerables.menores_5} menores de 5 años, ${vulnerables.adultos_mayores} adultos mayores y ${vulnerables.discapacidad} personas con discapacidad en viviendas de riesgo crítico o alto. Definir punto de encuentro y ruta de evacuación por barrio (${(zona.barrios ?? []).join(', ')}).`,
+      accion: `Censo de evacuación prioritaria: ${vulnerables.menores_5} menores de 5 años, ${vulnerables.adultos_mayores} adultos mayores y ${vulnerables.discapacidad} personas con discapacidad en viviendas de riesgo crítico o alto. Definir punto de encuentro y ruta de evacuación por barrio (${(zona.barrios ?? []).join(', ')}).`
+        + (conPlan.length ? ` Partir de ${conPlan.length === 1 ? 'el plan comunitario' : 'los planes comunitarios'} de gestión del riesgo de ${conPlan.map((p) => `${p.barrio}${p.fecha ? ` (${p.fecha})` : ''}`).join(', ')}, que ya fija${conPlan.length === 1 ? '' : 'n'} puntos de encuentro, y actualizarlo${conPlan.length === 1 ? '' : 's'}.` : ''),
       meta: 'Un punto de encuentro y una ruta por barrio', indicador: 'Barrios con ruta socializada' },
     { proceso: 'Manejo del desastre', horizonte: 'Durante la temporada', responsable: 'Gestión del Riesgo (aprobación) y AlertMe (envío)',
       accion: `Aviso temprano a ${consentimiento} de ${hs.length} hogares que aceptaron recibir alertas (SMS, WhatsApp o llamada) cuando la lluvia llegue al umbral; inscribir al resto en la web por dirección.`,
@@ -132,6 +141,12 @@ export function planZona(datos, zona, rango) {
       criticos_despues_del_plan: zona.criticos_post ?? null,
     },
     escenario, acciones,
+    datos_abiertos: abiertos ? {
+      texto: textoEntorno(abiertos, { zona: true, max: 700 }),
+      barrios_pot: abiertos.barrios.map((b) => b.nombre),
+      arroyos: abiertos.arroyos.slice(0, 5).map(({ nombre, codigo, estado, cuenca, distancia_m }) => ({ nombre, codigo, estado, cuenca, distancia_m })),
+      planes_comunitarios: conPlan.map(({ barrio, fecha, puntos_de_encuentro, rutas_de_evacuacion }) => ({ barrio, fecha, puntos_de_encuentro, rutas_de_evacuacion })),
+    } : null,
     costo_total_cop: suma(zona.medidas ?? [], (m) => m.costo_cop),
   };
 }

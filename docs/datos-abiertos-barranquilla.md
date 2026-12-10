@@ -1,7 +1,8 @@
 # Datos abiertos reales de Barranquilla
 
 AlertMe corre con datos de muestra sintéticos, y la simulación sigue usando solo esa muestra. Estas capas reales se suman
-como **referencia** en el mapa: no entran al cálculo de riesgo ni reemplazan la muestra. Revisado el 10 de diciembre de 2026.
+como **referencia** en el mapa y como contexto de la IA (ver «Cómo los usa la IA»): no entran al cálculo de riesgo ni
+reemplazan la muestra. Revisado el 10 de diciembre de 2026.
 
 Se encienden desde el botón de capas del mapa (abajo a la derecha, encima del zoom), en la web, la página pública y la app
 de escritorio. Al hacer clic en un elemento sale su ficha. Cada archivo se descarga solo cuando se enciende su capa.
@@ -26,6 +27,35 @@ Los archivos quedan en `web/public/abiertos/`.
 de apertura de datos del Distrito fija CC BY 4.0 para sus datos abiertos. Para la demo se usan con atribución; antes de un
 uso en producción conviene confirmarlo por escrito con la Alcaldía.
 
+## Cómo los usa la IA
+
+Desde el 10 de diciembre de 2026 estas capas también son contexto de la IA (QVAC Fabric o el modelo local). Siguen sin
+cambiar el puntaje ni ninguna cifra del modelo: el prompt las marca como «referencia real» y pide no mezclarlas con las
+cifras. El cruce se hace en este equipo, con geometría simple sobre los archivos de `web/public/abiertos/`
+([server/datos_abiertos/barranquilla.js](../server/datos_abiertos/barranquilla.js)); no se consulta ningún servicio.
+
+Para no inflar el prompt, cada tarea recibe solo lo de su lugar:
+
+| Dónde | Qué recibe la IA | Tope |
+|---|---|---|
+| Justificación del plan de una zona (`plan-zona`) | Barrios del POT que toca la zona, arroyos que la cruzan o pasan a menos de 300 m (nombre, código, estado, cuenca), suelo de protección, ciénagas cercanas y el plan comunitario de sus barrios (fenómenos, puntos de encuentro, rutas). Además, una línea con los agregados del municipio de datos.gov.co ya consultados (UNGRD, DANE, Sisbén, IDEAM) | 1.000 caracteres el entorno, 260 la línea municipal |
+| Explicación del puntaje de una vivienda (`explicar`) | Barrio y sector del POT del punto, arroyos a menos de 600 m y suelo de protección | 450 caracteres |
+| Ficha para la familia (`ficha-familia`) | El arroyo más cercano y el primer punto de encuentro y ruta del plan comunitario de su barrio | Tres líneas |
+| Preguntas libres (`preguntar`, RAG) | Documentos nuevos en el corpus: los 21 planes comunitarios y escolares, el entorno real de cada zona, el inventario de arroyos por estado y cuenca y un resumen de las capas. Si la pregunta nombra una zona o un barrio con plan, ese documento entra siempre | Trozos de 700 caracteres, como el resto del corpus |
+| Plan de prevención y acción (documento) | Cada zona trae `datos_abiertos` y un recuadro «Entorno real». Las acciones nombran los arroyos que hay que limpiar (y los tramos sin canalizar o en obra) y parten del plan comunitario del barrio cuando existe | — |
+| Ficha por dirección (landing) | `evaluacion.entorno`: barrio y sector del POT, arroyo real más cercano y punto de encuentro y ruta del plan comunitario | — |
+
+Si el entorno no cabe en su tope, se recorta en este orden: menos barrios, menos arroyos (con «y N más»), un solo plan
+comunitario y, por último, sin suelo de protección ni ciénagas.
+
+**Privacidad y Fabric.** Son datos públicos, así que pueden ir a QVAC Fabric con la tarea `plan-zona`. Antes de entrar al
+prompt el texto se limpia: los «#» de la nomenclatura pasan a «con», se quitan números de teléfono y la palabra «dirección».
+Así un punto de encuentro público no se confunde con la dirección de una vivienda en el filtro `aptaFabric`, y la tarea
+sigue yendo a Fabric. La explicación y la ficha de una vivienda siguen siendo solo locales. Los agregados de datos.gov.co
+entran al corpus solo para Prevención, igual que su panel, y se leen de la copia guardada en disco, sin salir a la red.
+
+Prueba: `test/datos-abiertos-ia.test.js` (zonas, puntos, recorte, Fabric, corpus, plan y ficha por dirección).
+
 ## Encontrado y útil, sin integrar
 
 | Fuente | Qué tiene | Licencia | Para qué serviría |
@@ -46,3 +76,8 @@ nomenclatura predial (placas) del Distrito o del catastro, que no está publicad
 - Sensores de lluvia o de nivel de arroyos en tiempo real con acceso abierto.
 - Estratos por manzana o predio como capa descargable.
 - Nomenclatura de direcciones (placas) como dato abierto.
+
+## Contraste con la muestra
+
+Las capas de barrios, sectores, perímetro, ciénagas y arroyos también se usan para contrastar la muestra del reto con la
+geografía real en cada carga (solo marca, no cambia el modelo). Resultados y reglas en `docs/contraste-muestra.md`.

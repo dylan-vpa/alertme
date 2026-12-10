@@ -20,7 +20,9 @@ import { esperarFoto } from '../fotos/almacen.js';
 import { HALLAZGOS_FOTO } from '../ia/vision.js';
 import { alertasLluviaReal, climaZonas, umbralesAgente } from '../clima/openmeteo.js';
 import { ajustesAgente, instruccionesAjustes } from '../agente/flujos.js';
-import { resumenDatosAbiertos } from '../datos_abiertos/index.js';
+import { resumenDatosAbiertos, explicarDatosAbiertos } from '../datos_abiertos/index.js';
+
+export { explicarDatosAbiertos };
 import { textoHerramienta, usarHerramienta } from '../ia/agente-chat.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
@@ -793,34 +795,6 @@ ${tarea.plantilla()}`);
 
     await pipeUIMessageStreamToResponse({ response: ctx.res, stream });
   };
-}
-
-const fechaCorta = (iso) => iso ? new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bogota' }) : 'sin fecha publicada';
-const miles = (n) => Number(n).toLocaleString('es-CO');
-
-/** Texto del contexto municipal: cada cifra con su fuente y la fecha de actualización del conjunto. */
-export function explicarDatosAbiertos(r) {
-  const lineas = [`Contexto de ${r.municipio ?? `el municipio ${r.divipola}`} con datos abiertos de datos.gov.co:`];
-  for (const f of r.fuentes) {
-    const cita = `(${f.entidad}, conjunto ${f.dataset}, actualizado el ${fechaCorta(f.actualizado_en)}${f.desactualizado ? '; copia guardada, el portal no respondió' : ''})`;
-    const d = f.datos;
-    if (f.estado === 'sin_respuesta') { lineas.push(`• ${f.nombre}: el portal no respondió y no hay copia guardada.`); continue; }
-    if (f.estado === 'sin_datos') { lineas.push(`• ${f.nombre}: el portal no tiene registros de este municipio.`); continue; }
-    if (f.id === 'dnp_sisben_grupos')
-      lineas.push(`• Sisbén IV (muestra anonimizada, corte ${d.corte}): ${d.por_grupo.map((g) => `grupo ${g.grupo} ${String(g.pct).replace('.', ',')} %`).join(', ')}; unas ${miles(d.personas)} personas estimadas ${cita}.`);
-    else if (f.id === 'dane_viviendas')
-      lineas.push(`• Viviendas estimadas en ${d.anio}: ${miles(d.viviendas)}; en ${d.anio_final}, ${miles(d.viviendas_anio_final)} ${cita}.`);
-    else if (f.id === 'men_poblacion_escolar')
-      lineas.push(`• Población de 5 a 16 años en ${d.anio}: ${miles(d.poblacion_5_16)} ${cita}.`);
-    else if (f.id === 'ungrd_emergencias')
-      lineas.push(`• Emergencias registradas por la UNGRD en ${d.desde.slice(0, 4)}: ${d.eventos}${d.por_evento.length ? ` (${d.por_evento.map((e) => `${e.tipo.toLowerCase()}: ${e.cantidad}`).join(', ')})` : ''} ${cita}.`);
-    else if (f.id === 'ideam_precipitacion')
-      lineas.push(`• Lluvia medida por el IDEAM en las últimas 48 horas: máximo ${String(d.maximo_mm).replace('.', ',')} mm en 10 minutos, en ${d.estaciones} estaciones; última lectura ${d.ultima_observacion.replace('T', ' ').slice(0, 16)} ${cita}.`);
-    else if (f.id === 'ideam_estaciones')
-      lineas.push(`• Estaciones del IDEAM en el municipio: ${d.estaciones}, de las cuales ${d.activas} activas ${cita}.`);
-  }
-  lineas.push(`Requieren convenio: ${r.convenio.map((c) => c.nombre.toLowerCase()).join(' y ')}.`);
-  return lineas.join('\n');
 }
 
 /** Clima de una zona para la herramienta consultar_clima_zona (Open-Meteo real o «no disponible»). */
