@@ -646,7 +646,7 @@ ${tarea.plantilla()}`);
             const top = datos.plan.slice(0, 5);
             data('accion', { tipo: 'filtrar', amenaza: 'todas', zonas: top.map((z) => z.id_zona) });
             const mill = (x) => `${Math.round(x / 1e6).toLocaleString('es-CO')} millones`;
-            const lineas = top.map((z) => `${z.orden}. **${z.nombre_zona} (${z.id_zona})**: ${z.criticos} inmuebles críticos y ${z.personas_vulnerables_criticas} personas vulnerables en ellos; medida principal: ${z.medida_principal}. Con el plan bajan a ${z.criticos_post} críticos. Costo: ${mill(z.costo_total_cop)}.`);
+            const lineas = top.map((z) => `${z.orden}. **${z.nombre_zona} (${z.id_zona})**: ${z.criticos} inmuebles críticos y ${(v => typeof v === 'object' && v ? Object.values(v).reduce((x, y) => x + (Number(y) || 0), 0) : v)(z.personas_vulnerables_criticas)} personas vulnerables en ellos; medida principal: ${z.medida_principal}. Con el plan bajan a ${z.criticos_post} críticos. Costo: ${mill(z.costo_total_cop)}.`);
             const resto = datos.plan.length - top.length;
             const costo5 = top.reduce((a, z) => a + z.costo_total_cop, 0);
             textoFijo(`Estas son las zonas que se atienden primero, en el orden del plan (inmuebles críticos, personas vulnerables y emergencias registradas):\n\n${lineas.join('\n')}\n\n` +
