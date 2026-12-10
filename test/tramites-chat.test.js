@@ -49,3 +49,21 @@ test('Chat: suscribirse a alertas pide el sí explícito y luego inscribe', asyn
   assert.equal(await a('quiero alertas', 'tg:111'), null);
   assert.equal(inscritos.length, 1);
 });
+
+test('Chat: una ubicación de WhatsApp abre el reporte y lo deja verificado si cae en el barrio', async () => {
+  const datos = await cargarDatos();
+  const { atenderTramite } = await import('../server/canales/tramites-chat.js');
+  const casas = datos.inmuebles.filter((x) => Number.isFinite(x.lon));
+  const barrio = casas[0].barrio;
+  const del = casas.filter((x) => x.barrio === barrio);
+  const c = { lat: del.reduce((s, x) => s + x.lat, 0) / del.length, lon: del.reduce((s, x) => s + x.lon, 0) / del.length };
+  const tel = '+573013304134';
+  const a = (x) => atenderTramite(datos, { canal: 'whatsapp', telefono: tel, texto: '', ...x });
+  assert.equal((await a({ ubicacion: c })).intencion, 'reporte_tipo');
+  assert.equal((await a({ texto: '2' })).intencion, 'reporte_barrio');
+  assert.equal((await a({ texto: barrio })).intencion, 'reporte_descripcion');
+  assert.equal((await a({ texto: 'listo' })).intencion, 'reporte_creado');
+  const g = JSON.parse(fs.readFileSync(process.env.REPORTES_ARCHIVO, 'utf8')).at(-1);
+  assert.equal(g.verificacion.estado, 'verificado');
+  assert.ok(!JSON.stringify(g).includes(String(c.lat).slice(0, 7)));
+});

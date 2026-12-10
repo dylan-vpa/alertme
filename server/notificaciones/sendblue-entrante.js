@@ -37,7 +37,19 @@ export async function recibirSendblue(ctx, { env, fetchImpl = globalThis.fetch, 
     const pregunta = String(m.content ?? '').slice(0, 1000);
     const turnos = historial(telefono);
     anotar(telefono, 'ciudadano', pregunta);
-    try { texto = agente ? await agente({ texto: pregunta, canal: 'chat', telefono, turnos, ms: 25_000 }) : null; } catch (e) {
+    // Foto por MMS/iMessage: Sendblue manda media_url. Se baja solo si es https y una imagen de hasta 10 MB.
+    let foto = null;
+    if (typeof m.media_url === 'string' && m.media_url.startsWith('https://')) {
+      try {
+        const r = await fetchImpl(m.media_url, { signal: AbortSignal.timeout(20_000) });
+        const tipo = r.headers.get('content-type') ?? '';
+        if (r.ok && /^image\/(jpeg|png|webp)/.test(tipo) && Number(r.headers.get('content-length') ?? 0) <= 10 * 1024 * 1024) {
+          const b = Buffer.from(await r.arrayBuffer());
+          if (b.length <= 10 * 1024 * 1024) foto = b;
+        }
+      } catch (e) { console.error('[sendblue] No se pudo bajar la foto:', e?.message); }
+    }
+    try { texto = agente ? await agente({ texto: pregunta, canal: 'chat', telefono, turnos, ms: 25_000, foto }) : null; } catch (e) {
       console.error('[sendblue] El agente ciudadano no respondió:', e?.message);
     }
     texto ||= 'AlertMe: no pudimos responder en este momento. Si hay peligro, llame al 123.';

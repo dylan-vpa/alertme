@@ -32,3 +32,21 @@ export async function enviarMeta({ destino, mensaje, plantilla }, config, fetchI
   if (typeof id !== 'string' || !/^[\w.=+/-]{1,256}$/.test(id)) throw new Error('Meta no devolvió el identificador del mensaje.');
   return { id, estado: 'aceptado' };
 }
+
+const MAX_MEDIO = 10 * 1024 * 1024;
+/** Descarga una imagen que mandó la ciudadanía (id de medio de Meta). Solo JPEG, PNG o WebP de hasta 10 MB. */
+export async function descargarMedioMeta(id, config, fetchImpl = globalThis.fetch) {
+  if (!/^\d{5,25}$/.test(String(id ?? ''))) throw new Error('Id de medio inválido.');
+  const info = await fetchImpl(`https://graph.facebook.com/${config.version}/${id}`, {
+    headers: { Authorization: `Bearer ${config.token}` }, signal: AbortSignal.timeout(10_000),
+  }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Meta respondió ${r.status} al pedir el medio.`))));
+  if (!/^image\/(jpeg|png|webp)$/.test(info.mime_type ?? '')) throw new Error('El archivo no es una foto JPEG, PNG o WebP.');
+  if (Number(info.file_size) > MAX_MEDIO) throw new Error('La foto supera los 10 MB.');
+  const u = new URL(info.url);
+  if (u.protocol !== 'https:' || !/(^|\.)(fbsbx|facebook|whatsapp)\.(com|net)$/.test(u.hostname)) throw new Error('Dirección de medio inesperada.');
+  const r = await fetchImpl(u, { headers: { Authorization: `Bearer ${config.token}` }, signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`Meta respondió ${r.status} al descargar la foto.`);
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length > MAX_MEDIO) throw new Error('La foto supera los 10 MB.');
+  return buf;
+}

@@ -6,6 +6,9 @@ import { normalizarTexto } from '../api/privacidad.js';
 import { guardarReporte, leerReportes, TIPOS_REPORTE, validarReporte } from '../api/reportes.js';
 import { inscribirAlertas } from '../api/publico.js';
 import { barrioDelTexto } from './agente-ciudadano.js';
+import { leerMetadatos } from '../fotos/metadatos.js';
+import { guardarFoto, iniciarAnalisis } from '../fotos/almacen.js';
+import { huellaFoto, verificarReporte } from '../api/verificacion-reportes.js';
 
 const VIGENCIA_MS = 15 * 60_000;
 const estados = new Map(); // telefono -> { tramite, paso, tipo, barrio, descripcion, vence }
@@ -48,10 +51,11 @@ async function barrioDe(datos, texto) {
  * Atiende el mensaje si es (o continúa) un trámite. Devuelve { texto, intencion } o null para que siga el agente.
  * `almacen`: bitácora (para inscribir). `ahora` para pruebas.
  */
-export async function atenderTramite(datos, { texto, canal, telefono, almacen, barrioInscrito = null }, { ahora = Date.now() } = {}) {
+export async function atenderTramite(datos, { texto, canal, telefono, almacen, barrioInscrito = null, foto = null, ubicacion = null }, { ahora = Date.now() } = {}) {
   const crudo = String(texto ?? '').slice(0, 500).trim();
   const t = sin(crudo);
-  if (!telefono || !t) return null;
+  const adjunto = !!(foto || ubicacion);
+  if (!telefono || (!t && !adjunto)) return null;
   for (const [k, e] of estados) if (e.vence < ahora) estados.delete(k);
   let e = estados.get(telefono);
 
@@ -63,7 +67,7 @@ export async function atenderTramite(datos, { texto, canal, telefono, almacen, b
   }
 
   if (!e) {
-    if (RE_QUIERO_REPORTAR.test(t)) e = { tramite: 'reporte' };
+    if (RE_QUIERO_REPORTAR.test(t) || adjunto) e = { tramite: 'reporte' }; // una foto o ubicación suelta abre un reporte
     else if (RE_SUSCRIBIR.test(t) && !/^(tg|web):/.test(String(telefono))) e = { tramite: 'alertas' }; // Telegram y el chat de la página no tienen número
     else return null;
     e.inicio = true;
@@ -80,23 +84,43 @@ export async function atenderTramite(datos, { texto, canal, telefono, almacen, b
   if (b?.barrio) e.barrio = b.barrio;
 
   if (e.tramite === 'reporte') {
+    if (foto) e.foto = foto;
+    if (ubicacion) e.ubicacion = ubicacion;
     if (!e.tipo) e.tipo = tipoDe(t);
-    if (e.inicio && crudo.length > 25) e.descripcion = crudo;
-    else if (e.paso === 'descripcion' && !/^(no|nada|ninguna|listo)\b/.test(t)) e.descripcion = crudo;
+    const termina = /^(no|nada|ninguna|listo|ya|enviar|envialo|asi esta bien)\b/.test(t);
+    if ((e.inicio && crudo.length > 25) || (adjunto && crudo.length > 3)) e.descripcion = crudo;
+    else if (e.paso === 'descripcion' && crudo && !termina) e.descripcion = crudo;
     delete e.inicio;
-    if (!e.tipo) { e.paso = 'tipo'; guardar(); return { intencion: 'reporte_tipo', texto: `Vamos a hacer su reporte (es anónimo). ¿Qué está pasando? Responda con el número:${canal === 'sms' ? ' ' : '\n'}${menuTipos(canal)}` }; }
+    if (!e.tipo) { e.paso = 'tipo'; guardar(); return { intencion: 'reporte_tipo', texto: `Vamos a hacer su reporte (es anónimo)${e.foto ? ', ya tengo su foto' : ''}. ¿Qué está pasando? Responda con el número:${canal === 'sms' ? ' ' : '\n'}${menuTipos(canal)}` }; }
     if (!e.barrio) {
       e.paso = 'barrio'; guardar();
       return { intencion: 'reporte_barrio', texto: b?.candidatos ? `Esa vía pasa por varios barrios: ${b.candidatos.join(', ')}. ¿En cuál es?` : `${TIPOS_REPORTE[e.tipo]}. ¿En qué barrio es? También me sirve la dirección aproximada (por ejemplo: Calle 60 con Carrera 28).` };
     }
-    if (e.descripcion == null && e.paso !== 'descripcion') {
+    // Paso abierto: descripción, foto y ubicación (ayudan a validarlo). Termina con texto o con LISTO/NO.
+    if (e.paso !== 'descripcion' || (adjunto && !crudo)) {
       e.paso = 'descripcion'; guardar();
-      return { intencion: 'reporte_descripcion', texto: `¿Quiere agregar una descripción corta (qué ve, desde cuándo, referencia del lugar)? Escríbala o responda NO. No incluya nombres ni teléfonos.` };
+      const falta = [!e.foto && 'una foto', !e.ubicacion && canal === 'whatsapp' && 'su ubicación (📎 › Ubicación)', e.descripcion == null && 'una descripción corta'].filter(Boolean);
+      if (falta.length) {
+        return { intencion: 'reporte_descripcion', texto: `${adjunto ? 'Recibido. ' : ''}Si puede, envíeme ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}: nos ayudan a comprobar el reporte. No incluya nombres ni teléfonos. Cuando termine escriba LISTO.` };
+      }
     }
     estados.delete(telefono);
     try {
-      const g = await guardarReporte({ ...validarReporte({ barrio: e.barrio, tipo: e.tipo, descripcion: e.descripcion ?? '' }, datos), origen: canal });
-      return { intencion: 'reporte_creado', texto: `${negrita(canal, 'Reporte recibido.')} Radicado ${negrita(canal, g.radicado)}: ${g.tipo_texto} en ${g.barrio}. El equipo de Prevención lo revisa. Para saber cómo va, escríbame «estado ${g.radicado}». Si hay peligro, llame al 123.` };
+      const reporte = { ...validarReporte({ barrio: e.barrio, tipo: e.tipo, descripcion: e.descripcion ?? '' }, datos), origen: canal };
+      let meta = null, huella = null;
+      if (e.foto) {
+        meta = leerMetadatos(e.foto);
+        huella = huellaFoto(e.foto);
+        try {
+          const f = await guardarFoto(e.foto, { tipo: 'reporte' });
+          iniciarAnalisis(f);
+          reporte.fotoId = f.id; reporte.foto_huella = huella;
+        } catch (err) { meta = null; reporte.nota_foto = `La foto no se pudo guardar: ${err.message}`; }
+      }
+      const duplicada = !!huella && (await leerReportes()).some((x) => x.foto_huella === huella);
+      reporte.verificacion = verificarReporte(datos, { barrio: e.barrio, meta, ubicacion: e.ubicacion ?? null, duplicada, ahora });
+      const g = await guardarReporte(reporte);
+      return { intencion: 'reporte_creado', texto: `${negrita(canal, 'Reporte recibido.')} Radicado ${negrita(canal, g.radicado)}: ${g.tipo_texto} en ${g.barrio}${e.foto ? ', con foto' : ''}. El equipo de Prevención lo revisa. Para saber cómo va, escríbame «estado ${g.radicado}». Si hay peligro, llame al 123.` };
     } catch (err) { return { intencion: 'reporte_error', texto: `No pude guardar el reporte: ${err.message}` }; }
   }
 

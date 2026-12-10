@@ -105,3 +105,12 @@ export function evaluarPunto(datos, lon, lat) {
     barrio_cercano: barrio ? { nombre: barrio.nombre, localidad: barrio.localidad, distancia_m: Math.round(barrio.distancia_m) } : null,
   };
 }
+
+/** Distancia en metros de un punto al centro del barrio nombrado (null si el barrio no tiene centro). */
+export function distanciaABarrio(datos, lon, lat, nombre) {
+  const g = preparar(datos);
+  const b = g.barrios.find((x) => x.nombre === nombre);
+  if (!b) return null;
+  const p = g.xy([lon, lat]);
+  return Math.round(Math.hypot(p[0] - b.c[0], p[1] - b.c[1]));
+}

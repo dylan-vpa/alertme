@@ -22,6 +22,8 @@ import { consejosAmenaza, nivelBarrio } from './campo-ciudadania.js';
 import { infoProveedor, configurarNotificaciones } from '../notificaciones/index.js';
 import { bitacoraCompartida, almacenConsultas } from '../notificaciones/almacen.js';
 import { evaluarPunto, enMunicipio, BARRIO_MAX_M } from '../geo/punto.js';
+import { leerMetadatos } from '../fotos/metadatos.js';
+import { huellaFoto, verificarReporte } from './verificacion-reportes.js';
 import { validarReporte, guardarReporte, leerReportes, TIPOS_REPORTE } from './reportes.js';
 import { decodificarFoto, leerCargaFoto, ubicacionAceptada } from '../fotos/entrada.js';
 import { guardarFoto, iniciarAnalisis } from '../fotos/almacen.js';
@@ -304,11 +306,21 @@ export function registrarPublico(r, datos, opciones = {}) {
     // La foto es opcional. Se limpia (sin EXIF ni GPS) y solo la ve el equipo; la ubicación solo si el ciudadano la compartió.
     const body = await leerCargaFoto(ctx.req);
     const reporte = validarReporte(body, datos);
+    const ubicacion = ubicacionAceptada(body) ?? null;
+    let meta = null, huella = null;
     if (body.foto != null) {
-      const foto = await guardarFoto(decodificarFoto(body.foto), { tipo: 'reporte', ubicacion: ubicacionAceptada(body) });
+      const crudo = decodificarFoto(body.foto);
+      // La metadata se lee antes de limpiar la foto: solo para validar; la foto se guarda sin EXIF ni GPS.
+      meta = leerMetadatos(crudo);
+      huella = huellaFoto(crudo);
+      const foto = await guardarFoto(crudo, { tipo: 'reporte', ubicacion });
       iniciarAnalisis(foto);
       reporte.fotoId = foto.id;
+      reporte.foto_huella = huella;
     }
+    const duplicada = !!huella && (await leerReportes()).some((x) => x.foto_huella === huella);
+    reporte.verificacion = verificarReporte(datos, { barrio: reporte.barrio, meta, ubicacion, duplicada });
+    reporte.origen ??= 'web';
     const g = await guardarReporte(reporte);
     ctx.res.statusCode = 201;
     return { radicado: g.radicado, fecha: g.fecha, barrio: g.barrio, tipo: g.tipo, tipo_texto: g.tipo_texto, estado: g.estado, estado_texto: g.estado_texto };

@@ -9,7 +9,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ErrorHttp, leerBinario } from '../api/http.js';
 import { enmascararTelefono } from '../api/privacidad.js';
 import { configurarNotificaciones, E164 } from './proveedores.js';
-import { enviarMeta } from './proveedores/meta.js';
+import { descargarMedioMeta, enviarMeta } from './proveedores/meta.js';
 import { anotar, historial } from '../canales/conversaciones.js';
 
 const igual = (a, b) => {
@@ -57,17 +57,26 @@ export async function recibirMeta(ctx, { env, fetchImpl = globalThis.fetch, obte
     if (config.modo === 'prueba' && !config.numerosPorCanal.whatsapp.has(telefono)) continue;
     if (config.faltantes.whatsapp.length || config.proveedores.whatsapp !== 'meta') continue;
     const texto = m.type === 'text' ? String(m.text?.body ?? '') : m.type === 'button' ? String(m.button?.text ?? '')
-      : m.type === 'interactive' ? String(m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? '') : '';
+      : m.type === 'interactive' ? String(m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? '')
+        : m.type === 'image' ? String(m.image?.caption ?? '') : m.type === 'document' ? String(m.document?.caption ?? '') : '';
+    // Foto (como imagen o como documento: como documento conserva la metadata) y ubicación: sirven para reportar.
+    const idMedio = m.type === 'image' ? m.image?.id : m.type === 'document' && /^image\//.test(m.document?.mime_type ?? '') ? m.document?.id : null;
+    const ubicacion = m.type === 'location' && Number.isFinite(m.location?.latitude) && Number.isFinite(m.location?.longitude)
+      ? { lat: m.location.latitude, lon: m.location.longitude } : null;
     respondidos += 1;
     // Se contesta después del 200: Meta reintenta si no recibe respuesta pronto.
     setImmediate(async () => {
       let respuesta;
       const turnos = historial(telefono);
-      anotar(telefono, 'ciudadano', texto || '(envió un archivo)');
+      anotar(telefono, 'ciudadano', texto || (idMedio ? '(envió una foto)' : ubicacion ? '(envió su ubicación)' : '(envió un archivo)'));
       try {
-        respuesta = texto
-          ? await agente?.({ texto: texto.slice(0, 1000), canal: 'whatsapp', telefono, turnos, ms: 25_000, conversar: true })
-          : 'Por ahora solo leo mensajes de texto. Escríbeme tu pregunta. Si hay una emergencia, llama al 123.';
+        let foto = null;
+        if (idMedio) {
+          try { foto = await descargarMedioMeta(idMedio, config.meta, fetchImpl); } catch (e) { console.error('[whatsapp] No se pudo bajar la foto:', e?.message); }
+        }
+        respuesta = texto || foto || ubicacion
+          ? await agente?.({ texto: texto.slice(0, 1000), canal: 'whatsapp', telefono, turnos, ms: 25_000, conversar: true, foto, ubicacion })
+          : 'Por ahora leo texto, fotos y ubicaciones. Escríbeme tu pregunta. Si hay una emergencia, llama al 123.';
       } catch (e) { console.error('[whatsapp] El agente ciudadano no respondió:', e?.message); }
       respuesta ||= 'AlertMe: no pude responder en este momento. Si hay peligro, llama al 123.';
       try {

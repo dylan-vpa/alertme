@@ -6,6 +6,7 @@ import type { PropsPanel } from '@/lib/paneles';
 import { cn } from '@/lib/utils';
 import { ciudadania, type Conteo, type ResumenConsultas, type ResumenInscripciones } from '@/lib/ciudadania';
 import { Button } from '../ui/button';
+import { ReportesCiudadanos } from './ReportesCiudadanos';
 
 const CANAL: Record<string, string> = { whatsapp: 'WhatsApp', sms: 'SMS', llamada: 'Llamada' };
 const TONO: Record<string, string> = { dentro_alta: 'bg-red-600', dentro_media: 'bg-orange-500', cerca: 'bg-yellow-500', fuera: 'bg-blue-500', ficha: 'bg-teal-600', sin_ubicar: 'bg-zinc-400', por_barrio: 'bg-teal-600' };
@@ -48,6 +49,7 @@ export function PanelCiudadania({ alZona, abrirPanel }: PropsPanel) {
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [filtro, setFiltro] = useState('');
+  const [revision, setRevision] = useState(0);
 
   const cargar = useCallback(async () => {
     setCargando(true); setError(null);
@@ -55,6 +57,7 @@ export function PanelCiudadania({ alZona, abrirPanel }: PropsPanel) {
     catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setCargando(false); }
   }, [dias]);
   useEffect(() => { void cargar(); }, [cargar]);
+  const actualizar = () => { setRevision((n) => n + 1); void cargar(); };
 
   const filas = useMemo(() => {
     const t = filtro.trim().toLowerCase();
@@ -66,11 +69,11 @@ export function PanelCiudadania({ alZona, abrirPanel }: PropsPanel) {
   return (
     <div className="grid gap-4 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-2xl text-sm text-pretty text-muted-foreground">Lo que llega desde la página pública: las personas que pidieron alertas para su dirección o su barrio, y cuántas consultas de riesgo se hicieron.</p>
+        <p className="max-w-2xl text-sm text-pretty text-muted-foreground">Lo que llega de la ciudadanía por la web, WhatsApp, SMS y Telegram: reportes de casos (validados con la foto y la ubicación), personas inscritas a alertas y consultas de riesgo.</p>
         {/* La búsqueda de un predio por dirección vive aquí (ya no tiene ícono propio en la barra). */}
         <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={() => abrirPanel('predio')}><Home aria-hidden />Buscar un predio por dirección</Button>
-        <Button variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>{cargando ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}Actualizar</Button>
+        <Button variant="outline" size="sm" onClick={actualizar} disabled={cargando}>{cargando ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}Actualizar</Button>
         </div>
       </div>
       {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
@@ -81,6 +84,8 @@ export function PanelCiudadania({ alZona, abrirPanel }: PropsPanel) {
         <Cifra Icono={Search} valor={con?.total ?? 0} texto={`Consultas en ${con?.dias ?? dias} días`} />
         <Cifra Icono={Users} valor={con?.en_zona ?? 0} texto="Consultas dentro de una zona" />
       </div>
+
+      <ReportesCiudadanos revision={revision} />
 
       {/* Consultas por día */}
       <section className="rounded-xl border bg-card p-3" aria-labelledby="consultas-dia">

@@ -42,7 +42,14 @@ async function pedir<T>(ruta: string, body?: unknown): Promise<T> {
   return j as T;
 }
 
+export interface ReporteCiudadano {
+  radicado: string; fecha: string; barrio: string; tipo: string; tipo_texto: string; descripcion: string;
+  estado_texto: string; origen?: string; fotoId?: string;
+  verificacion?: { estado: 'verificado' | 'dudoso' | 'sin_verificar'; resumen: string; motivos: string[] };
+}
+
 export const ciudadania = {
+  reportes: () => pedir<ReporteCiudadano[]>('/api/reportes'),
   inscripciones: () => pedir<ResumenInscripciones>('/api/ciudadania/inscripciones'),
   consultas: (dias = 30) => pedir<ResumenConsultas>(`/api/ciudadania/consultas?dias=${dias}`),
   integraciones: () => pedir<EstadoIntegraciones>('/api/integraciones'),

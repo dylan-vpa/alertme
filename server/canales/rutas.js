@@ -28,11 +28,11 @@ const MENU_WEB = '*AlertMe · Gestión del Riesgo*\nEscríbame:\n• *RIESGO* y 
 
 /** Respuesta del agente a un SMS o WhatsApp entrante. «BAJA» borra el número de las inscripciones. */
 export function agenteEntrante(datos, obtenerBitacora, opciones) {
-  return async ({ texto, canal, telefono, turnos = [], ms, conversar }) => {
+  return async ({ texto, canal, telefono, turnos = [], ms, conversar, foto = null, ubicacion = null }) => {
     const db = obtenerBitacora();
     const inscrito = db.inscripcionDe?.(telefono) ?? null;
     // Reportar un caso o suscribirse: pasos fijos (no IA) que se recuerdan entre mensajes.
-    const tramite = await atenderTramite(datos, { texto, canal: canal === 'chat' ? 'sms' : canal, telefono, almacen: db, barrioInscrito: inscrito?.barrio ?? null });
+    const tramite = await atenderTramite(datos, { texto, canal: canal === 'chat' ? 'sms' : canal, telefono, almacen: db, barrioInscrito: inscrito?.barrio ?? null, foto, ubicacion });
     if (tramite) {
       console.log(`[agente ciudadano] ${canal}: ${tramite.intencion} (tramite)`);
       return formatoCanal(canal, tramite.texto);
