@@ -10,7 +10,7 @@
 // NOTIF_VOZ_URL (origen público HTTPS de este servidor); la firma X-Twilio-Signature se verifica en cada webhook.
 import { ErrorHttp, leerBinario, leerBody } from '../api/http.js';
 import { exigir } from '../api/permisos.js';
-import { E164 } from '../notificaciones/proveedores.js';
+import { E164, configurarNotificaciones, enviar } from '../notificaciones/proveedores.js';
 import { configuracionTwilio } from '../notificaciones/proveedores/twilio.js';
 import { firmaValida } from '../notificaciones/entrantes.js';
 import { bitacoraCompartida } from '../notificaciones/almacen.js';
@@ -60,6 +60,20 @@ export function rutasCanales(r, datos, { env = process.env, voz = { estadoHablar
     if (!texto.trim()) throw new ErrorHttp(400, 'Escriba el mensaje de prueba.');
     const res = await responderCiudadano(datos, { texto, canal, barrioInscrito: barrio }, agente);
     return { canal, ...res, caracteres: res.texto.length, ms: Date.now() - t0 };
+  });
+
+  // ---- llamada de alerta de prueba (Prevención): solo en modo prueba y solo a los números de prueba de llamada.
+  r.post('/api/canales/voz/probar-llamada', async (ctx) => {
+    exigir(ctx, 'notificaciones');
+    const config = configurarNotificaciones(env);
+    if (config.modo !== 'prueba') throw new ErrorHttp(409, 'La llamada de prueba solo existe en modo prueba.');
+    const destino = [...config.numerosPorCanal.llamada][0];
+    if (!destino) throw new ErrorHttp(503, 'Falta NOTIF_NUMEROS_PRUEBA_LLAMADA.');
+    const mensaje = 'PRUEBA. Hola, le habla AlertMe, de Gestión del Riesgo de Barranquilla. Se espera lluvia fuerte en su zona en las próximas horas. No cruce arroyos, aléjese de los cauces y tenga lista su bolsa de emergencia. Si hay peligro, llame al 123.';
+    try {
+      const r = await enviar({ canal: 'llamada', destino, mensaje }, { config });
+      return { ok: true, estado: r.estado };
+    } catch (e) { throw new ErrorHttp(e.status ?? 502, e.message, e.detalles); }
   });
 
   // ---- llamada entrante (Twilio Voice)
