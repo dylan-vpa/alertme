@@ -210,7 +210,7 @@ function Contraste({ k }: { k: ContrasteReal }) {
     ['Barrio escrito = barrio real', n(r.barrio_coincide)],
     ['Dirección que no corresponde al punto', `${n(r.direccion_no_cuadra)} (${pct(r.direccion_no_cuadra, r.direccion_evaluada)})`],
     ['Puntos en una ciénaga', n(r.en_cuerpo_de_agua)],
-    ['Puntos fuera del Distrito', n(r.fuera_del_distrito)],
+    ['Puntos fuera del Distrito', `${n(r.fuera_del_distrito)}${r.fuera_por_municipio?.length ? ` (${r.fuera_por_municipio.map((m) => `${m.nombre} ${n(m.inmuebles)}`).join(', ')})` : ''}`],
   ];
   return (
     <Card size="sm" className="shadow-xs">
@@ -236,7 +236,7 @@ function Contraste({ k }: { k: ContrasteReal }) {
                   <th scope="row" className="py-2 pr-2 text-left font-medium">{z.id_zona}</th>
                   <td className="py-2 pr-2 text-xs text-muted-foreground">{z.barrios_reales.map((b) => `${b.nombre} (${n(b.inmuebles)})`).join(', ') || '—'}</td>
                   <td className="py-2 text-right tabular-nums">{n(z.en_cuerpo_de_agua)}</td>
-                  <td className="py-2 text-right tabular-nums">{n(z.fuera_del_distrito)}</td>
+                  <td className="py-2 text-right tabular-nums" title={z.municipios_fuera?.map((m) => `${m.nombre}: ${m.inmuebles}`).join(', ')}>{n(z.fuera_del_distrito)}{z.municipios_fuera?.length ? <span className="block text-xs text-muted-foreground">{z.municipios_fuera.map((m) => m.nombre).join(', ')}</span> : null}</td>
                   <td className="py-2 text-right text-xs whitespace-nowrap tabular-nums">{z.arroyo_real_mediana_m != null ? `${n(z.arroyo_real_mediana_m)} m / ${n(z.distancia_cauce_dato_mediana_m ?? 0)} m` : '—'}</td>
                 </tr>
               ))}

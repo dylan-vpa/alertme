@@ -65,6 +65,27 @@ test('marca dirección que no cuadra, punto en el agua, fuera del Distrito y loc
   assert.equal(r.eventos.en_cuerpo_de_agua, 1);
 });
 
+test('con municipios del DANE: manda el límite municipal y se nombra el municipio vecino', () => {
+  const capas = {
+    ...CAPAS, municipio_propio: 'BARRANQUILLA',
+    municipios: fc([
+      pol({ nombre: 'BARRANQUILLA' }, cuadrado(-74.78, 10.96, 0.08)),
+      pol({ nombre: 'GALAPA' }, cuadrado(-74.95, 10.80, 0.05)),
+    ]),
+  };
+  const r = contrastarConTerritorio({
+    inmuebles: [
+      inm({ id_inmueble: 'INM-GALAPA', lat: 10.80, lon: -74.95 }),
+      inm({ id_inmueble: 'INM-BORDE', lat: 10.96, lon: -74.72 }), // dentro de Barranquilla (DANE), fuera del perímetro del POT
+    ],
+  }, capas);
+  const de = (regla) => r.casos.filter((c) => c.regla === regla);
+  assert.deepEqual(de('fuera_del_distrito').map((c) => c.id_registro), ['INM-GALAPA']);
+  assert.match(de('fuera_del_distrito')[0].detalle, /cae en Galapa/);
+  assert.deepEqual(de('fuera_del_perimetro_pot').map((c) => c.id_registro), ['INM-BORDE']);
+  assert.deepEqual(r.resumen.fuera_por_municipio, [{ nombre: 'Galapa', inmuebles: 1 }]);
+});
+
 test('sin capas declaradas no hay contraste; con un archivo que falta se informa el error', async () => {
   assert.equal(contrastarConTerritorio({ inmuebles: [inm()] }, null), null);
   const capas = await leerCapasContraste({ barrios: 'no/existe.geojson' }, ROOT);
@@ -89,5 +110,7 @@ test('con la muestra del reto: solo marca, no altera la muestra ni las cifras de
   assert.ok(c.resumen.direccion_no_cuadra / c.resumen.direccion_evaluada > 0.9);
   assert.ok(c.resumen.en_cuerpo_de_agua > 0);
   assert.equal(c.por_zona.find((z) => z.id_zona === 'ZF-01').fuera_del_distrito, 50);
+  // Con el límite del DANE, la zona ZF-01 «Villa Linda» cae completa en Galapa.
+  assert.deepEqual(c.por_zona.find((z) => z.id_zona === 'ZF-01').municipios_fuera, [{ nombre: 'Galapa', inmuebles: 50 }]);
   assert.ok(c.casos.every((x) => x.accion === 'marcado'));
 });

@@ -53,11 +53,14 @@
     "cuerpos_de_agua": "web/public/abiertos/cienagas-barranquilla.geojson",
     "arroyos": "web/public/abiertos/arroyos-barranquilla.geojson",
     "calles": "data/calles/barranquilla.json.gz",
+    "municipios": "web/public/abiertos/municipios-atlantico.geojson",
+    "municipio_propio": "BARRANQUILLA",
     "fuentes": [
       "Barrios, perímetro y ciénagas: Mapa Capas POT, Alcaldía Distrital de Barranquilla (ArcGIS público)",
       "Sectores: Secretaría de Salud de Barranquilla vía panchicore/barranquilla_geojson (MIT)",
       "Arroyos: servicio Arroyos, Alcaldía Distrital de Barranquilla (ArcGIS público)",
-      "Calles: OpenStreetMap (ODbL 1.0)"
+      "Calles: OpenStreetMap (ODbL 1.0)",
+      "Municipios: Marco Geoestadístico Nacional 2025, DANE (Fuente: Departamento Administrativo Nacional de Estadística: www.dane.gov.co). Simplificación: ytolosa/mapas-colombia, CC BY 4.0"
     ]
   },
   "capas_abiertas": [

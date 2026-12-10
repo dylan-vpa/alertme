@@ -7,7 +7,9 @@
 //
 // Reglas (todas «marcado»):
 //   en_cuerpo_de_agua     el punto cae dentro de una ciénaga o cuerpo de agua del POT
-//   fuera_del_distrito    el punto no cae en el perímetro del Distrito (urbano, expansión ni rural) ni en el agua
+//   fuera_del_distrito    el punto no cae en el perímetro del Distrito (urbano, expansión ni rural) ni en el agua;
+//                         con la capa de municipios del DANE manda el límite municipal y se dice en qué municipio cae
+//   fuera_del_perimetro_pot dentro del municipio según el DANE, pero fuera del perímetro del POT (borde entre capas)
 //   direccion_no_cuadra   la calle o la carrera de la dirección pasa a más de DIRECCION_MAX_M del punto
 //   localidad_no_cuadra   la localidad escrita no es la localidad real del punto
 // Además, por zona: barrios reales que contienen sus puntos y distancia al arroyo real más cercano frente a
@@ -21,7 +23,8 @@ export const DIRECCION_MAX_M = 500;
 
 export const NOMBRE_CONTRASTE = {
   en_cuerpo_de_agua: 'Punto dentro de una ciénaga o cuerpo de agua',
-  fuera_del_distrito: 'Punto fuera del perímetro del Distrito',
+  fuera_del_distrito: 'Punto fuera del Distrito (límite municipal del DANE; sin esa capa, perímetro del POT)',
+  fuera_del_perimetro_pot: 'Punto dentro del límite del DANE pero fuera del perímetro del POT',
   direccion_no_cuadra: `Dirección que no corresponde al punto (calle o carrera a más de ${DIRECCION_MAX_M} m)`,
   localidad_no_cuadra: 'Localidad escrita distinta de la localidad real del punto',
 };
@@ -106,9 +109,9 @@ export async function leerCapasContraste(conf, raiz) {
     return JSON.parse((rel.endsWith('.gz') ? await promisify(zlib.gunzip)(buf) : buf).toString('utf8'));
   };
   try {
-    const [barrios, sectores, perimetro, agua, arroyos, calles] = await Promise.all(
-      [conf.barrios, conf.sectores, conf.perimetro, conf.cuerpos_de_agua, conf.arroyos, conf.calles].map(leer));
-    return { barrios, sectores, perimetro, agua, arroyos, calles, fuentes: conf.fuentes ?? [] };
+    const [barrios, sectores, perimetro, agua, arroyos, calles, municipios] = await Promise.all(
+      [conf.barrios, conf.sectores, conf.perimetro, conf.cuerpos_de_agua, conf.arroyos, conf.calles, conf.municipios].map(leer));
+    return { barrios, sectores, perimetro, agua, arroyos, calles, municipios, municipio_propio: conf.municipio_propio ?? null, fuentes: conf.fuentes ?? [] };
   } catch (e) {
     return { error: `No se pudieron leer las capas de contraste: ${e.message}` };
   }
@@ -124,7 +127,7 @@ export async function leerCapasContraste(conf, raiz) {
 export function contrastarConTerritorio(d, capas, { direcciones = new Map() } = {}) {
   if (!capas || capas.error) return capas?.error ? { error: capas.error } : null;
   const barrios = capaPoligonos(capas.barrios), sectores = capaPoligonos(capas.sectores);
-  const perimetro = capaPoligonos(capas.perimetro), agua = capaPoligonos(capas.agua);
+  const perimetro = capaPoligonos(capas.perimetro), agua = capaPoligonos(capas.agua), municipios = capaPoligonos(capas.municipios);
   const lat0 = d.inmuebles.find((x) => Number.isFinite(x.lat))?.lat ?? 11;
   const xy = proyector(lat0);
   const arroyos = (capas.arroyos?.features ?? []).flatMap((f) => lineas(f.geometry));
@@ -134,25 +137,34 @@ export function contrastarConTerritorio(d, capas, { direcciones = new Map() } = 
 
   const casos = [];
   const marca = (tabla, id, regla, detalle) => casos.push({ tabla, id_registro: id, regla, accion: 'marcado', detalle });
+  // Municipio (DANE) de un punto fuera del perímetro: nombre legible y frase para el detalle.
+  const nombreMun = (m) => (m ? m.toLowerCase().replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase()).replace(/\s(De|La)\s/g, (c) => c.toLowerCase()) : m);
+  const donde = (L) => (L.municipio === undefined ? '' : L.municipio == null ? ' (fuera del Atlántico o en el mar según el DANE)' : `: cae en ${nombreMun(L.municipio)}`);
+  const contarMun = (m, L) => { const k = L.municipio === undefined ? null : nombreMun(L.municipio) ?? 'fuera del Atlántico'; if (k) m.set(k, (m.get(k) ?? 0) + 1); };
+  const fueraPorMunicipio = new Map();
   const lugar = (p) => {
     const b = contiene(barrios, p), s = contiene(sectores, p), a = contiene(agua, p);
-    return {
+    const L = {
       barrio: b?.props.nombre ?? null, localidad: b?.props.localidad ?? null, sector: s?.props.nombre ?? null,
       agua: a ? a.props.nombre ?? 'cuerpo de agua' : null,
       // Las ciénagas quedan por fuera del perímetro del POT: un punto en el agua se marca solo como «en el agua».
-      enDistrito: Boolean(a) || !perimetro.length || Boolean(contiene(perimetro, p)),
+      enPerimetro: Boolean(a) || !perimetro.length || Boolean(contiene(perimetro, p)),
+      municipio: municipios.length ? contiene(municipios, p)?.props.nombre ?? null : undefined,
     };
+    // Con el límite municipal del DANE manda el municipio; sin él, el perímetro del POT.
+    L.enDistrito = L.municipio === undefined || !capas.municipio_propio ? L.enPerimetro : Boolean(a) || clave(L.municipio ?? '') === clave(capas.municipio_propio);
+    return L;
   };
 
   const zonas = new Map();
   const porBarrio = new Map();
-  const r = { inmuebles: 0, con_barrio_real: 0, con_sector_real: 0, barrio_coincide: 0, localidad_coincide: 0, en_cuerpo_de_agua: 0, fuera_del_distrito: 0, direccion_evaluada: 0, direccion_no_cuadra: 0 };
+  const r = { inmuebles: 0, con_barrio_real: 0, con_sector_real: 0, barrio_coincide: 0, localidad_coincide: 0, en_cuerpo_de_agua: 0, fuera_del_distrito: 0, fuera_del_perimetro_pot: 0, direccion_evaluada: 0, direccion_no_cuadra: 0 };
   for (const x of d.inmuebles) {
     if (!Number.isFinite(x.lat) || !Number.isFinite(x.lon)) continue;
     const p = [x.lon, x.lat];
     const L = lugar(p);
     r.inmuebles++;
-    const z = zonas.get(x.id_zona) ?? zonas.set(x.id_zona, { id_zona: x.id_zona, tipo_amenaza: x.tipo_amenaza, inmuebles: 0, en_cuerpo_de_agua: 0, fuera_del_distrito: 0, direccion_no_cuadra: 0, localidad_no_cuadra: 0, barrios: new Map(), arroyo: [], cauce: [] }).get(x.id_zona);
+    const z = zonas.get(x.id_zona) ?? zonas.set(x.id_zona, { id_zona: x.id_zona, tipo_amenaza: x.tipo_amenaza, inmuebles: 0, en_cuerpo_de_agua: 0, fuera_del_distrito: 0, fuera_del_perimetro_pot: 0, direccion_no_cuadra: 0, localidad_no_cuadra: 0, barrios: new Map(), municipios: new Map(), arroyo: [], cauce: [] }).get(x.id_zona);
     z.inmuebles++;
     if (L.barrio) { r.con_barrio_real++; z.barrios.set(L.barrio, (z.barrios.get(L.barrio) ?? 0) + 1); }
     if (L.sector) r.con_sector_real++;
@@ -168,7 +180,13 @@ export function contrastarConTerritorio(d, capas, { direcciones = new Map() } = 
       else { z.localidad_no_cuadra++; marca('inmuebles', x.id_inmueble, 'localidad_no_cuadra', `dice "${x.localidad}"; el punto está en la localidad ${L.localidad} (barrio ${L.barrio})`); }
     }
     if (L.agua) { r.en_cuerpo_de_agua++; z.en_cuerpo_de_agua++; marca('inmuebles', x.id_inmueble, 'en_cuerpo_de_agua', `el punto cae dentro de ${L.agua}: una vivienda no puede estar ahí (palafito o coordenada mal puesta); revisar georreferenciación`); }
-    if (!L.enDistrito) { r.fuera_del_distrito++; z.fuera_del_distrito++; marca('inmuebles', x.id_inmueble, 'fuera_del_distrito', 'el punto queda fuera del perímetro urbano, de expansión y rural del Distrito: puede ser de un municipio vecino'); }
+    if (!L.enDistrito) {
+      r.fuera_del_distrito++; z.fuera_del_distrito++; contarMun(fueraPorMunicipio, L); contarMun(z.municipios, L);
+      marca('inmuebles', x.id_inmueble, 'fuera_del_distrito', `el punto queda fuera del Distrito${donde(L) || ': puede ser de un municipio vecino'}`);
+    } else if (!L.enPerimetro) {
+      r.fuera_del_perimetro_pot++; z.fuera_del_perimetro_pot++;
+      marca('inmuebles', x.id_inmueble, 'fuera_del_perimetro_pot', 'dentro del límite municipal del DANE, pero fuera del perímetro del POT (urbano, expansión y rural): borde entre capas, revisar');
+    }
 
     const dir = leerDireccion(direcciones.get(x.id_inmueble));
     if (dir) {
@@ -187,31 +205,34 @@ export function contrastarConTerritorio(d, capas, { direcciones = new Map() } = 
     }
   }
 
+  const top = (m, k = 4) => [...m].sort((a, b) => b[1] - a[1]).slice(0, k).map(([nombre, n]) => ({ nombre, inmuebles: n }));
   const puntos = (tabla, filas, llave) => {
     const o = { total: 0, en_cuerpo_de_agua: 0, fuera_del_distrito: 0 };
+    const mun = new Map();
     for (const f of filas ?? []) {
       const lat = Number(f.latitud), lon = Number(f.longitud);
       if (f.latitud === '' || f.longitud === '' || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
       const L = lugar([lon, lat]);
       o.total++;
       if (L.agua) { o.en_cuerpo_de_agua++; marca(tabla, f[llave], 'en_cuerpo_de_agua', `el punto cae dentro de ${L.agua}`); }
-      if (!L.enDistrito) { o.fuera_del_distrito++; marca(tabla, f[llave], 'fuera_del_distrito', 'el punto queda fuera del perímetro del Distrito'); }
+      if (!L.enDistrito) { o.fuera_del_distrito++; contarMun(mun, L); marca(tabla, f[llave], 'fuera_del_distrito', `el punto queda fuera del Distrito${donde(L)}`); }
     }
+    if (mun.size) o.fuera_por_municipio = top(mun, 30);
     return o;
   };
   const eventos = puntos('eventos', d.eventos, 'id_evento');
   const estaciones = puntos('estaciones', d.estaciones, 'id_estacion');
 
-  const top = (m, k = 4) => [...m].sort((a, b) => b[1] - a[1]).slice(0, k).map(([nombre, n]) => ({ nombre, inmuebles: n }));
   return {
     nota: 'Contraste con la geografía real (barrios del POT, sectores, perímetro, ciénagas, arroyos y calles de OpenStreetMap). ' +
       'Solo marca: no corrige, no excluye y no cambia el modelo ni la confiabilidad. La muestra es sintética: barrios, localidades y direcciones son inventados; las coordenadas sí caen en Barranquilla.',
     reglas: NOMBRE_CONTRASTE,
     fuentes: capas.fuentes,
-    resumen: r,
-    por_zona: [...zonas.values()].map(({ barrios: b, arroyo, cauce, ...z }) => ({
+    resumen: { ...r, ...(fueraPorMunicipio.size ? { fuera_por_municipio: top(fueraPorMunicipio, 30) } : {}) },
+    por_zona: [...zonas.values()].map(({ barrios: b, municipios: m, arroyo, cauce, ...z }) => ({
       ...z,
       barrios_reales: top(b),
+      ...(m.size ? { municipios_fuera: top(m) } : {}),
       ...(arroyo.length ? { arroyo_real_mediana_m: mediana(arroyo), distancia_cauce_dato_mediana_m: mediana(cauce) } : {}),
     })).sort((a, b) => a.id_zona.localeCompare(b.id_zona)),
     barrios: [...porBarrio.values()].map(({ reales, ...b }) => ({ ...b, barrios_reales: top(reales) })).sort((a, b) => b.inmuebles - a.inmuebles),

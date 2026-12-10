@@ -16,6 +16,7 @@ repositorio (ver `docs/datos-abiertos-barranquilla.md`):
 | Ciénagas y cuerpos de agua | `web/public/abiertos/cienagas-barranquilla.geojson` |
 | Arroyos (264 tramos) | `web/public/abiertos/arroyos-barranquilla.geojson` |
 | Calles y carreras de OpenStreetMap | `data/calles/barranquilla.json.gz` |
+| Límites municipales del Atlántico (DANE, MGN 2025, vía [ytolosa/mapas-colombia](https://github.com/ytolosa/mapas-colombia)) | `web/public/abiertos/municipios-atlantico.geojson` (se regenera con `node scripts/municipios-dane.mjs`) |
 
 Las rutas se declaran en `territorios/barranquilla.json` → `capas_contraste`. Otro municipio que no las declare
 simplemente no tiene contraste.
@@ -29,7 +30,10 @@ simplemente no tiene contraste.
   confiabilidad. La muestra original no se toca (lo verifica `test/contraste.test.js`).
 - Reglas por punto (inmuebles, eventos y estaciones):
   - `en_cuerpo_de_agua`: el punto cae dentro de una ciénaga.
-  - `fuera_del_distrito`: el punto no cae en el perímetro del Distrito (ni urbano, ni de expansión, ni rural) ni en el agua.
+  - `fuera_del_distrito`: el punto cae fuera del límite municipal de Barranquilla según el DANE (y no en el agua); el
+    detalle dice en qué municipio cae. Sin la capa del DANE se usa el perímetro del POT.
+  - `fuera_del_perimetro_pot`: dentro del límite del DANE, pero fuera del perímetro del POT (urbano, expansión y rural).
+    Es un borde entre las dos capas, no un error grave.
   - `direccion_no_cuadra` (inmuebles): la calle o la carrera de `direccion_aprox` pasa a más de 500 m del punto.
   - `localidad_no_cuadra` (inmuebles): la localidad escrita no es la localidad real del barrio donde cae el punto.
 - Por zona: barrios reales donde caen sus puntos, y para inundación la distancia mediana al arroyo real frente a la
@@ -56,8 +60,18 @@ simplemente no tiene contraste.
 | Dirección que no corresponde al punto | 892 de 901 (98 %) | Las direcciones son ficticias: la calle o la carrera de la dirección pasa, en mediana por zona, a entre 1,5 y 7 km del punto. |
 | Localidad distinta de la real | 531 de 910 | "Localidad Norte", "Centro" u "Occidente" no existen como tales; ZD-04, ZI-04 y parte de ZI-05 están en Metropolitana y la muestra dice Suroccidente; ZI-07 está en Riomar. |
 | Puntos dentro de la Ciénaga de Mallorquín | 59 inmuebles (33 de ZF-02, 26 de ZI-06), 7 eventos, la estación EST-04 | La zona del "humedal norte" y la de Puerto Nuevo se dibujaron sobre el agua. |
-| Puntos fuera del Distrito | 135 inmuebles (los 50 de ZF-01, 32 de ZD-03, 30 de ZI-05, 10 de ZD-05, 7 de ZI-06, 6 de ZI-07) y 23 eventos | ZF-01 "Villa Linda" queda completa al suroccidente, fuera del límite del Distrito. |
+| Puntos fuera del Distrito | 53 inmuebles: los 50 de ZF-01 en **Galapa** y 3 de ZI-06 en **Puerto Colombia**; 14 eventos en Galapa | La zona ZF-01 "Villa Linda" se dibujó completa en Galapa, al suroccidente. |
+| Dentro de Barranquilla (DANE) pero fuera del perímetro del POT | 82 inmuebles (32 de ZD-03, 30 de ZI-05, 10 de ZD-05, 6 de ZI-07, 4 de ZI-06) y 9 eventos | Están en el borde suroccidental y norte, donde las dos capas oficiales no coinciden. Son del Distrito. |
 | Cauces inventados | ZI-06 y ZI-07 | Con arroyos reales, la mediana a un arroyo es 1,4 km (ZI-06) y 580 m (ZI-07), aunque el dato dice ~60–80 m: allí la amenaza real es la ciénaga y el río, no un arroyo. En ZI-04 sí coincide (73 m frente a 82 m). |
+
+## Fuentes y licencias de las capas
+
+Las de la tabla de arriba están descritas en `docs/datos-abiertos-barranquilla.md`. Los municipios son del Marco
+Geoestadístico Nacional 2025 del DANE, simplificados por ytolosa/mapas-colombia y publicados con licencia **CC BY 4.0**
+(el código de ese repositorio es MIT). La atribución, que va en el archivo y en la vista de calidad, es:
+
+> Cartografía: Marco Geoestadístico Nacional 2025, DANE (Fuente: Departamento Administrativo Nacional de Estadística:
+> www.dane.gov.co). Simplificación: https://github.com/ytolosa/mapas-colombia, CC BY 4.0.
 
 ## Cómo trata hoy la app cada error de la muestra
 
