@@ -45,6 +45,8 @@ export interface DefPanel {
   orden?: number;
   /** Solo una acción (como «Mapa»): sale en menús y en la paleta, pero nunca se abre como panel. */
   accion?: true;
+  /** Herramienta de apoyo: no va en la barra de íconos ni en los atajos del chat; se abre con Ctrl+K, desde el chat o desde otra ventana. */
+  secundario?: true;
 }
 
 export interface DefAccionEntrada {

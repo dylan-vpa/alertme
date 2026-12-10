@@ -228,7 +228,7 @@ export function BarraSuperior({ rol, titulo, abiertos, alPanel, alPaleta, alNuev
   const { toggleSidebar, open, openMobile, isMobile } = useSidebar();
   const r = ROLES.find((x) => x.id === rol)!;
   const abierta = isMobile ? openMobile : open;
-  const paneles = usePaneles(rol);
+  const paneles = usePaneles(rol).filter((p) => !p.secundario);
   return (
     <header className="relative z-30 flex h-14 shrink-0 items-center gap-1.5 bg-background px-3 sm:px-4">
       <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label={abierta ? 'Cerrar barra lateral' : 'Abrir barra lateral'} aria-expanded={abierta}

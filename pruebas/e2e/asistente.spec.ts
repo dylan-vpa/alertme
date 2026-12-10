@@ -138,6 +138,20 @@ test.describe('ventanas sobre el chat y el mapa', () => {
 });
 
 test.describe('ventanas: mover, tamaño, minimizar y maximizar', () => {
+  test('la barra no muestra las herramientas de apoyo; se abren desde la ventana que las usa', async ({ page }) => {
+    await abrir(page);
+    const barra = page.getByRole('navigation', { name: 'Vistas' });
+    test.skip(!(await barra.isVisible()), 'el encabezado muestra los íconos desde 1024 px');
+    await expect(barra.getByRole('button', { name: 'Abrir Campañas y alertas' })).toBeVisible();
+    await expect(barra.getByRole('button', { name: /Predio por dirección|Agente ciudadano/ })).toHaveCount(0);
+    await barra.getByRole('button', { name: 'Abrir Campañas y alertas' }).click();
+    await ventana(page, 'Campañas y alertas').getByRole('button', { name: /^Probar el agente/ }).click();
+    await expect(ventana(page, 'Agente ciudadano')).toBeVisible();
+    await barra.getByRole('button', { name: 'Abrir Ciudadanía' }).click();
+    await ventana(page, 'Ciudadanía').getByRole('button', { name: 'Buscar un predio por dirección' }).click();
+    await expect(ventana(page, 'Predio por dirección')).toBeVisible();
+  });
+
   test('el contenido largo de cada ventana se recorre con la rueda', async ({ page }) => {
     test.setTimeout(120_000);
     await abrir(page);

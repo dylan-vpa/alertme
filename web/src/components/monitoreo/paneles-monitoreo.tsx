@@ -278,7 +278,7 @@ registrarPanel({
   componente: PanelCiclo,
 });
 registrarPanel({
-  id: 'predio', titulo: 'Predio por dirección', icono: Home, orden: 8, roles: ['funcionario', 'campo'],
+  id: 'predio', titulo: 'Predio por dirección', icono: Home, orden: 8, roles: ['funcionario', 'campo'], secundario: true,
   descripcion: 'Tarjeta del predio y sus hogares buscando por dirección',
   palabras: ['direccion', 'predio', 'ciudadano', 'tarjeta', 'ficha', 'buscar', 'vivienda', 'hogar'],
   componente: PanelPredio,
