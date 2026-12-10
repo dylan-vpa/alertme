@@ -45,7 +45,12 @@ Luego abra http://app.localhost:4321 (lleva al ingreso de la app) y http://local
 - **Configuración** (al pie de la barra lateral):
   - **Servicios:** estado de QVAC, Fabric del evento o este equipo, mensajería y datos abiertos.
   - **Base de conocimiento:** documentos que el chat puede citar.
-  - **Agente:** flujos automáticos. Cada uno tiene un disparador (lluvia o una hora fija), condiciones, pasos, una aprobación humana, el envío, los destinatarios y los mensajes. Se ve una vista previa antes de guardar, y cada versión queda en un historial que se puede restaurar.
+  - **Agente:** flujos automáticos. Cada uno tiene un disparador (lluvia o una hora fija), condiciones, pasos, una aprobación humana, el envío, los destinatarios y los mensajes.
+    - Se ven en un **lienzo**, de arriba abajo, con las ramas reales: «no se cumplen» termina sin aviso y la aprobación puede rechazar el aviso o dejarlo vencer (30 min). A la izquierda del envío están a quién le llega y qué dice.
+    - Toque un bloque (o enfóquelo y pulse Enter) para editarlo. Los bloques se arrastran, y la posición se recuerda en ese navegador; «Ordenar» los vuelve a acomodar.
+    - Cada paso se activa, se salta o se quita desde su bloque. «Agregar paso» lo pone en su lugar, porque el orden es fijo: calcular → filtrar → priorizar → redactar → aprobar → enviar. En los avisos a hogares la aprobación no se puede quitar.
+    - «Pantalla completa» muestra todo el flujo, y «Lista» muestra los mismos bloques en un riel.
+    - Nada cambia hasta «Guardar cambios». «Vista previa» muestra qué pasaría ahora con el clima real, sin enviar nada, y cada versión queda en un historial que se puede restaurar.
 - **Campo:** revisa las visitas y las fotos que registra el equipo de Campo. No recalculan el modelo hasta que Prevención las acepta.
 
 ## Admin
