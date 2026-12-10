@@ -17,9 +17,10 @@ export const ESTILO_MAPA: StyleSpecification = {
     },
   },
   layers: [
-    { id: 'fondo', type: 'background', paint: { 'background-color': '#f5f5f4' } },
+    { id: 'fondo', type: 'background', paint: { 'background-color': '#eaeff4' } },
     { id: 'base', type: 'raster', source: 'base',
-      paint: { 'raster-saturation': -1, 'raster-contrast': -0.1, 'raster-brightness-min': 0.42, 'raster-brightness-max': 1 } },
+      // Fondo calmado y un poco frío: las calles quedan de referencia y las zonas son las que se leen.
+      paint: { 'raster-saturation': -1, 'raster-contrast': -0.3, 'raster-brightness-min': 0.5, 'raster-brightness-max': 1, 'raster-opacity': 0.8 } },
   ],
 };
 
@@ -40,13 +41,26 @@ export function estiloLocal(origen: string): StyleSpecification {
 }
 
 export const ACENTO = '#0d9488';
-export const CAUCE = '#3d8fd1';
+export const CAUCE = '#2b86d9';
 
-/** Tono sobrio por tipo de amenaza (relleno muy suave y borde fino). */
+/** Trama de puntos de un color («trama-#rrggbb»): marca la franja de amenaza alta sin depender solo del color. */
+export function agregarTrama(m: { addImage: (id: string, img: ImageData, o: { pixelRatio: number }) => void; hasImage: (id: string) => boolean }, color: string) {
+  const nombre = `trama-${color}`;
+  if (m.hasImage(nombre)) return nombre;
+  const lienzo = document.createElement('canvas'); lienzo.width = lienzo.height = 16;
+  const g = lienzo.getContext('2d'); if (!g) return nombre;
+  g.fillStyle = color; g.globalAlpha = 0.55;
+  // Dos puntos al tresbolillo: la trama se ve tejida, no en cuadrícula.
+  for (const [x, y] of [[4, 4], [12, 12]]) { g.beginPath(); g.arc(x, y, 1.7, 0, Math.PI * 2); g.fill(); }
+  m.addImage(nombre, g.getImageData(0, 0, 16, 16), { pixelRatio: 2 });
+  return nombre;
+}
+
+/** Tono por tipo de amenaza: agua, tierra y fuego, con contraste suficiente sobre el fondo gris. */
 export const COLOR_AMENAZA: Record<string, string> = {
-  inundacion: '#4f7da3',
-  deslizamiento: '#8a7550',
-  incendio_forestal: '#9a6157',
+  inundacion: '#2f7dbd',
+  deslizamiento: '#a4702a',
+  incendio_forestal: '#c0523f',
 };
 export const COLOR_AMENAZA_OTRA = '#71717a';
 

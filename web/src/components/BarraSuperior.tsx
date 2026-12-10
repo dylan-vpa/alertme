@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bot, HardHat, ChevronsUpDown, PanelLeft, ShieldCheck, Settings, UserCog, LogIn, LogOut, KeyRound, Search, SquarePen, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { Bot, HardHat, ChevronsUpDown, PanelLeft, ShieldCheck, Settings, UserCog, UsersRound, LogIn, LogOut, KeyRound, Search, SquarePen, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { api, useFuente } from '@/lib/api';
 import type { Estado, Rol } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -17,9 +17,10 @@ import { Historial } from './espacio/Historial';
 import { fijarTema } from '@/lib/tema';
 
 /** Pantallas: el Asistente (chat + mapa + paneles) y, al pie de la barra, Configuración y Usuarios. */
-export type Vista = 'asistente' | 'config' | 'usuarios';
+export type Vista = 'asistente' | 'ciudadania' | 'config' | 'usuarios';
 export const VISTAS: { id: Vista; nombre: string; Icono: LucideIcon; soloFuncionario?: boolean; soloAdmin?: boolean }[] = [
   { id: 'asistente', nombre: 'Asistente', Icono: Bot },
+  { id: 'ciudadania', nombre: 'Ciudadanía', Icono: UsersRound, soloFuncionario: true },
   { id: 'config', nombre: 'Configuración', Icono: Settings, soloFuncionario: true },
   { id: 'usuarios', nombre: 'Usuarios', Icono: UserCog, soloAdmin: true },
 ];

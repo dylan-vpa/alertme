@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, ExpressionSpecification, MapLayerMouseEvent } from 'maplibre-gl';
 import type { InmuebleRiesgo, Nivel } from '@/lib/types';
 import { AMENAZA, NIVEL, NIVELES, n, pt } from '@/lib/dominio';
-import { ACENTO, CAUCE, COLOR_AMENAZA, ESTILO_MAPA, RANGO, agregarIconosNivel, cifraGrupo, colorAmenaza, colorRango, estiloLocal } from '@/lib/mapa-estilo';
+import { ACENTO, CAUCE, COLOR_AMENAZA, COLOR_AMENAZA_OTRA, ESTILO_MAPA, RANGO, agregarIconosNivel, agregarTrama, cifraGrupo, colorAmenaza, colorRango, estiloLocal } from '@/lib/mapa-estilo';
 import type { StyleSpecification } from 'maplibre-gl';
 
 // Si el servidor tiene el fondo de calles local (data/basemap), el mapa funciona sin internet; si no, usa OSM en línea.
@@ -21,7 +21,8 @@ const ALTA: ExpressionSpecification = ['==', ['get', 'nivel_amenaza'], 'alta'];
 const ES_GRUPO: ExpressionSpecification = ['has', 'point_count'];
 const NO_GRUPO: ExpressionSpecification = ['!', ['has', 'point_count']];
 const NINGUNA: ExpressionSpecification = ['==', ['get', 'id_zona'], '\u0000'];
-const RELLENO_AMENAZA: ExpressionSpecification = ['case', ALTA, 0.13, 0.05];
+const RELLENO_AMENAZA: ExpressionSpecification = ['case', ALTA, 0.2, 0.09];
+const TRAMA_AMENAZA = ['match', ['get', 'tipo_amenaza'], ...Object.entries(COLOR_AMENAZA).flatMap(([k, c]) => [k, `trama-${c}`]), `trama-${COLOR_AMENAZA_OTRA}`] as unknown as ExpressionSpecification;
 const ZOOM_GRUPOS = 13; // a partir de 14 se ven los inmuebles uno por uno
 
 interface Props {
@@ -154,26 +155,36 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
       // Zonas: relleno muy suave por tipo de amenaza (alta un poco más intensa) y borde fino
       m.addLayer({ id: 'zona-relleno', type: 'fill', source: 'zonas', filter: ZONA,
         paint: { 'fill-color': colorAmenaza, 'fill-opacity': RELLENO_AMENAZA } });
-      // Vista pública: trama de puntos en la franja de amenaza alta y brillo suave en el borde (se encienden con marcasZona).
-      m.addLayer({ id: 'zona-trama', type: 'fill', source: 'zonas', filter: ['all', ZONA, ALTA], layout: { visibility: 'none' }, paint: { 'fill-opacity': 0.9 } });
-      m.addLayer({ id: 'zona-brillo', type: 'line', source: 'zonas', filter: ZONA, layout: { 'line-join': 'round', visibility: 'none' },
-        paint: { 'line-color': colorAmenaza, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 11], 'line-blur': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 10], 'line-opacity': 0.32 } });
+      // Trama de puntos en la franja de amenaza alta y brillo suave alrededor de cada zona.
+      for (const c of [...Object.values(COLOR_AMENAZA), COLOR_AMENAZA_OTRA]) agregarTrama(m, c);
+      m.addLayer({ id: 'zona-trama', type: 'fill', source: 'zonas', filter: ['all', ZONA, ALTA], paint: { 'fill-pattern': TRAMA_AMENAZA, 'fill-opacity': 0.9 } });
+      m.addLayer({ id: 'zona-brillo', type: 'line', source: 'zonas', filter: ZONA, layout: { 'line-join': 'round' },
+        paint: { 'line-color': colorAmenaza, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 12], 'line-blur': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 11], 'line-opacity': 0.3 } });
       m.addLayer({ id: 'zona-foco-relleno', type: 'fill', source: 'zonas', filter: NINGUNA,
         paint: { 'fill-color': ACENTO, 'fill-opacity': 0.07 } });
       m.addLayer({ id: 'zona-alerta', type: 'fill', source: 'zonas', filter: NINGUNA,
         paint: { 'fill-color': colorAlerta, 'fill-opacity': 0.28 } });
+      // Borde con casco blanco: la zona se despega del fondo de calles.
+      m.addLayer({ id: 'zona-borde-casco', type: 'line', source: 'zonas', filter: ZONA,
+        layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0, 13, 0.85], 'line-width': ['case', ALTA, 3.6, 2.8] } });
       m.addLayer({ id: 'zona-borde', type: 'line', source: 'zonas', filter: ZONA,
         layout: { 'line-join': 'round' },
-        paint: { 'line-color': colorAmenaza, 'line-opacity': ['case', ALTA, 0.7, 0.4], 'line-width': ['case', ALTA, 1, 0.75] } });
+        // A escala de ciudad el borde es fino (las zonas son franjas angostas); al acercarse gana cuerpo.
+        paint: { 'line-color': colorAmenaza, 'line-opacity': ['case', ALTA, 0.95, 0.7], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ALTA, 0.7, 0.4], 13.5, ['case', ALTA, 1.7, 1.2]] } });
       m.addLayer({ id: 'zona-alerta-borde', type: 'line', source: 'zonas', filter: NINGUNA,
         layout: { 'line-join': 'round' }, paint: { 'line-color': colorAlerta, 'line-width': 2 } });
       m.addLayer({ id: 'zona-resaltada', type: 'line', source: 'zonas', filter: NINGUNA,
         layout: { 'line-join': 'round' }, paint: { 'line-color': ACENTO, 'line-width': 1.8, 'line-opacity': 0.9 } });
+      m.addLayer({ id: 'zona-activa-casco', type: 'line', source: 'zonas', filter: NINGUNA,
+        layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.9 } });
       m.addLayer({ id: 'zona-activa', type: 'line', source: 'zonas', filter: NINGUNA,
-        layout: { 'line-join': 'round' }, paint: { 'line-color': ACENTO, 'line-width': 2.2 } });
+        layout: { 'line-join': 'round' }, paint: { 'line-color': '#0a1628', 'line-width': 2.4 } });
+      m.addLayer({ id: 'cauces-casco', type: 'line', source: 'zonas', filter: ['==', ['get', 'elemento'], 'cauce'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0, 14, 5, 17, 7.5], 'line-opacity': 0.9 } });
       m.addLayer({ id: 'cauces', type: 'line', source: 'zonas', filter: ['==', ['get', 'elemento'], 'cauce'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': CAUCE, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 14, 1.8, 17, 3], 'line-opacity': 0.85 } });
+        paint: { 'line-color': CAUCE, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 14, 2.6, 17, 4], 'line-opacity': 0.95 } });
 
       // Propagación: trazo rojo que avanza sobre el cauce
       m.addLayer({ id: 'prop-linea-fondo', type: 'line', source: 'prop', filter: ['==', ['get', '_k'], 'linea'],
@@ -182,11 +193,13 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
         layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': '#dc2626', 'line-width': 3, 'line-dasharray': [0, 4, 3] } });
 
       // Grupos (zoom de ciudad): color del peor nivel que contienen y la cifra adentro
+      m.addLayer({ id: 'grupo-halo', type: 'circle', source: 'inmuebles', filter: ES_GRUPO,
+        paint: { 'circle-color': colorRango, 'circle-radius': ['step', ['get', 'point_count'], 16, 10, 19, 30, 22.5, 80, 26], 'circle-opacity': 0.2 } });
       m.addLayer({ id: 'grupo', type: 'circle', source: 'inmuebles', filter: ES_GRUPO,
         paint: {
           'circle-color': colorRango,
-          'circle-radius': ['step', ['get', 'point_count'], 10, 10, 12, 30, 14.5, 80, 17],
-          'circle-opacity': 0.92, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5,
+          'circle-radius': ['step', ['get', 'point_count'], 11, 10, 13, 30, 15.5, 80, 18],
+          'circle-opacity': 1, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2,
         } });
       // La cifra se dibuja en canvas (cifraGrupo) para no depender de glifos descargados: funciona sin internet.
       m.addLayer({ id: 'grupo-cifra', type: 'symbol', source: 'inmuebles', filter: ES_GRUPO,
@@ -285,31 +298,19 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     if (entradas.length) {
       const porZona = ['match', ['get', 'id_zona'], ...entradas.flat(), '#a1a1aa'] as unknown as ExpressionSpecification;
       m.setPaintProperty('zona-relleno', 'fill-color', porZona);
-      m.setPaintProperty('zona-relleno', 'fill-opacity', ['case', ALTA, 0.34, 0.2]);
+      m.setPaintProperty('zona-relleno', 'fill-opacity', ['case', ALTA, 0.36, 0.2]);
       m.setPaintProperty('zona-borde', 'line-color', porZona);
-      m.setPaintProperty('zona-borde', 'line-opacity', ['case', ALTA, 0.85, 0.5]);
-      m.setPaintProperty('zona-borde', 'line-width', marcasZona ? ['case', ALTA, 1.6, 1.1] : ['case', ALTA, 1, 0.75]);
-      if (marcasZona) {
-        // Una imagen de trama por color de nivel (un punto en una celda de 7 px).
-        for (const c of new Set(entradas.map(([, color]) => color))) {
-          const nombre = `trama-${c}`;
-          if (m.hasImage(nombre)) continue;
-          const lienzo = document.createElement('canvas'); lienzo.width = lienzo.height = 14;
-          const g = lienzo.getContext('2d'); if (!g) continue;
-          g.fillStyle = c; g.globalAlpha = 0.6;
-          g.beginPath(); g.arc(7, 7, 2.1, 0, Math.PI * 2); g.fill();
-          m.addImage(nombre, g.getImageData(0, 0, 14, 14), { pixelRatio: 2 });
-        }
+      {
+        for (const c of new Set(entradas.map(([, color]) => color))) agregarTrama(m, c);
         m.setPaintProperty('zona-trama', 'fill-pattern', ['match', ['get', 'id_zona'], ...entradas.flatMap(([id, c]) => [id, `trama-${c}`]), `trama-${entradas[0][1]}`] as unknown as ExpressionSpecification);
         m.setPaintProperty('zona-brillo', 'line-color', porZona);
       }
-      for (const id of ['zona-trama', 'zona-brillo']) m.setLayoutProperty(id, 'visibility', marcasZona ? 'visible' : 'none');
     } else {
-      for (const id of ['zona-trama', 'zona-brillo']) m.setLayoutProperty(id, 'visibility', 'none');
+      m.setPaintProperty('zona-trama', 'fill-pattern', TRAMA_AMENAZA);
+      m.setPaintProperty('zona-brillo', 'line-color', colorAmenaza);
       m.setPaintProperty('zona-relleno', 'fill-color', colorAmenaza);
       m.setPaintProperty('zona-relleno', 'fill-opacity', RELLENO_AMENAZA);
       m.setPaintProperty('zona-borde', 'line-color', colorAmenaza);
-      m.setPaintProperty('zona-borde', 'line-opacity', ['case', ALTA, 0.7, 0.4]);
     }
   }, [coloresZona, listo, marcasZona]);
 
@@ -336,12 +337,17 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
       const color = coloresZona?.[id] ?? COLOR_AMENAZA[z.tipo] ?? '#71717a';
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = 'marca-zona group relative grid size-8 place-items-center rounded-full border-2 border-white text-white shadow-[0_4px_14px_-4px_rgb(10_22_40/0.55)] outline-none transition-transform hover:scale-110 focus-visible:scale-110 focus-visible:ring-3 focus-visible:ring-ring';
+      el.className = 'marca-zona group relative grid size-9 place-items-center rounded-full border-[2.5px] border-white text-white shadow-[0_6px_16px_-4px_rgb(10_22_40/0.6)] outline-none transition-transform hover:z-10 focus-visible:z-10 hover:scale-110 focus-visible:scale-110 focus-visible:ring-3 focus-visible:ring-ring';
       el.style.background = color;
       el.innerHTML = `${enAlerta.has(id) ? '<span class="absolute -inset-1.5 animate-ping rounded-full border-2 motion-reduce:hidden" style="border-color:' + colorAlerta + '"></span>' : ''}<svg viewBox="0 0 24 24" class="relative size-4" fill="currentColor" aria-hidden="true">${ICONO_AMENAZA[z.tipo] ?? '<circle cx="12" cy="12" r="5"/>'}</svg>`;
       const etiqueta = `${z.nombre}${enAlerta.has(id) ? ' (en alerta por lluvia)' : ''}: ver su riesgo`;
       el.setAttribute('aria-label', etiqueta);
-      el.title = z.nombre;
+      // Nombre de la zona al pasar el cursor o al enfocar con teclado (el nombre accesible ya va en aria-label).
+      const rotulo = document.createElement('span');
+      rotulo.className = 'pointer-events-none absolute top-full left-1/2 mt-1.5 -translate-x-1/2 rounded-full bg-[#0a1628] px-2.5 py-1 text-[0.6875rem] font-medium whitespace-nowrap text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100';
+      rotulo.setAttribute('aria-hidden', 'true');
+      rotulo.textContent = z.nombre.replace(/^(Inundación|Deslizamiento|Incendio forestal)\s+/i, '');
+      el.appendChild(rotulo);
       el.addEventListener('click', (e) => { e.stopPropagation(); if (cb.current.alZona) cb.current.alZona(id); else cb.current.alPunto?.(z.centro[0], z.centro[1]); });
       return new maplibregl.Marker({ element: el }).setLngLat(z.centro).addTo(m);
     });
@@ -387,7 +393,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
 
   useEffect(() => {
     const m = mapa.current; if (!m || !listo) return;
-    m.setFilter('zona-activa', ['all', ZONA, ['==', ['get', 'id_zona'], zonaActiva ?? '\u0000']]);
+    for (const id of ['zona-activa-casco', 'zona-activa']) m.setFilter(id, ['all', ZONA, ['==', ['get', 'id_zona'], zonaActiva ?? '\u0000']]);
   }, [zonaActiva, listo]);
 
   // Zonas en alerta por lluvia, con un pulso suave (se apaga con movimiento reducido)
@@ -484,7 +490,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
     const m = mapa.current;
     if (!m || !listo) return;
     const ver = (ids: string[], v: boolean) => ids.forEach((id) => { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none'); });
-    ver(['zona-relleno', 'zona-borde', 'grupo', 'grupo-cifra', 'inm'], capaRiesgo);
+    ver(['zona-relleno', 'zona-trama', 'zona-brillo', 'zona-borde-casco', 'zona-borde', 'grupo-halo', 'grupo', 'grupo-cifra', 'inm'], capaRiesgo);
     ver(['zona-alerta', 'zona-alerta-borde', 'inm-halo'], capaAlertas);
   }, [listo, capaRiesgo, capaAlertas]);
 
