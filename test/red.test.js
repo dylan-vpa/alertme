@@ -17,7 +17,7 @@ async function puertoLibre() {
 }
 function arrancar(env) {
   const p = spawn(process.execPath, ['server/index.js'], { stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, APP_HOST: '', IA: 'off', AUTH_DB: DB, DEMO: '', AUTH_DEMO: '', HOST: '', ...env } });
+    env: { ...process.env, APP_HOST: '', IA: 'off', AUTH_DB: DB, DEMO: '', AUTH_DEMO: '', HOST: '', CONV_DB: path.join(path.dirname(DB), 'conv.db'), NOTIF_DB: path.join(path.dirname(DB), 'bitacora.db'), MONITOREO: 'off', ...env } });
   procesos.push(p);
   let log = ''; p.stdout.on('data', (d) => { log += d; }); p.stderr.on('data', (d) => { log += d; });
   return { p, log: () => log };
