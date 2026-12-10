@@ -83,25 +83,31 @@ body.sin-texto .t,body.sin-texto .t *{color:transparent!important;-webkit-text-f
 <!-- 2 · Gancho -->
 <section class="lamina oscura" id="l2">
   <div class="t kick">20 de septiembre · 1:00 p. m. · Puerto Nuevo</div>
-  <div class="t h1" style="position:absolute;left:100px;top:180px;width:1700px;font-size:500px;color:#ff3b30;letter-spacing:-.05em">188 %</div>
-  <div class="t" style="position:absolute;left:120px;top:760px;width:1500px;font-size:56px;line-height:1.2;font-weight:600;color:#fafafa">del umbral de lluvia. Caen 47 mm por hora;<br><span style="color:#a3a3a3">el límite de la zona es 25.</span></div>
+  <div class="t h1" style="position:absolute;left:100px;top:220px;width:1100px;font-size:380px;color:#ff3b30;letter-spacing:-.05em">188 %</div>
+  <div class="t" style="position:absolute;left:120px;top:660px;width:1000px;font-size:48px;line-height:1.2;font-weight:600;color:#fafafa">del umbral de lluvia.<br>Caen 47 mm por hora;<br><span style="color:#a3a3a3">el límite de la zona es 25.</span></div>
   <div class="t num" style="color:#737373">05</div>
+  <div class="marco" style="left:1180px;top:130px;width:640px;height:820px;border-color:#262626"><img src="../capturas/alertas.jpg" alt="" style="object-position:62% top"></div>
 </section>
 
 <!-- Solución en cuatro golpes -->
 <section class="lamina" id="lgolpes">
   <div class="t kick">La solución</div>
-  <div class="t h1" style="position:absolute;left:118px;top:160px;width:1700px;font-size:88px">Lo que recibe la Secretaría.</div>
+  <div class="t h1" style="position:absolute;left:118px;top:160px;width:1700px;font-size:80px">Lo que recibe la Secretaría.</div>
   <div id="golpes"></div>
   <div class="t num">06</div>
 </section>
 
 <!-- Demo en vivo -->
 <section class="lamina oscura" id="ldemo">
-  <div class="t kick">Demo en vivo · 90 segundos</div>
-  <div class="t h1" style="position:absolute;left:112px;top:190px;width:1700px;font-size:150px">En este portátil.<br><span style="color:var(--acento2)">Sin wifi.</span></div>
-  <div class="t" style="position:absolute;left:120px;top:600px;width:1650px;font-size:38px;line-height:1.55;color:#d4d4d4">1 · Una ciudadana escribe su dirección.<br>2 · Prevención pregunta por qué una vivienda es crítica.<br>3 · Llueve 47 mm: alerta y aviso solo a quien aceptó.</div>
+  <div class="t kick">Demo en vivo · 75 segundos</div>
+  <div class="t h1" style="position:absolute;left:112px;top:170px;width:1700px;font-size:130px">En este portátil.<br><span style="color:var(--acento2)">Sin wifi.</span></div>
   <div class="t num" style="color:#737373">07</div>
+  <div class="marco" style="left:120px;top:520px;width:535px;height:390px;border-color:#262626"><img src="../capturas/landing.jpg" alt="" style="object-position:left top"></div>
+  <div class="t" style="position:absolute;left:120px;top:935px;width:535px;font-size:30px;font-weight:600;color:#e5e5e5">1 · Escribe su dirección</div>
+  <div class="marco" style="left:695px;top:520px;width:535px;height:390px;border-color:#262626"><img src="../capturas/inmueble.jpg" alt="" style="object-position:left top"></div>
+  <div class="t" style="position:absolute;left:695px;top:935px;width:535px;font-size:30px;font-weight:600;color:#e5e5e5">2 · ¿Por qué es crítica?</div>
+  <div class="marco" style="left:1270px;top:520px;width:535px;height:390px;border-color:#262626"><img src="../capturas/alertas.jpg" alt="" style="object-position:62% top"></div>
+  <div class="t" style="position:absolute;left:1270px;top:935px;width:535px;font-size:30px;font-weight:600;color:#e5e5e5">3 · Llueve 47 mm: aviso</div>
 </section>
 
 <!-- 6 · Meta -->
@@ -136,7 +142,7 @@ body.sin-texto .t,body.sin-texto .t *{color:transparent!important;-webkit-text-f
   <div class="t kick">El equipo</div>
   <div class="t h1" style="position:absolute;left:112px;top:180px;width:1000px;font-size:150px;line-height:1">Un equipo<br>de uno.</div>
   <div class="t" style="position:absolute;left:120px;top:540px;width:960px;font-size:44px;font-weight:700">Dylan Peña Arango</div>
-  <div class="t" style="position:absolute;left:120px;top:620px;width:960px;font-size:32px;line-height:1.55;color:var(--ink2)">Consejero Local de Juventud, Suroccidente de Barranquilla.<br>Joven investigador: semilleros y COP16 de Cali.<br>Construye agentes de IA de voz y chat.<br>Hoy, AlertMe: del prototipo al sistema.</div>
+  <div class="t" style="position:absolute;left:120px;top:620px;width:960px;font-size:32px;line-height:1.55;color:var(--ink2)">Activista y líder juvenil de Barranquilla.<br>Joven investigador: semilleros y COP16 de Cali.<br>Construye agentes de IA de voz y chat.<br>Hoy, AlertMe: del prototipo al sistema.</div>
   <div class="marco" style="left:1180px;top:130px;width:620px;height:820px"><img src="../capturas/equipo.jpg" alt="" onerror="this.src='../capturas/inmueble-tarjeta.jpg'"></div>
   <div class="t num">10</div>
 </section>
@@ -364,16 +370,17 @@ document.querySelectorAll('[data-i]').forEach((e) => { e.innerHTML = ico(e.datas
       <div class="t" style="position:absolute;left:${x}px;top:${y+200}px;width:530px;font-size:30px;color:#737373">${d}</div>`; });
   $('#cifras').innerHTML = h; }
 
-// golpes de la solución
-{ const G = [['phone-call','Red de contactos','SMS, WhatsApp, Telegram, llamada y push. Solo a quien aceptó.','#3b82f6'],
-             ['message-circle','Agente con flujos propios','La Secretaría arma sus reglas: si llueve sobre el umbral, prioriza, redacta y pide aprobación.','#0f766e'],
-             ['globe','Mapa y plan con costo','Cada vivienda con su riesgo de 0 a 100 y un plan con orden, medida y presupuesto.','#ea580c'],
-             ['audio-lines','IA QVAC, local','Los datos de un hogar nunca salen del equipo. Cero IAs cerradas en la nube.','#b91c1c']];
-  let h = ''; G.forEach(([i, t, d, c], k) => { const x = 120 + (k % 2) * 860, y = 340 + Math.floor(k / 2) * 330;
-    h += `<div style="position:absolute;left:${x}px;top:${y}px;width:96px;height:96px;border-radius:26px;background:${c}"></div>
-      <div class="ico" style="position:absolute;left:${x+26}px;top:${y+26}px;width:44px;height:44px;color:#fff">${ico(i)}</div>
-      <div class="t" style="position:absolute;left:${x+130}px;top:${y}px;width:660px;font-size:46px;font-weight:900;letter-spacing:-.02em">${t}</div>
-      <div class="t" style="position:absolute;left:${x+130}px;top:${y+66}px;width:660px;font-size:28px;line-height:1.4;color:#737373">${d}</div>`; });
+// golpes de la solución, cada uno con su pantalla real
+{ const G = [['phone-call','Red de contactos','SMS, WhatsApp, Telegram, llamada y push. Solo a quien aceptó.','#3b82f6','campanas.jpg','left top'],
+             ['message-circle','Agente con flujos','Ustedes ponen la regla; él prioriza, redacta y pide aprobación.','#0f766e','config-agente.jpg','left top'],
+             ['globe','Mapa y plan con costo','Riesgo de cada vivienda y un plan con orden y presupuesto.','#ea580c','plan.jpg','left top'],
+             ['audio-lines','IA QVAC, local','Los datos de un hogar nunca salen del equipo.','#b91c1c','asistente.jpg','right top']];
+  let h = ''; G.forEach(([i, t, d, c, img, pos], k) => { const x = 120 + k * 426;
+    h += `<div class="marco" style="left:${x}px;top:300px;width:400px;height:390px;border-radius:22px"><img src="../capturas/${img}" alt="" style="object-position:${pos}"></div>
+      <div style="position:absolute;left:${x}px;top:730px;width:64px;height:64px;border-radius:18px;background:${c}"></div>
+      <div class="ico" style="position:absolute;left:${x+17}px;top:747px;width:30px;height:30px;color:#fff">${ico(i)}</div>
+      <div class="t" style="position:absolute;left:${x}px;top:815px;width:400px;font-size:36px;font-weight:900;letter-spacing:-.02em">${t}</div>
+      <div class="t" style="position:absolute;left:${x}px;top:868px;width:390px;font-size:24px;line-height:1.4;color:#737373">${d}</div>`; });
   $('#golpes').innerHTML = h; }
 
 // rentable
