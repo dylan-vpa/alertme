@@ -17,6 +17,8 @@ import { rutasNotificaciones } from './notificaciones.js';
 import { exigir } from './permisos.js';
 import { alertasLluviaReal, climaPublico, climaZonas } from '../clima/openmeteo.js';
 import { rutasAgente } from '../agente/rutas.js';
+import { rutasCampanas } from '../campanas/rutas.js';
+import { rutasCanales } from '../canales/rutas.js';
 import { fuenteDatosAbiertos, resumenDatosAbiertos } from '../datos_abiertos/index.js';
 
 const soloFuncionario = (ctx) => {
@@ -219,6 +221,10 @@ export function crearRutas(datos, opcionesNotificaciones) {
 
   // ---- Flujos de análisis y ajustes del agente (solo Prevención; ver server/agente) ----
   rutasAgente(r, datos);
+
+  // ---- Campañas con plantillas y alerta temprana urgente; agente ciudadano por SMS, WhatsApp y llamada ----
+  rutasCampanas(r, datos, opcionesNotificaciones);
+  rutasCanales(r, datos, opcionesNotificaciones);
 
   return async function manejar(req, res, url, rol) {
     const m = r.buscar(req.method, url.pathname);

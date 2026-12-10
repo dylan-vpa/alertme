@@ -6,7 +6,10 @@ export type EstadoDestino = 'pendiente' | 'en_cola' | 'aceptado' | 'enviado' | '
 export interface Aviso {
   id: string;
   nombre_zona: string;
-  nivel: Nivel;
+  /** null en las campañas por barrio (tipo «campana»). */
+  nivel: Nivel | null;
+  tipo?: 'campana';
+  barrios?: string[];
   modo: ModoAviso;
   destinatarios: number;
   estado: 'borrador' | 'vencido' | 'procesando' | 'seguimiento' | 'finalizado' | 'cancelado' | 'interrumpido';

@@ -30,3 +30,4 @@ data/kb/*.tmp
 # Respuestas de clima y bitácora local de mensajería.
 data/clima/
 data/notificaciones/
+data/campanas/

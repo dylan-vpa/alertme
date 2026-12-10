@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bot, HardHat, ChevronsUpDown, PanelLeft, ShieldCheck, Users, Settings, UserCog, LogIn, LogOut, KeyRound, Search, SquarePen, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { Bot, HardHat, ChevronsUpDown, PanelLeft, ShieldCheck, Settings, UserCog, LogIn, LogOut, KeyRound, Search, SquarePen, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { api, useFuente } from '@/lib/api';
 import type { Estado, Rol } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -24,11 +24,10 @@ export const VISTAS: { id: Vista; nombre: string; Icono: LucideIcon; soloFuncion
   { id: 'usuarios', nombre: 'Usuarios', Icono: UserCog, soloAdmin: true },
 ];
 
-// Los 3 actores del reto: equipo de prevención, funcionario de campo y familia (ciudadanía).
+// Roles de la app interna: equipo de prevención y funcionario de campo. La ciudadanía usa la página pública (/), SMS, WhatsApp y llamada.
 export const ROLES: { id: Rol; nombre: string; detalle: string; Icono: LucideIcon }[] = [
   { id: 'funcionario', nombre: 'Prevención', detalle: 'Planea zonas, medidas y orden', Icono: ShieldCheck },
   { id: 'campo', nombre: 'Campo', detalle: 'Programa y registra visitas', Icono: HardHat },
-  { id: 'publico', nombre: 'Ciudadanía', detalle: 'Riesgo de su barrio y qué hacer', Icono: Users },
 ];
 
 export function Logo() {
@@ -84,12 +83,12 @@ const salir = () => auth.logout().finally(() => window.location.assign('/app'));
 
 /**
  * Selector tipo «cambio de proyecto». Con sesión muestra el usuario y su rol (cambiar de rol solo en modo demo);
- * sin sesión muestra Ciudadanía y el botón para ingresar.
+ * sin sesión (solo en modo demo) muestra el rol elegido y el botón para ingresar.
  */
 function SelectorRol({ rol, setRol, alElegir, sesion }: { rol: Rol; setRol: (r: Rol) => void; alElegir: () => void; sesion: Sesion | null }) {
   const usuario = sesion?.usuario ?? null;
   const demo = !!sesion?.demo;
-  const base = ROLES.find((x) => x.id === rol)!;
+  const base = ROLES.find((x) => x.id === rol) ?? ROLES[0];
   const r = usuario
     ? { ...base, nombre: usuario.nombre, detalle: ROL_USUARIO[usuario.rol].nombre, Icono: usuario.rol === 'admin' ? UserCog : base.Icono }
     : base;
@@ -144,7 +143,6 @@ function SelectorRol({ rol, setRol, alElegir, sesion }: { rol: Rol; setRol: (r: 
               <DropdownMenuItem onSelect={() => window.location.assign(`${RUTA_LOGIN}?cambiar=1`)}><KeyRound /> Cambiar contraseña</DropdownMenuItem>
               <DropdownMenuItem onSelect={salir}><LogOut /> Cerrar sesión</DropdownMenuItem>
             </> : <>
-              {!demo && <p className="px-2 pt-1.5 pb-1 text-xs leading-snug text-muted-foreground">Está como ciudadanía: ve el riesgo por barrio, sin datos de viviendas.</p>}
               <DropdownMenuItem onSelect={() => window.location.assign(RUTA_LOGIN)}><LogIn /> Ingresar (equipo)</DropdownMenuItem>
             </>}
           </DropdownMenuContent>

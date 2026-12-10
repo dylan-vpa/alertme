@@ -38,6 +38,8 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
   const inscribirStmt = db.prepare(`INSERT INTO inscripciones (telefono, barrio, canal, creado) VALUES (?, ?, ?, ?)
     ON CONFLICT (telefono, barrio) DO UPDATE SET canal = excluded.canal, creado = excluded.creado`);
   const inscritosStmt = db.prepare('SELECT telefono, barrio, canal FROM inscripciones');
+  const inscripcionStmt = db.prepare('SELECT barrio, canal FROM inscripciones WHERE telefono = ? ORDER BY creado DESC LIMIT 1');
+  const desinscribirStmt = db.prepare('DELETE FROM inscripciones WHERE telefono = ?');
   const borradoresMinuto = db.prepare('SELECT COUNT(*) AS n FROM avisos WHERE creado_ms > ?');
   const aprobacionesMinuto = db.prepare('SELECT COUNT(*) AS n FROM avisos WHERE aprobado_ms > ?');
 
@@ -75,6 +77,10 @@ export function abrirBitacora(archivo = process.env.NOTIF_DB) {
     inscribir: ({ telefono, barrio, canal }) => inscribirStmt.run(telefono, barrio, canal, new Date().toISOString()),
     /** Inscritos de estos barrios. Uso interno del envío: los números nunca salen en una respuesta. */
     inscritos: (barrios) => { const b = new Set(barrios); return inscritosStmt.all().filter((r) => b.has(r.barrio)); },
+    /** Barrio y canal más recientes de un número inscrito (para que el agente ciudadano sepa de qué barrio le escriben). */
+    inscripcionDe: (telefono) => inscripcionStmt.get(telefono) ?? null,
+    /** «BAJA»: la persona retira su consentimiento (Ley 1581) y su número se borra de todos los barrios. */
+    desinscribir: (telefono) => desinscribirStmt.run(telefono).changes,
     recibir: (sid, fecha, telefono) => recibir.run(sid, fecha, telefono),
     crear: (ficha, ahora, res) => transaccion(() => {
       limitar(borradoresMinuto, 15, ahora, res);

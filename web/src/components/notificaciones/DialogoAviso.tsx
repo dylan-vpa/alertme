@@ -91,7 +91,7 @@ export function DialogoAviso({ zona, nombre, alCambiar }: { zona: string; nombre
           <>
             <div className="grid gap-1 rounded-lg border border-ring/40 bg-accent p-3 text-accent-foreground">
               <p className="font-semibold">{etiquetaModo(borrador)}</p>
-              <p>{borrador.destinatarios} hogares con consentimiento · Riesgo {NIVEL[borrador.nivel].nombre.toLowerCase()}</p>
+              <p>{borrador.destinatarios} hogares con consentimiento · Riesgo {borrador.nivel ? NIVEL[borrador.nivel].nombre.toLowerCase() : "sin dato"}</p>
               <p>{borrador.intentos} envíos previstos · tope diario de {borrador.limite}.</p>
               {borrador.requiere_sesion && <p>Inicie sesión en Prevención para aprobar.</p>}
               {borrador.requiere_confirmacion && <p>El envío real requiere habilitación en el servidor.</p>}

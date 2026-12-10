@@ -8,6 +8,7 @@ import { bitacoraCompartida } from '../notificaciones/almacen.js';
 import { obtenerFlujo, variablesZona, vistaPrevia } from '../agente/flujos.js';
 import { MAX_MENSAJE_LLAMADA } from '../notificaciones/proveedores/zommia.js';
 import { recibirSms } from '../notificaciones/entrantes.js';
+import { agenteEntrante } from '../canales/rutas.js';
 
 const VIGENCIA_MS = 30 * 60_000;
 /**
@@ -240,7 +241,9 @@ export function rutasNotificaciones(r, datos, { env = process.env, fetchImpl, al
   });
 
   // Auth conserva su control de origen y CSRF para cookies. Twilio acredita su identidad mediante la firma.
-  r.post('/api/notificaciones/entrante', (ctx) => recibirSms(ctx, env, obtenerBitacora));
+  // Con AGENTE_CIUDADANO=0 solo se registra el mensaje; si no, el agente ciudadano contesta en el mismo TwiML.
+  const agente = env.AGENTE_CIUDADANO === '0' ? null : agenteEntrante(datos, obtenerBitacora);
+  r.post('/api/notificaciones/entrante', (ctx) => recibirSms(ctx, env, obtenerBitacora, agente));
   return detener;
   }
 }

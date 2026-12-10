@@ -1,0 +1,140 @@
+// Canales del agente ciudadano.
+//   POST /api/canales/agente/probar     → (Prevención) { canal, texto | digito, barrio? } → respuesta del agente. No envía nada.
+//   POST /api/canales/voz/entrante      → webhook de llamada de Twilio: menú por teclado leído con la voz LOCAL de QVAC
+//   POST /api/canales/voz/opcion        → webhook con el dígito marcado
+//   GET  /api/canales/voz/audio/:id     → WAV del texto de la llamada (lo pide Twilio; vence a los 15 min)
+// SMS y WhatsApp entrantes llegan por /api/notificaciones/entrante (server/notificaciones/entrantes.js) con agenteEntrante.
+//
+// Las llamadas usan <Gather> por teclado y <Play> con audio generado en este equipo (Supertonic, QVAC): ni
+// reconocimiento de voz ni voz sintética de la nube. Se habilitan con NOTIF_ENTRANTES=1, credenciales de Twilio y
+// NOTIF_VOZ_URL (origen público HTTPS de este servidor); la firma X-Twilio-Signature se verifica en cada webhook.
+import { randomUUID } from 'node:crypto';
+import { ErrorHttp, leerBinario, leerBody } from '../api/http.js';
+import { exigir } from '../api/permisos.js';
+import { E164 } from '../notificaciones/proveedores.js';
+import { configuracionTwilio } from '../notificaciones/proveedores/twilio.js';
+import { firmaValida } from '../notificaciones/entrantes.js';
+import { bitacoraCompartida } from '../notificaciones/almacen.js';
+import { listaBarrios } from '../api/publico.js';
+import { normalizarTexto } from '../api/privacidad.js';
+import { estadoHablar, hablar } from '../ia/voz.js';
+import { responderCiudadano, respuestaVoz, MENU_VOZ } from './agente-ciudadano.js';
+
+const CANALES = ['sms', 'whatsapp', 'llamada'];
+const VIDA_AUDIO_MS = 15 * 60_000;
+
+/** Respuesta del agente a un SMS o WhatsApp entrante. «BAJA» borra el número de las inscripciones. */
+export function agenteEntrante(datos, obtenerBitacora, opciones) {
+  return async ({ texto, canal, telefono }) => {
+    const db = obtenerBitacora();
+    const inscrito = db.inscripcionDe?.(telefono) ?? null;
+    const r = await responderCiudadano(datos, { texto, canal, barrioInscrito: inscrito?.barrio ?? null }, opciones);
+    if (r.intencion === 'baja') db.desinscribir?.(telefono);
+    console.log(`[agente ciudadano] ${canal}: ${r.intencion} (${r.origen})`); // sin número ni texto
+    return r.texto;
+  };
+}
+
+export function rutasCanales(r, datos, { env = process.env, voz = { estadoHablar, hablar }, almacen, agente } = {}) {
+  let db = almacen;
+  const bitacora = () => db ??= bitacoraCompartida(env.NOTIF_DB);
+
+  // ---- consola de prueba para Prevención: lo que respondería el agente, sin enviar nada
+  r.post('/api/canales/agente/probar', async (ctx) => {
+    exigir(ctx, 'notificaciones');
+    const b = (await leerBody(ctx.req, 4 * 1024)) ?? {};
+    const canal = CANALES.includes(b.canal) ? b.canal : null;
+    if (!canal) throw new ErrorHttp(400, 'canal debe ser sms, whatsapp o llamada.');
+    let barrio = null;
+    if (b.barrio) {
+      barrio = listaBarrios(datos).find((x) => normalizarTexto(x.nombre) === normalizarTexto(b.barrio))?.nombre ?? null;
+      if (!barrio) throw new ErrorHttp(400, 'Ese barrio no está en el territorio.');
+    }
+    const t0 = Date.now();
+    if (canal === 'llamada') {
+      const digito = String(b.digito ?? '').trim();
+      if (digito && !/^[0-9]$/.test(digito)) throw new ErrorHttp(400, 'Marque un dígito del 0 al 9.');
+      const res = await respuestaVoz(datos, digito, { barrioInscrito: barrio });
+      return { canal, ...res, ms: Date.now() - t0, voz: { disponible: voz.estadoHablar().disponible, motivo: voz.estadoHablar().motivo ?? null } };
+    }
+    const texto = String(b.texto ?? '').slice(0, 500);
+    if (!texto.trim()) throw new ErrorHttp(400, 'Escriba el mensaje de prueba.');
+    const res = await responderCiudadano(datos, { texto, canal, barrioInscrito: barrio }, agente);
+    return { canal, ...res, caracteres: res.texto.length, ms: Date.now() - t0 };
+  });
+
+  // ---- llamada entrante (Twilio Voice)
+  const audios = new Map(); // id → { texto, vence, wav? }
+  const nuevoAudio = (texto) => {
+    const ahora = Date.now();
+    for (const [k, v] of audios) if (v.vence <= ahora) audios.delete(k);
+    if (audios.size >= 500) audios.delete(audios.keys().next().value);
+    const id = randomUUID();
+    audios.set(id, { texto, vence: ahora + VIDA_AUDIO_MS });
+    return id;
+  };
+
+  function verificarTwilio(ctx, campos) {
+    if (env.NOTIF_ENTRANTES !== '1') throw new ErrorHttp(404, 'Las llamadas entrantes están desactivadas.');
+    const base = URL.parse(env.NOTIF_VOZ_URL ?? '');
+    const config = configuracionTwilio(env);
+    if (!config.cuenta || base?.protocol !== 'https:' || base.username || base.password || base.search || base.hash) {
+      throw new ErrorHttp(503, 'Las llamadas entrantes requieren una cuenta de Twilio y NOTIF_VOZ_URL (origen público HTTPS).');
+    }
+    const origen = base.origin;
+    const valida = firmaValida(origen + ctx.req.url, campos, ctx.req.headers['x-twilio-signature'], config.token)
+      && campos.get('AccountSid') === config.sid;
+    if (!valida) throw new ErrorHttp(403, 'Firma de Twilio inválida.');
+    if (!/^CA[0-9a-f]{32}$/i.test(campos.get('CallSid') ?? '')) throw new ErrorHttp(400, 'El formulario debe corresponder a una llamada.');
+    return origen;
+  }
+
+  async function camposDe(ctx) {
+    if (!/^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(ctx.req.headers['content-type'] ?? '')) {
+      throw new ErrorHttp(415, 'Se esperaba un formulario de Twilio.');
+    }
+    return new URLSearchParams((await leerBinario(ctx.req, 16 * 1024)).toString('utf8'));
+  }
+
+  function twiml(ctx, origen, texto, { menu = true } = {}) {
+    const audio = `${origen}/api/canales/voz/audio/${nuevoAudio(texto)}`;
+    const cuerpo = menu
+      ? `<Gather input="dtmf" numDigits="1" timeout="8" action="${origen}/api/canales/voz/opcion" method="POST"><Play>${audio}</Play></Gather>`
+        + `<Play>${origen}/api/canales/voz/audio/${nuevoAudio('No recibimos ninguna opción. Gracias por llamar a AlertMe. Si hay peligro, llame al uno, dos, tres.')}</Play><Hangup/>`
+      : `<Play>${audio}</Play><Hangup/>`;
+    ctx.res.writeHead(200, { 'Content-Type': 'text/xml; charset=utf-8' });
+    ctx.res.end(`<?xml version="1.0" encoding="UTF-8"?><Response>${cuerpo}</Response>`);
+  }
+
+  function exigirVoz() {
+    const e = voz.estadoHablar();
+    if (!e.disponible) throw new ErrorHttp(503, `Falta la voz local para atender llamadas: ${e.motivo ?? 'el modelo de voz no está listo'}.`);
+  }
+
+  r.post('/api/canales/voz/entrante', async (ctx) => {
+    const campos = await camposDe(ctx);
+    const origen = verificarTwilio(ctx, campos);
+    exigirVoz();
+    console.log('[agente ciudadano] llamada: menú');
+    twiml(ctx, origen, MENU_VOZ);
+  });
+
+  r.post('/api/canales/voz/opcion', async (ctx) => {
+    const campos = await camposDe(ctx);
+    const origen = verificarTwilio(ctx, campos);
+    exigirVoz();
+    const telefono = campos.get('From') ?? '';
+    const inscrito = E164.test(telefono) ? bitacora().inscripcionDe?.(telefono) : null;
+    const res = await respuestaVoz(datos, campos.get('Digits'), { barrioInscrito: inscrito?.barrio ?? null });
+    console.log(`[agente ciudadano] llamada: ${res.intencion}`);
+    twiml(ctx, origen, res.texto);
+  });
+
+  r.get('/api/canales/voz/audio/:id', async (ctx) => {
+    const a = audios.get(ctx.params.id);
+    if (!a || a.vence <= Date.now()) throw new ErrorHttp(404, 'El audio venció.');
+    if (!a.wav) a.wav = (await voz.hablar(a.texto)).wav;
+    ctx.res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': a.wav.length, 'Cache-Control': 'no-store' });
+    ctx.res.end(a.wav);
+  });
+}

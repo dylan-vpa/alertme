@@ -42,9 +42,9 @@ export function Bitacora({ revision = 0 }: { revision?: number }) {
         {registro?.avisos.length === 0 && <p className="text-sm text-muted-foreground">Todavía no hay avisos registrados.</p>}
         {registro?.avisos.map((a) => (
           <details key={a.id} className="rounded-lg border p-2.5 text-sm">
-            <summary className="cursor-pointer font-medium">{a.nombre_zona} · {estadoAviso[a.estado]}</summary>
-            <p className="mt-2 text-muted-foreground">{fecha(a.creado_en)} · {modos[a.modo]} · Riesgo {NIVEL[a.nivel].nombre.toLowerCase()}</p>
-            <p className="text-muted-foreground">{a.destinatarios} hogares con consentimiento{a.aprobado_por && ` · Aprobó ${a.aprobado_por}`}</p>
+            <summary className="cursor-pointer font-medium">{a.tipo === 'campana' ? 'Campaña: ' : ''}{a.nombre_zona} · {estadoAviso[a.estado]}</summary>
+            <p className="mt-2 text-muted-foreground">{fecha(a.creado_en)} · {modos[a.modo]} · {a.tipo === 'campana' ? `${a.barrios?.length ?? 0} ${a.barrios?.length === 1 ? 'barrio' : 'barrios'}` : `Riesgo ${a.nivel ? NIVEL[a.nivel].nombre.toLowerCase() : 'sin dato'}`}</p>
+            <p className="text-muted-foreground">{a.destinatarios} {a.tipo === 'campana' ? 'inscritos y hogares con consentimiento' : 'hogares con consentimiento'}{a.aprobado_por && ` · Aprobó ${a.aprobado_por}`}</p>
             {a.resultados && a.resultados.length > 0 && (
               <ul aria-label="Resultados por destinatario" className="mt-2 max-h-60 divide-y overflow-auto">
                 {a.resultados.map((r, i) => (
