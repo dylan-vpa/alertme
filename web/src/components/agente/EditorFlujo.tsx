@@ -1,9 +1,10 @@
-// Editor visual de un flujo: un riel vertical de tarjetas (cuándo → condiciones → pasos → a quién → mensajes).
+// Editor visual de un flujo: un lienzo con nodos y ramas (LienzoFlujo) o, si se prefiere, un riel vertical de tarjetas
+// (cuándo → condiciones → pasos → a quién → mensajes).
 // Cada tarjeta se edita en un panel lateral. Los cambios quedan en borrador hasta «Guardar cambios».
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle, BellRing, Calculator, CheckCircle2, ClipboardPenLine, Eye, Filter, History, ListOrdered, Loader2, Lock,
-  MessageSquareText, Play, RotateCcw, Save, Send, ShieldCheck, SlidersHorizontal, Users, Zap,
+  List, MessageSquareText, Play, RotateCcw, Save, Send, ShieldCheck, SlidersHorizontal, Users, Waypoints, Zap,
 } from 'lucide-react';
 import type { Rol, ZonaPlan } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -15,6 +16,9 @@ import type { CanalFlujo, Catalogo, Flujo, ListaFlujos, Paso, ResultadoPrueba as
 import { AMENAZA_TXT, ErrorFlujo, NIVEL_TXT, apiAgente, dec, fechaCorta } from './api';
 import { EditorPlantilla, ICONO_CANAL } from './Plantillas';
 import { ResultadoPrueba } from './ResultadoPrueba';
+import { LienzoFlujo, type BloqueLienzo } from './LienzoFlujo';
+
+const LLAVE_VISTA = 'tp:vista-flujo';
 
 type Seccion = { tipo: 'disparador' } | { tipo: 'condiciones' } | { tipo: 'paso'; paso: TipoPaso } | { tipo: 'destinatarios' } | { tipo: 'plantillas' };
 const ICONO_PASO: Record<TipoPaso, typeof Zap> = {
@@ -89,7 +93,13 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar, alEjecutar }: {
   const cat: Catalogo = lista.catalogo;
   const [guardado, setGuardado] = useState<Flujo | null>(null);
   const [f, setF] = useState<Flujo | null>(null);
-  const [abierta, setAbierta] = useState<Seccion | null>(null);
+  const [abierta, setAbiertaEstado] = useState<Seccion | null>(null);
+  // El editor lateral se abre desde una tarjeta, un bloque del lienzo o un menú: al cerrarlo, el foco vuelve allí.
+  const origenFoco = useRef<HTMLElement | null>(null);
+  const setAbierta = (s: Seccion | null) => {
+    if (s && !abierta) origenFoco.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    setAbiertaEstado(s);
+  };
   const [errores, setErrores] = useState<string[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -100,6 +110,10 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar, alEjecutar }: {
   const [canalPl, setCanalPl] = useState<CanalFlujo | null>(null);
   const [confirmarEjecutar, setConfirmarEjecutar] = useState(false);
   const [ejecutando, setEjecutando] = useState(false);
+  const [vista, setVista] = useState<'lienzo' | 'lista'>(() => { try { return localStorage.getItem(LLAVE_VISTA) === 'lista' ? 'lista' : 'lienzo'; } catch { return 'lienzo'; } });
+  const cambiarVista = (v: 'lienzo' | 'lista') => { setVista(v); try { localStorage.setItem(LLAVE_VISTA, v); } catch { /* sin almacenamiento */ } };
+  const hogaresF = f?.tipo === 'aviso_hogares';
+  const bloqueado = useCallback((t: TipoPaso) => t === 'aprobacion' && hogaresF, [hogaresF]);
 
   useEffect(() => {
     let vivo = true;
@@ -121,6 +135,14 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar, alEjecutar }: {
   const set = (cambio: Partial<Flujo>) => setF({ ...f, ...cambio });
   const setCond = (c: Partial<Flujo['condiciones']>) => set({ condiciones: { ...f.condiciones, ...c } });
   const setPaso = (tipo: TipoPaso, p: Partial<Paso>) => set({ pasos: f.pasos.map((x) => (x.tipo === tipo ? { ...x, ...p, config: { ...x.config, ...p.config } } : x)) });
+
+  const quitarPaso = (t: TipoPaso) => { set({ pasos: f.pasos.filter((x) => x.tipo !== t) }); if (abierta?.tipo === 'paso' && abierta.paso === t) setAbierta(null); };
+  const agregarPaso = (t: TipoPaso) => {
+    const orden = cat.orden_pasos;
+    const nuevo: Paso = { tipo: t, activo: true, config: t === 'priorizar_viviendas' ? { orden: Object.keys(cat.ordenes)[0], motivos: [] } : t === 'redactar' ? { usar_ia: false } : {} };
+    set({ pasos: [...f.pasos, nuevo].sort((a, b) => orden.indexOf(a.tipo) - orden.indexOf(b.tipo)) });
+    setAbierta({ tipo: 'paso', paso: t });
+  };
 
   const guardar = async () => {
     setGuardando(true); setErrores([]); setAviso(null);
@@ -175,6 +197,20 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar, alEjecutar }: {
     return cat.pasos[p.tipo].descripcion;
   };
   const destTxt = hogares ? 'Hogares de las zonas elegidas que aceptaron notificaciones (Ley 1581 de 2012).' : f.destinatarios.internos.map((r) => cat.roles_internos[r]).join(' y ') || 'Nadie todavía';
+
+  const condTxt = `${umbralTxt[0].toUpperCase()}${umbralTxt.slice(1)}; niveles ${f.condiciones.niveles.map((k) => NIVEL_TXT[k].toLowerCase()).join(', ') || '—'}; ${f.condiciones.amenazas.map((k) => AMENAZA_TXT[k].toLowerCase()).join(', ') || '—'}${f.condiciones.probabilidad_min_pct != null ? `; probabilidad desde ${f.condiciones.probabilidad_min_pct} %` : ''}.`;
+  const bloques: BloqueLienzo[] = [
+    { id: 'inicio', etiqueta: 'Inicio', Icono: Zap, titulo: cat.disparadores[f.disparador.tipo].nombre,
+      resumen: f.disparador.tipo === 'horario' ? `Todos los días a las ${f.disparador.hora}.` : cat.disparadores[f.disparador.tipo].descripcion, alAbrir: () => setAbierta({ tipo: 'disparador' }) },
+    { id: 'condiciones', etiqueta: 'Condiciones', Icono: SlidersHorizontal, titulo: 'Condiciones', resumen: condTxt, alAbrir: () => setAbierta({ tipo: 'condiciones' }) },
+    ...f.pasos.map((p, i): BloqueLienzo => ({
+      id: `paso-${p.tipo}`, etiqueta: `Paso ${i + 1}`, Icono: ICONO_PASO[p.tipo], titulo: cat.pasos[p.tipo].nombre, resumen: resumenPaso(p), paso: p.tipo,
+      apagado: !p.activo, destacado: p.tipo === 'aprobacion' && p.activo, candado: p.tipo === 'aprobacion' && hogares ? 'Obligatorio' : undefined,
+      alAbrir: () => setAbierta({ tipo: 'paso', paso: p.tipo }),
+    })),
+    { id: 'destinatarios', etiqueta: 'Destino', Icono: hogares ? BellRing : Users, titulo: 'A quién le llega', resumen: destTxt, alAbrir: () => setAbierta({ tipo: 'destinatarios' }) },
+    { id: 'mensajes', etiqueta: 'Mensajes', Icono: MessageSquareText, titulo: 'Mensajes', resumen: `Plantilla para ${f.canales.map((k) => cat.canales[k].nombre).join(', ')}.`, alAbrir: () => setAbierta({ tipo: 'plantillas' }) },
+  ];
 
   /* ---------- panel lateral ---------- */
   const tituloSeccion = !abierta ? '' : abierta.tipo === 'disparador' ? 'Cuándo se revisa' : abierta.tipo === 'condiciones' ? 'Condiciones' : abierta.tipo === 'paso' ? cat.pasos[abierta.paso].nombre : abierta.tipo === 'destinatarios' ? 'A quién le llega' : 'Mensajes';
@@ -352,8 +388,23 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar, alEjecutar }: {
         </div>
       )}
 
+      {/* Vista: lienzo con ramas o riel */}
+      <div role="radiogroup" aria-label="Vista del flujo" className="inline-flex w-fit rounded-full border bg-muted/40 p-0.5">
+        {([['lienzo', 'Lienzo', Waypoints], ['lista', 'Lista', List]] as const).map(([v, t, I]) => (
+          <button key={v} type="button" role="radio" aria-checked={vista === v} onClick={() => cambiarVista(v)}
+            className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium', vista === v ? 'bg-background shadow-xs' : 'text-muted-foreground hover:text-foreground')}>
+            <I className="size-3.5" aria-hidden />{t}
+          </button>
+        ))}
+      </div>
+      {vista === 'lienzo' && (
+        <LienzoFlujo idFlujo={f.id} hogares={hogares} bloques={bloques} bloqueado={bloqueado}
+          faltantes={cat.orden_pasos.filter((t) => !f.pasos.some((p) => p.tipo === t))}
+          nombresPasos={Object.fromEntries(cat.orden_pasos.map((t) => [t, cat.pasos[t].nombre])) as Record<TipoPaso, string>}
+          alActivarPaso={(t, v) => setPaso(t, { activo: v })} alQuitarPaso={quitarPaso} alAgregarPaso={agregarPaso} />
+      )}
       {/* El riel */}
-      <ol aria-label={`Pasos del flujo ${f.nombre}`} className="grid">
+      {vista === 'lista' && <ol aria-label={`Pasos del flujo ${f.nombre}`} className="grid">
         <Nodo etiqueta="Inicio" Icono={Zap} titulo={cat.disparadores[f.disparador.tipo].nombre}
           resumen={f.disparador.tipo === 'horario' ? `Todos los días a las ${f.disparador.hora}.` : cat.disparadores[f.disparador.tipo].descripcion} alAbrir={() => setAbierta({ tipo: 'disparador' })} />
         <Nodo etiqueta="Condiciones" Icono={SlidersHorizontal} titulo="Condiciones"
@@ -366,12 +417,13 @@ export function EditorFlujo({ rol, id, lista, plan, alGuardar, alEjecutar }: {
         ))}
         <Nodo etiqueta="Destino" Icono={hogares ? BellRing : Users} titulo="A quién le llega" resumen={destTxt} alAbrir={() => setAbierta({ tipo: 'destinatarios' })} />
         <Nodo etiqueta="Mensajes" Icono={MessageSquareText} titulo="Mensajes" resumen={`Plantilla para ${f.canales.map((k) => cat.canales[k].nombre).join(', ')}.`} alAbrir={() => setAbierta({ tipo: 'plantillas' })} ultimo />
-      </ol>
+      </ol>}
       {lista.flujos.find((x) => x.id === f.id) && guardado.origen && <p className="text-xs text-muted-foreground">De dónde sale este flujo: {guardado.origen}</p>}
 
       {/* Panel lateral de edición */}
       <Sheet open={!!abierta} onOpenChange={(o) => !o && setAbierta(null)}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent className="w-full overflow-y-auto sm:max-w-lg"
+          onCloseAutoFocus={(e) => { const el = origenFoco.current; if (el?.isConnected) { e.preventDefault(); el.focus(); } origenFoco.current = null; }}>
           <SheetHeader className="pr-12">
             <SheetTitle>{tituloSeccion}</SheetTitle>
             <SheetDescription>Los cambios quedan en borrador hasta que toque «Guardar cambios».</SheetDescription>
