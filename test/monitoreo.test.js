@@ -254,3 +254,19 @@ test('Push: guarda suscripciones válidas, en prueba solo envía a funcionarios 
   assert.equal(db.suscripcionesPush().length, 2);
   db.cerrar();
 });
+
+test('Correo (Resend): solo a la lista blanca, plantilla HTML escapada y marcado de prueba', async () => {
+  const { alertaCorreo, configuracionCorreo, plantillaAlerta } = await import('../server/canales/correo.js');
+  const env = { ...ENV, NOTIF_MODO: 'prueba', RESEND_API_KEY: 're_' + 'x'.repeat(20), NOTIF_CORREOS_PRUEBA: 'yo@ejemplo.co, no-es-correo' };
+  assert.deepEqual(configuracionCorreo(env).destinos, ['yo@ejemplo.co']);
+  assert.ok(!configuracionCorreo({ ...env, RESEND_API_KEY: '' }).activo);
+  const vistos = [];
+  const fetchImpl = async (url, o) => { vistos.push({ url, body: JSON.parse(o.body), auth: o.headers.Authorization }); return new Response('{"id":"e1"}'); };
+  assert.equal(await alertaCorreo({ titulo: 'Alerta <b>', texto: 'Lluvia *fuerte*', nivel: 'alto', zona: 'Rebolo' }, { env, fetchImpl }), 1);
+  assert.equal(vistos[0].url, 'https://api.resend.com/emails');
+  assert.deepEqual(vistos[0].body.to, 'yo@ejemplo.co');
+  assert.match(vistos[0].body.subject, /^\[PRUEBA\] /);
+  assert.ok(vistos[0].body.html.includes('Alerta &lt;b&gt;') && !vistos[0].body.html.includes('<b>'));
+  assert.ok(plantillaAlerta({ titulo: 't', texto: 'x', prueba: false }).includes('tel:123'));
+  assert.equal(await alertaCorreo({ titulo: 't', texto: 'x' }, { env: { ...env, NOTIF_CORREOS_PRUEBA: '' }, fetchImpl }), 0);
+});

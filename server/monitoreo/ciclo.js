@@ -9,6 +9,7 @@
 //
 // El ciclo no repite el aviso de una zona para la misma hora de lluvia (clave zona + hora). MONITOREO=off lo apaga.
 import { alertaTelegram } from '../canales/telegram.js';
+import { alertaCorreo } from '../canales/correo.js';
 import { enviarPush } from '../notificaciones/push.js';
 import { alertasLluviaReal } from '../clima/openmeteo.js';
 import { alertasLluvia } from '../api/alertas.js';
@@ -133,12 +134,15 @@ export async function correrCiclo(datos, { env = process.env, fetchImpl = global
         // Telegram: la misma alerta (texto de WhatsApp) a los chats de prueba, una sola vez por aviso nuevo.
         const textoTg = r.ficha?.vista_previa?.find((v) => v.canal === 'whatsapp')?.mensaje;
         const telegram = r.ficha && textoTg ? await alertaTelegram(textoTg, { env, fetchImpl }) : 0;
+        const correo = r.ficha && textoTg
+          ? await alertaCorreo({ titulo: `Alerta de lluvia en ${z.nombre_zona}`, texto: textoTg, nivel, zona: z.nombre_zona, url: env.NOTIF_ENLACE_APP }, { env, fetchImpl })
+          : 0;
         const resultados = r.ficha?.resultados ?? [];
         avisos.push({
           id_zona: z.id_zona, nombre_zona: z.nombre_zona, nivel, estado: r.estado, motivo: r.motivo ?? null, faltantes: r.faltantes,
           id_aviso: r.ficha?.id ?? null,
-          enviados: resultados.filter((x) => ['en_cola', 'enviado', 'entregado', 'aceptado', 'completado'].includes(x.estado)).length + telegram,
-          telegram,
+          enviados: resultados.filter((x) => ['en_cola', 'enviado', 'entregado', 'aceptado', 'completado'].includes(x.estado)).length + telegram + correo,
+          telegram, correo,
           resultados: resultados.map(({ canal, telefono, estado: e, motivo, proveedor, servicio }) => ({ canal, telefono, estado: e, motivo: motivo ?? null, proveedor: proveedor ?? null, servicio: servicio ?? null })),
           mensaje: r.ficha?.vista_previa?.find((v) => v.canal === 'sms')?.mensaje ?? null,
         });
