@@ -48,6 +48,9 @@ Si el mensaje empieza con **«/»**, se lee como comando antes que cualquier pal
 | 2a | `calidad` | `calidad de datos`, `¿qué errores tenía la data?`, `qué se corrigió` | `tarjeta` (`calidad`, resumen sin ejemplos) | Reglas |
 | 2b | `visitas` | `¿qué visito hoy en ZD-01?`, `visitas pendientes` (zona por id o por barrio) | `accion` (`filtrar`) + `tarjeta` (`visitas`, 10 primeras, con `total`). publico: solo texto | Reglas |
 | 2c | `mi_barrio` | `mi barrio …`; en el rol publico, cualquier barrio nombrado | `accion` (`zona` o `filtrar`) + `tarjeta` (`mi_barrio`) | Reglas, lenguaje simple: viviendas en riesgo alto o muy alto, alerta de lluvia y qué hacer antes y durante |
+| 0 | `herramienta` | Antes de todo: `decidirPorReglas` (server/ia/agente-chat.js) reconoce «pdf/descargar el plan», una dirección («calle 60 # 28-12»), «barrio X» y «abre la ficha de INM-…». Corre la herramienta con el motor local | `accion` + `tarjeta` (`documento`, `direccion` o `barrio`) + `herramienta` | Reglas; en barrio para Prevención, análisis con IA |
+| 6b | `plan_territorial` | `/prevencion`, «plan de prevención», «plan territorial» | `accion` (`abrir_panel` plan-territorial) + `tarjeta` (`documento`) | Reglas: 3 zonas prioritarias |
+| 6c | `ayuda` | `/ayuda`, «ayuda», «qué puedes hacer», «comandos» | — | Lista de comandos del rol |
 | 7 | `preguntar` | Todo lo demás | solo `fuentes` | RAG de QVAC (tarea `preguntar`) con citas `[n]`. En rol publico el contexto solo tiene documentos agregados |
 
 - Si el mensaje nombra un barrio y una amenaza, se elige la zona de esa amenaza (por ejemplo, «incendio en Puerto Nuevo» da `ZF-02`). Si el barrio está en varias zonas, gana la de mayor prioridad del plan.
@@ -70,7 +73,12 @@ type Accion =
   | { tipo: 'propagacion'; id_zona: string; geojson: GeoJSON.FeatureCollection | null; bbox: Bbox | null }
   | { tipo: 'lluvia'; zonas_en_alerta: string[]; mm: number;
       origen: 'usuario' | 'estaciones';   // 'usuario': el mm vino en el mensaje; 'estaciones': hora de más lluvia del mes
-      fecha_hora: string | null };        // 'YYYY-MM-DD HH:mm' cuando origen = 'estaciones'
+      fecha_hora: string | null }         // 'YYYY-MM-DD HH:mm' cuando origen = 'estaciones'
+  // Del agente (server/ia/herramientas.js):
+  | { tipo: 'abrir_panel'; panel: string; id_zona?: string; direccion?: string }
+  | { tipo: 'punto'; lon: number; lat: number; zoom?: number; bbox?: Bbox; etiqueta?: string } // dirección o centro de un barrio: pin en el mapa
+  | { tipo: 'documento'; ruta: string; nombre: string; titulo: string }                       // la web descarga el PDF de /api/documentos
+  // 'inmueble' puede traer abrir: true (herramienta abrir_inmueble): además abre el detalle.
 ```
 
 - `zonas` en `filtrar` va en orden de prioridad del plan.
@@ -89,7 +97,10 @@ type Tarjeta =
   | { tipo: 'indicadores'; datos: Indicadores }          // completo, igual que en GET /api/indicadores
   | { tipo: 'lluvia'; datos: FilaLluvia[] }
   | { tipo: 'propagacion'; datos: TarjetaPropagacion }
-  | { tipo: 'calidad'; datos: TarjetaCalidad };       // GET /api/calidad sin `registro` ni `ejemplo` + id_zona; funcionario: + registro (máx. 50)
+  | { tipo: 'calidad'; datos: TarjetaCalidad }
+  | { tipo: 'documento'; datos: { ruta: string; nombre: string; titulo: string } }   // /pdf y /prevencion; no se pinta para Ciudadanía
+  | { tipo: 'direccion'; datos: DireccionChat }   // /direccion: exposición del punto, zona, entorno real (barrio, arroyos, plan comunitario)
+  | { tipo: 'barrio'; datos: BarrioChat };        // /barrio: POT real + cifras agregadas de la muestra + zonas. Tipos en web/src/lib/chat.ts       // GET /api/calidad sin `registro` ni `ejemplo` + id_zona; funcionario: + registro (máx. 50)
 
 interface TarjetaZona {
   id_zona: string; nombre_zona: string; tipo_amenaza: string;
@@ -274,6 +285,10 @@ El nivel del barrio es **supuesto nuestro**: muy alto si ≥ 50 % de sus viviend
 | `/visitas [zona]` | funcionario, campo | `visitas` |
 | `/reviso INM-00532` | funcionario, campo | `que_reviso` |
 | `/calidad` | todos | `calidad` |
-| `/barrio San Isidro` | todos | `mi_barrio` |
+| `/barrio San Isidro` | todos | Ciudadanía con un barrio de la muestra: `mi_barrio`. Si no, herramienta `consultar_barrio` (POT real + cifras agregadas + zonas). Prevención recibe además un análisis del barrio con IA (tarea `analisisBarrio`, apta para Fabric) |
+| `/direccion Calle 72 # 46-30` | todos | Herramienta `consultar_direccion`: el mapa marca el punto y la tarjeta `direccion` dice la exposición, la zona, los arroyos y el plan comunitario. Prevención y Campo pueden abrir desde ahí el panel «Predio por dirección» |
+| `/pdf [zona]` | funcionario, campo | Herramienta `descargar_plan_pdf`: sin zona, el plan territorial completo; con zona (id o nombre), el plan de gestión del riesgo de esa zona. Acción `documento` (la descarga empieza sola) + tarjeta `documento` |
+| `/prevencion` | funcionario, campo | `plan_territorial`: abre el panel «Plan territorial», resume las 3 zonas prioritarias y ofrece el PDF. Ciudadanía recibe un aviso de privacidad |
+| `/ayuda` | todos | Lista lo que puede hacer el asistente y los comandos del rol |
 
 Un comando desconocido o no permitido para el rol responde solo con texto y la lista de comandos disponibles. La interfaz muestra un menú de autocompletado al escribir «/» (filtrado por rol) y guarda el historial del chat por rol en `localStorage`.

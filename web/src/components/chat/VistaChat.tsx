@@ -32,6 +32,7 @@ import { TarjetaChat, type ContextoTarjeta } from './Tarjetas';
 import { BotonEscuchar, BotonMicrofono } from './BotonesVoz';
 import { comprimirFoto, subirFoto } from '@/lib/fotos';
 import { clima as apiClima, type ClimaZonaMapa } from '@/lib/clima';
+import { descargarDocumento } from '@/lib/documentos';
 import { CAPAS_INICIALES, SelectorCapas, type Capas, type IdCapa } from '../espacio/SelectorCapas';
 
 /* ---------- sugerencias y comandos por rol ---------- */
@@ -75,7 +76,11 @@ const COMANDOS: Comando[] = [
   { cmd: 'visitas', descripcion: 'Inmuebles pendientes de visita técnica', plantilla: 'ZD-01', roles: ['funcionario', 'campo'] },
   { cmd: 'reviso', descripcion: 'Lista de verificación de la visita', plantilla: 'INM-', roles: ['funcionario', 'campo'] },
   { cmd: 'calidad', descripcion: 'Qué errores tenía la data y qué se corrigió', roles: TODOS, panel: 'calidad' },
-  { cmd: 'barrio', descripcion: 'Nivel de riesgo de un barrio y qué hacer', plantilla: '', roles: TODOS },
+  { cmd: 'barrio', descripcion: 'Datos de un barrio: riesgo, arroyos, POT y qué hacer', plantilla: '', roles: TODOS },
+  { cmd: 'direccion', descripcion: 'Riesgo de una dirección: zona, arroyos cerca y plan del barrio', plantilla: 'Calle 72 # 46-30', roles: TODOS },
+  { cmd: 'pdf', descripcion: 'Descarga el PDF del plan de gestión del riesgo (todas las zonas o una)', plantilla: '', roles: ['funcionario', 'campo'] },
+  { cmd: 'prevencion', descripcion: 'Plan de prevención y acción territorial: prioridades y calendario', roles: ['funcionario', 'campo'], panel: 'plan-territorial' },
+  { cmd: 'ayuda', descripcion: 'Qué puede hacer el asistente y sus comandos', roles: TODOS },
   { cmd: 'mapa', descripcion: 'Muestra todo el territorio en el mapa (minimiza las vistas abiertas)', roles: TODOS, panel: 'mapa', local: true },
   { cmd: 'lista', descripcion: 'Abre la lista priorizada de inmuebles', roles: ['funcionario'], panel: 'prioridad', local: true },
 ];
@@ -140,6 +145,8 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
   const [enAlerta, setEnAlerta] = useState<string[]>([]);
   const [foco, setFoco] = useState<string | null>(null);
   const [prop, setProp] = useState<{ geojson: GeoJSON.FeatureCollection; n: number } | null>(null);
+  // Punto que el asistente marcó: una dirección consultada o el centro de un barrio.
+  const [marca, setMarca] = useState<{ lon: number; lat: number; etiqueta: string } | null>(null);
   const contador = useRef(0);
   const rolRef = useRef(rol); rolRef.current = rol;
   const zonasRef = useRef(d.zonas); zonasRef.current = d.zonas;
@@ -167,8 +174,9 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
 
   const aplicar = useCallback((a: Accion) => {
     const enc = (e: Omit<NonNullable<typeof encuadre>, 'n'>) => setEncuadre({ ...e, n: ++contador.current });
-    if (a?.tipo === 'descargar') return;
-    if (a?.tipo !== 'propagacion') setProp(null);
+    if (a?.tipo === 'descargar' || a?.tipo === 'documento') return;
+    if (a?.tipo !== 'propagacion' && a?.tipo !== 'abrir_panel') setProp(null);
+    if (a?.tipo !== 'punto' && a?.tipo !== 'abrir_panel') setMarca(null);
     switch (a?.tipo) {
       case 'filtrar':
         setAmenaza(a.amenaza && a.amenaza !== 'todas' ? a.amenaza : null); setResaltadas(a.zonas ?? []); setEnAlerta([]); setFoco(null);
@@ -197,8 +205,12 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
         break;
       }
       case 'abrir_panel':
-        abrirPanelRef.current(a.panel, a.id_zona ? { zona: a.id_zona } : {});
+        abrirPanelRef.current(a.panel, { ...(a.id_zona ? { zona: a.id_zona } : {}), ...(a.direccion ? { direccion: a.direccion } : {}) });
         return;
+      case 'punto':
+        setMarca({ lon: a.lon, lat: a.lat, etiqueta: a.etiqueta ?? 'Punto consultado' }); setFoco(null); setEnAlerta([]);
+        enc(a.bbox ? { bbox: a.bbox } : { centro: [a.lon, a.lat], zoom: a.zoom ?? 16 });
+        break;
       case 'general':
         setAmenaza(null); setResaltadas([]); setEnAlerta([]); setFoco(null);
         enc({ bbox: bboxDe(zonasRef.current) });
@@ -281,6 +293,7 @@ export function VistaChat({ rol, d, alInmueble, clave, inicial, alGuardar, alAbr
         capas={{ riesgo: capas.riesgo, alertas: capas.alertas }}
         clima={climaActiva ? climaZonas : null}
         puntos={puntos}
+        marcador={marca}
       />
   );
   const mapaConCapas = (
@@ -324,7 +337,13 @@ function PanelChat({ rol, d, aplicar, alInmueble, enviarRef, mapa, alCapa, inici
     onData: (p) => {
       if (p.type === 'data-accion') {
         const a = p.data as Accion;
-        if (a?.tipo === 'descargar') descargar(a.url, a.nombre); else aplicar(a);
+        if (a?.tipo === 'descargar') descargar(a.url, a.nombre);
+        // El PDF se arma en el servidor; si falla, la tarjeta del documento ofrece otra vez la descarga.
+        else if (a?.tipo === 'documento') void descargarDocumento(a.ruta, rol, a.nombre).catch(() => {});
+        else {
+          aplicar(a);
+          if (a?.tipo === 'inmueble' && a.abrir && alInmueble) alInmueble(a.id);
+        }
       }
       if (p.type === 'data-tarjeta') {
         const t = normalizarTarjeta(p.data);

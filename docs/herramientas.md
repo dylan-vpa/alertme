@@ -23,7 +23,12 @@ Ejecutar es siempre local, con `ejecutar(llamada, { datos, rol, clima? })`.
 |---|---|---|---|
 | `consultar_plan_zona` | Prevención | Plan de la zona: orden, medida, personas, críticos antes y después, costo, umbral | lectura |
 | `explicar_vivienda` | Prevención | Puntaje del inmueble, 3 factores principales, medida y puntaje después. **Solo local** | lectura |
-| `abrir_panel` | todos (según panel) | Devuelve `{ accion: { tipo: 'abrir_panel', panel, id_zona? } }` para que la interfaz abra el panel | interfaz |
+| `abrir_panel` | todos (según panel) | Devuelve `{ accion: { tipo: 'abrir_panel', panel, id_zona?, direccion? } }` para que la interfaz abra el panel. Paneles: plan, indicadores, lluvia, calidad, mapa, prioridad, config, plan-territorial, ciclo, campañas, ciudadanía, agente-ciudadano y predio (con `direccion`) | interfaz |
+| `mostrar_en_mapa` | todos | Enfoca una zona o filtra por amenaza en el mapa | interfaz |
+| `descargar_plan_pdf` | Prevención, Campo | Devuelve la acción `documento` (`/api/documentos/plan[/ID]`) y la tarjeta para volver a bajarlo. Sin zona, el plan territorial completo | documento |
+| `consultar_direccion` | todos | Ubica la dirección (índice de calles local y, si está activo, Nominatim) y devuelve exposición, zona, arroyos y plan comunitario del punto. Acción `punto` + tarjeta `direccion` | lectura |
+| `consultar_barrio` | todos | Ficha real del barrio (POT: área, sectores, vecinos, arroyos, suelo de protección, ciénagas, plan comunitario) más las cifras agregadas de la muestra y sus zonas. Nunca datos de una vivienda | lectura |
+| `abrir_inmueble` | Prevención | Mueve el mapa al inmueble y abre su detalle (`accion.abrir: true`). **Solo local**: lleva un `INM-` | interfaz |
 | `consultar_clima_zona` | Prevención, Campo | Llama a `ctx.clima.zona(id_zona)`; sin servicio de clima responde `disponible: false` | lectura |
 | `preparar_aviso` | Prevención | Crea un **borrador** (`estado: 'borrador'`, `requiere_aprobacion: true`, `enviado: false`) para WhatsApp, SMS o voz | borrador |
 

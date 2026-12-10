@@ -7,17 +7,21 @@
 import * as qvac from './qvac.js';
 import { aptaFabric, decidirFabric, estadoFabric } from './fabric.js';
 import { decidirLocal, ejecutar, interpretarFabric, paraFabric } from './herramientas.js';
+import { buscarBarrioPot } from '../datos_abiertos/barranquilla.js';
 
 const LIMITE_MS = () => Number(process.env.AGENTE_CHAT_MS) || 15_000;
 
 // Solo se consulta al modelo cuando la pregunta suena a una acción o a un dato puntual: así una pregunta
 // general (normas, guías) no paga la latencia de la decisión.
-const RE_ACCION = /\b(abr[aei]\w*|muestr\w*|ens[eé][nñ]\w*|ll[eé]v\w*|prepar\w*|redact\w*|avis\w*|borrador|panel|tablero|plan de|clima|pron[oó]stico|llover\w*|Z[A-Z]-\d{2}|INM-\d{3,5})\b/i;
+const RE_ACCION = /\b(abr[aei]\w*|muestr\w*|ens[eé][nñ]\w*|ll[eé]v\w*|prepar\w*|redact\w*|avis\w*|borrador|panel|tablero|ventana|plan de|clima|pron[oó]stico|llover\w*|pdf|descarg\w*|imprim\w*|direcci[oó]n|calle|carrera|barrio|ubic\w*|enfoc\w*|centr[ae]\w*|mapa|ficha|detalle|campa[nñ]\w*|ciudadan\w*|predio|Z[A-Z]-\d{2}|INM-\d{3,5})\b/i;
 export const pideHerramienta = (texto) => RE_ACCION.test(String(texto || ''));
 
-const NOMBRE_PANEL = { chat: 'Asistente', mapa: 'Mapa', plan: 'Plan por zona', indicadores: 'Indicadores', lluvia: 'Alerta por lluvia', calidad: 'Calidad de datos', prioridad: 'Lista priorizada', config: 'Configuración' };
+const NOMBRE_PANEL = { chat: 'Asistente', mapa: 'Mapa', plan: 'Plan por zona', indicadores: 'Indicadores', lluvia: 'Alerta por lluvia', calidad: 'Calidad de datos', prioridad: 'Lista priorizada', config: 'Configuración',
+  'plan-territorial': 'Plan territorial de prevención', ciclo: 'Ciclo de alertas', campanas: 'Campañas y alertas', ciudadania: 'Ciudadanía', 'agente-ciudadano': 'Agente ciudadano', predio: 'Predio por dirección' };
 
-const SISTEMA_FABRIC = 'Eres el agente de AlertMe (gestión del riesgo en Barranquilla). Si la pregunta necesita una herramienta, llama UNA. Usa solo códigos de zona que aparezcan en la pregunta. Si piden abrir, mostrar o llevar a un panel o tablero, usa abrir_panel. Si ninguna sirve, responde sin herramienta.';
+const SISTEMA_FABRIC = 'Eres el agente de AlertMe (gestión del riesgo en Barranquilla). Si la pregunta necesita una herramienta, llama UNA. Usa solo códigos de zona que aparezcan en la pregunta. ' +
+  'Si piden abrir, mostrar o llevar a un panel, ventana o tablero, usa abrir_panel. Si piden el PDF o descargar un plan, usa descargar_plan_pdf. Si nombran un lugar, usa consultar_direccion; si nombran un barrio, consultar_barrio. ' +
+  'Si piden ver una zona o un tipo de amenaza en el mapa, usa mostrar_en_mapa. Si ninguna sirve, responde sin herramienta.';
 
 /**
  * Decide qué herramienta usar. Devuelve { motor, llamada | null, ms, error? }.
@@ -52,8 +56,11 @@ export async function decidir(texto, rol, { signal, generarLocal, fabric = decid
   }
 }
 
-const PANEL_DE = [[/configuracion/, 'config'], [/lista|priorizad/, 'prioridad'], [/indicadores|meta/, 'indicadores'], [/lluvia/, 'lluvia'],
-  [/calidad/, 'calidad'], [/plan/, 'plan'], [/mapa/, 'mapa']];
+const PANEL_DE = [[/configuracion/, 'config'], [/lista|priorizad/, 'prioridad'], [/indicadores|meta/, 'indicadores'], [/ciclo/, 'ciclo'], [/lluvia|alertas/, 'lluvia'],
+  [/calidad/, 'calidad'], [/campan/, 'campanas'], [/agente ciudadano/, 'agente-ciudadano'], [/ciudadan/, 'ciudadania'], [/predio/, 'predio'],
+  [/territorial|prevencion/, 'plan-territorial'], [/plan/, 'plan'], [/mapa/, 'mapa']];
+const RE_DIRECCION = /\b(?:avenida calle|avenida carrera|calle|cll?|carrera|cra|kr|diagonal|dg|transversal|tv|avenida|av)\.?\s*\d{1,3}\s*[a-z]?(?:\s*bis)?\s*(?:#|n[o°º]\.?|-|\s)\s*\d{1,3}[a-z]?(?:\s*-\s*\d{1,3})?/i;
+const AMENAZA_DE = [[/inundac/, 'inundacion'], [/desliz|ladera|remocion/, 'deslizamiento'], [/incendio|forestal|cobertura/, 'incendio_forestal']];
 const sinTildes = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /**
@@ -63,12 +70,26 @@ const sinTildes = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, 
 export function decidirPorReglas(texto) {
   const q = sinTildes(texto);
   const zona = String(texto).toUpperCase().match(/\bZ[A-Z]-\d{2}\b/)?.[0];
+  const inm = String(texto).toUpperCase().match(/\bINM-\d{3,5}\b/)?.[0];
+  // PDF del plan: «descarga el PDF del plan de ZI-01», «imprime el plan de gestión».
+  if (/\b(pdf|descarg\w*|imprim\w*)\b/.test(q) && /\bplan\b|prevencion|gestion/.test(q)) return { herramienta: 'descargar_plan_pdf', argumentos: zona ? { id_zona: zona } : {} };
+  // Ficha de un inmueble: «abre la ficha de INM-00291».
+  if (inm && /\b(abr\w*|ficha|detalle|muestr\w*)\b/.test(q)) return { herramienta: 'abrir_inmueble', argumentos: { id_inmueble: inm } };
+  // Dirección con nomenclatura: «¿cómo está la Calle 72 # 46-30?».
+  const dir = String(texto).match(RE_DIRECCION)?.[0];
+  if (dir && !/\bpredio\b/.test(q)) return { herramienta: 'consultar_direccion', argumentos: { texto: dir.trim() } };
+  // Barrio del POT nombrado con la palabra «barrio».
+  if (/\bbarrio\b/.test(q)) { const b = buscarBarrioPot(texto); if (b) return { herramienta: 'consultar_barrio', argumentos: { nombre: b } }; }
+  // Mapa: «muéstrame en el mapa las zonas de deslizamiento», «centra el mapa en ZI-03».
+  if (/\bmapa\b/.test(q) && /\b(muestr\w*|mostr\w*|centr\w*|enfoc\w*|llev\w*|ver)\b/.test(q) && (zona || AMENAZA_DE.some(([re]) => re.test(q)))) {
+    return { herramienta: 'mostrar_en_mapa', argumentos: zona ? { id_zona: zona } : { amenaza: AMENAZA_DE.find(([re]) => re.test(q))[1] } };
+  }
   if (/\b(prepar\w*|redact\w*)\b/.test(q) && /\b(aviso|borrador)\b/.test(q)) {
     const canal = /whats/.test(q) ? 'whatsapp' : /\bsms\b|mensaje de texto/.test(q) ? 'sms' : /llamada|\bvoz\b/.test(q) ? 'voz' : null;
     return zona && canal ? { herramienta: 'preparar_aviso', argumentos: { id_zona: zona, canal } } : null;
   }
   const panel = PANEL_DE.find(([re]) => re.test(q))?.[1];
-  return panel ? { herramienta: 'abrir_panel', argumentos: { panel, ...(zona ? { id_zona: zona } : {}) } } : null;
+  return panel ? { herramienta: 'abrir_panel', argumentos: { panel, ...(zona ? { id_zona: zona } : {}), ...(panel === 'predio' && dir ? { direccion: dir.trim() } : {}) } } : null;
 }
 
 /** Decide y ejecuta. Devuelve null si no hay herramienta; si la hay, { decision, ejecucion }. `reglas`: acción explícita. */
@@ -87,13 +108,54 @@ export async function usarHerramienta(texto, ctx, op = {}) {
   return { decision, ejecucion };
 }
 
+const AMENAZA_TXT = { inundacion: 'inundación', deslizamiento: 'deslizamiento', incendio_forestal: 'incendio forestal' };
+const amenazaTexto = (t) => AMENAZA_TXT[t] ?? t;
+const metros = (m) => (m >= 1000 ? `${String(Math.round(m / 100) / 10).replace('.', ',')} km` : `${Math.round(m / 10) * 10} m`);
+
+/** Texto de una dirección consultada: exposición, zona, entorno real y qué hacer. Sin datos de viviendas. */
+export function textoDireccion(r) {
+  if (!r.ubicada) return `${r.mensaje}${r.opciones?.length ? ` Opciones: ${r.opciones.join(', ')}.` : ''}`;
+  const e = r.entorno;
+  const partes = [`**${r.titulo}** (${r.punto?.etiqueta ?? r.direccion ?? 'el punto'}). ${r.explicacion}`];
+  if (e?.barrio) partes.push(`Queda en el barrio ${e.barrio.nombre}${e.barrio.localidad ? ` (localidad ${e.barrio.localidad})` : ''}${e.sector ? `, ${e.sector}` : ''}.`);
+  if (e?.arroyos?.length) partes.push(`Arroyo más cercano: ${e.arroyos[0].nombre} (${e.arroyos[0].estado}), ${e.arroyos[0].distancia_m ? `a ${metros(e.arroyos[0].distancia_m)}` : 'pasa por el punto'}.`);
+  if (e?.plan_comunitario?.punto_encuentro) partes.push(`El plan comunitario del barrio${e.plan_comunitario.fecha ? ` (${e.plan_comunitario.fecha})` : ''} fija como punto de encuentro ${e.plan_comunitario.punto_encuentro}${e.plan_comunitario.ruta ? `; ruta de evacuación: ${e.plan_comunitario.ruta}` : ''}.`);
+  if (r.en_alerta) partes.push('**Hay alerta por lluvia en esa zona.**');
+  partes.push('Ubicación aproximada (la cuadra). No guardamos la dirección. Emergencias: 123.');
+  return partes.join(' ');
+}
+
+/** Texto de un barrio: POT real y, si está en la muestra, su riesgo agregado y sus zonas. */
+export function textoBarrioChat(r) {
+  if (!r.encontrado) return `${r.motivo}.`;
+  const partes = [];
+  if (r.muestra) {
+    const n = r.muestra.por_nivel;
+    partes.push(`En **${r.nombre}** hay ${r.muestra.viviendas} viviendas en zona de amenaza: ${n.critico ?? 0} en riesgo crítico, ${n.alto ?? 0} alto, ${n.medio ?? 0} medio y ${n.bajo ?? 0} bajo (puntaje promedio ${String(r.muestra.puntaje_promedio).replace('.', ',')}).`);
+  } else partes.push(`**${r.nombre}** no tiene viviendas en las zonas de amenaza de la muestra.`);
+  if (r.zonas.length) partes.push(`Zonas de amenaza que lo tocan: ${r.zonas.map((z) => `${z.nombre_zona} (${z.id_zona}, prioridad ${z.orden}, medida ${z.medida_principal})`).join('; ')}.`);
+  if (r.texto_pot) partes.push(`\n\n**Datos abiertos del barrio:** ${r.texto_pot.replace(/\n/g, ' ')}`);
+  return partes.join(' ');
+}
+
 /** Texto para el usuario con el resultado de una herramienta (sin pasar otra vez por el modelo). */
 export function textoHerramienta(e) {
   if (!e.ok) return null;
   const r = e.resultado;
   switch (e.herramienta) {
     case 'abrir_panel':
-      return r.abierto ? `Listo: abrí el panel «${NOMBRE_PANEL[r.accion.panel] ?? r.accion.panel}»${r.accion.id_zona ? ` en la zona ${r.accion.id_zona}` : ''}.` : `No pude abrir ese panel: ${r.motivo}.`;
+      return r.abierto ? `Listo: abrí el panel «${NOMBRE_PANEL[r.accion.panel] ?? r.accion.panel}»${r.accion.id_zona ? ` en la zona ${r.accion.id_zona}` : ''}${r.accion.direccion ? ` con la búsqueda «${r.accion.direccion}»` : ''}.` : `No pude abrir ese panel: ${r.motivo}.`;
+    case 'mostrar_en_mapa':
+      if (!r.mostrado) return `${r.motivo}.`;
+      return r.nombre ? `Listo: el mapa está en ${r.nombre}.` : `Listo: el mapa muestra ${r.zonas} ${r.zonas === 1 ? 'zona' : 'zonas'}${r.amenaza === 'todas' ? '' : ` de ${amenazaTexto(r.amenaza)}`}.`;
+    case 'descargar_plan_pdf':
+      return r.listo ? `Estoy armando el PDF: «${r.titulo}». Se descarga solo; si no empieza, use el botón de la tarjeta. Lleva las cifras del modelo, el plan de acción por procesos de la Ley 1523, la proyección y el entorno real de cada zona.` : `No pude armar el PDF: ${r.motivo}.`;
+    case 'abrir_inmueble':
+      return r.abierto ? `Listo: abrí la ficha de ${r.id_inmueble} (${r.barrio}) y el mapa está en el inmueble.` : `${r.motivo}.`;
+    case 'consultar_direccion':
+      return textoDireccion(r);
+    case 'consultar_barrio':
+      return textoBarrioChat(r);
     case 'consultar_plan_zona':
       if (!r.encontrado) return `${r.motivo}.`;
       return `${r.nombre} (${r.id_zona}, ${r.amenaza}) es la zona ${r.orden} de ${r.de} en el plan. Medida principal: ${r.medida_principal}. ` +

@@ -25,7 +25,8 @@ test('Fabric: tools nativas con tool_choice auto; la llamada se valida con el ro
   assert.equal(d.motor, 'fabric');
   assert.deepEqual(d.llamada, { herramienta: 'abrir_panel', argumentos: { panel: 'plan', id_zona: zona } });
   assert.equal(pedido.herramientas.tool_choice, 'auto');
-  assert.deepEqual(pedido.herramientas.tools.map((t) => t.function.name), ['abrir_panel'], 'ciudadanía solo puede abrir paneles');
+  assert.deepEqual(pedido.herramientas.tools.map((t) => t.function.name), ['abrir_panel', 'mostrar_en_mapa', 'consultar_direccion', 'consultar_barrio'],
+    'ciudadanía solo abre paneles, mueve el mapa y consulta datos públicos (dirección y barrio)');
   // Una herramienta fuera del rol no se ejecuta.
   const mala = async () => ({ tool_calls: [{ function: { name: 'preparar_aviso', arguments: JSON.stringify({ id_zona: zona, canal: 'sms' }) } }] });
   const r = await decidir(`prepara un aviso para ${zona}`, 'publico', { fabric: mala, estado: conFabric });

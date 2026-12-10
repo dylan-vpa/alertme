@@ -151,6 +151,18 @@ export function planZona(datos, zona, rango) {
   };
 }
 
+const cacheProy = new WeakMap();
+/** Proyección y acciones de una zona (lo mismo que trae planTerritorial), calculadas una vez por carga de datos. */
+export function proyeccionZona(datos, idZona) {
+  if (!cacheProy.has(datos)) cacheProy.set(datos, new Map());
+  const c = cacheProy.get(datos);
+  if (!c.has(idZona)) {
+    const z = datos.plan.find((x) => x.id_zona === idZona);
+    c.set(idZona, z ? planZona(datos, z, rangoAnios(datos.eventos)) : null);
+  }
+  return c.get(idZona);
+}
+
 /** Plan de prevención y acción territorial completo. */
 export function planTerritorial(datos) {
   const rango = rangoAnios(datos.eventos);

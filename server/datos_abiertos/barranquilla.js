@@ -114,7 +114,7 @@ let capas = null;
 let directorio = DIR;
 
 /** Solo para pruebas: lee las capas de otra carpeta (null vuelve a la de siempre). */
-export function _usarDirectorio(dir) { directorio = dir ?? DIR; capas = null; cacheZona.clear(); }
+export function _usarDirectorio(dir) { directorio = dir ?? DIR; capas = null; cacheZona.clear(); cacheBarrio.clear(); }
 
 function leer(nombre) {
   try { return JSON.parse(fs.readFileSync(path.join(directorio, nombre), 'utf8')); } catch { return null; }
@@ -226,22 +226,28 @@ export function entornoZona(datos, idZona) {
   if (cacheZona.get(k)?.firma === firma) return cacheZona.get(k).valor;
   const polis = feats.flatMap((f) => poligonosDe(f.geometry));
   if (!polis.length) return null;
-  const cz = caja(verticesDe(polis));
+  const valor = entornoPoligonos(c, polis);
+  cacheZona.set(k, { firma, valor });
+  return valor;
+}
 
+/** Lo que rodea a un conjunto de polígonos: barrios del POT, arroyos, suelo de protección, ciénagas y planes. */
+function entornoPoligonos(c, polis, { radioArroyo = RADIO.arroyo_zona } = {}) {
+  const cz = caja(verticesDe(polis));
   const barrios = c.barrios.filter((b) => cajasCerca(cz, b.caja) && entrePoligonos(polis, b.polis) === 0);
   const tramos = [];
   for (const a of c.arroyos) {
-    if (!cajasCerca(cz, a.caja, RADIO.arroyo_zona)) continue;
+    if (!cajasCerca(cz, a.caja, radioArroyo)) continue;
     let d = Infinity;
     for (const l of a.lineas) for (const v of l) { d = Math.min(d, aPoligonos(v, polis)); if (!d) break; }
-    if (d <= RADIO.arroyo_zona) tramos.push({ a, d });
+    if (d <= radioArroyo) tramos.push({ a, d });
   }
   const cerca = (lista, radio) => lista.filter((x) => cajasCerca(cz, x.caja, radio))
     .map((x) => ({ nombre: x.nombre, distancia_m: Math.round(entrePoligonos(polis, x.polis)) }))
     .filter((x) => x.distancia_m <= radio).sort((a, b) => a.distancia_m - b.distancia_m);
   const proteccion = cerca(c.proteccion, RADIO.proteccion);
   const cienagas = cerca(c.cienagas, RADIO.cienaga);
-  const valor = {
+  return {
     barrios: barrios.map(plano),
     arroyos: agruparArroyos(tramos),
     proteccion: proteccion.length ? { areas: proteccion.length, distancia_m: proteccion[0].distancia_m, tipos: [...new Set(proteccion.map((x) => x.nombre))] } : null,
@@ -249,13 +255,78 @@ export function entornoZona(datos, idZona) {
     cienagas: (cienagas.some((x) => x.nombre !== SIN_NOMBRE) ? cienagas.filter((x) => x.nombre !== SIN_NOMBRE) : cienagas).slice(0, 3),
     planes_comunitarios: barrios.filter((b) => b.plan).map(conPlan),
   };
-  cacheZona.set(k, { firma, valor });
-  return valor;
+}
+
+/** Busca un barrio del POT por nombre dentro de un texto («riesgo en Rebolo», «/barrio la luz»). El nombre más largo gana. */
+export function buscarBarrioPot(texto) {
+  const c = capasBarranquilla();
+  if (!c) return null;
+  const q = ` ${clave(texto)} `;
+  const hits = c.barrios.filter((b) => { const k = clave(b.nombre); return k.length >= 3 && q.includes(` ${k} `); });
+  return hits.sort((a, b) => clave(b.nombre).length - clave(a.nombre).length)[0]?.nombre ?? null;
+}
+
+const cacheBarrio = new Map();
+/**
+ * Ficha real de un barrio del POT (de los 189): localidad, área, sectores, arroyos que lo cruzan o pasan a menos de
+ * 100 m, suelo de protección, ciénagas, su plan comunitario y las zonas de amenaza de la muestra que lo tocan.
+ */
+export function entornoBarrio(nombre, datos = null) {
+  const c = capasBarranquilla();
+  if (!c || !nombre) return null;
+  const b = c.barrios.find((x) => clave(x.nombre) === clave(nombre));
+  if (!b) return null;
+  if (!cacheBarrio.has(b.nombre)) {
+    const e = entornoPoligonos(c, b.polis, { radioArroyo: 100 });
+    const sectores = c.sectores.filter((s) => cajasCerca(b.caja, s.caja) && dentroDe(centroide(s.polis), b.polis)).length;
+    const [x, y] = centroide(b.polis);
+    cacheBarrio.set(b.nombre, {
+      nombre: b.nombre, localidad: b.localidad, centro: [+(x / KX).toFixed(5), +(y / KY).toFixed(5)],
+      bbox: [b.caja[0] / KX, b.caja[1] / KY, b.caja[2] / KX, b.caja[3] / KY].map((v) => +v.toFixed(5)),
+      area_ha: Math.round(areaPoligonos(b.polis) / 1e4 * 10) / 10, sectores,
+      vecinos: e.barrios.filter((x) => x.nombre !== b.nombre).map((x) => x.nombre),
+      arroyos: e.arroyos, proteccion: e.proteccion, cienagas: e.cienagas,
+      plan_comunitario: b.plan ? conPlan(b) : null,
+    });
+  }
+  const r = { ...cacheBarrio.get(b.nombre) };
+  // Zonas de amenaza de la muestra (sintética) que tocan el barrio: el puente con el plan de AlertMe.
+  if (datos?.zonas) {
+    const ids = new Set();
+    for (const f of datos.zonas.features ?? []) {
+      if (f.properties?.elemento !== 'zona' || ids.has(f.properties.id_zona)) continue;
+      if (entrePoligonos(poligonosDe(f.geometry), b.polis) === 0) ids.add(f.properties.id_zona);
+    }
+    r.zonas_muestra = [...ids];
+  }
+  return r;
+}
+
+function areaPoligonos(polis) {
+  let a = 0;
+  for (const pol of polis) pol.forEach((anillo, i) => {
+    let s = 0;
+    for (let j = 0, k = anillo.length - 1; j < anillo.length; k = j++) s += (anillo[k][0] + anillo[j][0]) * (anillo[k][1] - anillo[j][1]);
+    a += (i ? -1 : 1) * Math.abs(s / 2);
+  });
+  return a;
+}
+function centroide(polis) {
+  const v = verticesDe(polis);
+  return [v.reduce((s, p) => s + p[0], 0) / v.length, v.reduce((s, p) => s + p[1], 0) / v.length];
+}
+
+/** Texto corto del barrio para el chat y el prompt. */
+export function textoBarrio(e, { max = 900 } = {}) {
+  if (!e) return '';
+  const lineas = [`${e.nombre}${e.localidad ? `, localidad ${e.localidad}` : ''}: ${String(e.area_ha).replace('.', ',')} ha y ${e.sectores} sectores${e.vecinos.length ? `; limita con ${e.vecinos.slice(0, 6).join(', ')}` : ''}.`];
+  const resto = textoEntorno({ barrio: null, suelo_urbano: true, arroyos: e.arroyos, proteccion: e.proteccion ? { nombre: e.proteccion.tipos[0], distancia_m: e.proteccion.distancia_m } : null, cienaga: e.cienagas[0] ?? null, plan_comunitario: e.plan_comunitario, radio_arroyo: 100, lugar: 'barrio' }, { max: max - lineas[0].length - 1 });
+  return [...lineas, resto].filter(Boolean).join('\n');
 }
 
 // ---------- Texto para el prompt ----------
 const m = (d) => (d === 0 ? 'la cruza' : d >= 1000 ? `a ${String(Math.round(d / 100) / 10).replace('.', ',')} km` : `a ${Math.round(d / 10) * 10} m`);
-const arroyoTexto = (a, enZona) => `${a.nombre}${a.codigo ? ` (${a.codigo})` : ''}, ${a.estado}${a.cuenca ? `, cuenca ${a.cuenca}` : ''}, ${a.distancia_m === 0 ? (enZona ? 'pasa por la zona' : 'pasa por el punto') : m(a.distancia_m)}`;
+const arroyoTexto = (a, enZona) => `${a.nombre}${a.codigo ? ` (${a.codigo})` : ''}, ${a.estado}${a.cuenca ? `, cuenca ${a.cuenca}` : ''}, ${a.distancia_m === 0 ? (enZona ? 'pasa por la zona' : 'lo cruza') : m(a.distancia_m)}`;
 
 function lineasPlan(p, { corto = false } = {}) {
   const max = corto ? 160 : 260;
@@ -303,12 +374,12 @@ function componerEntorno(e, zona, { b = 8, a, planes: cuantos, sinExtras = false
     const una = cuencas.length === 1 ? cuencas[0] : null;
     const resto = e.arroyos.length - arroyos.length;
     l.push(`Arroyos reales (Alcaldía) ${zona ? 'que cruzan la zona o pasan cerca' : 'cerca'}${una ? `, cuenca ${una}` : ''}: ${arroyos.map((x) => arroyoTexto(una ? { ...x, cuenca: null } : x, zona)).join('; ')}${resto > 0 ? `; y ${resto} más` : ''}.`);
-  } else l.push(`Sin arroyos del inventario de la Alcaldía a menos de ${zona ? RADIO.arroyo_zona : RADIO.arroyo_punto} m.`);
+  } else l.push(`Sin arroyos del inventario de la Alcaldía a menos de ${e.radio_arroyo ?? (zona ? RADIO.arroyo_zona : RADIO.arroyo_punto)} m.`);
   if (!sinExtras) {
     if (zona && e.proteccion) l.push(`Suelo de protección del POT: ${e.proteccion.areas} ${e.proteccion.areas === 1 ? 'área' : 'áreas'} ${e.proteccion.distancia_m === 0 ? 'dentro de la zona o tocándola' : m(e.proteccion.distancia_m)} (${e.proteccion.tipos.join('; ')}).`);
-    if (!zona && e.proteccion) l.push(`${e.proteccion.nombre}: ${e.proteccion.distancia_m === 0 ? 'el punto cae dentro' : m(e.proteccion.distancia_m)}.`);
+    if (!zona && e.proteccion) l.push(`${e.proteccion.nombre}: ${e.proteccion.distancia_m === 0 ? (e.lugar === 'barrio' ? 'dentro del barrio o en su borde' : 'el punto cae dentro') : m(e.proteccion.distancia_m)}.`);
     const cien = zona ? e.cienagas : e.cienaga ? [e.cienaga] : [];
-    if (cien.length) l.push(`Cuerpos de agua cercanos: ${cien.map((x) => `${x.nombre} ${x.distancia_m === 0 ? (zona ? 'dentro de la zona' : 'en el punto') : m(x.distancia_m)}`).join('; ')}.`);
+    if (cien.length) l.push(`Cuerpos de agua cercanos: ${cien.map((x) => `${x.nombre} ${x.distancia_m === 0 ? (zona ? 'dentro de la zona' : e.lugar === 'barrio' ? 'dentro del barrio' : 'en el punto') : m(x.distancia_m)}`).join('; ')}.`);
   }
   const planes = zona ? e.planes_comunitarios : e.plan_comunitario ? [e.plan_comunitario] : [];
   if (cuantos === 'todos') l.push(...planes.map((p) => lineasPlan(p)));

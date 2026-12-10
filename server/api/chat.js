@@ -23,7 +23,9 @@ import { ajustesAgente, instruccionesAjustes } from '../agente/flujos.js';
 import { resumenDatosAbiertos, explicarDatosAbiertos } from '../datos_abiertos/index.js';
 
 export { explicarDatosAbiertos };
-import { textoHerramienta, usarHerramienta } from '../ia/agente-chat.js';
+import { textoHerramienta, usarHerramienta, decidirPorReglas } from '../ia/agente-chat.js';
+import { ejecutar as ejecutarHerramienta, datosBarrio, documentoPlan } from '../ia/herramientas.js';
+import { planTerritorial } from '../datos/territorial.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // useChat reenvía todo el historial, con las tarjetas incluidas
 const MAX_PREGUNTA = 500;
@@ -150,8 +152,14 @@ export const COMANDOS = [
   { cmd: 'visitas', arg: 'zona (opcional)', descripcion: 'Inmuebles pendientes de visita técnica', roles: ['funcionario', 'campo'] },
   { cmd: 'reviso', arg: 'INM-00352', descripcion: 'Checklist de la visita a un inmueble', roles: ['funcionario', 'campo'] },
   { cmd: 'calidad', arg: null, descripcion: 'Qué errores tenía la data y qué se corrigió', roles: ['funcionario', 'campo', 'publico'] },
-  { cmd: 'barrio', arg: 'nombre', descripcion: 'Nivel de riesgo de un barrio y qué hacer', roles: ['funcionario', 'campo', 'publico'] },
+  { cmd: 'barrio', arg: 'nombre', descripcion: 'Datos de un barrio: riesgo, arroyos, plan comunitario y qué hacer', roles: ['funcionario', 'campo', 'publico'] },
+  { cmd: 'direccion', arg: 'Calle 72 # 46-30', descripcion: 'Exposición de una dirección o un lugar, con su barrio, arroyo y punto de encuentro', roles: ['funcionario', 'campo', 'publico'] },
+  { cmd: 'pdf', arg: 'zona (opcional)', descripcion: 'Descarga el PDF del plan de gestión del riesgo (una zona o el plan completo)', roles: ['funcionario', 'campo'] },
+  { cmd: 'prevencion', arg: null, descripcion: 'Plan de prevención y acción territorial: qué puede pasar y qué hacer', roles: ['funcionario', 'campo'] },
+  { cmd: 'ayuda', arg: null, descripcion: 'Lista de comandos y de lo que puede pedirle al asistente', roles: ['funcionario', 'campo', 'publico'] },
 ];
+/** Herramienta que corre sin pasar por el modelo (comandos y peticiones explícitas). */
+const herramientaFija = (herramienta, argumentos = {}) => ({ intencion: 'herramienta', llamada: { herramienta, argumentos } });
 
 /** Zona a partir de un texto (id, nombre de zona o barrio). */
 function zonaDeTexto(q, idx) {
@@ -198,7 +206,22 @@ export function detectarComando(texto, idx, rol) {
     case 'propagacion': return { intencion: 'propagacion', id_zona: (q && zonaDeTexto(q, idx)) || idx.primeraDe.get('*') };
     case 'alerta-cap': return { intencion: 'alerta_cap', id_zona: q ? zonaDeTexto(q, idx) : null };
     case 'visitas': return { intencion: 'visitas', id_zona: q ? zonaDeTexto(q, idx) : null, barrio: null };
-    case 'barrio': return { intencion: 'mi_barrio', barrio: idx.barrios?.find((b) => contienePalabra(q, b.alias))?.barrio ?? null };
+    case 'barrio': {
+      const enMuestra = idx.barrios?.find((b) => contienePalabra(q, b.alias))?.barrio ?? null;
+      if (!q || (rol === 'publico' && enMuestra)) return { intencion: 'mi_barrio', barrio: enMuestra };
+      return herramientaFija('consultar_barrio', { nombre: arg.slice(0, 80) });
+    }
+    case 'direccion': {
+      if (!q) return { intencion: 'comando', error: 'Escriba la dirección o el lugar: por ejemplo, «/direccion Calle 72 # 46-30».' };
+      return herramientaFija('consultar_direccion', { texto: arg.slice(0, 160) });
+    }
+    case 'pdf': {
+      if (!q) return herramientaFija('descargar_plan_pdf');
+      const z = zonaDeTexto(q, idx);
+      return z ? herramientaFija('descargar_plan_pdf', { id_zona: z }) : { intencion: 'comando', error: `No encontré la zona «${arg}». Escriba el código (/pdf ZI-01), el nombre de la zona o nada para el plan completo.` };
+    }
+    case 'prevencion': return { intencion: 'plan_territorial' };
+    case 'ayuda': return { intencion: 'ayuda' };
   }
   return null;
 }
@@ -211,7 +234,12 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
 
   // 0. Acciones del agente: «abre el panel…», «llévame al plan de ZI-06», «prepara un aviso por SMS para ZD-01».
   // Van a las herramientas (server/ia/agente-chat.js) antes que a las respuestas por intención.
+  // 0a. PDF del plan, dirección con nomenclatura o «abre la ficha de INM-…»: herramienta directa (sin esperar al modelo).
+  const fija = decidirPorReglas(texto);
+  if (fija && (fija.herramienta === 'descargar_plan_pdf' || fija.herramienta === 'consultar_direccion' || (fija.herramienta === 'abrir_inmueble' && RE_ABRIR.test(q))))
+    return { intencion: 'herramienta', llamada: fija };
   if ((RE_ABRIR.test(q) && RE_DESTINO_PANEL.test(q)) || RE_PREPARAR_AVISO.test(q)) return { intencion: 'agente' };
+  if (/\b(plan (de )?prevencion|plan territorial|plan de accion territorial)\b/.test(q) && !RE_ZONA_ID.test(q)) return { intencion: 'plan_territorial' };
 
   // 1. Inmueble concreto. «¿Qué reviso en INM-…?» (o cualquier inmueble en el rol campo) → checklist de visita.
   const mi = q.match(RE_INMUEBLE);
@@ -250,7 +278,11 @@ export function detectarIntencion(texto, idx, rol = 'funcionario') {
   // 2c. Mi barrio: en el rol público, cualquier barrio nombrado; en los demás, solo con «mi barrio».
   if (RE_MI_BARRIO.test(q) || (rol === 'publico' && barrio && !mz)) return { intencion: 'mi_barrio', barrio };
 
+  // 2d. «Datos del barrio Rebolo», «¿cómo está el barrio La Luz?»: los 189 barrios del POT y, si está, la muestra.
+  if (/\bbarrio\b/.test(q) && fija?.herramienta === 'consultar_barrio') return { intencion: 'herramienta', llamada: fija };
+
   // 3. Lluvia / alerta temprana
+  if (/^\W*(ayuda|que puedes hacer|que sabes hacer|comandos)\W*$/.test(q)) return { intencion: 'ayuda' };
   if (RE_LLUVIA.test(q)) {
     const mm = q.match(RE_MM);
     const v = mm ? Number((mm[1] || mm[2]).replace(',', '.')) : null;
@@ -428,6 +460,16 @@ ${tarea.plantilla()}`);
           origen = r.origen;
           meta.modelo = r.modelo;
           meta.proveedor = r.proveedor ?? null; // local o fabric: quién generó esta respuesta
+        };
+
+        // Resultado de una herramienta: acción en la interfaz (mapa, panel, ficha, descarga) y su tarjeta.
+        const emitirHerramienta = (decision, ejecucion) => {
+          meta.herramienta = { nombre: ejecucion.herramienta, motor: decision.motor, ms: decision.ms };
+          meta.proveedor = decision.motor;
+          const { tarjeta, ...resultado } = ejecucion.resultado ?? {};
+          if (ejecucion.ok && resultado.accion) data('accion', resultado.accion);
+          if (ejecucion.ok && tarjeta) data('tarjeta', tarjeta);
+          data('herramienta', { nombre: ejecucion.herramienta, motor: decision.motor, ok: ejecucion.ok, efecto: ejecucion.efecto ?? null, argumentos: ejecucion.argumentos ?? null, resultado: ejecucion.ok ? resultado : null, error: ejecucion.error ?? null });
         };
 
         writer.write({ type: 'start', messageMetadata: { ...meta } });
@@ -733,9 +775,13 @@ ${tarea.plantilla()}`);
             });
             const enAlerta = zonasT.filter((z) => z.alerta_lluvia);
             const c = consejosAmenaza(tipos[0]);
+            const real = datosBarrio(datos, ag.clave);
+            const pc = real?.pot?.plan_comunitario;
+            const encuentro = pc?.puntos_de_encuentro ? `\n\n**Punto de encuentro del plan comunitario del barrio${pc.fecha ? ` (${pc.fecha})` : ''}:** ${pc.puntos_de_encuentro.split(';')[0].trim()}.${pc.rutas_de_evacuacion ? ` Ruta de evacuación: ${pc.rutas_de_evacuacion.split(';')[0].trim()}.` : ''}` : '';
+            const arroyo = real?.pot?.arroyos?.[0] ? ` Por el barrio pasa el ${real.pot.arroyos[0].nombre}: no lo cruce cuando llueva.` : '';
             textoFijo(`En **${ag.clave}**, ${altas} de ${ag.inmuebles} viviendas tienen riesgo alto o muy alto. El nivel de riesgo del barrio es **${nivel}**. ` +
               (enAlerta.length ? `Su zona tiene **alerta por lluvia** según la última lectura de las estaciones (${lluvia[0]?.fecha_hora ?? ''}). ` : tipos.some((t) => t !== 'incendio_forestal') ? 'Su zona no tiene alerta por lluvia en la última lectura de las estaciones. ' : '') +
-              `\n\n**Qué hacer antes:**\n${c.antes.slice(0, 3).map((t) => `• ${t}`).join('\n')}\n\n**Qué hacer durante:**\n${c.durante.slice(0, 3).map((t) => `• ${t}`).join('\n')}\n\nLínea de emergencias: **123**.`);
+              arroyo + `\n\n**Qué hacer antes:**\n${c.antes.slice(0, 3).map((t) => `• ${t}`).join('\n')}\n\n**Qué hacer durante:**\n${c.durante.slice(0, 3).map((t) => `• ${t}`).join('\n')}` + encuentro + '\n\nLínea de emergencias: **123**.');
             origen = 'reglas';
             break;
           }
@@ -766,6 +812,43 @@ ${tarea.plantilla()}`);
             break;
           }
 
+          case 'herramienta': {
+            // Herramienta explícita (comando o petición clara): se ejecuta con las mismas reglas de rol, en este equipo.
+            const ejecucion = await ejecutarHerramienta(int.llamada, { datos, rol, clima: climaParaHerramientas(datos) }, { motor: 'local' });
+            emitirHerramienta({ motor: 'reglas', ms: 0 }, ejecucion);
+            textoFijo(textoHerramienta(ejecucion) ?? ejecucion.error ?? 'No pude hacer eso.');
+            origen = ejecucion.ok ? 'herramienta' : 'sin_datos';
+            // Prevención: además, un análisis del barrio con la IA (QVAC Fabric o el modelo local) sobre esos mismos datos.
+            if (ejecucion.ok && ejecucion.herramienta === 'consultar_barrio' && ejecucion.resultado.encontrado && rol === 'funcionario') {
+              const t = tareas.analisisBarrio(datos, ejecucion.resultado);
+              data('fuentes', t.fuentes);
+              await ia(t);
+            }
+            break;
+          }
+
+          case 'plan_territorial': {
+            if (publico) { textoFijo('El plan de prevención y acción territorial es una herramienta de los equipos de Prevención y Campo. Puedo contarle cómo está su barrio: escriba su nombre.'); origen = 'privacidad'; break; }
+            const p = planTerritorial(datos);
+            data('accion', { tipo: 'abrir_panel', panel: 'plan-territorial' });
+            const doc = documentoPlan(datos, null);
+            data('tarjeta', { tipo: 'documento', datos: doc });
+            const top = p.zonas.slice(0, 3);
+            textoFijo(`${p.resumen}\n\n**Primero:** ${top.map((z) => `${z.nombre_zona} (${z.id_zona}, prioridad ${z.prioridad}, ${z.proyeccion.probabilidad_proximo_anio_pct} % de probabilidad de emergencia el próximo año): ${z.acciones[0]?.accion ?? ''}`).join('\n• ').replace(/^/, '• ')}\n\n` +
+              `Abrí el plan territorial al lado del chat. Para el documento, use el botón de la tarjeta o escriba «/pdf» (o «/pdf ZI-01» para una zona). ${p.nota}`);
+            data('fuentes', p.fuentes.slice(0, 5).map((f, i) => ({ n: i + 1, fuente: f.titulo, ...(f.url ? { url: f.url } : {}) })));
+            origen = 'reglas';
+            break;
+          }
+
+          case 'ayuda': {
+            const lista = COMANDOS.filter((c) => c.roles.includes(rol));
+            textoFijo(`Esto es lo que puedo hacer${publico ? '' : ' (también lo puede pedir con sus palabras: «descarga el PDF del plan de ZI-01», «abre la ficha de INM-00291», «¿cómo está la Calle 72 # 46-30?», «abre campañas»)'}:\n\n` +
+              lista.map((c) => `• **/${c.cmd}**${c.arg ? ` ${c.arg}` : ''}: ${c.descripcion}`).join('\n'));
+            origen = 'reglas';
+            break;
+          }
+
           case 'agente':
           default: {
             // Herramientas del agente (Fabric con tools nativas o el modelo local con JSON validado).
@@ -773,10 +856,7 @@ ${tarea.plantilla()}`);
             if (ctl.signal.aborted) return;
             if (h) {
               const { decision, ejecucion } = h;
-              meta.herramienta = { nombre: ejecucion.herramienta, motor: decision.motor, ms: decision.ms };
-              meta.proveedor = decision.motor;
-              if (ejecucion.ok && ejecucion.resultado?.accion) data('accion', ejecucion.resultado.accion);
-              data('herramienta', { nombre: ejecucion.herramienta, motor: decision.motor, ok: ejecucion.ok, efecto: ejecucion.efecto ?? null, argumentos: ejecucion.argumentos ?? null, resultado: ejecucion.resultado ?? null, error: ejecucion.error ?? null });
+              emitirHerramienta(decision, ejecucion);
               const t = textoHerramienta(ejecucion);
               if (t) { textoFijo(t); origen = 'herramienta'; break; }
             }

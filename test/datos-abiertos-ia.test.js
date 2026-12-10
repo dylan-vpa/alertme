@@ -102,6 +102,7 @@ test('abiertos IA: sin datos del municipio guardados no hay línea municipal, y 
     assert.equal(entornoZona(datos, 'ZI-01'), null);
     const t = tareas.planZona(datos, datos.plan[0]);
     assert.doesNotMatch(t.usuario, /Datos abiertos de Barranquilla/);
-    assert.equal(t.fuentes.length, 2);
+    assert.ok(!t.fuentes.some((f) => /Datos abiertos/.test(f.fuente)), 'sin capas no se cita la fuente de datos abiertos');
+    assert.ok(t.fuentes.some((f) => /Plan de prevención y acción territorial/.test(f.fuente)), 'el plan de prevención sí se cita');
   } finally { _usarDirectorio(null); }
 });

@@ -12,15 +12,19 @@ let datos;
 before(async () => { datos = await cargarTodo(); });
 const ctx = (rol, extra = {}) => ({ datos, rol, ...extra });
 
-test('registro: las cinco herramientas, con esquema y roles', () => {
+test('registro: las diez herramientas, con esquema y roles', () => {
   assert.deepEqual(HERRAMIENTAS.map((h) => h.nombre).sort(),
-    ['abrir_panel', 'consultar_clima_zona', 'consultar_plan_zona', 'explicar_vivienda', 'preparar_aviso']);
+    ['abrir_inmueble', 'abrir_panel', 'consultar_barrio', 'consultar_clima_zona', 'consultar_direccion', 'consultar_plan_zona',
+      'descargar_plan_pdf', 'explicar_vivienda', 'mostrar_en_mapa', 'preparar_aviso']);
   for (const h of HERRAMIENTAS) {
     assert.equal(h.parametros.type, 'object');
     assert.equal(h.parametros.additionalProperties, false);
     for (const r of h.parametros.required) assert.ok(h.parametros.properties[r], `${h.nombre}: falta ${r} en properties`);
   }
-  assert.deepEqual(disponibles('publico').map((h) => h.nombre), ['abrir_panel']);
+  assert.deepEqual(disponibles('publico').map((h) => h.nombre), ['abrir_panel', 'mostrar_en_mapa', 'consultar_direccion', 'consultar_barrio']);
+  // Abrir la ficha de un inmueble es solo de Prevención y solo con el modelo local (lleva un INM-).
+  assert.ok(!disponibles('campo').some((h) => h.nombre === 'abrir_inmueble'));
+  assert.ok(!disponibles('funcionario', { motor: 'fabric' }).some((h) => h.nombre === 'abrir_inmueble'));
 });
 
 test('Fabric: tools en formato OpenAI, sin la herramienta de vivienda ni datos de inmuebles', () => {

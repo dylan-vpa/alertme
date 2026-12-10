@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { DialogoAviso } from '../notificaciones/DialogoAviso';
 import { AMENAZA, CATEGORIA, CATEGORIAS, MEDIDA, NIVEL, NIVELES, cop, n, nombreNivel, pt } from '@/lib/dominio';
 import { TarjetaCalidad, TarjetaChecklist, TarjetaFicha, TarjetaMiBarrio, TarjetaVisitas } from './TarjetasRoles';
+import { TarjetaBarrio, TarjetaDireccion, TarjetaDocumento } from './TarjetasAgente';
 import { cn } from '@/lib/utils';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -73,6 +74,9 @@ export function TarjetaChat({ t, ctx }: { t: Tarjeta; ctx: ContextoTarjeta }) {
       {t.tipo === 'mi_barrio' && <TarjetaMiBarrio b={t.datos} ctx={ctx} />}
       {t.tipo === 'ficha' && ctx.rol === 'funcionario' && <TarjetaFicha x={t.datos} ctx={ctx} />}
       {t.tipo === 'calidad' && <TarjetaCalidad c={t.datos} />}
+      {t.tipo === 'documento' && ctx.rol !== 'publico' && t.datos?.ruta && <TarjetaDocumento doc={t.datos} ctx={ctx} />}
+      {t.tipo === 'direccion' && t.datos && <TarjetaDireccion r={t.datos} ctx={ctx} />}
+      {t.tipo === 'barrio' && t.datos?.nombre && <TarjetaBarrio b={t.datos} ctx={ctx} />}
       {(() => {
         const p = ctx.alAbrirPanel && panelDe(t, ctx.rol);
         return p ? (

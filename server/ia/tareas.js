@@ -8,6 +8,7 @@ import { puedeVerDoc } from '../api/permisos.js';
 import { activo as rerankActivo, config as rerankConfig, reordenar } from './rerank.js';
 import { entornoZona, entornoPunto, textoEntorno, FUENTE_ABIERTOS } from '../datos_abiertos/barranquilla.js';
 import { lineaMunicipal } from '../datos_abiertos/index.js';
+import { proyeccionZona } from '../datos/territorial.js';
 
 // Contexto real de Barranquilla (datos abiertos), recortado al lugar. Nunca cambia las cifras del modelo.
 const CABECERA_ABIERTOS = 'Datos abiertos de Barranquilla (referencia real; no cambian las cifras del modelo):';
@@ -78,22 +79,27 @@ export function planZona(datos, z) {
   ].filter(Boolean).join('\n');
   const e = entornoZona(datos, z.id_zona);
   const entorno = textoEntorno(e, { zona: true, max: 1000 });
+  // Proyección del plan de prevención (eventos 2015-2026, Poisson): qué puede pasar el próximo año.
+  const pz = proyeccionZona(datos, z.id_zona);
+  const pr = pz?.proyeccion;
+  const proy = pr ? `Proyección del plan de prevención: prioridad ${pz.prioridad}; probabilidad de al menos una emergencia el próximo año ${pr.probabilidad_proximo_anio_pct} % (${String(pr.emergencias_por_anio).replace('.', ',')} por año en 2015-2026); ${fmt(pr.personas_afectadas_por_anio)} personas afectadas por año en promedio; ${fmt(pr.viviendas_sin_visita)} viviendas en riesgo crítico o alto sin visita técnica${pr.lluvia?.horas_sobre_umbral != null ? `; en septiembre de 2026 la lluvia pasó el umbral ${pr.lluvia.horas_sobre_umbral} horas` : ''}.` : '';
   const municipal = lineaMunicipal(260);
-  const ctxCompleto = [ctx, entorno && `${CABECERA_ABIERTOS}\n${entorno}`, municipal].filter(Boolean).join('\n');
+  const ctxCompleto = [ctx, proy, entorno && `${CABECERA_ABIERTOS}\n${entorno}`, municipal].filter(Boolean).join('\n');
   const meta = z.criticos ? Math.round((100 * (z.criticos - z.criticos_post)) / z.criticos) : 0;
   return {
     tipo: 'plan-zona', id: z.id_zona,
-    fuentes: [{ n: 1, fuente: `Plan por zona ${z.id_zona}` }, { n: 2, fuente: 'Costos de referencia' }, ...(entorno ? [{ n: 3, fuente: FUENTE_ABIERTOS }] : []), ...(municipal ? [{ n: entorno ? 4 : 3, fuente: 'datos.gov.co (agregados del municipio)' }] : [])],
+    fuentes: [{ fuente: `Plan por zona ${z.id_zona}` }, { fuente: 'Costos de referencia' }, ...(proy ? [{ fuente: 'Plan de prevención y acción territorial (proyección 2015-2026)' }] : []), ...(entorno ? [{ fuente: FUENTE_ABIERTOS }] : []), ...(municipal ? [{ fuente: 'datos.gov.co (agregados del municipio)' }] : [])].map((f, i) => ({ n: i + 1, ...f })),
     sistema: `Eres asesor técnico de la Oficina de Gestión del Riesgo. Redactas en español una justificación del plan de una zona en 5 a 8 líneas de texto corrido, para presentarla a un comité.
 Usa SOLO las cifras del CONTEXTO. No inventes cifras ni obras.
-Explica: por qué la zona va en ese orden, por qué esa medida principal, a cuántas personas protege (destaca la población vulnerable), cuánto cuesta y cuál es la meta de reducción de inmuebles críticos.${entorno ? `\nCierra con una frase sobre el entorno real: el arroyo principal que la cruza y su estado, y, si un barrio tiene plan comunitario, su punto de encuentro. ${REGLA_ABIERTOS}` : ''}`,
+Explica: por qué la zona va en ese orden, por qué esa medida principal, a cuántas personas protege (destaca la población vulnerable), cuánto cuesta y cuál es la meta de reducción de inmuebles críticos.${proy ? ' Si el CONTEXTO trae la proyección, di la probabilidad de emergencia del próximo año y cuántas viviendas en riesgo faltan por visitar.' : ''}${entorno ? `\nCierra con una frase sobre el entorno real: el arroyo principal que la cruza y su estado, y, si un barrio tiene plan comunitario, su punto de encuentro. ${REGLA_ABIERTOS}` : ''}`,
     usuario: `CONTEXTO:\n${ctxCompleto}\n\nRedacta la justificación del plan de esta zona.`,
     predict: entorno ? 400 : 340,
     plantilla: () => `La zona ${z.nombre_zona} (${z.id_zona}) va en el puesto ${z.orden} de ${datos.plan.length}. ` +
       `Su medida principal es ${z.medida_principal}: cubre ${fmt(z.inmuebles)} inmuebles y ${fmt(z.personas)} personas. ` +
       `Hoy tiene ${fmt(z.criticos)} inmuebles críticos y, con el plan, quedarían ${fmt(z.criticos_post)}${z.criticos ? ` (reducción del ${meta}%)` : ''}. ` +
       `En los inmuebles críticos viven ${fmt(z.personas_vulnerables_criticas.menores_5)} menores de 5 años, ${fmt(z.personas_vulnerables_criticas.adultos_mayores)} adultos mayores y ${fmt(z.personas_vulnerables_criticas.discapacidad)} personas con discapacidad. ` +
-      `Costo estimado: ${cop(z.costo_total_cop)}. Regla: ${z.regla}` + fraseEntornoZona(e),
+      `Costo estimado: ${cop(z.costo_total_cop)}. Regla: ${z.regla}` +
+      (pr ? ` Para el próximo año, la probabilidad de al menos una emergencia es ${pr.probabilidad_proximo_anio_pct} % y quedan ${fmt(pr.viviendas_sin_visita)} viviendas en riesgo sin visita técnica.` : '') + fraseEntornoZona(e),
   };
 }
 
@@ -105,6 +111,47 @@ function fraseEntornoZona(e) {
   if (a) partes.push(`Según los datos abiertos de la Alcaldía, ${a.distancia_m === 0 ? 'por la zona pasa' : 'cerca de la zona pasa'} el ${a.nombre} (${a.estado})${e.arroyos.length > 1 ? ` y ${e.arroyos.length - 1} arroyo${e.arroyos.length > 2 ? 's' : ''} más` : ''}.`);
   if (p?.puntos_de_encuentro) partes.push(`El barrio ${p.barrio} ya tiene plan comunitario de gestión del riesgo, con punto de encuentro en ${p.puntos_de_encuentro.split(';')[0].trim()}.`);
   return partes.length ? ' ' + partes.join(' ') : '';
+}
+
+// ---------- Análisis de un barrio (Prevención) ----------
+/**
+ * Análisis de un barrio con los datos que ya devolvió consultar_barrio (herramientas.js): POT real, agregados de la
+ * muestra y el plan y la proyección de sus zonas. Solo agregados y datos públicos: apto para QVAC Fabric.
+ */
+export function analisisBarrio(datos, b) {
+  const n = b.muestra?.por_nivel ?? {};
+  const zonas = b.zonas.map((z) => {
+    const p = proyeccionZona(datos, z.id_zona);
+    const plan = datos.plan.find((x) => x.id_zona === z.id_zona);
+    return `${z.nombre_zona} (${z.id_zona}): amenaza por ${amenazaTexto(z.tipo_amenaza)}, prioridad ${z.orden} de ${datos.plan.length}, medida principal ${z.medida_principal}, ${fmt(plan?.criticos)} inmuebles críticos hoy y ${fmt(plan?.criticos_post)} después del plan, costo ${cop(plan?.costo_total_cop)}` +
+      (p ? `; probabilidad de emergencia el próximo año ${p.proyeccion.probabilidad_proximo_anio_pct} %, ${fmt(p.proyeccion.viviendas_sin_visita)} viviendas en riesgo sin visita` : '') + '.';
+  });
+  const ctx = [
+    `Barrio ${b.nombre}${b.localidad ? `, localidad ${b.localidad}` : ''}.`,
+    b.muestra ? `Viviendas en zona de amenaza (muestra): ${fmt(b.muestra.viviendas)}, con ${fmt(b.muestra.personas)} personas. Por nivel: crítico ${fmt(n.critico)}, alto ${fmt(n.alto)}, medio ${fmt(n.medio)}, bajo ${fmt(n.bajo)}. Puntaje promedio ${b.muestra.puntaje_promedio}/100.` : 'El barrio no tiene viviendas en las zonas de amenaza de la muestra.',
+    zonas.length ? `Zonas de amenaza que lo tocan:\n${zonas.join('\n')}` : 'Ninguna zona de amenaza de la muestra lo toca.',
+    b.texto_pot ? `${CABECERA_ABIERTOS}\n${b.texto_pot}` : '',
+  ].filter(Boolean).join('\n');
+  return {
+    tipo: 'analisis-barrio', id: b.nombre,
+    fuentes: [...(b.muestra ? [{ fuente: `Agregado por barrio ${b.muestra.barrio}` }] : []), ...(zonas.length ? [{ fuente: 'Plan por zona y plan de prevención (proyección 2015-2026)' }] : []), ...(b.texto_pot ? [{ fuente: FUENTE_ABIERTOS }] : [])].map((f, i) => ({ n: i + 1, ...f })),
+    sistema: `Eres analista de la Oficina de Gestión del Riesgo de Barranquilla. En español y en 4 a 6 líneas de texto corrido, analizas el riesgo de un barrio para decidir qué hacer.
+Usa SOLO el CONTEXTO. No inventes cifras, obras ni lugares.
+Di: qué tan expuesto está (viviendas críticas y altas, zonas y su probabilidad de emergencia), qué lo amenaza en el terreno (arroyos y su estado, suelo de protección, ciénagas), qué ya existe (plan comunitario y punto de encuentro) y las 2 o 3 acciones que priorizarías, empezando por las visitas pendientes y la medida principal de su zona. ${REGLA_ABIERTOS}`,
+    usuario: `CONTEXTO:\n${ctx}\n\nAnaliza el riesgo de este barrio y qué priorizar.`,
+    predict: 360,
+    plantilla: () => {
+      const z = b.zonas[0];
+      const p = z ? proyeccionZona(datos, z.id_zona) : null;
+      return [
+        b.muestra ? `En ${b.nombre} hay ${fmt((n.critico ?? 0) + (n.alto ?? 0))} viviendas en riesgo crítico o alto de ${fmt(b.muestra.viviendas)} en zona de amenaza.` : `${b.nombre} no tiene viviendas en las zonas de amenaza de la muestra.`,
+        z ? `La zona que más pesa es ${z.nombre_zona} (${z.id_zona}), prioridad ${z.orden}, con medida principal ${z.medida_principal}${p ? ` y ${p.proyeccion.probabilidad_proximo_anio_pct} % de probabilidad de emergencia el próximo año` : ''}.` : '',
+        b.pot?.arroyos?.length ? `Por el barrio pasa el ${b.pot.arroyos[0].nombre} (${b.pot.arroyos[0].estado}).` : '',
+        b.pot?.plan_comunitario?.puntos_de_encuentro ? `Ya tiene plan comunitario: el punto de encuentro es ${b.pot.plan_comunitario.puntos_de_encuentro.split(';')[0].trim()}.` : 'No tiene plan comunitario publicado: conviene formularlo con la junta de acción comunal.',
+        p?.proyeccion.viviendas_sin_visita ? `Prioridad: visitar las ${fmt(p.proyeccion.viviendas_sin_visita)} viviendas en riesgo de la zona que no tienen visita técnica.` : '',
+      ].filter(Boolean).join(' ');
+    },
+  };
 }
 
 // ---------- Ficha para la familia ----------

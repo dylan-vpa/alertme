@@ -159,6 +159,9 @@ El chat manda las acciones explícitas («abre el plan de ZI-06», «llévame al
 - **Sin modelo, o sin una llamada válida, ante una acción explícita:** reglas fijas que abren el panel nombrado o preparan el borrador solo si la zona y el canal están escritos. Nunca adivinan.
 - `abrir_panel` devuelve una acción (`data-accion` `{ tipo: 'abrir_panel', panel, id_zona? }`) que la interfaz ejecuta. `preparar_aviso` solo crea un borrador con `requiere_aprobacion: true`: ninguna herramienta envía mensajes.
 - El tope de la decisión es de 15 s (`AGENTE_CHAT_MS`). Si se pasa, el chat sigue sin herramienta.
+- **Comandos y frases que no esperan al modelo:** `/pdf [zona]`, `/direccion …`, `/barrio …`, «descarga el PDF del plan de ZD-01», «¿cómo está la calle 60 # 28-12?», «datos del barrio Rebolo» y «abre la ficha de INM-00291» van directo a `descargar_plan_pdf`, `consultar_direccion`, `consultar_barrio` o `abrir_inmueble` por reglas (`decidirPorReglas`), sin pasar por Fabric ni por el modelo local. Son búsquedas exactas y una dirección o un `INM-` no deben salir del equipo.
+- **Análisis con IA:** en `/barrio` para Prevención, la tarea `analisisBarrio` (en la lista de `aptaFabric`: solo cifras agregadas y geografía pública) arma el contexto con el POT real, las cifras por barrio y la proyección del plan de prevención de cada zona (`proyeccionZona`, `server/datos/territorial.js`). El plan por zona (`planZona`) también lleva ahora esa proyección: prioridad, probabilidad del evento, personas afectadas por año, viviendas sin visita técnica y horas sobre el umbral.
+- La web ejecuta las acciones nuevas: `documento` descarga el PDF de `/api/documentos`, `punto` pone un pin en el mapa, `inmueble` con `abrir` abre el detalle y `abrir_panel` con `direccion` abre «Predio por dirección» ya buscando. Detalle en [chat.md](chat.md#comandos) y [herramientas.md](herramientas.md).
 
 Medido el 9 de diciembre de 2026 con el servidor real (`/api/chat`, rol Prevención):
 

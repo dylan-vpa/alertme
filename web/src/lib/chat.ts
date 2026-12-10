@@ -4,6 +4,7 @@
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { avisarSesionVencida, cabecerasCsrf } from './sesion';
 import type { Calidad, Indicadores, InmuebleCampo, InmuebleRiesgo, Medida, Rol, VisitaPendiente, ZonaPlan } from './types';
+import type { EntornoAbierto, LugarHallado, PuntoBuscado } from './publico';
 
 import { api, ErrorPermiso, streamIA, type RutaIA } from './api';
 import { AMENAZA, MEDIDA, NIVEL, cop, n } from './dominio';
@@ -12,14 +13,19 @@ import { AMENAZA, MEDIDA, NIVEL, cop, n } from './dominio';
 export type BBox = [number, number, number, number];
 export type Accion =
   | { tipo: 'filtrar'; amenaza?: string | null; zonas?: string[]; bbox?: BBox | null }
-  | { tipo: 'inmueble'; id: string; lat: number; lon: number; id_zona?: string }
+  /** abrir: además abre el detalle del inmueble (herramienta abrir_inmueble, solo Prevención). */
+  | { tipo: 'inmueble'; id: string; lat: number; lon: number; id_zona?: string; abrir?: boolean }
   | { tipo: 'zona'; id_zona: string; bbox?: BBox | null }
   | { tipo: 'general' }
   | { tipo: 'lluvia'; zonas_en_alerta: string[]; mm: number; origen?: 'usuario' | 'estaciones'; fecha_hora?: string | null }
   | { tipo: 'propagacion'; id_zona: string; geojson: GeoJSON.FeatureCollection | null; bbox?: BBox | null }
   | { tipo: 'descargar'; url: string; nombre?: string }
   /** Herramienta abrir_panel del agente (server/ia/herramientas.js). */
-  | { tipo: 'abrir_panel'; panel: string; id_zona?: string };
+  | { tipo: 'abrir_panel'; panel: string; id_zona?: string; direccion?: string }
+  /** Enfoca un punto (una dirección consultada o el centro de un barrio) y lo marca en el mapa. */
+  | { tipo: 'punto'; lon: number; lat: number; zoom?: number; bbox?: BBox | null; etiqueta?: string }
+  /** Descarga un documento en PDF de /api/documentos (plan por zona o plan territorial). */
+  | { tipo: 'documento'; ruta: string; nombre: string; titulo?: string };
 
 export interface ZonaResumen { id_zona: string; nombre_zona: string; criticos: number; inmuebles: number; personas: number; medida_principal: Medida; orden: number }
 export interface Propagacion {
@@ -49,7 +55,37 @@ export type Tarjeta =
   | { tipo: 'checklist'; datos: Checklist }
   | { tipo: 'mi_barrio'; datos: MiBarrio }
   | { tipo: 'ficha'; datos: InmuebleRiesgo }
-  | { tipo: 'calidad'; datos: Calidad };
+  | { tipo: 'calidad'; datos: Calidad }
+  | { tipo: 'documento'; datos: Documento }
+  | { tipo: 'direccion'; datos: DireccionChat }
+  | { tipo: 'barrio'; datos: BarrioChat };
+
+/** PDF que el chat puede entregar (comando /pdf o herramienta descargar_plan_pdf). */
+export interface Documento { ruta: string; nombre: string; titulo: string }
+/** Resultado de /direccion: el punto consultado y su exposición (nunca datos de una vivienda de la muestra). */
+export interface DireccionChat {
+  estado: string; mensaje: string; direccion: string | null;
+  punto?: PuntoBuscado; exposicion?: string; nivel?: string; nivel_texto?: string; titulo?: string; explicacion?: string;
+  zona?: { id_zona: string; nombre_zona: string; tipo_amenaza: string; franja: string | null; distancia_m: number } | null;
+  cauce_m?: number | null; en_alerta?: boolean; entorno?: EntornoAbierto | null; linea_emergencias?: string;
+  candidatos?: { nombre: string }[]; lugares?: LugarHallado[];
+}
+/** Resultado de /barrio: lo del POT real y, si está en la muestra, sus cifras agregadas. */
+export interface BarrioChat {
+  encontrado: boolean; nombre: string; localidad: string | null;
+  pot: {
+    area_ha: number; sectores: number; vecinos: string[];
+    arroyos: { nombre: string; estado: string; distancia_m: number; cuenca?: string }[];
+    proteccion: { areas: number; distancia_m: number; tipos: string[] } | null;
+    cienagas: { nombre: string; distancia_m: number }[];
+    plan_comunitario: { barrio: string; fecha: string | null; fenomenos?: string; puntos_de_encuentro: string; rutas_de_evacuacion: string } | null;
+    centro: [number, number]; bbox: BBox;
+  } | null;
+  texto_pot: string | null;
+  muestra: { barrio: string; viviendas: number; personas: number; por_nivel: Record<string, number>; puntaje_promedio: number } | null;
+  zonas: { id_zona: string; nombre_zona: string; tipo_amenaza: string; orden: number; medida_principal: Medida; criticos: number }[];
+  fuente: string;
+}
 
 export interface Checklist {
   inmueble: InmuebleCampo & { motivos: string[] };
