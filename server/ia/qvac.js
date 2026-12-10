@@ -73,8 +73,9 @@ export async function iniciar(corpus) {
 /** Elige y carga el LLM (también sirve para recargarlo tras una caída del worker). */
 async function cargarLlm() {
   const t0 = Date.now();
-  if (proveedor() === 'fabric') {
-    // QVAC Fabric del evento: el LLM corre en el servidor de los organizadores; aquí no se carga ninguno.
+  // Con QVAC Fabric elegido, el modelo local se carga igual: responde lo que no puede salir del equipo (inmuebles,
+  // hogares) y toma el relevo si Fabric falla. IA_RESPALDO_LOCAL=off lo omite (equipos con poca memoria).
+  if (proveedor() === 'fabric' && ['off', '0', 'no'].includes(String(process.env.IA_RESPALDO_LOCAL || '').trim().toLowerCase())) {
     const f = estadoFabric();
     estado.llm_id = 'fabric';
     MODELOS.llm = 'QVAC Fabric del evento (servidor de los organizadores)';
