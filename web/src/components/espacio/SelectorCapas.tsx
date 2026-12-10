@@ -7,7 +7,7 @@ export const CAPAS_INICIALES: Capas = { riesgo: true, clima: false, alertas: tru
 
 const DEF: { id: IdCapa; nombre: string; corto?: string; ayuda: string; Icono: typeof Layers }[] = [
   { id: 'riesgo', nombre: 'Riesgo', ayuda: 'Zonas de amenaza e inmuebles por nivel', Icono: Layers },
-  { id: 'clima', nombre: 'Clima', ayuda: 'Pronóstico de lluvia por zona (Open-Meteo)', Icono: CloudRain },
+  { id: 'clima', nombre: 'Clima', ayuda: 'Lluvia por zona: en tiempo real o de la muestra, según Configuración', Icono: CloudRain },
   { id: 'alertas', nombre: 'Puntos de alerta', corto: 'Alertas', ayuda: 'Zonas en alerta por lluvia e inmuebles críticos', Icono: TriangleAlert },
 ];
 

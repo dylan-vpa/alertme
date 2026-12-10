@@ -64,9 +64,9 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
       <div className={cn('border-b p-5 sm:p-7', nivel && NIVEL[nivel].fondo.replace(/border-\S+/, ''), nivel && FONDO_OSC[nivel])}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">{r.tipo === 'barrio' ? 'Barrio' : 'Zona de amenaza'} · {r.localidad}</p>
+            <p className="text-sm text-foreground/75">{r.tipo === 'barrio' ? 'Barrio' : 'Zona de amenaza'} · {r.localidad}</p>
             <h2 id="resultado-titulo" tabIndex={-1} className="titulo mt-1 text-2xl font-semibold outline-none sm:text-3xl">{titulo}</h2>
-            {r.tipo === 'zona' && r.barrios && <p className="mt-1 text-sm text-muted-foreground">Barrios: {r.barrios.join(', ')}</p>}
+            {r.tipo === 'zona' && r.barrios && <p className="mt-1 text-sm text-foreground/75">Barrios: {r.barrios.join(', ')}</p>}
           </div>
           {nivel && r.nivel && (
             <div className={cn('flex items-center gap-3 rounded-xl border bg-background px-4 py-3', NIVEL[nivel].texto, TEXTO_OSC[nivel])}>
@@ -153,7 +153,8 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
             {simulandoPico || r.lluvia_fuente === 'historico_reto'
               ? `Simulación con la hora de más lluvia del mes: ${fecha(r.lluvia_fecha_hora).replace(/\.$/, '')}.`
               : r.lluvia_codigo === 'CLIMA_SIN_DATOS' ? 'Sin datos del servicio de clima.'
-                : `Pronóstico de Open-Meteo (ahora y próximas 24 horas), actualizado ${fecha(r.lluvia_fecha_hora).replace(/\.$/, '')}${r.lluvia_desactualizada ? ' · desactualizado: sin conexión' : ''}.`}
+                : r.lluvia_fuente === 'muestra' ? `Datos de muestra (lluvia de esa hora y de las 24 horas siguientes) al ${fecha(r.fecha_demo ?? r.lluvia_fecha_hora).replace(/\.$/, '')}. No es la lluvia de hoy.`
+                : `Pronóstico de ${r.lluvia_fuente === 'openweather' ? 'OpenWeather' : 'Open-Meteo'} (ahora y próximas 24 horas), actualizado ${fecha(r.lluvia_fecha_hora).replace(/\.$/, '')}${r.lluvia_desactualizada ? ' · desactualizado: sin conexión' : ''}.`}
           </p>
         </section>
       </div>
@@ -176,12 +177,13 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
           onKeyDown={(e) => flechas(e, MOMENTOS.length, MOMENTOS.indexOf(momento), (i) => setMomento(MOMENTOS[i]))}>
           {MOMENTOS.map((k) => (
             <button key={k} role="tab" id={`tab-${k}`} aria-selected={momento === k} tabIndex={momento === k ? 0 : -1} aria-controls="panel-momento" type="button" onClick={() => setMomento(k)}
-              className={cn('min-h-10 rounded-lg text-sm font-medium transition-colors', momento === k ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+              className={cn('min-h-10 rounded-lg text-sm font-medium transition-colors', momento === k ? 'bg-background shadow-sm' : 'text-foreground/70 hover:text-foreground')}>
               {k === 'antes' ? 'Antes' : k === 'durante' ? 'Durante' : 'Después'}
             </button>
           ))}
         </div>
-        <ol id="panel-momento" role="tabpanel" aria-labelledby={`tab-${momento}`} className="mt-4 grid gap-2.5 sm:grid-cols-2">
+        <div id="panel-momento" role="tabpanel" aria-labelledby={`tab-${momento}`}>
+        <ol className="mt-4 grid gap-2.5 sm:grid-cols-2">
           {c[momento].map((t, i) => (
             <motion.li key={`${c.tipo_amenaza}-${momento}-${i}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}
               className="flex gap-3 rounded-xl border bg-background p-3 text-sm">
@@ -190,6 +192,7 @@ export function Resultado({ r, simulandoPico, alSimularPico, alInscribirse, amen
             </motion.li>
           ))}
         </ol>
+        </div>
 
         <div className="mt-6 flex flex-col gap-4 rounded-xl border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">

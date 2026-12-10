@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { Clock, CloudRain, Droplets, Thermometer, Wind } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { avisoDesactualizado, etiquetaClima, numeroClima, type ClimaZona } from '@/lib/clima';
+import { avisoDesactualizado, etiquetaClima, nombreFuenteClima, numeroClima, type ClimaZona } from '@/lib/clima';
 
 const tonos = {
   normal: 'bg-muted text-foreground',
@@ -30,7 +30,7 @@ export function TarjetaClimaZona({ zona }: { zona: ClimaZona }) {
           <CardTitle id={id} className="text-base">{zona.nombre_zona}</CardTitle>
           <Badge variant="outline" className={maximo === null ? tonos.normal : tonos[zona.estado]}>{etiquetaClima(zona)}</Badge>
         </div>
-        <p className="text-sm text-muted-foreground">Pronóstico de Open-Meteo</p>
+        <p className="text-sm text-muted-foreground">{zona.fuente === 'muestra' ? 'Datos de muestra en la fecha de la demo' : `Pronóstico de ${nombreFuenteClima(zona.fuente)}`}</p>
         {aviso && <p role="status" className="rounded-2xl border border-alerta/40 bg-alerta/10 px-3 py-2 text-sm">{aviso}. Puede estar desactualizado.</p>}
       </CardHeader>
       <CardContent className="space-y-4 text-sm">

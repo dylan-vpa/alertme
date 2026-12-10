@@ -21,23 +21,46 @@ export interface ResumenPublico {
   por_nivel: Record<NivelPublico, number> | null; desglose_suprimido: boolean;
   zonas: ZonaPublica[]; en_alerta: boolean; consejos: Consejos[];
   lluvia_fecha_hora: string | null; lluvia_hora_pico: string | null; linea_emergencias: string;
-  lluvia_fuente?: 'open-meteo' | 'historico_reto' | null; lluvia_desactualizada?: boolean; lluvia_codigo?: 'CLIMA_SIN_DATOS';
+  lluvia_fuente?: FuenteLluvia | 'historico_reto' | null; fecha_demo?: string | null; lluvia_desactualizada?: boolean; lluvia_codigo?: 'CLIMA_SIN_DATOS';
   fuentes: { id: string; nombre: string; url: string }[]; nota: string;
 }
 
-export interface Ubicacion {
-  estado: 'barrio' | 'elegir' | 'sin_coincidencia' | 'no_entendida';
-  direccion: string | null; candidatos: BarrioLista[]; mensaje: string;
+/** De dónde sale la lluvia: una API en tiempo real o los datos de muestra en la fecha exacta de la demo. */
+export type FuenteLluvia = 'open-meteo' | 'openweather' | 'muestra';
+export const NOMBRE_FUENTE: Record<FuenteLluvia, string> = { 'open-meteo': 'Open-Meteo', openweather: 'OpenWeather', muestra: 'Datos de muestra' };
+
+export type Exposicion = 'dentro_alta' | 'dentro_media' | 'cerca' | 'fuera';
+
+/** Punto que la persona buscó (el cruce de su dirección, un lugar o un toque en el mapa). Nunca una vivienda de los datos. */
+export interface PuntoBuscado { lon: number; lat: number; etiqueta: string; precision: 'cuadra' | 'cruce_cercano' | 'lugar' | 'punto' | 'gps'; metodo: string }
+
+/** Qué tan expuesto está un punto a las zonas de amenaza, con la ficha pública de la zona si cae dentro o cerca. */
+export interface Evaluacion {
+  exposicion: Exposicion; nivel: NivelPublico; nivel_texto: string; titulo: string; explicacion: string;
+  zona: { id_zona: string; nombre_zona: string; tipo_amenaza: Amenaza; franja: 'alta' | 'media' | null; distancia_m: number } | null;
+  cauce_m: number | null; barrio_cercano: BarrioLista | null; en_alerta: boolean;
+  resumen_zona: ResumenPublico | null; consejos: Consejos[];
+  lluvia_fecha_hora: string | null; lluvia_fuente: FuenteLluvia | null; fecha_demo: string | null; zonas_en_alerta: number;
+  linea_emergencias: string; nota: string;
 }
+
+export interface LugarHallado { etiqueta: string; detalle: string; lon: number; lat: number }
+
+export interface Ubicacion {
+  estado: 'ubicada' | 'falta_cruce' | 'barrio' | 'elegir' | 'elegir_lugar' | 'sin_coincidencia' | 'no_entendida' | 'sin_servicio';
+  direccion: string | null; candidatos: BarrioLista[]; lugares: LugarHallado[]; mensaje: string;
+  punto?: PuntoBuscado; evaluacion?: Evaluacion;
+}
+export interface PuntoEvaluado { estado: 'ubicada'; punto: PuntoBuscado; evaluacion: Evaluacion }
 
 export interface EstadoLluvia {
   fecha_hora: string | null; zonas_en_alerta: string[]; hora_pico: string | null; zonas_en_alerta_pico: string[];
-  fuente?: 'open-meteo' | null; desactualizado?: boolean; codigo?: 'CLIMA_SIN_DATOS';
+  fuente?: FuenteLluvia | null; fecha_demo?: string | null; desactualizado?: boolean; codigo?: 'CLIMA_SIN_DATOS';
 }
 
 export interface Reporte { radicado: string; fecha: string; barrio: string; tipo_texto: string; estado: string; estado_texto: string }
 
-export interface Inscripcion { inscrito: true; barrio: string; canal: string; contacto: string; mensaje: string; proveedor: { id: string; nombre: string } }
+export interface Inscripcion { inscrito: true; barrio: string; canal: string; contacto: string; mensaje: string; proveedor: { id: string; nombre: string }; referencia?: string | null; id_zona?: string | null; exposicion?: Exposicion }
 
 // Sin conexión: cada consulta GET que respondió bien se guarda en este navegador (localStorage, solo datos públicos
 // agregados por barrio o zona). Si la red falla, se devuelve la última copia y se avisa con el evento EVENTO_SIN_CONEXION.
@@ -81,6 +104,9 @@ export const publico = {
   zonas: () => leer<GeoJSON.FeatureCollection>('/api/zonas'),
   /** POST para que la dirección no viaje en la URL. */
   ubicar: (texto: string) => pedir<Ubicacion>('/api/publico/direccion', { method: 'POST', body: JSON.stringify({ texto }) }),
+  /** Evalúa un punto: un toque en el mapa, la ubicación del teléfono o un lugar elegido de la lista. */
+  punto: (p: { lon: number; lat: number; origen: 'mapa' | 'gps' | 'lugar'; etiqueta?: string }) =>
+    pedir<PuntoEvaluado>('/api/publico/punto', { method: 'POST', body: JSON.stringify(p) }),
   estado: () => leer<EstadoLluvia>('/api/publico/estado'),
   consejos: () => leer<{ consejos: Consejos[]; fuentes: ResumenPublico['fuentes'] }>('/api/publico/consejos'),
   nivelesZona: () => leer<{ id_zona: string; nivel: NivelPublico }[]>('/api/publico/zonas-nivel'),
@@ -88,7 +114,7 @@ export const publico = {
   reportar: (body: { barrio: string; tipo: string; descripcion: string }) =>
     pedir<Reporte>('/api/publico/reportes', { method: 'POST', body: JSON.stringify(body) }),
   estadoReporte: (radicado: string) => pedir<Reporte>(`/api/publico/reportes/${encodeURIComponent(radicado.trim())}`),
-  inscribir: (body: { barrio: string; canal: string; telefono: string; consentimiento: boolean }) =>
+  inscribir: (body: { barrio?: string; punto?: { lon: number; lat: number; etiqueta: string }; canal: string; telefono: string; consentimiento: boolean }) =>
     pedir<Inscripcion>('/api/publico/alertas', { method: 'POST', body: JSON.stringify(body) }),
 };
 

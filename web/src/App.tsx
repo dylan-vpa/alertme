@@ -11,6 +11,7 @@ import { Paleta } from './components/espacio/Paleta';
 import { useConversacionActual } from './components/espacio/conversacion-actual';
 import './components/espacio/paneles-base';
 import './components/campanas/paneles-campanas';
+import './components/ciudadania/paneles-ciudadania';
 import { EVENTO_SESION_VENCIDA, RUTA_LOGIN, useSesion } from './lib/sesion';
 import { useConversaciones } from './lib/conversaciones';
 import { puedeVer, type ParamsPanel } from './lib/paneles';

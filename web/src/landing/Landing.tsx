@@ -2,13 +2,14 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'motion/react';
 import {
   CheckCircle2,
-  ArrowRight, BellRing, CloudRain, Hand, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Globe2, HardHat, Menu, Phone, RadioTower, ShieldCheck, X,
+  ArrowRight, BellRing, CloudRain, Hand, Megaphone, Search as Lupa, LifeBuoy, Building2, ClipboardCheck, Globe2, HardHat, MapPin, Menu, Phone, RadioTower, ShieldCheck, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { publico, type Amenaza, type BarrioLista, type EstadoLluvia, type NivelPublico, type ResumenPublico } from '@/lib/publico';
+import { NOMBRE_FUENTE, publico, type Amenaza, type BarrioLista, type EstadoLluvia, type NivelPublico, type ResumenPublico } from '@/lib/publico';
 import { NIVEL } from '@/lib/dominio';
-import { BuscadorServicio } from './BuscadorServicio';
+import { BuscadorServicio, type FiltroAmenaza, type PuntoUbicado } from './BuscadorServicio';
+import { FichaDireccion, fechaLarga } from './FichaDireccion';
 import { Resultado } from './Resultado';
 import { Alertas } from './Alertas';
 import { FichaAlerta } from './FichaAlerta';
@@ -36,7 +37,7 @@ const NAV = [
 
 /** Servicios ciudadanos (estilo ventanilla digital): qué puede hacer la persona, en línea y sin registro. */
 const SERVICIOS = [
-  { href: '#top', icono: Lupa, t: 'Consultar el riesgo de mi barrio', d: 'Nivel de riesgo, alerta por lluvia y qué hacer.', chips: ['Inmediato', 'Sin registro'] },
+  { href: '#top', icono: Lupa, t: 'Consultar el riesgo de mi dirección', d: 'La marcamos en el mapa y le decimos si está en una zona de amenaza, si hay alerta y qué hacer.', chips: ['Inmediato', 'Sin registro'] },
   { href: '#alertas', icono: BellRing, t: 'Inscribirme a alertas por lluvia', d: 'Aviso por WhatsApp, SMS o llamada cuando su zona pase el umbral.', chips: ['Con su permiso', 'Gratis'] },
   { href: '#reportar', icono: Megaphone, t: 'Reportar una situación de riesgo', d: 'Arroyo tapado, grietas, ladera que se mueve o quemas. Le damos un radicado.', chips: ['Anónimo', 'Con radicado'] },
   { href: '#que-hago', icono: LifeBuoy, t: '¿Qué hago ahora?', d: 'Pasos para antes, durante y después según la amenaza.', chips: ['3 preguntas', 'Sin datos'] },
@@ -105,7 +106,7 @@ const fechaCorta = (s: string) => {
 
 const EXT = { target: '_blank', rel: 'noreferrer' } as const;
 const COLUMNAS: { t: string; items: { n: string; href?: string; ext?: boolean }[] }[] = [
-  { t: 'Servicios', items: [{ n: 'Consultar mi barrio', href: '#top' }, { n: 'Alertas por lluvia', href: '#alertas' }, { n: 'Reportar una situación', href: '#reportar' }, { n: '¿Qué hago ahora?', href: '#que-hago' }] },
+  { t: 'Servicios', items: [{ n: 'Consultar mi dirección', href: '#top' }, { n: 'Alertas por lluvia', href: '#alertas' }, { n: 'Reportar una situación', href: '#reportar' }, { n: '¿Qué hago ahora?', href: '#que-hago' }] },
   { t: 'Ciudadanía', items: [{ n: 'Las tres amenazas', href: '#amenazas' }, { n: 'Prepare su hogar', href: '#preparacion' }, { n: 'Cómo funciona', href: '#como-funciona' }, { n: 'Preguntas frecuentes', href: '#preguntas' }, { n: 'Accesibilidad', href: '#accesibilidad' }] },
   { t: 'Entidades', items: [{ n: 'Para entidades', href: '#entidades' }] },
   { t: 'Fuentes oficiales', items: [
@@ -147,8 +148,8 @@ function Footer() {
         <div className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.3fr_repeat(5,minmax(0,1fr))]">
           <div className="sm:col-span-2 lg:col-span-1">
             <Logo />
-            <p className="mt-4 max-w-xs text-sm text-pretty text-muted-foreground">Sepa el riesgo de su barrio, reciba la alerta cuando llueva fuerte y sepa qué hacer. Gratis y sin crear cuenta.</p>
-            <p className="mt-4 max-w-xs text-sm text-pretty text-muted-foreground"><ShieldCheck className="mr-1 inline size-4 text-acento" aria-hidden />Solo mostramos cifras por barrio: nunca una casa ni una familia (Ley 1581 de 2012).</p>
+            <p className="mt-4 max-w-xs text-sm text-pretty text-muted-foreground">Busque su dirección, sepa si está en riesgo, reciba la alerta cuando llueva fuerte y sepa qué hacer. Gratis y sin crear cuenta.</p>
+            <p className="mt-4 max-w-xs text-sm text-pretty text-muted-foreground"><ShieldCheck className="mr-1 inline size-4 text-acento" aria-hidden />Solo mostramos cifras por barrio o zona: nunca una casa ni una familia. No guardamos la dirección que busca (Ley 1581 de 2012).</p>
           </div>
           {COLUMNAS.map((c) => (
             <nav key={c.t} aria-label={c.t}>
@@ -210,6 +211,10 @@ export function Landing() {
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [barrioAlertas, setBarrioAlertas] = useState<string | null>(null);
+  // Punto consultado (dirección, lugar, GPS o toque en el mapa) con su evaluación; y el que se lleva al formulario de alertas.
+  const [ubic, setUbic] = useState<PuntoUbicado | null>(null);
+  const [puntoAlertas, setPuntoAlertas] = useState<{ lon: number; lat: number; etiqueta: string } | null>(null);
+  const precargada = useRef<ResumenPublico | null>(null);
   const [amenaza, setAmenaza] = useState<Amenaza | null>(null);
   const [estado, setEstado] = useState<EstadoLluvia | null>(null);
   const [verPico, setVerPico] = useState(false);
@@ -233,6 +238,9 @@ export function Landing() {
   // Consulta (barrio o zona) y la opción de simular la hora de más lluvia del mes.
   useEffect(() => {
     if (!consulta) return;
+    // La ficha de la zona ya vino con la evaluación del punto: no se pide otra vez (salvo al simular el día de más lluvia).
+    if (precargada.current && !pico) { precargada.current = null; return; }
+    precargada.current = null;
     let vivo = true;
     setCargando(true); setError(null);
     const fh = pico ? res?.lluvia_hora_pico ?? estado?.hora_pico ?? null : null;
@@ -250,13 +258,42 @@ export function Landing() {
     const clave = consulta ? `${consulta.tipo}:${consulta.clave}` : null;
     if (!res || clave === ultima.current) return;
     ultima.current = clave;
+    if (ubic && res === ubic.evaluacion.resumen_zona) return; // tras buscar una dirección, la vista se queda en el mapa
     requestAnimationFrame(() => {
       document.getElementById('resultado')?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'start' });
       document.getElementById('resultado-titulo')?.focus({ preventScroll: true });
     });
-  }, [res, consulta]);
+  }, [res, consulta, ubic]);
+
+  /** Un punto ya evaluado por el servidor: se marca en el mapa y se muestra su ficha (y la de la zona, si cae dentro o cerca). */
+  const aplicarPunto = (r: PuntoUbicado, filtro: FiltroAmenaza = 'todas') => {
+    const z = r.evaluacion.resumen_zona;
+    setError(null); setPico(false); setAmenaza(filtro === 'todas' ? null : filtro);
+    setUbic(r);
+    precargada.current = z;
+    setRes(z);
+    setConsulta(z?.id_zona ? { tipo: 'zona', clave: z.id_zona } : null);
+    requestAnimationFrame(() => {
+      zonaRef.current?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'center' });
+      document.getElementById('punto-resumen')?.focus({ preventScroll: true });
+    });
+  };
+
+  const tocarMapa = (lon: number, lat: number) => {
+    setCargando(true); setError(null);
+    publico.punto({ lon, lat, origen: 'mapa' }).then((r) => aplicarPunto(r))
+      .catch((e) => setError((e as Error).message)).finally(() => setCargando(false));
+  };
+
+  const limpiarPunto = () => { setUbic(null); setPuntoAlertas(null); setRes(null); setConsulta(null); };
+
+  const irDetalle = () => {
+    document.getElementById('resultado')?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'start' });
+    document.getElementById('punto-titulo')?.focus({ preventScroll: true });
+  };
 
   const irAlertas = () => {
+    setPuntoAlertas(ubic ? { lon: ubic.punto.lon, lat: ubic.punto.lat, etiqueta: ubic.punto.etiqueta } : null);
     setBarrioAlertas(res?.barrio ?? res?.barrios?.[0] ?? null);
     document.getElementById('alertas')?.scrollIntoView({ behavior: sinMovimiento() ? 'auto' : 'smooth', block: 'start' });
     document.getElementById('alertas-t')?.focus({ preventScroll: true });
@@ -270,9 +307,13 @@ export function Landing() {
   const alertaZonas = verPico ? estado?.zonas_en_alerta_pico : estado?.zonas_en_alerta;
   const enAlerta = !!alertaZonas?.length;
   const fechaLluvia = verPico ? estado?.hora_pico : estado?.fecha_hora;
+  // Con el clima en tiempo real apagado, la lluvia sale de los datos de muestra en la fecha exacta de la demo, y se dice.
+  const deMuestra = estado?.fuente === 'muestra';
+  const prefijo = verPico ? 'Simulación: ' : deMuestra ? 'Datos de muestra: ' : `Lluvia (${estado?.fuente ? NOMBRE_FUENTE[estado.fuente] : 'clima'}): `;
+  const fechaVista = verPico ? fechaLluvia : deMuestra ? estado?.fecha_demo ?? fechaLluvia : fechaLluvia;
   const estadoTexto = !estado ? 'Consultando la lluvia…'
     : !verPico && estado.codigo === 'CLIMA_SIN_DATOS' ? 'Lluvia: sin datos del servicio de clima'
-      : `${verPico ? 'Simulación: ' : 'Lluvia (Open-Meteo): '}${fechaLluvia ? fechaCorta(fechaLluvia) : ''}${!verPico && estado.desactualizado ? ' (desactualizado)' : ''} · ${enAlerta ? `${alertaZonas!.length} ${alertaZonas!.length === 1 ? 'zona' : 'zonas'} en alerta` : 'sin zonas en alerta'}`;
+      : `${prefijo}${fechaVista ? fechaCorta(fechaVista) : ''}${!verPico && estado.desactualizado ? ' (desactualizado)' : ''} · ${enAlerta ? `${alertaZonas!.length} ${alertaZonas!.length === 1 ? 'zona' : 'zonas'} en alerta` : 'sin zonas en alerta'}`;
 
   const zonasCount = zonas ? new Set(zonas.features.filter((f) => f.properties?.elemento === 'zona').map((f) => f.properties?.id_zona)).size : null;
 
@@ -285,6 +326,7 @@ export function Landing() {
       {/* Aviso de demo: no es un sitio oficial */}
       <p className="bg-foreground px-4 py-2 text-center text-xs text-background">
         Demo con datos sintéticos. Propuesta para la Alcaldía de Barranquilla; no es un sitio oficial.
+        {deMuestra && estado?.fecha_demo && <span className="opacity-80"> Datos de muestra al {fechaLarga(estado.fecha_demo)}.</span>}
       </p>
 
       {/* Barra superior */}
@@ -324,27 +366,28 @@ export function Landing() {
           <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24 pt-24 sm:pt-28 lg:pt-32">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-3xl">
-                <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
+                <motion.p initial={quieto ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
                   <span className="size-1.5 rounded-full bg-acento" aria-hidden />Servicio ciudadano de gestión del riesgo · Barranquilla
                 </motion.p>
                 <h1 id="hero-t" className="titulo mt-4 text-[2.5rem] leading-[1.02] font-semibold tracking-tight text-balance sm:text-6xl lg:text-[4.25rem]">
-                  <TituloGota alCargar texto="¿Su barrio está en riesgo?" />
+                  <TituloGota alCargar texto="¿Su dirección está en riesgo?" />
                 </h1>
               </div>
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }} className="max-w-sm lg:pb-2">
-                <p className="text-lg text-pretty text-muted-foreground">Consulte el nivel de riesgo de su barrio, si hay alerta por lluvia y qué hacer. En línea, gratis y sin crear cuenta.</p>
+              <motion.div initial={quieto ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }} className="max-w-sm lg:pb-2">
+                <p className="text-lg text-pretty text-muted-foreground">Escriba cualquier dirección de Barranquilla: la marcamos en el mapa y le decimos si está en una zona de amenaza, si hay alerta por lluvia y qué hacer.</p>
               </motion.div>
             </div>
 
-            <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15, ease: [0.2, 0.8, 0.2, 1] }} className="relative z-20 mt-8">
+            <motion.div initial={quieto ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15, ease: [0.2, 0.8, 0.2, 1] }} className="relative z-20 mt-8">
               <BuscadorServicio barrios={barrios} localidad={res?.localidad ?? null} cargando={cargando}
-                alBuscar={(b, a) => { setPico(false); setAmenaza(a === 'todas' ? null : a); setConsulta({ tipo: 'barrio', clave: b }); }}
+                alBuscar={(b, a) => { setPico(false); setUbic(null); setPuntoAlertas(null); setAmenaza(a === 'todas' ? null : a); setConsulta({ tipo: 'barrio', clave: b }); }}
+                alUbicar={aplicarPunto}
                 alMapa={irMapa} />
               {error && <p role="alert" className="mt-3 text-sm font-medium text-red-800 dark:text-red-300">{error}</p>}
             </motion.div>
 
             {/* Banda: mensaje sobre el mapa (en escritorio la tarjeta flota sobre el mapa) */}
-            <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+            <motion.div initial={quieto ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
               ref={zonaRef} id="mapa" tabIndex={-1}
               className="relative mt-6 flex scroll-mt-24 flex-col overflow-hidden rounded-[2rem] bg-[#0a1628] outline-none focus-visible:ring-4 focus-visible:ring-acento/50 lg:block lg:h-[36rem]">
               <div className="relative order-2 h-[22rem] sm:h-[26rem] lg:absolute lg:inset-0 lg:h-auto">
@@ -352,10 +395,12 @@ export function Landing() {
                   {zonas && <Mapa zonas={zonas} coloresZona={colores} rellenoIzquierdo={ancho ? 560 : 16} leyenda={false} zoomConRueda={false} seguirSeleccion={false}
                     zonasAlerta={verPico ? estado?.zonas_en_alerta_pico : estado?.zonas_en_alerta}
                     zonaActiva={consulta?.tipo === 'zona' ? consulta.clave : null}
-                    alZona={(id) => { setPico(verPico); setAmenaza(null); setConsulta({ tipo: 'zona', clave: id }); }} />}
+                    marcasZona alPunto={tocarMapa}
+                    marcador={ubic ? { lon: ubic.punto.lon, lat: ubic.punto.lat, etiqueta: ubic.punto.etiqueta, color: NIVEL[A_NIVEL[ubic.evaluacion.nivel]].color } : null}
+                    alZona={(id) => { setUbic(null); setPuntoAlertas(null); setPico(verPico); setAmenaza(null); setConsulta({ tipo: 'zona', clave: id }); }} />}
                 </Suspense>
                 <div className="pointer-events-none absolute top-3 right-3 flex items-center gap-2 rounded-full border bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur">
-                  <Hand className="size-4 text-acento" aria-hidden />Toque una zona para ver su riesgo
+                  <Hand className="size-4 text-acento" aria-hidden />Toque cualquier punto para ver su riesgo
                 </div>
                 <ul aria-label="Nivel de riesgo de cada zona" className="pointer-events-none absolute top-14 left-3 flex flex-wrap gap-1.5 text-xs lg:top-auto lg:bottom-6 lg:left-[34.5rem]">
                   {(Object.keys(A_NIVEL) as NivelPublico[]).map((k) => (
@@ -376,15 +421,36 @@ export function Landing() {
                     </span>
                     {estadoTexto}
                   </p>
-                  <h2 className="titulo mt-5 text-4xl leading-[1.02] font-semibold tracking-tight text-balance sm:text-5xl">Sépalo antes de que llueva.</h2>
-                  <p className="mt-4 text-pretty text-white/75 sm:text-lg">Cuando la lluvia pasa el umbral de su zona, le avisamos por WhatsApp, SMS o llamada con qué hacer.</p>
+                  {ubic ? (
+                    <div aria-live="polite">
+                      <p className="mt-5 flex items-center gap-2 text-sm text-white/80">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full" style={{ background: NIVEL[A_NIVEL[ubic.evaluacion.nivel]].color }}><MapPin className="size-4 text-white" aria-hidden /></span>
+                        <span className="min-w-0 truncate font-medium text-white">{ubic.punto.etiqueta}</span>
+                        <button type="button" onClick={limpiarPunto} className="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-white/25 px-3 text-xs hover:bg-white/10"><X className="size-3.5" aria-hidden />Quitar</button>
+                      </p>
+                      <h2 id="punto-resumen" tabIndex={-1} className="titulo mt-3 text-3xl leading-[1.05] font-semibold tracking-tight text-balance outline-none sm:text-4xl">{ubic.evaluacion.titulo}.</h2>
+                      <p className="mt-3 line-clamp-4 text-pretty text-white/75">{ubic.evaluacion.explicacion}</p>
+                      {ubic.evaluacion.en_alerta && <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-400/15 px-3 py-1.5 text-sm font-medium text-amber-200"><CloudRain className="size-4" aria-hidden />Hay alerta por lluvia en esta zona</p>}
+                    </div>
+                  ) : (
+                    <>
+                      <h2 className="titulo mt-5 text-4xl leading-[1.02] font-semibold tracking-tight text-balance sm:text-5xl">Sépalo antes de que llueva.</h2>
+                      <p className="mt-4 text-pretty text-white/75 sm:text-lg">Busque su dirección o toque el mapa. Cuando la lluvia pase el umbral de su zona, le avisamos por WhatsApp, SMS o llamada con qué hacer.</p>
+                    </>
+                  )}
                 </div>
                 <div className="relative mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                  <a href="#alertas" onClick={() => setBarrioAlertas(res?.barrio ?? res?.barrios?.[0] ?? null)}
+                  <a href="#alertas" onClick={(e) => { e.preventDefault(); irAlertas(); }}
                     className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-white px-6 text-base font-semibold text-[#0a1628] transition-transform hover:bg-white/90 active:scale-[0.98]">
-                    <BellRing className="size-5" aria-hidden />Inscribirme a alertas
+                    <BellRing className="size-5" aria-hidden />{ubic ? 'Recibir alertas aquí' : 'Inscribirme a alertas'}
                   </a>
-                  {estado?.hora_pico && (
+                  {ubic && (
+                    <button type="button" onClick={irDetalle}
+                      className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-white/30 px-5 text-sm font-medium text-white transition-colors hover:bg-white/10">
+                      <LifeBuoy className="size-4" aria-hidden />Ver el detalle y qué hacer
+                    </button>
+                  )}
+                  {estado?.hora_pico && !ubic && (
                     <button type="button" aria-pressed={verPico} onClick={() => setVerPico((v) => !v)}
                       className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-white/30 px-5 text-sm font-medium text-white transition-colors hover:bg-white/10">
                       <CloudRain className="size-4" aria-hidden />{verPico ? 'Volver a la lectura actual' : 'Ver el día de más lluvia'}
@@ -397,7 +463,7 @@ export function Landing() {
             <div className="relative">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-6 py-8 sm:py-10 lg:grid-cols-4">
               {([
-                [barrios.length || null, 'barrios con su nivel de riesgo'],
+                [1364, 'calles y carreras de la ciudad para ubicar su dirección'],
                 [zonasCount, 'zonas de amenaza vigiladas'],
                 [123, 'línea de emergencias, las 24 horas'],
                 [3, 'amenazas: inundación, deslizamiento e incendio'],
@@ -417,7 +483,7 @@ export function Landing() {
           <div className="mx-auto -mt-2 max-w-[90rem] px-6 md:px-12 xl:px-24 pb-8">
             <label htmlFor="zona-lista" className="text-sm font-medium">¿Prefiere una lista? Elija una zona de amenaza</label>
             <select id="zona-lista" value={consulta?.tipo === 'zona' ? consulta.clave : ''}
-              onChange={(e) => { if (e.target.value) { setPico(verPico); setAmenaza(null); setConsulta({ tipo: 'zona', clave: e.target.value }); } }}
+              onChange={(e) => { if (e.target.value) { setUbic(null); setPuntoAlertas(null); setPico(verPico); setAmenaza(null); setConsulta({ tipo: 'zona', clave: e.target.value }); } }}
               className="mt-1.5 block h-12 w-full max-w-xl rounded-xl border border-input bg-background px-3 text-base">
               <option value="">Elija una zona…</option>
               {(['inundacion', 'deslizamiento', 'incendio'] as Amenaza[]).map((t) => {
@@ -438,10 +504,11 @@ export function Landing() {
 
         {/* Resultado */}
         <div id="resultado" className="scroll-mt-20" aria-live="polite">
-          {res && (
-            <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24 pb-6">
-              <Resultado r={res} simulandoPico={pico} alSimularPico={setPico} alInscribirse={irAlertas} amenazaPreferida={amenaza} />
-              <p className="mt-3 text-xs text-muted-foreground">{res.nota}</p>
+          {(ubic || res) && (
+            <div className="mx-auto grid max-w-[90rem] gap-4 px-6 md:px-12 xl:px-24 pb-6">
+              {ubic && <FichaDireccion r={ubic} alInscribirse={irAlertas} alMapa={irMapa} />}
+              {res && <Resultado r={res} simulandoPico={pico} alSimularPico={setPico} alInscribirse={irAlertas} amenazaPreferida={amenaza} />}
+              <p className="text-xs text-muted-foreground">{ubic ? ubic.evaluacion.nota : res?.nota}</p>
             </div>
           )}
         </div>
@@ -511,7 +578,7 @@ export function Landing() {
               </motion.article>
             ))}
           </div>
-          <p className="mt-6 text-sm text-muted-foreground">Busque su barrio arriba para ver qué hacer antes, durante y después según la amenaza de su zona.</p>
+          <p className="mt-6 text-sm text-muted-foreground">Busque su dirección arriba para ver qué hacer antes, durante y después según la amenaza de su zona.</p>
         </Seccion>
 
         {/* Asistente */}
@@ -538,7 +605,7 @@ export function Landing() {
           <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start">
             <motion.ul {...ap} className="space-y-4">
               {[
-                [BellRing, 'Solo alertas de su barrio', 'Nada de publicidad ni cadenas. Un aviso cuando hay riesgo real.'],
+                [BellRing, 'Solo alertas de su zona', 'Nada de publicidad ni cadenas. Un aviso cuando hay riesgo real cerca de la dirección que buscó.'],
                 [ShieldCheck, 'Con su permiso', 'Solo si usted lo autoriza (Ley 1581 de 2012). Puede darse de baja cuando quiera.'],
                 [Globe2, 'Por el canal que ya usa', 'WhatsApp, SMS o llamada de voz. Para quien no tiene celular, la alerta general de la zona llega por perifoneo, emisora y líderes comunales.'],
               ].map(([I, t, d]) => {
@@ -551,7 +618,7 @@ export function Landing() {
                 );
               })}
             </motion.ul>
-            <motion.div {...ap}><Alertas barrios={barrios} barrioInicial={barrioAlertas} /></motion.div>
+            <motion.div {...ap}><Alertas barrios={barrios} barrioInicial={barrioAlertas} punto={puntoAlertas} alQuitarPunto={() => setPuntoAlertas(null)} /></motion.div>
           </div>
         </Seccion>
 
@@ -618,7 +685,7 @@ export function Landing() {
           <div className="mx-auto max-w-[90rem] px-6 md:px-12 xl:px-24 text-center">
             <h2 id="cierre-t" className="titulo mx-auto max-w-4xl text-4xl font-semibold tracking-tight text-balance text-white sm:text-6xl"><TituloGota texto="Que la próxima lluvia no lo tome por sorpresa." /></h2>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <a href="#top" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#5ee6c0] px-6 font-semibold text-[#0a1628] hover:bg-[#7cf0d0]">Buscar mi barrio</a>
+              <a href="#top" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#5ee6c0] px-6 font-semibold text-[#0a1628] hover:bg-[#7cf0d0]">Buscar mi dirección</a>
             </div>
           </div>
         </section>

@@ -55,6 +55,29 @@ interface Props {
   clima?: ClimaZonaMapa[] | null;
   /** Puntos de alerta (zonas con lluvia sobre el umbral y reportes ciudadanos): botones sobre el mapa. */
   puntos?: PuntoAlerta[];
+  /** Punto buscado (la dirección o el lugar que la persona consultó): un pin que el mapa encuadra. */
+  marcador?: { lon: number; lat: number; etiqueta: string; color?: string } | null;
+  /** Clic en cualquier parte del mapa (consulta ciudadana por punto). Con esta función, el clic en una zona también llega aquí. */
+  alPunto?: (lon: number, lat: number) => void;
+  /** Vista pública: un marcador con el ícono de la amenaza en el centro de cada zona, trama de puntos en la franja alta y borde con brillo. */
+  marcasZona?: boolean;
+}
+
+// Íconos de amenaza para los marcadores de zona (trazos simples, sin depender de fuentes ni sprites).
+const ICONO_AMENAZA: Record<string, string> = {
+  inundacion: '<path d="M12 3.5c3 3.8 4.6 6.5 4.6 8.7a4.6 4.6 0 0 1-9.2 0c0-2.2 1.6-4.9 4.6-8.7Z"/><path d="M4 19.5c1.3 0 1.3-1 2.7-1s1.3 1 2.6 1 1.4-1 2.7-1 1.3 1 2.7 1 1.3-1 2.6-1 1.4 1 2.7 1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  deslizamiento: '<path d="M3 19.5 9.5 7l3.6 6 2.2-3.2L21 19.5Z"/>',
+  incendio_forestal: '<path d="M12 2.8c.6 3-1.9 4.4-3.3 6.5-1.2 1.8-1.9 3.4-1.9 5a5.2 5.2 0 0 0 10.4 0c0-1.9-.8-3.3-1.7-4.6-.5 1.1-1 1.7-1.8 2.1.3-3.200-.3-6.4-1.700-9Z"/>',
+};
+
+/** Centro de un polígono (centroide por áreas del anillo exterior). */
+function centroAnillo(anillo: number[][]): [number, number] | null {
+  let a = 0, x = 0, y = 0;
+  for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+    const f = anillo[j][0] * anillo[i][1] - anillo[i][0] * anillo[j][1];
+    a += f; x += (anillo[j][0] + anillo[i][0]) * f; y += (anillo[j][1] + anillo[i][1]) * f;
+  }
+  return Math.abs(a) < 1e-12 ? null : [x / (3 * a), y / (3 * a)];
 }
 
 export interface PuntoAlerta { id: string; tipo: 'zona' | 'reporte'; lon: number; lat: number; etiqueta: string; cifra?: number; alTocar: () => void }
@@ -67,15 +90,15 @@ type Hover =
 
 const NIVEL_DE_RANGO: Nivel[] = ['bajo', 'medio', 'alto', 'critico'];
 
-export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona, encuadre, zonasResaltadas, colorAlerta = '#f59e0b', pulsoCriticos, seguirSeleccion = true, rellenoIzquierdo, rellenoDerecho = 0, propagacion, leyenda = true, zoomConRueda = true, capas, clima, puntos }: Props) {
+export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, seleccionado, alInmueble, alZona, descripcionZona, encuadre, zonasResaltadas, colorAlerta = '#f59e0b', pulsoCriticos, seguirSeleccion = true, rellenoIzquierdo, rellenoDerecho = 0, propagacion, leyenda = true, zoomConRueda = true, capas, clima, puntos, marcador, alPunto, marcasZona = false }: Props) {
   const movReducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const div = useRef<HTMLDivElement>(null);
   const mapa = useRef<maplibregl.Map | null>(null);
   const [listo, setListo] = useState(false);
   const [ancho, setAncho] = useState(0);
   const [hover, setHover] = useState<Hover>(null);
-  const cb = useRef({ alInmueble, alZona });
-  cb.current = { alInmueble, alZona };
+  const cb = useRef({ alInmueble, alZona, alPunto });
+  cb.current = { alInmueble, alZona, alPunto };
   const porId = useMemo(() => new Map((inmuebles ?? []).map((x) => [x.id_inmueble, x])), [inmuebles]);
   const porIdRef = useRef(porId); porIdRef.current = porId;
   // Espacio ocupado a la izquierda por paneles flotantes (la vista Mapa completo tiene uno desde 900 px).
@@ -131,6 +154,10 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
       // Zonas: relleno muy suave por tipo de amenaza (alta un poco más intensa) y borde fino
       m.addLayer({ id: 'zona-relleno', type: 'fill', source: 'zonas', filter: ZONA,
         paint: { 'fill-color': colorAmenaza, 'fill-opacity': RELLENO_AMENAZA } });
+      // Vista pública: trama de puntos en la franja de amenaza alta y brillo suave en el borde (se encienden con marcasZona).
+      m.addLayer({ id: 'zona-trama', type: 'fill', source: 'zonas', filter: ['all', ZONA, ALTA], layout: { visibility: 'none' }, paint: { 'fill-opacity': 0.9 } });
+      m.addLayer({ id: 'zona-brillo', type: 'line', source: 'zonas', filter: ZONA, layout: { 'line-join': 'round', visibility: 'none' },
+        paint: { 'line-color': colorAmenaza, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 11], 'line-blur': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 10], 'line-opacity': 0.32 } });
       m.addLayer({ id: 'zona-foco-relleno', type: 'fill', source: 'zonas', filter: NINGUNA,
         paint: { 'fill-color': ACENTO, 'fill-opacity': 0.07 } });
       m.addLayer({ id: 'zona-alerta', type: 'fill', source: 'zonas', filter: NINGUNA,
@@ -215,13 +242,18 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
       m.on('mousemove', 'zona-relleno', (e) => {
         if (sobrePunto(e)) return;
         const p = e.features?.[0]?.properties; if (!p) return;
-        if (cb.current.alZona) m.getCanvas().style.cursor = 'pointer';
+        if (cb.current.alZona || cb.current.alPunto) m.getCanvas().style.cursor = 'pointer';
         setHover({ x: e.point.x, y: e.point.y, tipo: 'zona', id: p.id_zona, nombre: p.nombre_zona, amenaza: p.tipo_amenaza, nivel: p.nivel_amenaza });
       });
       m.on('mouseleave', 'zona-relleno', () => { m.getCanvas().style.cursor = ''; setHover((h) => (h?.tipo === 'zona' ? null : h)); });
       m.on('click', 'zona-relleno', (e) => {
         if (sobrePunto(e)) return;
+        if (cb.current.alPunto) return; // el clic general de abajo evalúa el punto exacto
         const p = e.features?.[0]?.properties; if (p) cb.current.alZona?.(p.id_zona);
+      });
+      m.on('click', (e) => {
+        if (!cb.current.alPunto || m.queryRenderedFeatures(e.point, { layers: ['inm', 'grupo'] }).length) return;
+        cb.current.alPunto(e.lngLat.lng, e.lngLat.lat);
       });
       m.on('movestart', () => setHover(null));
       setListo(true);
@@ -256,13 +288,82 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
       m.setPaintProperty('zona-relleno', 'fill-opacity', ['case', ALTA, 0.34, 0.2]);
       m.setPaintProperty('zona-borde', 'line-color', porZona);
       m.setPaintProperty('zona-borde', 'line-opacity', ['case', ALTA, 0.85, 0.5]);
+      m.setPaintProperty('zona-borde', 'line-width', marcasZona ? ['case', ALTA, 1.6, 1.1] : ['case', ALTA, 1, 0.75]);
+      if (marcasZona) {
+        // Una imagen de trama por color de nivel (un punto en una celda de 7 px).
+        for (const c of new Set(entradas.map(([, color]) => color))) {
+          const nombre = `trama-${c}`;
+          if (m.hasImage(nombre)) continue;
+          const lienzo = document.createElement('canvas'); lienzo.width = lienzo.height = 14;
+          const g = lienzo.getContext('2d'); if (!g) continue;
+          g.fillStyle = c; g.globalAlpha = 0.6;
+          g.beginPath(); g.arc(7, 7, 2.1, 0, Math.PI * 2); g.fill();
+          m.addImage(nombre, g.getImageData(0, 0, 14, 14), { pixelRatio: 2 });
+        }
+        m.setPaintProperty('zona-trama', 'fill-pattern', ['match', ['get', 'id_zona'], ...entradas.flatMap(([id, c]) => [id, `trama-${c}`]), `trama-${entradas[0][1]}`] as unknown as ExpressionSpecification);
+        m.setPaintProperty('zona-brillo', 'line-color', porZona);
+      }
+      for (const id of ['zona-trama', 'zona-brillo']) m.setLayoutProperty(id, 'visibility', marcasZona ? 'visible' : 'none');
     } else {
+      for (const id of ['zona-trama', 'zona-brillo']) m.setLayoutProperty(id, 'visibility', 'none');
       m.setPaintProperty('zona-relleno', 'fill-color', colorAmenaza);
       m.setPaintProperty('zona-relleno', 'fill-opacity', RELLENO_AMENAZA);
       m.setPaintProperty('zona-borde', 'line-color', colorAmenaza);
       m.setPaintProperty('zona-borde', 'line-opacity', ['case', ALTA, 0.7, 0.4]);
     }
-  }, [coloresZona, listo]);
+  }, [coloresZona, listo, marcasZona]);
+
+  // Marcadores de zona (vista pública): un botón redondo con el ícono de la amenaza en el centro de cada zona.
+  const clavesAlerta = (zonasAlerta ?? []).join('|');
+  const claveColores = JSON.stringify(coloresZona ?? {});
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !listo || !zonas || !marcasZona) return;
+    const vistas = new Map<string, { centro: [number, number]; nombre: string; tipo: string; alta: boolean }>();
+    for (const f of zonas.features) {
+      const p = f.properties as { elemento?: string; id_zona?: string; nombre_zona?: string; tipo_amenaza?: string; nivel_amenaza?: string } | null;
+      if (p?.elemento !== 'zona' || !p.id_zona) continue;
+      const g = f.geometry;
+      const anillo = g.type === 'Polygon' ? g.coordinates[0] : g.type === 'MultiPolygon' ? g.coordinates[0]?.[0] : null;
+      const centro = anillo ? centroAnillo(anillo as number[][]) : null;
+      if (!centro) continue;
+      const alta = p.nivel_amenaza === 'alta';
+      // El centro de la franja alta gana: es el corazón de la zona.
+      if (!vistas.has(p.id_zona) || (alta && !vistas.get(p.id_zona)!.alta)) vistas.set(p.id_zona, { centro, nombre: p.nombre_zona ?? p.id_zona, tipo: p.tipo_amenaza ?? '', alta });
+    }
+    const enAlerta = new Set(zonasAlerta ?? []);
+    const marcas = [...vistas.entries()].map(([id, z]) => {
+      const color = coloresZona?.[id] ?? COLOR_AMENAZA[z.tipo] ?? '#71717a';
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'marca-zona group relative grid size-8 place-items-center rounded-full border-2 border-white text-white shadow-[0_4px_14px_-4px_rgb(10_22_40/0.55)] outline-none transition-transform hover:scale-110 focus-visible:scale-110 focus-visible:ring-3 focus-visible:ring-ring';
+      el.style.background = color;
+      el.innerHTML = `${enAlerta.has(id) ? '<span class="absolute -inset-1.5 animate-ping rounded-full border-2 motion-reduce:hidden" style="border-color:' + colorAlerta + '"></span>' : ''}<svg viewBox="0 0 24 24" class="relative size-4" fill="currentColor" aria-hidden="true">${ICONO_AMENAZA[z.tipo] ?? '<circle cx="12" cy="12" r="5"/>'}</svg>`;
+      const etiqueta = `${z.nombre}${enAlerta.has(id) ? ' (en alerta por lluvia)' : ''}: ver su riesgo`;
+      el.setAttribute('aria-label', etiqueta);
+      el.title = z.nombre;
+      el.addEventListener('click', (e) => { e.stopPropagation(); if (cb.current.alZona) cb.current.alZona(id); else cb.current.alPunto?.(z.centro[0], z.centro[1]); });
+      return new maplibregl.Marker({ element: el }).setLngLat(z.centro).addTo(m);
+    });
+    return () => marcas.forEach((x) => x.remove());
+  }, [zonas, listo, marcasZona, claveColores, clavesAlerta, colorAlerta]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Punto buscado: pin con pulso; el mapa se acerca a él dejando libre el panel de la izquierda.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !listo || !marcador) return;
+    const color = marcador.color ?? '#0a1628';
+    const el = document.createElement('div');
+    el.className = 'marca-punto pointer-events-none relative';
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', `Punto consultado: ${marcador.etiqueta}`);
+    el.innerHTML = `<span class="absolute bottom-0 left-1/2 size-10 -translate-x-1/2 translate-y-1/2 animate-ping rounded-full opacity-40 motion-reduce:hidden" style="background:${color}"></span><span class="absolute bottom-0 left-1/2 size-3 -translate-x-1/2 translate-y-1/2 rounded-full bg-black/25 blur-[2px]"></span><svg viewBox="0 0 36 46" width="36" height="46" class="relative block drop-shadow-lg"><path d="M18 1.500C8.900 1.500 1.500 8.800 1.500 17.900c0 11.600 14.300 25.300 15.500 26.400a1.500 1.500 0 0 0 2 0c1.200-1.100 15.500-14.800 15.500-26.400C34.500 8.800 27.100 1.500 18 1.500Z" fill="${color}" stroke="#fff" stroke-width="2.500"/><circle cx="18" cy="18" r="6" fill="#fff"/></svg>`;
+    const marca = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([marcador.lon, marcador.lat]).addTo(m);
+    el.style.zIndex = '5';
+    m.easeTo({ center: [marcador.lon, marcador.lat], zoom: Math.max(m.getZoom(), 14.6), duration: movReducido() ? 0 : 900,
+      padding: { top: 40, bottom: 40, left: izqRef.current, right: 40 } });
+    return () => { marca.remove(); };
+  }, [marcador?.lon, marcador?.lat, marcador?.color, marcador?.etiqueta, listo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Inmuebles (los más graves se dibujan encima)
   useEffect(() => {
@@ -412,7 +513,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
   const publico = !!coloresZona && Object.keys(coloresZona).length > 0;
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-muted">
+    <div className={`relative h-full w-full overflow-hidden bg-muted${alPunto ? ' [&_.maplibregl-canvas]:cursor-crosshair' : ''}`}>
       <div ref={div} className="!absolute inset-0" role="region" data-inmuebles={inmuebles?.length ?? 0} aria-label={conPuntos ? 'Mapa de zonas de amenaza e inmuebles' : 'Mapa de zonas de amenaza'} />
       {clima && zonas && listo && <CapaClima mapa={mapa.current} geometria={zonas} zonas={clima} antesDe="grupo" />}
       {hover && (
@@ -465,7 +566,7 @@ export function Mapa({ zonas, inmuebles, coloresZona, zonasAlerta, zonaActiva, s
           )}
           {clima && (
             <div className={capaRiesgo && (conPuntos || publico) ? 'mt-1.5 border-t pt-1.5' : ''}>
-              <div className="mb-1 font-medium text-foreground">Lluvia pronosticada (Open-Meteo, 24 h)</div>
+              <div className="mb-1 font-medium text-foreground">{clima.some((z) => z.fuente === 'muestra') ? 'Lluvia de los datos de muestra (24 h)' : 'Lluvia pronosticada (24 h)'}</div>
               <div className="flex flex-wrap gap-x-2.5 gap-y-1">
                 {([['Normal', NIVEL.bajo.color], ['Vigilancia', NIVEL.medio.color], ['Alerta', NIVEL.critico.color], ['Sin datos', '#71717a']] as const).map(([t, c]) => (
                   <span key={t} className="flex items-center gap-1 whitespace-nowrap"><span className="h-2 w-3 rounded-[2px] border" style={{ background: `${c}47`, borderColor: c }} />{t}</span>

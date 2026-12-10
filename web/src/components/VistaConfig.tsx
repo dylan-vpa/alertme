@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, BookOpen, Bot, Workflow, CheckCircle2, CircleDashed, Database, ExternalLink, FileWarning, Handshake, KeyRound, Plug, RefreshCw, Server, Smartphone } from 'lucide-react';
+import { BellRing, BookOpen, Bot, Workflow, PlugZap, CheckCircle2, CircleDashed, Database, ExternalLink, FileWarning, Handshake, KeyRound, Plug, RefreshCw, Server, Smartphone } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Rol, Servicios, VariableEntorno, Adaptador, EstadoModeloIA, ModeloIA } from '@/lib/types';
 import { n } from '@/lib/dominio';
@@ -9,6 +9,7 @@ import { Button } from './ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { PanelKB } from './kb/PanelKB';
 import { PanelAgente } from './agente/PanelAgente';
+import { PanelIntegraciones } from './ciudadania/PanelIntegraciones';
 
 /* Estado visual: punto + texto, nunca solo color. */
 function Estado({ tono, children }: { tono: 'ok' | 'espera' | 'apagado' | 'error' | 'info'; children: React.ReactNode }) {
@@ -247,7 +248,7 @@ function PanelServicios({ rol }: { rol: Rol }) {
             <section aria-labelledby="t-adaptadores" className="flex flex-col gap-3">
               <div>
                 <h3 id="t-adaptadores" className="text-base font-semibold tracking-tight">Adaptadores de datos</h3>
-                <p className="text-sm text-muted-foreground">Fuentes previstas en la plantilla de territorios. El modelo de riesgo corre con el sample del reto; el clima (Open-Meteo) y los datos abiertos de abajo sí son fuentes reales en uso.</p>
+                <p className="text-sm text-muted-foreground">Fuentes previstas en la plantilla de territorios. El modelo de riesgo corre con el sample del reto. El clima en tiempo real y la búsqueda de direcciones se encienden en la pestaña Integraciones; los datos abiertos de abajo son fuentes reales en uso.</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {[...s.adaptadores, ...s.territorio.capas_abiertas.map((c) => ({ id: c.id, nombre: c.nombre, entidad: c.entidad, alimenta: `${c.uso ?? c.tipo} · verificada ${c.verificado}`, estado: 'disponible' as const, licencia: c.licencia, url: c.url }))].map((a) => {
@@ -315,10 +316,12 @@ export function VistaConfig({ rol }: { rol: Rol }) {
       <Tabs value={pestana} onValueChange={setPestana} className="mx-auto flex max-w-7xl flex-col gap-5 p-3 pb-8 sm:p-6">
         <TabsList aria-label="Secciones de configuración">
           <TabsTrigger value="servicios"><Plug /> Servicios</TabsTrigger>
+          <TabsTrigger value="integraciones"><PlugZap /> Integraciones</TabsTrigger>
           <TabsTrigger value="kb"><BookOpen /> Base de conocimiento</TabsTrigger>
           <TabsTrigger value="agente"><Workflow /> Agente</TabsTrigger>
         </TabsList>
         <TabsContent value="servicios"><PanelServicios rol={rol} /></TabsContent>
+        <TabsContent value="integraciones"><PanelIntegraciones /></TabsContent>
         <TabsContent value="kb"><PanelKB rol={rol} /></TabsContent>
         <TabsContent value="agente"><PanelAgente rol={rol} /></TabsContent>
       </Tabs>

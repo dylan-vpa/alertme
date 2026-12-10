@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Megaphone, Plus, RotateCcw, Save, Send, Trash2, X } from 'lucide-react';
 import type { PropsPanel } from '@/lib/paneles';
 import { cn } from '@/lib/utils';
+import { nombreFuenteClima } from '@/lib/clima';
 import { ErrorAviso } from '@/lib/notificaciones';
 import {
   campanas, CANALES_CAMPANA, NOMBRE_CANAL, type Audiencia, type BorradorCampana, type CanalCampana, type ListaPlantillas,
@@ -56,7 +57,7 @@ function AlertaUrgente({ alPreparar }: { alPreparar: (p: PropuestaUrgente) => vo
               ))}
             </ul>
           )}
-          {p?.actualizado_en && <p className="mt-1 text-xs text-muted-foreground">Open-Meteo · {new Date(p.actualizado_en).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}{p.desactualizado ? ' · copia guardada, sin red' : ''}</p>}
+          {p?.actualizado_en && <p className="mt-1 text-xs text-muted-foreground">{nombreFuenteClima((p as { fuente?: string }).fuente)} · {new Date(p.actualizado_en).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}{p.desactualizado ? ' · copia guardada, sin red' : ''}</p>}
         </div>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={cargar}><RotateCcw /> Actualizar</Button>

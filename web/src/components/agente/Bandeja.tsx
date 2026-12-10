@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, CloudRain, Inbox, Loader2, RefreshCw, Send, X } from 'lucide-react';
 import type { Rol } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { nombreFuenteClima } from '@/lib/clima';
 import { Button } from '../ui/button';
 import type { Conexiones, Ejecucion, EstadoEjecucion } from './tipos';
 import { apiAgente, dec, fechaCorta } from './api';
@@ -28,7 +29,7 @@ function EstadoConexiones({ c }: { c: Conexiones | null }) {
       <li className="flex items-start gap-2">
         <CloudRain className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         {c.clima.listo
-          ? <span>Clima: {c.clima.fuente === 'open-meteo' ? 'Open-Meteo' : c.clima.fuente}, {c.clima.zonas} zonas, actualizado {fechaCorta(c.clima.actualizado_en)}{c.clima.desactualizado ? ' (desactualizado)' : ''}.</span>
+          ? <span>Clima: {nombreFuenteClima(c.clima.fuente)}, {c.clima.zonas} zonas, actualizado {fechaCorta(c.clima.actualizado_en)}{c.clima.desactualizado ? ' (desactualizado)' : ''}.</span>
           : <span className="text-amber-800 dark:text-amber-300">Clima: {c.clima.problema}</span>}
       </li>
       {canales.map(([k, e]) => (

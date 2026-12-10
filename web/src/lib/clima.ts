@@ -2,8 +2,13 @@ import { avisarSesionVencida } from './sesion';
 import type { Rol } from './types';
 
 export type EstadoClima = 'normal' | 'vigilancia' | 'alerta';
-/** Siempre Open-Meteo real: no hay datos simulados. */
-export type FuenteClima = 'open-meteo';
+/**
+ * De dónde sale el clima: una API en tiempo real (Open-Meteo u OpenWeather) o, con las APIs apagadas en
+ * Configuración → Integraciones, los datos de muestra en la fecha exacta de la demo. Nunca se mezclan ni se inventan.
+ */
+export type FuenteClima = 'open-meteo' | 'openweather' | 'muestra';
+export const NOMBRE_FUENTE_CLIMA: Record<FuenteClima, string> = { 'open-meteo': 'Open-Meteo', openweather: 'OpenWeather', muestra: 'Datos de muestra' };
+export const nombreFuenteClima = (f?: string | null) => NOMBRE_FUENTE_CLIMA[f as FuenteClima] ?? 'Clima';
 
 export interface HoraClima {
   /** Hora local de Colombia. */

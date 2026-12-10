@@ -87,6 +87,15 @@ La prueba [`sin-nube`](../test/sin-nube.test.js) comprueba reglas de dependencia
 | Mapa | `web/src/components/Mapa.tsx`, `scripts/basemap-offline.mjs` | MapLibre con teselas vectoriales locales de Protomaps (© OpenStreetMap, ODbL). Si faltan, usa OSM en línea; si tampoco hay red, queda un fondo liso. |
 | Interfaz | `web/` | Vite + React. Dos entradas: `index.html` (landing) y `app/index.html` (app). PWA con service worker. |
 
+### Direcciones e integraciones
+
+- `server/geo/calles.js`: índice local de 1.364 vías de OpenStreetMap; ubica una dirección con nomenclatura en el cruce de la vía, sin red.
+- `server/geo/punto.js`: exposición de un punto frente a las zonas (dentro, cerca a 250 m o menos, fuera) y distancia al cauce.
+- `server/geo/nominatim.js`: búsqueda de sitios por nombre, una consulta por segundo, con caché; se puede apagar.
+- `server/integraciones/index.js`: registro de APIs externas con su estado, sus variables de `.env` y el interruptor guardado en `data/integraciones/config.json`. El clima en tiempo real arranca apagado: la demo usa los datos de muestra en una fecha exacta (`server/clima/openmeteo.js`, `climaMuestra`).
+- `server/api/ciudadania.js`: inscripciones y conteo anónimo de consultas para el panel de Ciudadanía.
+
+
 ## IA local medida en este equipo (CPU, Ryzen 7, 13,7 GB de RAM)
 
 Medido el 9-dic-2026 con los modelos reales de QVAC, sin GPU:

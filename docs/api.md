@@ -85,10 +85,11 @@ Las rutas `/api/publico/*` se pueden usar sin sesión ni `X-Rol`. Código en [`s
 | `GET /api/publico/barrio?nombre=&fecha_hora=` | Resumen por barrio. `nombre` es obligatorio (400 si falta, 404 si no se encuentra) |
 | `GET /api/publico/zona?id=&fecha_hora=` | Resumen por zona. 404 si `id` falta o no se encuentra |
 | `GET /api/publico/zonas-nivel` | `[{ id_zona, nivel }]` para colorear el mapa |
-| `GET /api/publico/estado` | `{ fecha_hora, fuente, desactualizado, codigo?, zonas_en_alerta, hora_pico, zonas_en_alerta_pico }`. Las listas contienen IDs de zona. `fecha_hora` es la hora de la descarga de Open-Meteo (`desactualizado: true` si es la última guardada, sin red); sin ningún dato, `codigo: 'CLIMA_SIN_DATOS'` y lista vacía. `hora_pico` es la simulación con el histórico del reto |
+| `GET /api/publico/estado` | `{ fecha_hora, fuente, fecha_demo, desactualizado, codigo?, zonas_en_alerta, hora_pico, zonas_en_alerta_pico }`. Las listas contienen IDs de zona. `fuente` es `muestra` (por defecto: datos de muestra en la fecha exacta de la demo, que viene en `fecha_demo`), `open-meteo` u `openweather` (clima en tiempo real encendido; `fecha_demo: null` y `desactualizado: true` si es la última descarga guardada, sin red). Sin ningún dato, `codigo: 'CLIMA_SIN_DATOS'` y lista vacía. `hora_pico` es la hora de más lluvia del histórico del reto |
 | `GET /api/publico/consejos` | `{ consejos, fuentes, linea_emergencias }`. Cada consejo agrupa `antes`, `durante` y `despues` por tipo de amenaza |
-| `POST /api/publico/direccion` | `{ texto }` → `{ estado, direccion, candidatos, mensaje }`. Busca un barrio nombrado o una vía en el catálogo local. `estado` puede ser `barrio`, `elegir`, `no_entendida` o `sin_coincidencia` |
-| `POST /api/publico/alertas` | `{ barrio, canal, consentimiento, telefono }` → `{ simulado: true, barrio, canal, proveedor, contacto, mensaje }`. Valida barrio, consentimiento explícito, canal `whatsapp`, `sms` o `llamada` y celular colombiano. 400 si falla. Enmascara `contacto` y descarta el número tras la simulación, sin enviar mensajes |
+| `POST /api/publico/direccion` | `{ texto }` → `{ estado, direccion, punto?, evaluacion?, candidatos, lugares?, mensaje }`. Ubica **cualquier dirección de Barranquilla** (ver «Direcciones y exposición del punto»). `estado`: `ubicada` (trae `punto` y `evaluacion`), `falta_cruce` (la vía existe pero falta el número o el cruce), `elegir_lugar` (varios sitios con ese nombre, en `lugares`), `barrio` y `elegir` (barrios del territorio de muestra), `sin_coincidencia`, `no_entendida` o `sin_servicio`. La dirección viaja en el cuerpo, nunca en la URL, y no se guarda |
+| `POST /api/publico/punto` | `{ lon, lat, origen, etiqueta? }` → `{ punto, evaluacion }`. Evalúa un punto del mapa (`origen: 'mapa'`), la ubicación del navegador (`'gps'`) o un sitio elegido de `lugares` (`'lugar'`). 400 si el punto queda fuera de Barranquilla |
+| `POST /api/publico/alertas` | `{ barrio? , punto?, canal, consentimiento, telefono }` → `{ barrio, canal, contacto, referencia?, id_zona?, exposicion?, mensaje, … }`. Con `punto` (`{ lon, lat, etiqueta }`, la dirección buscada) el servidor **vuelve a evaluar** el punto y guarda la referencia de la cuadra, la zona y la exposición; las coordenadas se redondean a 3 decimales (unos 100 m). Valida consentimiento explícito, canal `whatsapp`, `sms` o `llamada` y celular colombiano (400 si falla). `contacto` va enmascarado. Queda en la base local (`NOTIF_DB`) y se ve en el panel de Ciudadanía |
 | `GET /api/publico/reportes/tipos` | `[{ id, nombre }]` de tipos válidos para reportar |
 | `POST /api/publico/reportes` | `{ barrio, tipo, descripcion?, foto?, compartir_ubicacion?, ubicacion? }`. Con foto, **201** `{ radicado }`. Sin foto, **201** `{ radicado, fecha, barrio, tipo, tipo_texto, estado, estado_texto }`. La descripción admite hasta 400 caracteres |
 | `GET /api/publico/reportes/:radicado` | `{ radicado, fecha, barrio, tipo_texto, estado, estado_texto }`. Consulta sin distinguir mayúsculas. Omite texto libre, ubicación exacta y datos de la foto. 404 si el radicado no existe |
@@ -97,6 +98,31 @@ Las rutas `/api/publico/*` se pueden usar sin sesión ni `X-Rol`. Código en [`s
 Los resúmenes de barrio y zona incluyen nivel (`muy_alto`, `alto`, `medio`, `bajo` o `null` para una zona sin agregados), cifras, zonas, alertas de lluvia y consejos. `fecha_hora` es opcional y, si falta, se toma la última lectura registrada. Con menos de 5 viviendas se conserva el nivel y se devuelven las cifras del desglose como `null` con `desglose_suprimido: true`.
 
 Cada reporte anónimo se guarda como `recibido` en el JSON local configurado con `REPORTES_ARCHIVO`. Antes de persistir la descripción se enmascaran patrones de correo y números largos. [Validación y persistencia](../server/api/reportes.js).
+
+### Direcciones y exposición del punto
+
+El buscador de la landing trabaja en tres capas ([`server/api/ubicacion.js`](../server/api/ubicacion.js)):
+
+1. **Índice local de calles** ([`server/geo/calles.js`](../server/geo/calles.js)): `data/calles/barranquilla.json.gz` trae 1.364 vías de OpenStreetMap (ODbL, © OpenStreetMap contributors). «Calle 35 # 43-10» se ubica en el cruce de la Calle 35 con la Carrera 43, sin internet y sin enviar la dirección a nadie. Se regenera con `node scripts/calles-osm.mjs`.
+2. **Búsqueda de lugares en línea** ([`server/geo/nominatim.js`](../server/geo/nominatim.js)): si el texto no es una dirección con nomenclatura (un colegio, un parque, un centro comercial) se consulta Nominatim, una petición por segundo y con caché. Se apaga en Configuración → Integraciones. Solo sale el texto escrito, nunca el teléfono ni la IP de la persona.
+3. **Capa de la muestra**: los barrios y las vías del territorio sintético del reto, como antes.
+
+`evaluacion` ([`server/geo/punto.js`](../server/geo/punto.js)) dice dónde cae el punto frente a las zonas de amenaza: `exposicion` es `dentro_alta`, `dentro_media`, `cerca` (a 250 m o menos de una zona) o `fuera`, y de ahí sale `nivel` (`muy_alto`, `alto`, `medio`, `bajo`). Trae además `titulo` y `explicacion` en lenguaje claro, la zona (`id_zona`, nombre, tipo de amenaza, distancia), el cauce más cercano en metros, el barrio de referencia, si hay alerta por lluvia y, cuando el punto cae en una zona, el mismo resumen agregado de `/api/publico/zona`. Nunca incluye inmuebles, hogares ni ids `INM-`/`HOG-`.
+
+## Ciudadanía e integraciones (solo Prevención)
+
+Código en [`server/api/ciudadania.js`](../server/api/ciudadania.js) y [`server/integraciones/index.js`](../server/integraciones/index.js). `campo` y `publico` reciben 403.
+
+| Ruta | Descripción |
+|---|---|
+| `GET /api/ciudadania/inscripciones` | `{ total, en_zona, con_ubicacion, por_canal, por_barrio, por_exposicion, por_zona, inscripciones, nota }`. Cada inscripción trae fecha, barrio, referencia de la cuadra, zona, exposición, canal y el teléfono **enmascarado** (`300*****21`) |
+| `GET /api/ciudadania/consultas?dias=30` | `{ dias, total, hoy, en_zona, sin_ubicar, por_dia, por_origen, por_exposicion, por_zona, nota }`. Conteos anónimos de las consultas de riesgo de la landing: de cada una solo queda el día, cómo se buscó, el resultado y la zona. No se guarda la dirección, el punto ni quién consultó |
+| `GET /api/integraciones` | `{ integraciones, datos }`. Cada integración: `id`, `tipo` (`direcciones` o `clima`), proveedor, qué hace, qué sale del equipo, licencia, `estado` (`activa`, `apagada`, `falta_llave`) y `variables` (nombre de cada variable de `.env` y si está configurada, **nunca su valor**). `datos`: `modo` (`muestra` o `tiempo_real`), `fecha_demo`, rango de la muestra y `hora_pico` |
+| `POST /api/integraciones/:id` | `{ activa: true \| false }` enciende o apaga `nominatim`, `open_meteo`, `openweather` o `ideam`. Se guarda en `data/integraciones/config.json` (o `INTEGRACIONES_ARCHIVO`). `calles_osm` es fija |
+| `POST /api/integraciones/:id/probar` | Hace una consulta real y devuelve `{ id, ok, ms, detalle }` |
+| `POST /api/integraciones/fecha-demo` | `{ fecha_hora: 'AAAA-MM-DD HH:00' }` fija la fecha exacta de los datos de muestra (dentro del rango del histórico; 400 si no) |
+
+**Fecha exacta de la demo.** Con el clima en tiempo real apagado (así arranca), todo se calcula con el histórico de lluvia de la muestra en una fecha y hora fijas: la guardada en Configuración, si no `FECHA_DEMO`, y si no la hora de más lluvia (2026-09-20 13:00). Las respuestas lo dicen con `fuente: 'muestra'` y `fecha_demo`. Para arrancar con el clima real encendido: `CLIMA_TIEMPO_REAL=1`.
 
 ## Chat (`POST /api/chat`)
 

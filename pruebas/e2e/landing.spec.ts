@@ -9,7 +9,7 @@ test('landing: buscar un barrio muestra solo agregados, alerta y qué hacer', as
   page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/')) pedidas.push(u.pathname); });
   await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('¿Su barrio está en riesgo?');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('¿Su dirección está en riesgo?');
   // La web pública no enlaza a la app interna por ningún lado: vive en su propio subdominio (APP_HOST).
   const enlaces = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
   expect(enlaces.filter((h) => /^\/(app|login)(\/|$)/.test(h))).toEqual([]);
@@ -32,17 +32,27 @@ test('landing: buscar un barrio muestra solo agregados, alerta y qué hacer', as
   // La localidad se llena sola con el barrio elegido.
   await expect(page.locator('output').first()).toHaveText('Norte');
 
-  // Dirección: se normaliza y se compara con las vías del territorio; nunca inventa una ubicación.
+  // Dirección: cualquier dirección de la ciudad se ubica con el mapa de calles local; nunca inventa una ubicación.
   await page.getByRole('tab', { name: 'Mi dirección' }).click();
-  const dir = page.getByLabel('Dirección', { exact: true });
-  await dir.fill('Carrera 5 # 3-20');
+  const dir = page.getByLabel('Dirección o lugar de Barranquilla');
+  await dir.fill('Calle 999 # 3-20');
   await dir.press('Enter');
-  await expect(page.getByText(/No tenemos la Carrera 5 en los datos del territorio/)).toBeVisible();
-  await dir.fill('cl 60 no 28 12');
+  await expect(page.getByText(/No encontramos la Calle 999 en el mapa de calles/)).toBeVisible();
+  await dir.fill('Calle 60');
   await dir.press('Enter');
-  await expect(page.getByText(/Por ese tramo de la Calle 60 pasan varios barrios/)).toBeVisible();
-  await page.getByRole('button', { name: /Alto Bonito/ }).click();
-  await expect(res.getByRole('heading', { name: 'Alto Bonito' })).toBeVisible();
+  await expect(page.getByText(/Encontramos la Calle 60, pero es larga/)).toBeVisible();
+  // Una dirección dentro de una zona: pin en el mapa, exposición del punto y la ficha de la zona.
+  await dir.fill('cl 35 no 43 10');
+  await dir.press('Enter');
+  await expect(page.locator('#punto-resumen')).toContainText('dentro de una zona de amenaza alta por inundación');
+  await expect(page.getByRole('img', { name: 'Punto consultado: Calle 35 con Carrera 43' })).toBeVisible();
+  await expect(res.getByRole('heading', { name: 'Está dentro de una zona de amenaza alta por inundación' })).toBeVisible();
+  await expect(res.getByRole('heading', { name: 'Inundación El Carmen - El Centro' })).toBeVisible();
+  // Una dirección fuera de las zonas de la demo: lo dice y no muestra ninguna ficha de zona.
+  await dir.fill('Calle 72 # 46-30');
+  await dir.press('Enter');
+  await expect(page.locator('#punto-resumen')).toContainText('fuera de las zonas de amenaza');
+  await expect(res.getByRole('heading', { name: 'Inundación El Carmen - El Centro' })).toHaveCount(0);
   // La dirección viaja en el cuerpo (POST), no en la URL.
   expect(pedidas.some((p) => p === '/api/publico/direccion')).toBe(true);
 
@@ -79,6 +89,31 @@ test('landing: inscripción a alertas exige consentimiento y nunca muestra el n�
   await expect(form.getByRole('status')).toContainText('lo aprueba una persona');
   await expect(form.getByRole('status')).toContainText('300*****67');
   expect(await form.innerText()).not.toContain('3001234567');
+});
+
+test('landing: inscripción desde la dirección buscada (queda la cuadra, no la casa)', async ({ page }) => {
+  await page.route(/tile.openstreetmap.org/, (r) => r.abort());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Calle 35 # 43-10' }).click();
+  await expect(page.locator('#punto-resumen')).toContainText('dentro de una zona');
+  await page.getByRole('link', { name: 'Recibir alertas aquí' }).click();
+  const form = page.locator('#alertas');
+  await expect(form).toContainText('Calle 35 con Carrera 43');
+  await expect(form.getByLabel('Barrio', { exact: true })).toHaveCount(0);
+  await form.getByText('SMS', { exact: true }).click();
+  await form.getByLabel('Celular').fill('3007654321');
+  await form.getByRole('checkbox', { name: /Autorizo/ }).check();
+  await form.getByRole('button', { name: 'Quiero recibir alertas' }).click();
+  await expect(form.getByRole('status')).toContainText('quedó inscrito');
+  await expect(form.getByRole('status')).toContainText('Calle 35 con Carrera 43');
+  expect(await form.innerText()).not.toContain('3007654321');
+  // Prevención lo ve en el panel de Ciudadanía, con el teléfono enmascarado; el público no.
+  const lista = await page.request.get('/api/ciudadania/inscripciones', { headers: { 'X-Rol': 'funcionario' } });
+  const j = await lista.json();
+  const fila = j.inscripciones.find((f: { referencia: string | null }) => f.referencia === 'Calle 35 con Carrera 43');
+  expect(fila.telefono).toBe('300*****21');
+  expect(fila.exposicion).toBe('dentro_alta');
+  expect((await page.request.get('/api/ciudadania/inscripciones')).status()).toBe(403);
 });
 
 test('la app interna sigue en /app/', async ({ page }) => {

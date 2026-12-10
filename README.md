@@ -110,6 +110,16 @@ Para preparar los modelos base de forma explícita antes de trabajar sin interne
 
 Para la suite real, instala las dependencias de `pruebas/` y usa el Chrome del equipo. Deja corriendo el servidor de la comprobación con la interfaz compilada, la IA encendida y ambos modelos listos. Ejecuta en otra consola `npm run test:qvac` (en PowerShell, `npm.cmd run test:qvac`). Si `localhost` resuelve a una dirección distinta de la de escucha, configura `TP_QVAC_URL` en esa consola con `http://127.0.0.1:4321`. [Configuración de la suite](pruebas/README.md).
 
+### Landing: cualquier dirección, datos de muestra e integraciones
+
+La página pública (`/`) responde «¿Su dirección está en riesgo?»: la persona escribe una dirección o un sitio de Barranquilla (o toca el mapa, o usa su ubicación), el punto queda marcado y se le dice si cae dentro, cerca o fuera de una zona de amenaza, con la opción de recibir alertas para esa cuadra. Prevención ve las inscripciones y el conteo de consultas en el panel **Ciudadanía** de la app.
+
+- **Demo con datos sintéticos.** Las zonas, viviendas y la lluvia son de muestra y la página lo dice arriba y en el pie («Propuesta para la Alcaldía de Barranquilla; no es un sitio oficial»). Todo se calcula en una **fecha exacta**, que se cambia en Configuración → Integraciones o con `FECHA_DEMO`.
+- **Integraciones en tiempo real.** En Configuración → Integraciones se encienden, apagan y prueban: búsqueda de lugares (Nominatim), pronóstico de lluvia (Open-Meteo), pronóstico de respaldo (OpenWeather, necesita `OPENWEATHER_API_KEY`) e IDEAM. Las llaves van solo en `.env`. Código en [`server/integraciones/`](server/integraciones/index.js); para sumar otra API se agrega una entrada al registro y su cliente.
+- **Calles.** `data/calles/barranquilla.json.gz` es una copia de las vías de OpenStreetMap (ODbL, © OpenStreetMap contributors). Se regenera con `node scripts/calles-osm.mjs`.
+
+Rutas y detalle en [docs/api.md](docs/api.md) («Direcciones y exposición del punto» y «Ciudadanía e integraciones»).
+
 ### Variables de entorno
 
 Consulta los valores por defecto en [`.env.example`](.env.example). `npm start` carga `.env` antes de los módulos. Para aplicar el mismo archivo a un script que lee estas variables, invócalo como `node --env-file-if-exists=.env scripts/<archivo>`.

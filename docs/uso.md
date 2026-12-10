@@ -56,6 +56,11 @@ Luego abra http://app.localhost:4321 (lleva al ingreso de la app) y http://local
     - Nada cambia hasta «Guardar cambios». «Vista previa» muestra qué pasaría ahora con el clima real, sin enviar nada, y cada versión queda en un historial que se puede restaurar.
 - **Campo:** revisa las visitas y las fotos que registra el equipo de Campo. No recalculan el modelo hasta que Prevención las acepta.
 
+### Ciudadanía e integraciones
+
+- **Panel Ciudadanía** (ícono de personas arriba, Ctrl+K «Ciudadanía»): quién se inscribió a las alertas desde la página pública (dirección o barrio, zona, exposición, canal y teléfono enmascarado) y cuántas consultas de riesgo se hicieron, por día, por forma de buscar, por resultado y por zona. Las consultas son conteos anónimos.
+- **Configuración → Integraciones**: la fecha y hora exactas de los datos de muestra, y los interruptores de las APIs en tiempo real (lugares, lluvia). «Probar conexión» hace una consulta real. Las llaves se escriben en `.env`, nunca en la pantalla.
+
 ## Admin
 
 Todo lo de Prevención, más **Usuarios** en la barra lateral:
@@ -79,6 +84,8 @@ node scripts/crear-admin.js <usuario>
 - Ve el clima por zona para planear el recorrido.
 
 ## Ciudadanía (sin login, fuera de la app)
+
+La portada pregunta «¿Su dirección está en riesgo?». Se puede escribir cualquier dirección de Barranquilla («Calle 35 # 43-10»), un sitio («Estadio Metropolitano»), un barrio, tocar cualquier punto del mapa o usar «Usar mi ubicación». El punto queda marcado con un pin y la página dice si está dentro, cerca o fuera de una zona de amenaza, qué tan cerca pasa un arroyo y qué hacer. «Recibir alertas aquí» inscribe el celular para esa cuadra. La barra superior recuerda que es una demo con datos sintéticos y la fecha de esos datos.
 
 - **Página pública** (`/`): escribe su dirección o su barrio y ve su nivel de riesgo, si hay alerta por lluvia y qué hacer antes y durante. Desde ahí se inscribe a las alertas (SMS, WhatsApp o llamada) y hace reportes. Solo ve cifras agregadas, nunca datos de una vivienda o un hogar.
 - **SMS y WhatsApp:** recibe las alertas y campañas que aprueba Prevención, y puede escribirle al agente: «AYUDA», «RIESGO» y su barrio o su dirección, «ALERTA», «INUNDACION», «DESLIZAMIENTO», «INCENDIO» o su pregunta. «BAJA» borra su número.

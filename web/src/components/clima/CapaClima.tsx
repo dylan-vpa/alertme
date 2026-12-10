@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Marker, type ExpressionSpecification, type Map as Mapa } from 'maplibre-gl';
 import type { FeatureCollection } from 'geojson';
-import { avisoDesactualizado, etiquetaClima, numeroClima, type ClimaZonaMapa } from '@/lib/clima';
+import { avisoDesactualizado, etiquetaClima, nombreFuenteClima, numeroClima, type ClimaZonaMapa } from '@/lib/clima';
 import { NIVEL } from '@/lib/dominio';
 
 const FUENTE = 'pronostico-zonas';
@@ -53,7 +53,7 @@ export function CapaClima({ mapa, geometria, zonas, antesDe }: Props) {
       const resumen = max === null ? estado : `${estado} · ${numeroClima.format(max)} mm/h · ${prob === null ? 'Sin prob.' : `${prob} %`}`;
       const aviso = avisoDesactualizado(zona);
       el.textContent = aviso ? `Sin conexión · ${resumen}` : resumen;
-      const fuente = aviso ? `${aviso}. ` : 'Open-Meteo. ';
+      const fuente = aviso ? `${aviso}. ` : `${nombreFuenteClima(zona.fuente)}. `;
       el.setAttribute('role', 'img');
       el.setAttribute('aria-label', `${zona.nombre_zona}. ${fuente}${estado}. ${zona.texto}`);
       return [new Marker({ element: el }).setLngLat(zona.centroide).addTo(mapa)];
