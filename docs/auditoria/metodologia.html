@@ -4,238 +4,642 @@
 <meta charset="utf-8">
 <title>AlertMe · Metodología de análisis de riesgo</title>
 <!-- Fuente del PDF docs/auditoria/metodologia-alertme.pdf (tamaño carta). Cifras del modelo 1.2.0 sobre el sample del reto,
-     regeneradas con `node scripts/modelo.js`. Para volver a exportar: ver docs/auditoria/README.md. -->
+     regeneradas con `node scripts/modelo.js`. Para volver a exportar: docs/auditoria/README.md, sección «Volver a generar». -->
 <style>
-@page { size: Letter; margin: 18mm 17mm 18mm 17mm; }
-:root { --fg:#111827; --muted:#4b5563; --line:#d1d5db; --soft:#f3f4f6; --acc:#b91c1c; }
+@page { size: Letter; margin: 16mm 16mm 18mm 16mm; }
+@page :first { margin: 0; }
+:root {
+  --navy:#0a1628; --navy2:#13233f; --menta:#5ee6c0; --sol:#f6c945; --teal:#0f766e; --teal-s:#e6f4f2;
+  --fg:#0f172a; --muted:#526075; --line:#dbe2ea; --soft:#f4f7fa;
+  --crit:#dc2626; --alto:#ea580c; --medio:#ca8a04; --bajo:#16a34a; --azul:#2563eb;
+}
 * { box-sizing: border-box; }
-body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--fg); font-size: 10.2pt; line-height: 1.45; margin: 0; }
-h1 { font-size: 22pt; margin: 0 0 4pt; letter-spacing: -.01em; }
-h2 { font-size: 13.5pt; margin: 16pt 0 5pt; padding-bottom: 3pt; border-bottom: 1.5pt solid var(--fg); break-after: avoid; }
-h3 { font-size: 11pt; margin: 10pt 0 3pt; break-after: avoid; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--fg); font-size: 9.8pt; line-height: 1.5; margin: 0; }
 p { margin: 0 0 6pt; }
-ul, ol { margin: 0 0 6pt 16pt; padding: 0; }
-li { margin: 0 0 2pt; }
-table { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; font-size: 9pt; break-inside: auto; }
+ul, ol { margin: 0 0 7pt 15pt; padding: 0; }
+li { margin: 0 0 2.5pt; }
+b, strong { font-weight: 650; }
+code { font-family: "Cascadia Code", Consolas, monospace; font-size: 8.4pt; background: #eef2f6; color: #1e293b; padding: .5pt 3pt; border-radius: 3pt; }
+
+/* Portada */
+.portada { height: 279.4mm; width: 215.9mm; background: var(--navy); color: #fff; position: relative; overflow: hidden; break-after: page; padding: 26mm 22mm; }
+.portada .onda { position: absolute; left: -10mm; right: -10mm; bottom: 50mm; height: 68mm; }
+.portada .marca { display: flex; align-items: center; gap: 12pt; }
+.portada .marca svg { width: 40pt; height: 40pt; }
+.portada .marca span { font-size: 20pt; font-weight: 700; letter-spacing: -.01em; }
+.portada .sobre { margin-top: 44mm; font-size: 10pt; letter-spacing: .14em; text-transform: uppercase; color: var(--menta); font-weight: 600; }
+.portada h1 { font-size: 36pt; line-height: 1.08; margin: 8pt 0 12pt; letter-spacing: -.02em; max-width: 150mm; }
+.portada .sub { font-size: 13pt; color: #c8d3e3; max-width: 150mm; }
+.portada .pie { position: absolute; left: 22mm; right: 22mm; bottom: 30mm; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10pt; }
+.portada .pie div { border-top: 1.5pt solid var(--menta); padding-top: 6pt; }
+.portada .pie b { display: block; font-size: 17pt; color: #fff; }
+.portada .pie span { font-size: 8.5pt; color: #aebbd0; }
+.portada .meta { position: absolute; left: 22mm; right: 22mm; bottom: 17mm; font-size: 8pt; color: #8a9ab3; }
+
+/* Secciones */
+.seccion { break-before: page; }
+.cab { display: flex; align-items: flex-end; gap: 12pt; margin: 0 0 10pt; padding-bottom: 8pt; border-bottom: 1pt solid var(--line); }
+.cab .num { font-size: 30pt; font-weight: 800; color: var(--teal); line-height: .9; }
+.cab h2 { font-size: 18pt; margin: 0; line-height: 1.15; letter-spacing: -.01em; }
+.cab .lead { font-size: 9.5pt; color: var(--muted); margin: 2pt 0 0; }
+h3 { font-size: 11.5pt; margin: 13pt 0 5pt; color: var(--navy); break-after: avoid; display: flex; align-items: center; gap: 6pt; }
+h3::before { content: ""; width: 4pt; height: 12pt; background: var(--menta); border-radius: 2pt; }
+
+/* Tablas */
+table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 4pt 0 9pt; font-size: 8.7pt; border: .8pt solid var(--line); border-radius: 5pt; overflow: hidden; }
+thead { display: table-header-group; }
 tr { break-inside: avoid; }
-th, td { border-bottom: .6pt solid var(--line); padding: 3pt 5pt; text-align: left; vertical-align: top; }
-th { background: var(--soft); font-weight: 600; }
-td.n, th.n { text-align: right; white-space: nowrap; }
-code { font-family: Consolas, "Cascadia Code", monospace; font-size: 8.8pt; background: var(--soft); padding: 0 2pt; border-radius: 2pt; }
-.formula { font-family: Consolas, monospace; font-size: 10.5pt; background: var(--soft); border-left: 3pt solid var(--fg); padding: 6pt 10pt; margin: 6pt 0 8pt; white-space: pre-wrap; }
-.nota { border: .8pt solid var(--line); border-radius: 4pt; padding: 6pt 9pt; margin: 6pt 0 8pt; background: #fafafa; break-inside: avoid; }
-.sup { display: inline-block; font-size: 7.8pt; font-weight: 600; border: .7pt solid #b45309; color: #92400e; border-radius: 8pt; padding: 0 5pt; }
-.ofi { display: inline-block; font-size: 7.8pt; font-weight: 600; border: .7pt solid #1d4ed8; color: #1e40af; border-radius: 8pt; padding: 0 5pt; }
-.portada { border-bottom: 2pt solid var(--fg); padding-bottom: 8pt; margin-bottom: 10pt; }
-.muted { color: var(--muted); }
-.small { font-size: 8.8pt; }
-.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6pt; margin: 8pt 0; }
-.kpi { border: .8pt solid var(--line); border-radius: 4pt; padding: 6pt 8pt; }
-.kpi b { display: block; font-size: 15pt; }
+th { background: var(--navy); color: #fff; font-weight: 600; text-align: left; padding: 4.5pt 6pt; font-size: 8.4pt; }
+td { padding: 4pt 6pt; border-top: .6pt solid var(--line); vertical-align: top; }
+tbody tr:nth-child(even) td { background: #f8fafc; }
+td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+tr.total td { background: var(--teal-s) !important; font-weight: 650; }
+
+/* Componentes */
+.caja { border: .8pt solid var(--line); border-radius: 6pt; padding: 8pt 11pt; margin: 6pt 0 9pt; background: #fff; break-inside: avoid; }
+.caja.aviso { background: #fffbeb; border-color: #f5d77a; }
+.caja.clave { background: var(--teal-s); border-color: #a7dcd3; }
+.caja.oscura { background: var(--navy); color: #e5ecf5; border: 0; }
+.caja.oscura b { color: #fff; }
+.caja h4 { margin: 0 0 4pt; font-size: 10pt; }
+.formula { font-family: "Cascadia Code", Consolas, monospace; font-size: 10.5pt; background: var(--navy); color: #fff; border-radius: 6pt; padding: 10pt 14pt; margin: 6pt 0 10pt; line-height: 1.7; break-inside: avoid; }
+.formula .c { color: var(--menta); }
+.formula .s { color: #8fa3bf; font-size: 8.6pt; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7pt; margin: 6pt 0 10pt; }
+.kpi { border: .8pt solid var(--line); border-radius: 6pt; padding: 7pt 9pt; break-inside: avoid; }
+.kpi b { display: block; font-size: 16pt; color: var(--navy); letter-spacing: -.01em; }
+.kpi span { font-size: 8pt; color: var(--muted); }
 .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
-.salto { break-before: page; }
+.tres { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8pt; }
+.tag { display: inline-block; font-size: 7.4pt; font-weight: 700; border-radius: 9pt; padding: .5pt 6pt; vertical-align: 1pt; white-space: nowrap; }
+.sup { background: #fef3c7; color: #92400e; }
+.ofi { background: #dbeafe; color: #1e40af; }
+.muted { color: var(--muted); }
+.small { font-size: 8.4pt; }
+.punto { display: inline-block; width: 7pt; height: 7pt; border-radius: 2pt; margin-right: 4pt; vertical-align: 0; }
+.barra { height: 7pt; background: #e8edf3; border-radius: 4pt; overflow: hidden; margin: 2pt 0 5pt; }
+.barra > span { display: block; height: 100%; border-radius: 4pt; }
+.fila-barra { display: grid; grid-template-columns: 1fr auto; font-size: 8.7pt; }
+.paso { display: grid; grid-template-columns: 18pt 1fr; gap: 8pt; margin: 0 0 6pt; break-inside: avoid; }
+.paso .n { width: 18pt; height: 18pt; border-radius: 50%; background: var(--navy); color: var(--menta); font-weight: 700; font-size: 9pt; display: flex; align-items: center; justify-content: center; }
+.indice { columns: 2; column-gap: 16pt; margin-top: 6pt; }
+.indice div { display: flex; gap: 6pt; padding: 4pt 0; border-bottom: .6pt dashed var(--line); break-inside: avoid; }
+.indice b { color: var(--teal); width: 16pt; }
+table.zonas { font-size: 8pt; } table.zonas td, table.zonas th { padding: 3.5pt 4.5pt; } table.zonas td:nth-child(2) { white-space: nowrap; }
+svg text { font-family: "Segoe UI", Arial, sans-serif; }
 </style>
 </head>
 <body>
 
-<div class="portada">
-  <p class="muted small">AlertMe · Tether Caribe Hack 2026 (reto QVAC) y reto «Territorio Previene» de la Alcaldía de Barranquilla · Documento para auditoría</p>
+<!-- ===================== PORTADA ===================== -->
+<section class="portada">
+  <div class="marca">
+    <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#13233f"/><path d="M6 21c4-7 8-10 10-10s6 3 10 10" fill="none" stroke="#5ee6c0" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="11" r="2.6" fill="#f6c945"/></svg>
+    <span>AlertMe</span>
+  </div>
+  <svg class="onda" viewBox="0 0 600 200" preserveAspectRatio="none">
+    <path d="M0 150 C 120 60, 200 40, 300 40 S 480 60, 600 150" fill="none" stroke="#5ee6c0" stroke-opacity=".35" stroke-width="2"/>
+    <path d="M0 175 C 130 95, 210 75, 300 75 S 470 95, 600 175" fill="none" stroke="#5ee6c0" stroke-opacity=".18" stroke-width="2"/>
+    <path d="M0 200 C 140 130, 220 110, 300 110 S 460 130, 600 200" fill="none" stroke="#5ee6c0" stroke-opacity=".09" stroke-width="2"/>
+    <circle cx="300" cy="40" r="7" fill="#f6c945"/>
+  </svg>
+  <div class="sobre">Documento para auditoría · Metodología</div>
   <h1>Cómo analizamos y revisamos el riesgo</h1>
-  <p class="muted">Limpieza de datos, fórmula de riesgo, reglas de medida, plan por zona, alertas y papel de la IA. Modelo de riesgo 1.2.0 · 10 de diciembre de 2026.</p>
-</div>
+  <p class="sub">Limpieza de los datos, fórmula de riesgo del reto, revisión de cada inmueble, plan por zona con costo y meta, alerta temprana, propagación y papel de la IA con QVAC.</p>
+  <div class="pie">
+    <div><b>142</b><span>hallazgos de calidad, cada uno trazado</span></div>
+    <div><b>110 → 5</b><span>inmuebles críticos antes y después del plan</span></div>
+    <div><b>1.791</b><span>personas bajan al menos un nivel</span></div>
+    <div><b>$34.705 M</b><span>costo del plan (costos de referencia)</span></div>
+  </div>
+  <div class="meta">Tether Caribe Hack 2026 · Reto QVAC y reto «Territorio Previene» de la Alcaldía de Barranquilla · Modelo de riesgo 1.2.0 · 10 de diciembre de 2026</div>
+</section>
 
-<div class="nota"><b>Datos sintéticos.</b> Todo el cálculo corre sobre el sample del reto (<code>data/sample/</code>), que los mentores inventaron con fines académicos: 915 filas de inmuebles, 1.220 hogares, 14 zonas de amenaza, 140 emergencias, 4 estaciones y 2.880 lecturas de lluvia horaria de septiembre de 2026. No representa ningún mapa oficial y no contiene nombres, documentos ni teléfonos reales. Los costos son de referencia y ficticios.</div>
+<!-- ===================== ÍNDICE Y PRINCIPIOS ===================== -->
+<section>
+  <div class="cab"><div><h2>Contenido</h2><p class="lead">Cada cifra de este documento la produce el código del repositorio y se puede regenerar (sección 11).</p></div></div>
+  <div class="indice">
+    <div><b>1</b>Principios y alcance</div>
+    <div><b>2</b>Ruta de los datos</div>
+    <div><b>3</b>Limpieza y validación de los datos</div>
+    <div><b>4</b>La fórmula de riesgo del reto</div>
+    <div><b>5</b>Variables, pesos y datos faltantes</div>
+    <div><b>6</b>Niveles y explicación de cada puntaje</div>
+    <div><b>7</b>Cómo se revisan los riesgos</div>
+    <div><b>8</b>Plan por zona, meta y costeo</div>
+    <div><b>9</b>Alerta temprana y propagación</div>
+    <div><b>10</b>Papel de la IA (QVAC de Tether)</div>
+    <div><b>11</b>Cómo reproducir y verificar</div>
+    <div><b>12</b>Supuestos, limitaciones y fuentes</div>
+  </div>
 
-<div class="kpis">
-  <div class="kpi"><b>142</b><span class="small muted">hallazgos de calidad, cada uno trazado</span></div>
-  <div class="kpi"><b>110 → 5</b><span class="small muted">inmuebles críticos antes y después del plan</span></div>
-  <div class="kpi"><b>1.791</b><span class="small muted">personas bajan al menos un nivel</span></div>
-  <div class="kpi"><b>$34.705 M</b><span class="small muted">costo del plan (costos ficticios)</span></div>
-</div>
+  <div class="cab" style="margin-top:18pt"><div class="num">1</div><div><h2>Principios y alcance</h2></div></div>
+  <div class="caja aviso"><b>Datos sintéticos.</b> Todo el cálculo corre sobre el sample del reto (<code>data/sample/</code>), que los mentores inventaron con fines académicos: 915 filas de inmuebles (910 únicos), 1.220 hogares, 14 zonas de amenaza (7 de inundación, 5 de deslizamiento y 2 de incendio de cobertura vegetal), 140 emergencias de 2015 a 2026, 4 estaciones y 2.880 lecturas de lluvia horaria de septiembre de 2026. No representa ningún mapa oficial y no contiene nombres, documentos ni teléfonos reales. Los costos son de referencia y ficticios.</div>
+  <div class="tres">
+    <div class="caja"><h4>Reglas, no cajas negras</h4><p class="small">Puntaje, nivel, medida, orden de zonas y meta los deciden reglas deterministas en <code>server/datos/</code>. Cualquiera puede leerlas y repetir el cálculo.</p></div>
+    <div class="caja"><h4>La IA no decide</h4><p class="small">La IA redacta explicaciones sobre los mismos números y pide validar con un técnico. Si no está disponible, sale una plantilla con los mismos datos.</p></div>
+    <div class="caja"><h4>Decimos qué es nuestro</h4><p class="small">Lo que viene de una norma va marcado <span class="tag ofi">Oficial</span>. Lo que decidimos nosotros, <span class="tag sup">Supuesto nuestro</span>. Nada se presenta como oficial sin serlo.</p></div>
+  </div>
+  <div class="tres">
+    <div class="caja"><h4>No se inventan datos</h4><p class="small">Un vacío se entrega como <code>null</code>. Un valor imputado solo se usa para calcular y aparece en la explicación con la etiqueta «(imputado)».</p></div>
+    <div class="caja"><h4>Conservadores</h4><p class="small">Ante la duda, el dato que falta empuja el riesgo hacia arriba (muro o alcantarillado ausentes, estado nunca mejor que «Regular»).</p></div>
+    <div class="caja"><h4>Meta honesta</h4><p class="small">Solo bajan el puntaje las medidas que cambian el riesgo físico. Vigilar y comunicar no lo bajan: no inflamos la meta.</p></div>
+  </div>
+</section>
 
-<p><b>Principio general.</b> Las decisiones (puntaje, nivel, medida, orden de zonas y meta) las toman reglas deterministas y auditables en <code>server/datos/</code>. La IA no decide nada: redacta explicaciones sobre esos mismos números. Cada cifra de este documento la produce el código y se puede regenerar (sección 9). Donde una decisión es nuestra y no viene de una norma, lo marcamos <span class="sup">Supuesto nuestro</span>; donde viene de una fuente oficial, <span class="ofi">Oficial</span>.</p>
+<!-- ===================== 2 RUTA ===================== -->
+<section class="seccion">
+  <div class="cab"><div class="num">2</div><div><h2>Ruta de los datos</h2><p class="lead">De los CSV del territorio a los entregables, en seis pasos que corren solos en cada carga.</p></div></div>
+  <svg viewBox="0 0 640 118" width="100%" style="margin:4pt 0 10pt">
+    <defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#526075"/></marker></defs>
+    <g font-size="10.5">
+      <rect x="0" y="20" width="92" height="74" rx="8" fill="#0a1628"/><text x="46" y="50" fill="#5ee6c0" text-anchor="middle" font-weight="700">1 · Lectura</text><text x="46" y="68" fill="#c8d3e3" text-anchor="middle" font-size="8.5">CSV y GeoJSON</text><text x="46" y="80" fill="#c8d3e3" text-anchor="middle" font-size="8.5">del territorio</text>
+      <rect x="108" y="20" width="92" height="74" rx="8" fill="#13233f"/><text x="154" y="50" fill="#5ee6c0" text-anchor="middle" font-weight="700">2 · Validar</text><text x="154" y="68" fill="#c8d3e3" text-anchor="middle" font-size="8.5">142 hallazgos</text><text x="154" y="80" fill="#c8d3e3" text-anchor="middle" font-size="8.5">trazados</text>
+      <rect x="216" y="20" width="92" height="74" rx="8" fill="#0f766e"/><text x="262" y="50" fill="#fff" text-anchor="middle" font-weight="700">3 · Riesgo</text><text x="262" y="68" fill="#e6f4f2" text-anchor="middle" font-size="8.5">puntaje 0–100</text><text x="262" y="80" fill="#e6f4f2" text-anchor="middle" font-size="8.5">y explicación</text>
+      <rect x="324" y="20" width="92" height="74" rx="8" fill="#0f766e"/><text x="370" y="50" fill="#fff" text-anchor="middle" font-weight="700">4 · Medidas</text><text x="370" y="68" fill="#e6f4f2" text-anchor="middle" font-size="8.5">plan, costeo</text><text x="370" y="80" fill="#e6f4f2" text-anchor="middle" font-size="8.5">y meta</text>
+      <rect x="432" y="20" width="92" height="74" rx="8" fill="#f4f7fa" stroke="#dbe2ea"/><text x="478" y="50" fill="#0a1628" text-anchor="middle" font-weight="700">5 · Lectura</text><text x="478" y="68" fill="#526075" text-anchor="middle" font-size="8.5">capa oficial,</text><text x="478" y="80" fill="#526075" text-anchor="middle" font-size="8.5">alerta, propagación</text>
+      <rect x="540" y="20" width="100" height="74" rx="8" fill="#f6c945"/><text x="590" y="50" fill="#0a1628" text-anchor="middle" font-weight="700">6 · Salidas</text><text x="590" y="68" fill="#0a1628" text-anchor="middle" font-size="8.5">CSV, API, mapa,</text><text x="590" y="80" fill="#0a1628" text-anchor="middle" font-size="8.5">chat y avisos</text>
+      <path d="M93 57h13M201 57h13M309 57h13M417 57h13M525 57h13" stroke="#526075" stroke-width="1.4" marker-end="url(#f)"/>
+    </g>
+  </svg>
+  <table>
+    <thead><tr><th style="width:22%">Paso</th><th>Qué hace</th><th style="width:24%">Código</th></tr></thead>
+    <tbody>
+    <tr><td><b>1 · Lectura</b></td><td>Lee las tablas según la configuración del municipio: rutas, caja geográfica, catálogos, rangos y supuestos de costeo. Un municipio nuevo es un archivo JSON.</td><td><code>territorios/barranquilla.json</code></td></tr>
+    <tr><td><b>2 · Validación</b></td><td>Corre sola en cada carga, sobre todas las tablas, y deja un registro por hallazgo. El modelo solo trabaja con datos validados.</td><td><code>server/datos/validacion.js</code>, <code>limpieza.js</code></td></tr>
+    <tr><td><b>3 · Modelo</b></td><td>Calcula amenaza, vulnerabilidad física y social y exposición; el puntaje, el nivel, la posición y los aportes de cada variable.</td><td><code>server/datos/modelo.js</code></td></tr>
+    <tr><td><b>4 · Medidas y plan</b></td><td>Asigna la medida por inmueble, simula su efecto, arma el plan por zona y calcula costo y meta.</td><td><code>server/datos/plan.js</code></td></tr>
+    <tr><td><b>5 · Capas de lectura</b></td><td>Categoría oficial, propagación en cascada, alerta por lluvia y plan territorial. No cambian el puntaje ni la meta.</td><td><code>oficial.js</code>, <code>propagacion.js</code>, <code>territorial.js</code></td></tr>
+    <tr><td><b>6 · Entregables</b></td><td><code>resultados_riesgo.csv</code> (<code>id_inmueble, puntaje, nivel, posicion</code>), <code>plan_por_zona.csv</code>, <code>indicadores.json</code>, <code>registro_calidad.csv</code>. También la API, el mapa, el chat y los avisos.</td><td><code>data/derivados/</code>, <code>scripts/modelo.js</code></td></tr>
+    </tbody>
+  </table>
+  <h3>Relaciones entre las tablas del reto</h3>
+  <p>Cada inmueble pertenece a una zona (<code>id_zona</code>) y tiene uno o más hogares (<code>id_inmueble</code>). Los eventos históricos se registran por zona y cada estación de lluvia cubre una o más zonas. Por eso la amenaza histórica se mide por zona y la vulnerabilidad social se agrega desde los hogares de cada inmueble.</p>
+</section>
 
-<h2>1. Ruta de los datos</h2>
-<ol>
-  <li><b>Lectura</b> de los CSV y el GeoJSON del territorio, según <code>territorios/barranquilla.json</code> (un municipio es un archivo JSON: rutas, caja geográfica, catálogos, rangos y supuestos de costeo).</li>
-  <li><b>Validación y limpieza</b> (<code>server/datos/validacion.js</code> y <code>limpieza.js</code>): corre sola en cada carga, sobre todas las tablas, y deja un registro por hallazgo.</li>
-  <li><b>Modelo de riesgo</b> (<code>modelo.js</code>): puntaje 0–100, nivel y explicación por inmueble.</li>
-  <li><b>Medidas y plan</b> (<code>plan.js</code>): medida por inmueble, efecto simulado, plan por zona, costeo y meta.</li>
-  <li><b>Capas de lectura</b>: capa oficial (<code>oficial.js</code>), propagación (<code>propagacion.js</code>) y alerta por lluvia. No cambian el puntaje ni la meta.</li>
-  <li><b>Entregables</b> en <code>data/derivados/</code>: <code>resultados_riesgo.csv</code> (<code>id_inmueble, puntaje, nivel, posicion</code>), <code>plan_por_zona.csv</code>, <code>indicadores.json</code> y <code>registro_calidad.csv</code>.</li>
-</ol>
+<!-- ===================== 3 LIMPIEZA ===================== -->
+<section class="seccion">
+  <div class="cab"><div class="num">3</div><div><h2>Limpieza y validación de los datos</h2><p class="lead">Nada se borra en silencio. Cada hallazgo queda con regla, tabla, id, campo, valor original, valor corregido, acción y motivo.</p></div></div>
+  <div class="kpis">
+    <div class="kpi"><b>142</b><span>hallazgos: 92 errores y 50 observaciones</span></div>
+    <div class="kpi"><b>39 · 37</b><span>corregidos · imputados</span></div>
+    <div class="kpi"><b>6 · 60</b><span>excluidos · marcados</span></div>
+    <div class="kpi"><b>94,5 %</b><span>confiabilidad global (la más baja: ZI-06, 86,7 %)</span></div>
+  </div>
+  <h3>Orden de las reglas</h3>
+  <p>Duplicados → espacios en ids → catálogos → sí/no → números y rangos → fechas → campos clave vacíos → coordenadas → ids huérfanos. Si un valor inválido está en un <b>campo clave</b>, el registro se excluye con una sola anotación; si no, el campo queda vacío y el modelo lo trata como «sin dato». Las reglas viven en <code>territorios/&lt;id&gt;.json → validacion</code>, así aplican igual en cualquier municipio.</p>
 
-<h2>2. Limpieza y validación de los datos</h2>
-<p><b>No se inventan datos ni se borra nada en silencio.</b> Cada hallazgo queda con la regla, la tabla, el id, el campo, el valor original, el valor corregido, la acción (corregido, imputado, excluido o marcado) y el motivo. Un vacío se entrega como <code>null</code>; el valor imputado solo se usa para calcular y aparece en la explicación con la etiqueta «(imputado)». El registro completo está en <code>data/derivados/registro_calidad.csv</code> y en <code>GET /api/calidad</code>.</p>
-<p><b>Orden de las reglas:</b> duplicados → espacios en ids → catálogos → sí/no → números y rangos → fechas → campos clave vacíos → coordenadas → ids huérfanos. Si un valor inválido está en un campo clave, el registro se excluye; si no, el campo queda vacío y se trata como «sin dato».</p>
+  <h3>Los errores que anunciaba el reto</h3>
+  <table>
+    <thead><tr><th>Error</th><th class="n">Anunciado</th><th class="n">Encontrado</th><th style="width:52%">Tratamiento</th></tr></thead>
+    <tbody>
+    <tr><td>Filas duplicadas</td><td class="n">5</td><td class="n">5</td><td>Se conserva una fila: 915 filas → <b>910 inmuebles</b> (INM-00033, 00122, 00210, 00307, 00739)</td></tr>
+    <tr><td>Latitud y longitud invertidas</td><td class="n">3</td><td class="n">3</td><td>INM-00067, 00142 y 00259. Si el punto cae fuera de la caja del municipio y al intercambiar cae dentro, se intercambian (regla genérica)</td></tr>
+    <tr><td>Barrios en MAYÚSCULAS</td><td class="n">6</td><td class="n">6</td><td>Comparación sin tildes, mayúsculas ni espacios contra los barrios de las zonas («LA ESPERANZA» → «La Esperanza»)</td></tr>
+    <tr><td><code>material_predominante</code> vacío</td><td class="n">15</td><td class="n">15</td><td>Material más común del <b>mismo tipo de ocupación en la misma zona</b>: una vivienda informal toma el material típico informal del vecindario, no el promedio de la ciudad. Marcado «confirmar en visita»</td></tr>
+    <tr><td><code>estado_estructural</code> vacío</td><td class="n">22</td><td class="n">22</td><td>Moda del estado entre viviendas del mismo material, <b>nunca mejor que «Regular»</b>: no suponemos que una vivienda sin dato está en buen estado</td></tr>
+    <tr><td>Construcciones de 2026 en zona de amenaza</td><td class="n">41</td><td class="n">41</td><td>Todas informales; 39 sin visita técnica vigente y 21 en amenaza alta. Medida «vigilar» (visita y control de ocupación) salvo las que cumplen una regla de reubicación</td></tr>
+    </tbody>
+  </table>
 
-<h3>2.1 Los errores que anunciaba el reto</h3>
-<table>
-  <tr><th>Error</th><th class="n">Anunciado</th><th class="n">Encontrado</th><th>Tratamiento</th></tr>
-  <tr><td>Filas duplicadas</td><td class="n">5</td><td class="n">5</td><td>Se conserva una fila: 915 filas → 910 inmuebles (INM-00033, 00122, 00210, 00307, 00739)</td></tr>
-  <tr><td>Latitud y longitud invertidas</td><td class="n">3</td><td class="n">3</td><td>Si el punto cae fuera de la caja del municipio y al intercambiarlas cae dentro, se intercambian (regla genérica para cualquier municipio)</td></tr>
-  <tr><td>Barrios en MAYÚSCULAS</td><td class="n">6</td><td class="n">6</td><td>Comparación sin tildes, mayúsculas ni espacios contra los barrios de las zonas («LA ESPERANZA» → «La Esperanza»)</td></tr>
-  <tr><td><code>material_predominante</code> vacío</td><td class="n">15</td><td class="n">15</td><td>Imputado con el material más común del mismo tipo de ocupación en la misma zona (conservador) y marcado «confirmar en visita»</td></tr>
-  <tr><td><code>estado_estructural</code> vacío</td><td class="n">22</td><td class="n">22</td><td>Moda del estado entre viviendas del mismo material, <b>nunca mejor que «Regular»</b>: no suponemos que una vivienda sin dato está en buen estado</td></tr>
-  <tr><td>Construcciones de 2026 en zona de amenaza</td><td class="n">41</td><td class="n">41</td><td>Marcadas; 39 sin visita técnica vigente. Medida «vigilar» (visita y control de ocupación) salvo las que cumplen una regla de reubicación</td></tr>
-</table>
+  <h3>Lo que el reto no anunciaba y encontramos</h3>
+  <table>
+    <thead><tr><th>Regla</th><th class="n">Casos</th><th style="width:55%">Acción</th></tr></thead>
+    <tbody>
+    <tr><td>Visita técnica con fecha anterior a la construcción</td><td class="n">27</td><td>La visita no evaluó la casa actual: se trata como sin visita vigente</td></tr>
+    <tr><td>Nivel de amenaza distinto al del polígono que contiene el punto</td><td class="n">5</td><td>3 decían «media» y están en el polígono alto: se usa alta (criterio de prevención). 2 decían «alta» en el polígono medio: se conserva alta y se marcan</td></tr>
+    <tr><td>Punto dentro del polígono de otra zona</td><td class="n">6</td><td>Marcados: posible amenaza múltiple</td></tr>
+    <tr><td>Punto fuera del polígono de su zona</td><td class="n">2</td><td>INM-00065 e INM-00860. Marcados «revisar georreferenciación»; no cambia el cálculo</td></tr>
+    <tr><td>Evento con fecha futura</td><td class="n">1</td><td>EVT-0133 (2026-12-13), posterior a la fecha de corte: excluido porque la fecha es campo clave del evento</td></tr>
+    <tr><td>Más personas vulnerables que residentes</td><td class="n">1 + 8</td><td>1 inmueble y 8 hogares. Observación: una persona puede ser adulto mayor y tener discapacidad</td></tr>
+    <tr><td>Inmuebles sin hogares (uso comercial, 0 residentes)</td><td class="n">23</td><td>Vulnerabilidad social 0 y exposición 0,60 por los bienes</td></tr>
+    <tr><td>Inmuebles sin visita técnica vigente</td><td class="n">317</td><td>Se suma una visita técnica al costo de mitigar o reubicar</td></tr>
+    </tbody>
+  </table>
+  <h3>Reglas que se revisan aunque hoy no encontraron nada</h3>
+  <table>
+    <thead><tr><th>Regla</th><th>Qué revisa</th><th>Acción si aparece</th></tr></thead>
+    <tbody>
+    <tr><td>Campos clave vacíos</td><td><code>id_zona</code>, <code>tipo_amenaza</code>, <code>nivel_amenaza</code>, coordenadas, <code>id_inmueble</code> de un hogar, fecha de un evento</td><td>Excluido</td></tr>
+    <tr><td>Valores imposibles</td><td>Pendiente 0–100 %, estrato 1–6, año 1900–hoy, personas ≥ 0, lluvia 0–300 mm/h; coma decimal (<code>12,5</code> → <code>12.5</code>)</td><td>Campo vacío, o excluido si es clave</td></tr>
+    <tr><td>Ids huérfanos</td><td>Inmueble → zona, hogar → inmueble, evento → zona, lluvia → estación, estación → zonas</td><td>Excluidos; en la estación se quitan los ids malos</td></tr>
+    <tr><td>Coordenadas en otro sistema</td><td>Web Mercator (EPSG:3857) o fuera de la caja del municipio</td><td>Se convierten, o se excluye o marca</td></tr>
+    <tr><td>Personas ≠ hogares</td><td>Personas y vulnerables del inmueble frente a la suma de <code>hogares.csv</code></td><td>Se usa la suma de los hogares</td></tr>
+    </tbody>
+  </table>
+  <div class="caja clave"><b>Efecto de validar</b> (el mismo modelo con y sin las reglas, <code>GET /api/calidad → impacto</code>): inmuebles 915 → 910 y personas 4.577 → 4.560; los críticos no cambian (110 → 5 después del plan); altos y críticos 347 → 348 porque 3 inmuebles suben a amenaza alta por su polígono; personas que bajan de nivel 1.793 → 1.791; costo del plan $34.626 M → $34.705 M por las visitas técnicas que quedaron sin vigencia. <code>hogares.csv</code> no tiene duplicados y la suma de personas coincide con <code>num_personas</code> en todos los inmuebles.</div>
+</section>
 
-<h3>2.2 Lo que el reto no anunciaba y encontramos</h3>
-<table>
-  <tr><th>Regla</th><th class="n">Casos</th><th>Acción</th></tr>
-  <tr><td>Visita técnica con fecha anterior a la construcción</td><td class="n">27</td><td>La visita no evaluó la casa actual: se trata como sin visita vigente</td></tr>
-  <tr><td>Nivel de amenaza distinto al del polígono que contiene el punto</td><td class="n">5</td><td>3 decían «media» y están en el polígono alto: se usa alta (criterio de prevención). 2 decían «alta» en el polígono medio: se conserva alta y se marcan</td></tr>
-  <tr><td>Punto dentro del polígono de otra zona</td><td class="n">6</td><td>Marcados: posible amenaza múltiple</td></tr>
-  <tr><td>Punto fuera del polígono de su zona</td><td class="n">2</td><td>Marcados: revisar georreferenciación (no cambia el cálculo)</td></tr>
-  <tr><td>Evento con fecha futura (EVT-0133, 2026-12-13)</td><td class="n">1</td><td>Excluido: la fecha es campo clave del evento</td></tr>
-  <tr><td>Más personas vulnerables que residentes</td><td class="n">1 + 8</td><td>Observación (1 inmueble, 8 hogares): una persona puede estar en dos grupos</td></tr>
-  <tr><td>Inmuebles sin hogares (uso comercial, 0 residentes)</td><td class="n">23</td><td>Vulnerabilidad social 0 y exposición 0,60 por los bienes</td></tr>
-</table>
-<p>Total: <b>142 hallazgos</b> (39 corregidos, 37 imputados, 6 excluidos, 60 marcados) en 50 inmuebles. Cada zona recibe un <b>porcentaje de confiabilidad</b> (inmuebles sin hallazgos que afecten el dato sobre el total); global 94,5 %, la más baja ZI-06 con 86,7 %. <code>hogares.csv</code> no tiene duplicados y la suma de personas por inmueble coincide con <code>num_personas</code>.</p>
-<p><b>Efecto de la validación</b> (el mismo modelo con y sin las reglas, en <code>GET /api/calidad → impacto</code>): los críticos no cambian (110 → 5); altos y críticos pasan de 347 a 348 porque 3 inmuebles suben a amenaza alta por su polígono; el costo sube $78,8 M por las visitas técnicas que quedaron sin vigencia.</p>
+<!-- ===================== 4 FÓRMULA ===================== -->
+<section class="seccion">
+  <div class="cab"><div class="num">4</div><div><h2>La fórmula de riesgo del reto</h2><p class="lead">El reto pide combinar amenaza, vulnerabilidad física y vulnerabilidad social y exposición, y deja la ponderación al equipo.</p></div></div>
+  <p>La Ley 1523 de 2012 (art. 4) define el riesgo como los daños o pérdidas que pueden ocurrir por la <b>amenaza</b> sobre elementos <b>expuestos</b> y <b>vulnerables</b> <span class="tag ofi">Oficial</span>. El README del reto recuerda que <code>nivel_amenaza</code> describe el sitio y no es el riesgo. Lo llevamos a una forma multiplicativa:</p>
+  <div class="formula">
+    R = Amenaza × Vulnerabilidad × Exposición <span class="s">  forma de la Ley 1523; cada factor entre 0 y 1</span><br>
+    <span class="c">V</span> = 0,6 · V<sub>física</sub> + 0,4 · V<sub>social</sub><br>
+    <span class="c">puntaje</span> = 100 · A<sup>0,35</sup> · V<sup>0,45</sup> · E<sup>0,20</sup>
+  </div>
+  <div class="dos">
+    <div class="caja"><h4>Por qué multiplicar</h4><p class="small">Sin amenaza, sin vulnerabilidad o sin personas expuestas no hay riesgo. Por eso una familia reubicada (exposición 0) sale del riesgo, y una casa sólida lejos del cauce baja aunque esté en zona de amenaza.</p></div>
+    <div class="caja"><h4>Por qué media geométrica ponderada</h4><p class="small">Conserva la estructura multiplicativa, pero deja el puntaje en la escala de los factores (75 ≈ «factores alrededor de 0,75»). El producto simple de tres números menores que 1 aplasta todo hacia abajo y un «45» ya sería crítico.</p></div>
+    <div class="caja"><h4>Por qué 35 / 45 / 20 % <span class="tag sup">Supuesto nuestro</span></h4><p class="small">La vulnerabilidad física y social juntas pesan más (45 %) porque el impacto en niños, adultos mayores y personas con discapacidad es lo que más importa. La amenaza (35 %) es la condición del sitio. La exposición (20 %) solo ajusta por número de personas. En la versión 1.0, con pesos iguales, en INM-00352 las 15 personas aportaban 33 de 92 puntos; ahora aportan 20 de 90.</p></div>
+    <div class="caja"><h4>Por qué 0,6 / 0,4 <span class="tag sup">Supuesto nuestro</span></h4><p class="small">La vulnerabilidad física decide si la vivienda resiste el evento (colapso, arrastre) y es la que causa víctimas en el momento. La social decide cuánto le cuesta a la familia protegerse y recuperarse.</p></div>
+  </div>
+  <div class="caja"><b>Marco equivalente.</b> CLIMADA (ETH Zúrich, GPL-3.0) usa la misma estructura, riesgo = amenaza × exposición × vulnerabilidad, y evalúa medidas por su costo y su beneficio (riesgo evitado). Nuestro plan sigue esa lógica: cada medida tiene costo y beneficio (puntaje después, críticos que bajan). Lo citamos como referencia metodológica; no usamos su código.</div>
+  <div class="caja aviso"><b>Ninguna norma colombiana da pesos</b> para combinar amenaza, vulnerabilidad física, vulnerabilidad social y exposición: revisamos el Decreto 1807 de 2014, la guía del SGC de 2016, el protocolo MinAmbiente de 2014 y la guía PMGRD de la UNGRD de 2025. Por eso los pesos son explícitos, versionados (<code>GET /api/modelo</code>) y ajustables en <code>server/datos/modelo.js</code>, y al lado del puntaje mostramos la categoría oficial (sección 7).</div>
+</section>
 
-<h2 class="salto">3. La fórmula de riesgo del reto y cómo la aplicamos</h2>
-<p>El reto pide que el riesgo combine <b>amenaza</b>, <b>vulnerabilidad física</b> y <b>vulnerabilidad social y exposición</b>, y deja la ponderación al equipo. La Ley 1523 de 2012 (art. 4) define el riesgo como los daños que pueden ocurrir por la amenaza sobre elementos expuestos y vulnerables <span class="ofi">Oficial</span>. Lo llevamos a una forma multiplicativa:</p>
-<div class="formula">R = Amenaza × Vulnerabilidad × Exposición          (cada factor entre 0 y 1)
-V = 0,6 · V_física + 0,4 · V_social
-puntaje = 100 · A^0,35 · V^0,45 · E^0,20</div>
-<ul>
-  <li><b>Por qué multiplicar:</b> sin amenaza, sin vulnerabilidad o sin personas expuestas no hay riesgo. Una familia reubicada (exposición 0) sale del riesgo.</li>
-  <li><b>Por qué una media geométrica ponderada:</b> conserva la estructura multiplicativa, pero deja el puntaje en la escala de los factores (75 ≈ «factores alrededor de 0,75»). El producto simple de tres números menores que 1 aplasta todo hacia abajo.</li>
-  <li><b>Por qué 35 / 45 / 20 %</b> <span class="sup">Supuesto nuestro</span>: la vulnerabilidad pesa más porque el impacto en niños, adultos mayores y personas con discapacidad es lo que más importa; la amenaza es la condición del sitio; la exposición solo ajusta por número de personas. En la versión 1.0, con pesos iguales, la exposición dominaba el puntaje.</li>
-  <li><b>Por qué 0,6 / 0,4</b> <span class="sup">Supuesto nuestro</span>: la vulnerabilidad física decide si la vivienda resiste el evento (colapso, arrastre); la social, cuánto le cuesta a la familia protegerse y recuperarse.</li>
-  <li><b>Marco equivalente:</b> CLIMADA (ETH Zúrich) usa riesgo = amenaza × exposición × vulnerabilidad y evalúa medidas por costo y beneficio. Lo citamos como referencia; no usamos su código.</li>
-</ul>
+<!-- ===================== 5 VARIABLES ===================== -->
+<section class="seccion">
+  <div class="cab"><div class="num">5</div><div><h2>Variables, pesos y datos faltantes</h2><p class="lead">Cada factor va de 0 a 1. Los pesos dentro de cada factor suman 1 y se renormalizan cuando una variable no aplica a la amenaza.</p></div></div>
+  <h3>Amenaza</h3>
+  <table>
+    <thead><tr><th style="width:30%">Variable</th><th class="n">Peso</th><th>Valor</th></tr></thead>
+    <tbody>
+    <tr><td><code>nivel_amenaza</code> del sitio</td><td class="n">0,50</td><td>alta 1 · media 0,6 · baja 0,25. Pesa la mitad porque ya resume el estudio de amenaza</td></tr>
+    <tr><td>Factor específico según el tipo</td><td class="n">0,30</td><td><b>Inundación:</b> 1 − distancia al cauce / 250 m (0 m → 1; ≥ 250 m → 0). <b>Deslizamiento:</b> (pendiente − 5) / 40 (≤ 5 % → 0; ≥ 45 % → 1). <b>Incendio:</b> 1 − distancia a la vegetación / 200 m. Distingue dentro de la misma franja</td></tr>
+    <tr><td>Emergencias históricas de la zona</td><td class="n">0,20</td><td>Eventos de la zona ÷ eventos de la zona con más (15, ZI-05). Confirma que la amenaza se materializa</td></tr>
+    </tbody>
+  </table>
+  <h3>Vulnerabilidad física</h3>
+  <table>
+    <thead><tr><th style="width:30%">Variable</th><th class="n">Peso</th><th>Valor</th></tr></thead>
+    <tbody>
+    <tr><td><code>material_predominante</code></td><td class="n">0,25</td><td>Materiales recuperados 1 · Madera 0,85 · Bahareque 0,7 · Mixto 0,5 · Bloque o concreto 0,2</td></tr>
+    <tr><td><code>estado_estructural</code></td><td class="n">0,25</td><td>Malo 1 · Regular 0,55 · Bueno 0,1</td></tr>
+    <tr><td><code>tipo_ocupacion</code></td><td class="n">0,15</td><td>Informal 1 (sin licencia ni diseño estructural) · Formal 0</td></tr>
+    <tr><td>Emergencias previas en el inmueble</td><td class="n">0,15</td><td>mín(eventos / 4, 1)</td></tr>
+    <tr><td>Sin alcantarillado (no aplica a incendio)</td><td class="n">0,10</td><td>Sin conexión 1 · con conexión 0 (agua que satura el suelo o se empoza)</td></tr>
+    <tr><td>Sin muro de contención (solo deslizamiento)</td><td class="n">0,10</td><td>Sin muro 1 · con muro 0</td></tr>
+    </tbody>
+  </table>
+  <h3>Vulnerabilidad social (agregada desde <code>hogares.csv</code>, ponderada por personas)</h3>
+  <table>
+    <thead><tr><th style="width:30%">Variable</th><th class="n">Peso</th><th>Valor</th></tr></thead>
+    <tbody>
+    <tr><td>Menores de 5, adultos mayores y personas con discapacidad</td><td class="n">0,40</td><td>mín(total / 3, 1): necesitan ayuda para evacuar</td></tr>
+    <tr><td><code>grupo_sisben</code></td><td class="n">0,35</td><td>A 1 · B 0,7 · C 0,4 · D 0,15 · Sin encuesta 0,6 (sin información se asume intermedio-alto)</td></tr>
+    <tr><td><code>tenencia</code></td><td class="n">0,25</td><td>Posesión sin título 1 · Arriendo 0,6 · Familiar o cedida 0,6 · Propia 0,2 (menos capacidad de invertir y de acceder a subsidios)</td></tr>
+    </tbody>
+  </table>
+  <h3>Exposición</h3>
+  <div class="formula" style="font-size:10pt">E = 0,6 + 0,4 · √( mín(personas, 9) / 9 )     <span class="s">reubicar → E = 0</span></div>
+  <p>Piso alto de 0,6: que el inmueble esté ocupado dentro de la zona ya es exposición (bienes y uso, también en los 23 locales sin residentes). El número de personas solo la ajusta entre 0,6 y 1, así no puede dominar el puntaje.</p>
+  <h3>Datos faltantes</h3>
+  <table>
+    <thead><tr><th>Dato faltante</th><th>Valor que toma</th><th>Efecto</th></tr></thead>
+    <tbody>
+    <tr><td>Distancia al cauce, pendiente o distancia a la vegetación</td><td>0,5 en el factor específico</td><td>Intermedio</td></tr>
+    <tr><td>Muro de contención o alcantarillado</td><td>Se toma como ausente</td><td>Sube el riesgo (conservador)</td></tr>
+    <tr><td>Material o estado estructural</td><td>Imputados en la limpieza, con «confirmar en visita»</td><td>Conservador</td></tr>
+    <tr><td>Hogares de un inmueble con residentes</td><td>Sisbén y tenencia aportan 0, con el hallazgo <code>sin_hogares</code></td><td>Baja la vulnerabilidad social: revisar en visita</td></tr>
+    <tr><td>Residentes (0 personas, p. ej. locales)</td><td>Exposición 0,60</td><td>Los bienes siguen expuestos</td></tr>
+    <tr><td>Grupo Sisbén o tenencia desconocidos</td><td>0,6</td><td>Intermedio-alto</td></tr>
+    </tbody>
+  </table>
+</section>
 
-<h3>3.1 Variables y pesos</h3>
-<div class="dos">
-<div>
-<table>
-  <tr><th colspan="3">Amenaza (0–1)</th></tr>
-  <tr><td><code>nivel_amenaza</code> del sitio</td><td class="n">0,50</td><td>alta 1 · media 0,6 · baja 0,25</td></tr>
-  <tr><td>Factor específico</td><td class="n">0,30</td><td>Inundación: 1 − distancia al cauce/250 m. Deslizamiento: (pendiente − 5)/40. Incendio: 1 − distancia a vegetación/200 m</td></tr>
-  <tr><td>Emergencias de la zona</td><td class="n">0,20</td><td>eventos de la zona ÷ los de la zona con más</td></tr>
-</table>
-<table>
-  <tr><th colspan="3">Vulnerabilidad social (0–1), por persona</th></tr>
-  <tr><td>Menores de 5, mayores, discapacidad</td><td class="n">0,40</td><td>mín(total/3, 1)</td></tr>
-  <tr><td><code>grupo_sisben</code></td><td class="n">0,35</td><td>A 1 · B 0,7 · C 0,4 · D 0,15 · sin encuesta 0,6</td></tr>
-  <tr><td><code>tenencia</code></td><td class="n">0,25</td><td>sin título 1 · arriendo o cedida 0,6 · propia 0,2</td></tr>
-</table>
-</div>
-<div>
-<table>
-  <tr><th colspan="3">Vulnerabilidad física (0–1)</th></tr>
-  <tr><td>Material</td><td class="n">0,25</td><td>recuperados 1 · madera 0,85 · bahareque 0,7 · mixto 0,5 · bloque/concreto 0,2</td></tr>
-  <tr><td>Estado estructural</td><td class="n">0,25</td><td>malo 1 · regular 0,55 · bueno 0,1</td></tr>
-  <tr><td>Ocupación informal</td><td class="n">0,15</td><td>informal 1 · formal 0</td></tr>
-  <tr><td>Emergencias previas</td><td class="n">0,15</td><td>mín(eventos/4, 1)</td></tr>
-  <tr><td>Sin alcantarillado (no en incendio)</td><td class="n">0,10</td><td>sin 1 · con 0</td></tr>
-  <tr><td>Sin muro (solo deslizamiento)</td><td class="n">0,10</td><td>sin 1 · con 0</td></tr>
-</table>
-<p class="small">Los pesos se renormalizan cuando una variable no aplica a la amenaza.</p>
-</div>
-</div>
-<p><b>Exposición:</b> <code>0,6 + 0,4 · √(mín(personas, 9)/9)</code>. El piso de 0,6 refleja que ocupar la zona ya es exposición (también los 23 locales sin residentes) y evita que el número de personas domine. Reubicar deja la exposición en 0.</p>
-<p><b>Datos faltantes:</b> distancia o pendiente faltante → 0,5 en el factor específico (intermedio); muro o alcantarillado faltante → se toma como ausente (sube el riesgo, conservador); material y estado → imputados en la limpieza; Sisbén o tenencia desconocidos → 0,6.</p>
+<!-- ===================== 6 NIVELES ===================== -->
+<section class="seccion">
+  <div class="cab"><div class="num">6</div><div><h2>Niveles y explicación de cada puntaje</h2><p class="lead">Se clasifica con el puntaje redondeado a un decimal, el mismo que ve el usuario.</p></div></div>
+  <table>
+    <thead><tr><th>Nivel</th><th>Puntaje</th><th>Qué significa</th><th class="n">Inmuebles</th><th class="n">Personas</th></tr></thead>
+    <tbody>
+    <tr><td><span class="punto" style="background:var(--crit)"></span><b>Crítico</b></td><td>≥ 75</td><td>Los factores altos a la vez (media ponderada ≥ 0,75)</td><td class="n"><b>110</b> (12,1 %)</td><td class="n">705</td></tr>
+    <tr><td><span class="punto" style="background:var(--alto)"></span>Alto</td><td>65 – 75</td><td>Dos factores altos y uno intermedio</td><td class="n">238 (26,2 %)</td><td class="n">1.248</td></tr>
+    <tr><td><span class="punto" style="background:var(--medio)"></span>Medio</td><td>50 – 65</td><td>Factores intermedios</td><td class="n">379 (41,6 %)</td><td class="n">1.888</td></tr>
+    <tr><td><span class="punto" style="background:var(--bajo)"></span>Bajo</td><td>&lt; 50</td><td>Al menos un factor bajo (lejos de la amenaza, vivienda sólida)</td><td class="n">183 (20,1 %)</td><td class="n">719</td></tr>
+    </tbody>
+  </table>
+  <p>Los cortes son redondos y se leen en la escala de los factores <span class="tag sup">Supuesto nuestro</span>. Los recalibramos al cambiar los pesos y se mantienen: los críticos son el 12 % del total, dentro de la meta del 10–12 %. Que todos los inmuebles estén en zona de amenaza explica que haya pocos en «bajo». Ningún inmueble en amenaza baja es crítico: 98 críticos están en amenaza alta y 12 en media. <b>15 inmuebles en amenaza alta quedan en «bajo»</b> (vivienda sólida, lejos del cauce): el modelo no copia <code>nivel_amenaza</code>. Por tipo, los críticos son 68 de inundación, 39 de deslizamiento y 3 de incendio.</p>
 
-<h3>3.2 Niveles</h3>
-<table>
-  <tr><th>Nivel</th><th>Puntaje</th><th class="n">Inmuebles</th><th class="n">Personas</th><th>Lectura</th></tr>
-  <tr><td><b>Crítico</b></td><td>≥ 75</td><td class="n">110 (12,1 %)</td><td class="n">705</td><td>Los tres factores altos a la vez</td></tr>
-  <tr><td>Alto</td><td>65 – 75</td><td class="n">238</td><td class="n">1.248</td><td>Dos factores altos y uno intermedio</td></tr>
-  <tr><td>Medio</td><td>50 – 65</td><td class="n">379</td><td class="n">1.888</td><td>Factores intermedios</td></tr>
-  <tr><td>Bajo</td><td>&lt; 50</td><td class="n">183</td><td class="n">719</td><td>Al menos un factor bajo</td></tr>
-</table>
-<p>Los cortes son <span class="sup">Supuesto nuestro</span> y se clasifican con el puntaje redondeado a un decimal, el mismo que ve el usuario. Que todos los inmuebles estén en zona de amenaza explica que haya pocos en «bajo». Hay 15 inmuebles en amenaza alta que quedan en «bajo» (vivienda sólida, lejos del cauce): el modelo no copia <code>nivel_amenaza</code>.</p>
+  <h3>Cada puntaje se explica variable por variable</h3>
+  <p>El puntaje se reparte entre amenaza, vulnerabilidad y exposición en proporción a peso × valor de cada factor, y dentro de cada factor según el aporte de cada variable. Así <b>la suma de los aportes es igual al puntaje</b> (± 1 por redondeo y por omitir aportes menores de 0,05). Los empates de posición se resuelven primero por más personas vulnerables y después por más personas.</p>
+  <div class="caja">
+    <div class="fila-barra"><b style="font-size:11pt">INM-00352 · El Porvenir (ZI-05)</b><b style="color:var(--crit)">90,1 · crítico · posición 2</b></div>
+    <p class="small muted" style="margin:2pt 0 6pt">Amenaza 0,93 · vulnerabilidad física 0,76 · vulnerabilidad social 0,95 · exposición 1. Lo que sube el puntaje:</p>
+    <div class="dos" style="gap:4pt 18pt">
+      <div>
+        <div class="fila-barra"><span>Personas que viven en el inmueble (15)</span><b>+19,9</b></div><div class="barra"><span style="width:99%;background:#64748b"></span></div>
+        <div class="fila-barra"><span>Amenaza alta del sitio</span><b>+17,5</b></div><div class="barra"><span style="width:88%;background:var(--crit)"></span></div>
+        <div class="fila-barra"><span>Cercanía al cauce (55 m)</span><b>+8,2</b></div><div class="barra"><span style="width:41%;background:var(--crit)"></span></div>
+        <div class="fila-barra"><span>Estado estructural malo</span><b>+7,5</b></div><div class="barra"><span style="width:38%;background:var(--alto)"></span></div>
+        <div class="fila-barra"><span>3 menores de 5 y 1 adulto mayor</span><b>+7,2</b></div><div class="barra"><span style="width:36%;background:var(--azul)"></span></div>
+        <div class="fila-barra"><span>Emergencias en la zona (15)</span><b>+7,0</b></div><div class="barra"><span style="width:35%;background:var(--crit)"></span></div>
+      </div>
+      <div>
+        <div class="fila-barra"><span>Pobreza del hogar (Sisbén B y A)</span><b>+5,8</b></div><div class="barra"><span style="width:29%;background:var(--azul)"></span></div>
+        <div class="fila-barra"><span>Material: bahareque</span><b>+5,2</b></div><div class="barra"><span style="width:26%;background:var(--alto)"></span></div>
+        <div class="fila-barra"><span>Ocupación informal</span><b>+4,5</b></div><div class="barra"><span style="width:23%;background:var(--alto)"></span></div>
+        <div class="fila-barra"><span>Tenencia insegura</span><b>+4,0</b></div><div class="barra"><span style="width:20%;background:var(--azul)"></span></div>
+        <div class="fila-barra"><span>Emergencias previas (3)</span><b>+3,4</b></div><div class="barra"><span style="width:17%;background:var(--alto)"></span></div>
+        <p class="small muted" style="margin-top:6pt">Suma: 90,2 ≈ 90,1. La vulnerabilidad física y social aporta 37,6 puntos (42 %) y la exposición 19,9 (22 %).</p>
+      </div>
+    </div>
+  </div>
+  <p class="small muted">En la app, la tarjeta del inmueble muestra estas barras, y «Explicar con IA local» redacta el mismo contenido en lenguaje natural, siempre en el equipo.</p>
+</section>
 
-<h3>3.3 Cada puntaje se explica</h3>
-<p>El puntaje se reparte entre amenaza, vulnerabilidad y exposición en proporción a peso × valor, y dentro de cada factor según el aporte de cada variable, de modo que <b>la suma de los aportes es el puntaje</b> (± 1 por redondeo). Ejemplo, INM-00352 (90,1 puntos, posición 2): personas en el inmueble (15) +19,9 · amenaza alta del sitio +17,5 · cercanía al cauce (55 m) +8,2 · estado estructural malo +7,5 · 3 menores de 5 y 1 adulto mayor +7,2 · 15 emergencias en la zona +7,0 · Sisbén A y B +5,8 · bahareque +5,2 · informal +4,5 · tenencia insegura +4,0 · emergencias previas +3,4. Los empates de posición se resuelven por más personas vulnerables y luego más personas.</p>
+<!-- ===================== 7 REVISIÓN ===================== -->
+<section class="seccion">
+  <div class="cab"><div class="num">7</div><div><h2>Cómo se revisan los riesgos</h2><p class="lead">Un puntaje no basta para actuar. Cada inmueble pasa por cuatro revisiones, todas en el código y visibles en la app.</p></div></div>
+  <div class="paso"><div class="n">1</div><div><b>Contraste con la categoría oficial.</b> Al lado del puntaje va la categoría colombiana: matriz cualitativa amenaza × vulnerabilidad del protocolo MinAmbiente 2014 con la fragilidad por tipología de la guía SGC 2016 (Tablas 4-10 a 4-12) <span class="tag ofi">Oficial</span>.</div></div>
+  <table>
+    <thead><tr><th>Categoría oficial</th><th class="n">Inmuebles</th><th class="n">Personas</th><th class="n">De ellos, críticos por puntaje</th></tr></thead>
+    <tbody>
+    <tr><td><b>Alto no mitigable</b></td><td class="n">90</td><td class="n">545</td><td class="n">90</td></tr>
+    <tr><td>Alto mitigable</td><td class="n">329</td><td class="n">1.487</td><td class="n">19</td></tr>
+    <tr><td>Medio</td><td class="n">305</td><td class="n">1.623</td><td class="n">1</td></tr>
+    <tr><td>Bajo</td><td class="n">186</td><td class="n">905</td><td class="n">0</td></tr>
+    </tbody>
+  </table>
+  <p class="small">109 de los 110 críticos quedan en riesgo alto oficial. El que no (INM-00010, reubicado por R1M) queda en medio oficial porque su fragilidad SGC es 0,5 y la matriz no ve la vulnerabilidad social ni la exposición; su ficha lo explica. La matriz deja 419 inmuebles en alto y no dice por cuál empezar: <b>el puntaje ordena dentro de cada categoría oficial</b>.</p>
 
-<h2 class="salto">4. Cómo se revisan los riesgos</h2>
-<p>Un puntaje no basta para actuar. Cada inmueble pasa por cuatro revisiones, todas en el código y visibles en la app:</p>
-<h3>4.1 Contraste con la categoría oficial</h3>
-<p>Al lado del puntaje va la categoría oficial colombiana: matriz cualitativa amenaza × vulnerabilidad del protocolo MinAmbiente 2014, con la fragilidad por tipología de la guía SGC 2016 (Tablas 4-10 a 4-12) <span class="ofi">Oficial</span>. Resultado: <b>90 alto no mitigable (545 personas), 329 alto mitigable, 305 medio y 186 bajo</b>. 109 de los 110 críticos quedan en riesgo alto oficial; el que no (INM-00010) se explica en su ficha. La norma no dice por cuál empezar dentro del riesgo alto: <b>el puntaje ordena dentro de cada categoría oficial</b>. Ninguna norma colombiana pondera amenaza, vulnerabilidad y exposición; revisamos el Decreto 1807 de 2014, SGC 2016, MinAmbiente 2014 y la guía PMGRD de la UNGRD 2025.</p>
+  <div class="paso"><div class="n">2</div><div><b>Regla de medida por inmueble.</b> Las reglas se aplican en orden y gana la primera que se cumple. La medida depende del tipo de amenaza, y cada inmueble trae su regla y su motivo en lenguaje sencillo.</div></div>
+  <table>
+    <thead><tr><th>Regla</th><th>Medida</th><th style="width:58%">Condición y por qué</th><th class="n">Inmuebles</th></tr></thead>
+    <tbody>
+    <tr><td><b>R1</b></td><td><b>reubicar</b></td><td>Crítico en amenaza alta y no mitigable en el sitio: (a) vivienda informal en mal estado y de material precario, (b) ladera ≥ 30 % sin muro, o (c) ocupación informal a ≤ 30 m del cauce (ronda hídrica, Decreto 2811 de 1974, art. 83). Mejorar una vivienda precaria o levantar un muro en ladera muy empinada no baja el riesgo lo suficiente</td><td class="n">62</td></tr>
+    <tr><td><b>R1M</b></td><td><b>reubicar</b></td><td>Aproximación de la prueba de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18): crítico que con obra y mejoramiento simulados sigue en alto o crítico. No reemplaza la evaluación técnica, financiera y urbanística que exige el art. 18</td><td class="n">20</td></tr>
+    <tr><td><b>R1L</b></td><td><b>reubicar</b></td><td>Deslizamiento: crítico con ocupación informal o sin muro en pendiente ≥ 30 %, en cualquier franja</td><td class="n">9</td></tr>
+    <tr><td><b>R2</b></td><td>vigilar</td><td>Construcción de 2026 que no cumple R1 ni R1L: primero visita técnica y control urbano (Ley 1523, arts. 40 y 41)</td><td class="n">31</td></tr>
+    <tr><td><b>R3F</b></td><td>vigilar</td><td>Incendio forestal crítico o alto: franja cortafuego, vigilancia en temporada seca y plan de evacuación; la vivienda no se interviene</td><td class="n">15</td></tr>
+    <tr><td><b>R3</b></td><td><b>mitigar</b></td><td>Inundación o deslizamiento crítico o alto: la obra baja la amenaza y el mejoramiento baja la vulnerabilidad física</td><td class="n">222</td></tr>
+    <tr><td><b>R4</b></td><td>vigilar</td><td>Riesgo medio en amenaza alta: visita técnica y monitoreo en lluvias</td><td class="n">115</td></tr>
+    <tr><td><b>R5</b></td><td>comunicar</td><td>Riesgo medio o bajo: información, plan familiar de emergencia y alerta temprana</td><td class="n">436</td></tr>
+    <tr class="total"><td colspan="3">Total: 91 reubicar (555 personas, 141 hogares) · 222 mitigar · 161 vigilar · 436 comunicar</td><td class="n">910</td></tr>
+    </tbody>
+  </table>
+</section>
 
-<h3>4.2 Regla de medida por inmueble (gana la primera que se cumple)</h3>
-<table>
-  <tr><th>Regla</th><th>Medida</th><th>Condición</th><th class="n">Inmuebles</th></tr>
-  <tr><td>R1</td><td><b>reubicar</b></td><td>Crítico en amenaza alta y no mitigable en el sitio: vivienda informal en mal estado de material precario; ladera ≥ 30 % sin muro; u ocupación informal a ≤ 30 m del cauce (ronda hídrica, Decreto 2811 de 1974, art. 83)</td><td class="n">62</td></tr>
-  <tr><td>R1M</td><td><b>reubicar</b></td><td>Aproximación de la prueba de mitigabilidad (SGC 2016 §6.3; Decreto 1807 de 2014, art. 18): crítico que con obra y mejoramiento simulados sigue en alto o crítico. No reemplaza la evaluación técnica, financiera y urbanística del art. 18</td><td class="n">20</td></tr>
-  <tr><td>R1L</td><td><b>reubicar</b></td><td>Deslizamiento: crítico informal o sin muro en pendiente ≥ 30 %</td><td class="n">9</td></tr>
-  <tr><td>R2</td><td>vigilar</td><td>Construcción de 2026 que no cumple R1: primero visita técnica y control urbano (Ley 1523, arts. 40 y 41)</td><td class="n">31</td></tr>
-  <tr><td>R3F</td><td>vigilar</td><td>Incendio forestal crítico o alto: franja cortafuego, vigilancia en temporada seca y plan de evacuación</td><td class="n">15</td></tr>
-  <tr><td>R3</td><td><b>mitigar</b></td><td>Inundación o deslizamiento crítico o alto: obra que baja la amenaza y mejoramiento que baja la vulnerabilidad</td><td class="n">222</td></tr>
-  <tr><td>R4</td><td>vigilar</td><td>Riesgo medio en amenaza alta: visita y monitoreo en lluvias</td><td class="n">115</td></tr>
-  <tr><td>R5</td><td>comunicar</td><td>Riesgo medio o bajo: información, plan familiar y alerta temprana</td><td class="n">436</td></tr>
-</table>
+<section class="seccion">
+  <div class="paso"><div class="n">3</div><div><b>Simulación del efecto: una meta honesta.</b> Se recalcula el puntaje con la misma fórmula, cambiando solo lo que la medida modifica de verdad <span class="tag sup">Supuesto nuestro</span>.</div></div>
+  <table>
+    <thead><tr><th style="width:30%">Medida</th><th>Efecto en el modelo</th></tr></thead>
+    <tbody>
+    <tr><td>Reubicar</td><td>Exposición = 0 → puntaje 0: la familia sale del riesgo y el predio no se vuelve a ocupar</td></tr>
+    <tr><td>Limpieza del cauce (zona)</td><td>Factor de cercanía al cauce × 0,75 para todos los inmuebles no reubicados de la zona; el nivel de amenaza no cambia</td></tr>
+    <tr><td>Franja cortafuego (zona)</td><td>Factor de cercanía a la vegetación × 0,5 para todos los inmuebles de la zona</td></tr>
+    <tr><td>Muro y drenaje (vivienda)</td><td>Muro = sí y factor de pendiente × 0,6</td></tr>
+    <tr><td>Mejoramiento (vivienda)</td><td>Estado → «Bueno», vulnerabilidad del material × 0,5 y alcantarillado conectado</td></tr>
+    <tr><td>Vigilar o comunicar sin obra</td><td><b>No cambia el puntaje</b>: no reducen el riesgo físico</td></tr>
+    </tbody>
+  </table>
+  <div class="dos">
+    <div>
+      <svg viewBox="0 0 300 190" width="100%">
+        <text x="0" y="12" font-size="10" font-weight="700" fill="#0a1628">Inmuebles por nivel, antes y después del plan</text>
+        <g font-size="8.5" fill="#526075">
+          <text x="0" y="44">Crítico</text><text x="0" y="82">Alto</text><text x="0" y="120">Medio</text><text x="0" y="158">Bajo</text>
+        </g>
+        <g>
+          <rect x="44" y="32" width="38.7" height="11" rx="2" fill="#dc2626"/><rect x="44" y="45" width="1.8" height="11" rx="1" fill="#dc2626" fill-opacity=".45"/>
+          <rect x="44" y="70" width="83.8" height="11" rx="2" fill="#ea580c"/><rect x="44" y="83" width="10.9" height="11" rx="2" fill="#ea580c" fill-opacity=".45"/>
+          <rect x="44" y="108" width="133.4" height="11" rx="2" fill="#ca8a04"/><rect x="44" y="121" width="202.8" height="11" rx="2" fill="#ca8a04" fill-opacity=".45"/>
+          <rect x="44" y="146" width="64.4" height="11" rx="2" fill="#16a34a"/><rect x="44" y="159" width="104.9" height="11" rx="2" fill="#16a34a" fill-opacity=".45"/>
+        </g>
+        <g font-size="8.5" fill="#0f172a">
+          <text x="87" y="41">110</text><text x="50" y="54">5</text>
+          <text x="132" y="79">238</text><text x="59" y="92">31</text>
+          <text x="182" y="117">379</text><text x="251" y="130">576</text>
+          <text x="113" y="155">183</text><text x="153" y="168">298</text>
+        </g>
+        <g font-size="8"><rect x="44" y="178" width="10" height="7" fill="#64748b"/><text x="58" y="185" fill="#526075">antes</text><rect x="94" y="178" width="10" height="7" fill="#64748b" fill-opacity=".45"/><text x="108" y="185" fill="#526075">después</text></g>
+      </svg>
+    </div>
+    <div>
+      <div class="kpis" style="grid-template-columns:1fr 1fr;margin-top:0">
+        <div class="kpi"><b>110 → 5</b><span>críticos (−95 %)</span></div>
+        <div class="kpi"><b>348 → 36</b><span>altos y críticos juntos</span></div>
+        <div class="kpi"><b>1.791</b><span>personas (327 inmuebles) bajan al menos un nivel</span></div>
+        <div class="kpi"><b>705 → 36</b><span>personas en riesgo crítico</span></div>
+      </div>
+      <p class="small">En los críticos de hoy viven <b>149 menores de 5 años, 77 adultos mayores y 13 personas con discapacidad</b>. Los 5 críticos que quedan se muestran: 4 construcciones de 2026 en inundación que se vigilan hasta que la visita técnica defina si se reubican (INM-00329, 00440, 00063 y 00451) y 1 vivienda de Villa Linda (INM-00829) que sigue en 75,4 con la franja cortafuego.</p>
+    </div>
+  </div>
+  <div class="paso" style="margin-top:6pt"><div class="n">4</div><div><b>Revisión humana.</b> Lo que el modelo propone lo confirma una persona:</div></div>
+  <ul>
+    <li>Las visitas que registra Campo quedan <b>pendientes de revisión</b> por Prevención y no recalculan el modelo solas.</li>
+    <li>Los imputados y las ubicaciones dudosas salen marcados «confirmar en visita» en la tarjeta del inmueble.</li>
+    <li>Toda reubicación propuesta la confirma el estudio detallado; la regla de cada zona lo advierte.</li>
+    <li>En modo real, ningún aviso a hogares sale sin la aprobación de una persona de Prevención.</li>
+  </ul>
+</section>
 
-<h3>4.3 Simulación del efecto (meta honesta)</h3>
-<p>Se recalcula el puntaje con la misma fórmula cambiando solo lo que la medida modifica de verdad <span class="sup">Supuesto nuestro</span>: reubicar → exposición 0; limpieza del cauce → factor de cercanía × 0,75 para toda la zona; franja cortafuego → factor de vegetación × 0,5; muro y drenaje → muro sí y factor de pendiente × 0,6; mejoramiento → estado «bueno», material × 0,5 y alcantarillado. <b>Vigilar y comunicar no bajan el puntaje</b>: no inflamos la meta. Resultado: críticos de <b>110 a 5</b> (−95 %), altos y críticos de 348 a 36, 1.791 personas bajan al menos un nivel. Los 5 que quedan se muestran: 4 construcciones de 2026 en vigilancia hasta la visita técnica y 1 vivienda de Villa Linda en 75,4 con la franja cortafuego.</p>
+<!-- ===================== 8 PLAN ===================== -->
+<section class="seccion">
+  <div class="cab"><div class="num">8</div><div><h2>Plan por zona, meta y costeo</h2><p class="lead">Primero va donde hay más vidas en riesgo crítico. Fuente de verdad: <code>data/derivados/plan_por_zona.csv</code>.</p></div></div>
+  <p><b>Orden de las zonas</b>, criterios en cascada: 1) número de inmuebles críticos; 2) personas vulnerables (menores de 5, mayores, discapacidad) en esos críticos; 3) personas vulnerables en inmuebles altos y críticos; 4) emergencias históricas de la zona, que solo desempatan porque ya están dentro de la amenaza.</p>
+  <p><b>Medida principal:</b> en <b>incendio</b>, vigilar siempre (franja cortafuego y vigilancia, más comunicar). En <b>deslizamiento</b>, reubicar si al menos la mitad de los críticos de la zona son informales o están sin muro en pendiente ≥ 30 % (ocurre en las 5 laderas). En <b>inundación</b>, la medida que cubre más personas en riesgo alto o crítico (mitigar en las 7).</p>
+  <table class="zonas">
+    <thead><tr><th>#</th><th>Zona</th><th>Medida</th><th class="n">Inmuebles</th><th class="n">Personas</th><th class="n">Críticos</th><th class="n">Vuln. en críticos</th><th class="n">Eventos</th><th class="n">mm/h</th><th class="n">Costo M$</th></tr></thead>
+    <tbody>
+    <tr><td>1</td><td>ZI-01 San Isidro – La Esperanza</td><td>mitigar</td><td class="n">95</td><td class="n">497</td><td class="n">20 → 1</td><td class="n">51</td><td class="n">11</td><td class="n">25</td><td class="n">4.591</td></tr>
+    <tr><td>2</td><td>ZI-07 Las Garzas</td><td>mitigar</td><td class="n">60</td><td class="n">284</td><td class="n">14 → 2</td><td class="n">28</td><td class="n">9</td><td class="n">40</td><td class="n">3.313</td></tr>
+    <tr><td>3</td><td>ZD-01 Alto Bonito</td><td><b>reubicar</b></td><td class="n">70</td><td class="n">360</td><td class="n">13 → 0</td><td class="n">37</td><td class="n">10</td><td class="n">35</td><td class="n">4.488</td></tr>
+    <tr><td>4</td><td>ZI-05 Villa Paraíso – El Porvenir</td><td>mitigar</td><td class="n">85</td><td class="n">493</td><td class="n">12 → 1</td><td class="n">30</td><td class="n">15</td><td class="n">20</td><td class="n">3.915</td></tr>
+    <tr><td>5</td><td>ZD-04 Nueva Vida – El Mirador</td><td><b>reubicar</b></td><td class="n">70</td><td class="n">370</td><td class="n">12 → 0</td><td class="n">23</td><td class="n">12</td><td class="n">30</td><td class="n">3.516</td></tr>
+    <tr><td>6</td><td>ZI-04 Los Almendros – Brisas del Sur</td><td>mitigar</td><td class="n">90</td><td class="n">462</td><td class="n">10 → 0</td><td class="n">18</td><td class="n">11</td><td class="n">20</td><td class="n">2.711</td></tr>
+    <tr><td>7</td><td>ZI-02 El Carmen – El Centro</td><td>mitigar</td><td class="n">55</td><td class="n">254</td><td class="n">6 → 0</td><td class="n">12</td><td class="n">9</td><td class="n">30</td><td class="n">2.665</td></tr>
+    <tr><td>8</td><td>ZI-03 Santa Inés – San Rafael</td><td>mitigar</td><td class="n">50</td><td class="n">265</td><td class="n">5 → 0</td><td class="n">11</td><td class="n">5</td><td class="n">30</td><td class="n">1.937</td></tr>
+    <tr><td>9</td><td>ZD-02 Loma Verde</td><td><b>reubicar</b></td><td class="n">75</td><td class="n">342</td><td class="n">5 → 0</td><td class="n">7</td><td class="n">11</td><td class="n">35</td><td class="n">1.950</td></tr>
+    <tr><td>10</td><td>ZD-05 Las Palmas</td><td><b>reubicar</b></td><td class="n">45</td><td class="n">191</td><td class="n">5 → 0</td><td class="n">5</td><td class="n">10</td><td class="n">35</td><td class="n">1.741</td></tr>
+    <tr><td>11</td><td>ZD-03 Los Pinos – La Colina</td><td><b>reubicar</b></td><td class="n">80</td><td class="n">369</td><td class="n">4 → 0</td><td class="n">11</td><td class="n">11</td><td class="n">30</td><td class="n">2.078</td></tr>
+    <tr><td>12</td><td>ZF-01 Villa Linda</td><td>vigilar</td><td class="n">50</td><td class="n">231</td><td class="n">3 → 1</td><td class="n">5</td><td class="n">14</td><td class="n">—</td><td class="n">26</td></tr>
+    <tr><td>13</td><td>ZI-06 Puerto Nuevo</td><td>mitigar</td><td class="n">45</td><td class="n">243</td><td class="n">1 → 0</td><td class="n">1</td><td class="n">7</td><td class="n">25</td><td class="n">1.748</td></tr>
+    <tr><td>14</td><td>ZF-02 Humedal Norte</td><td>vigilar</td><td class="n">40</td><td class="n">199</td><td class="n">0 → 0</td><td class="n">0</td><td class="n">4</td><td class="n">—</td><td class="n">26</td></tr>
+    <tr class="total"><td></td><td>Total</td><td></td><td class="n">910</td><td class="n">4.560</td><td class="n">110 → 5</td><td class="n">240</td><td class="n">139</td><td></td><td class="n">34.705</td></tr>
+    </tbody>
+  </table>
+  <h3>Qué incluye cada intervención</h3>
+  <div class="tres">
+    <div class="caja"><h4>Inundación · mitigar</h4><p class="small">Limpieza y mantenimiento del tramo del cauce dentro de la franja de amenaza alta durante 4 años (obra colectiva de la zona) y mejoramiento de la vivienda si el estado no es «Bueno» o el material es precario, con conexión a alcantarillado.</p></div>
+    <div class="caja"><h4>Deslizamiento</h4><p class="small">Los críticos informales o sin muro en ladera empinada se reubican. Los altos se mitigan con muro de contención (si no lo tienen), drenaje (12 m de cada uno por vivienda) y mejoramiento.</p></div>
+    <div class="caja"><h4>Incendio · vigilar</h4><p class="small">Franja cortafuego de 30 m en el borde de la amenaza alta, vigilancia y visita técnica. Las familias en riesgo medio o bajo reciben comunicación.</p></div>
+  </div>
+</section>
 
-<h3>4.4 Revisión humana</h3>
-<ul>
-  <li>Las visitas que registra Campo quedan <b>pendientes de revisión</b> por Prevención y no recalculan el modelo solas.</li>
-  <li>Los imputados y las ubicaciones dudosas salen marcados «confirmar en visita» en la ficha del inmueble.</li>
-  <li>Toda reubicación propuesta la debe confirmar el estudio detallado; la app lo dice en la regla de la zona.</li>
-  <li>En modo real, ningún aviso a hogares sale sin la aprobación de una persona de Prevención.</li>
-</ul>
+<section class="seccion">
+  <h3>Costeo <span class="tag sup">Supuesto nuestro en cantidades · costos ficticios del reto</span></h3>
+  <div class="dos">
+    <table>
+      <thead><tr><th>Supuesto de cantidad</th><th class="n">Valor</th></tr></thead>
+      <tbody>
+      <tr><td>Reubicación, por <b>hogar</b></td><td class="n">$135 M</td></tr>
+      <tr><td>Mejoramiento, por vivienda</td><td class="n">$28 M</td></tr>
+      <tr><td>Muro: 12 m por vivienda en ladera sin muro</td><td class="n">$3,2 M/m</td></tr>
+      <tr><td>Drenaje: 12 m por vivienda</td><td class="n">$0,65 M/m</td></tr>
+      <tr><td>Limpieza del cauce, por metro y año, 4 años</td><td class="n">$120.000</td></tr>
+      <tr><td>Franja cortafuego (perímetro × 30 m)</td><td class="n">$4,5 M/ha</td></tr>
+      <tr><td>Visita técnica</td><td class="n">$350.000</td></tr>
+      <tr><td>Comunicar (canales existentes)</td><td class="n">$0</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th>Medida</th><th class="n">Inmuebles</th><th class="n">Personas</th><th class="n">Costo</th></tr></thead>
+      <tbody>
+      <tr><td>Reubicar</td><td class="n">91</td><td class="n">555</td><td class="n">$19.048 M</td></tr>
+      <tr><td>Mitigar (con limpieza de cauces)</td><td class="n">222</td><td class="n">1.205</td><td class="n">$15.558 M</td></tr>
+      <tr><td>Vigilar (con franjas cortafuego)</td><td class="n">161</td><td class="n">761</td><td class="n">$99 M</td></tr>
+      <tr><td>Comunicar</td><td class="n">436</td><td class="n">2.039</td><td class="n">$0</td></tr>
+      <tr class="total"><td>Total del plan</td><td class="n">910</td><td class="n">4.560</td><td class="n">$34.705 M</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>Mitigar frente a reubicar frente a canalizar</h3>
+  <div class="caja">
+    <div class="fila-barra"><span>Canalizar los cauces de las 7 zonas de inundación ($18 M por metro)</span><b>$252.741 M</b></div><div class="barra"><span style="width:100%;background:#94a3b8"></span></div>
+    <div class="fila-barra"><span>Reubicar todos los inmuebles en riesgo alto o crítico (348)</span><b>$67.905 M</b></div><div class="barra"><span style="width:26.9%;background:#526075"></span></div>
+    <div class="fila-barra"><span><b>El plan</b> (deja 5 críticos de 110)</span><b>$34.705 M</b></div><div class="barra"><span style="width:13.7%;background:var(--teal)"></span></div>
+  </div>
+  <ul>
+    <li><b>Inundación:</b> mitigar cuesta mucho menos por persona que reubicar (≈ $4 M frente a ≈ $32 M en ZI-01). La reubicación se reserva para la ronda hídrica y las viviendas precarias.</li>
+    <li><b>Deslizamiento:</b> para un crítico, muro + drenaje + mejoramiento ($74 M por vivienda) es más barato que reubicar ($135 M por hogar). Aun así se reubica, porque en ladera informal o empinada sin muro la obra individual no estabiliza el terreno. Los altos sí se mitigan.</li>
+    <li><b>Incendio:</b> la franja cortafuego cuesta unos $20 M por zona (unos $87.000 por persona protegida en Villa Linda): la intervención más eficiente del plan.</li>
+    <li><b>Hallazgo:</b> canalizar costaría 3,7 veces lo que cuesta reubicar todo lo alto y crítico. Con estos costos la canalización no es costo-eficiente, y por eso el plan usa limpieza del cauce y mejoramiento.</li>
+  </ul>
+</section>
 
-<h2>5. Plan por zona y costeo</h2>
-<p><b>Orden de las zonas</b>, en cascada: 1) inmuebles críticos; 2) personas vulnerables en esos críticos; 3) personas vulnerables en altos y críticos; 4) emergencias históricas (solo desempata). <b>Medida principal</b>: en incendio, vigilar; en deslizamiento, reubicar si al menos la mitad de los críticos son informales o sin muro en pendiente ≥ 30 %; en inundación, la medida que cubre más personas en riesgo alto o crítico (mitigar en las 7).</p>
-<table>
-  <tr><th>#</th><th>Zona</th><th>Medida principal</th><th class="n">Inmuebles</th><th class="n">Críticos</th><th class="n">Umbral mm/h</th><th class="n">Costo M$</th></tr>
-<tr><td>1</td><td>ZI-01 San Isidro - La Esperanza</td><td>mitigar</td><td class="n">95</td><td class="n">20 → 1</td><td class="n">25</td><td class="n">4.591</td></tr>
-<tr><td>2</td><td>ZI-07 Las Garzas</td><td>mitigar</td><td class="n">60</td><td class="n">14 → 2</td><td class="n">40</td><td class="n">3.313</td></tr>
-<tr><td>3</td><td>ZD-01 Alto Bonito</td><td>reubicar</td><td class="n">70</td><td class="n">13 → 0</td><td class="n">35</td><td class="n">4.488</td></tr>
-<tr><td>4</td><td>ZI-05 Villa Paraíso - El Porvenir</td><td>mitigar</td><td class="n">85</td><td class="n">12 → 1</td><td class="n">20</td><td class="n">3.915</td></tr>
-<tr><td>5</td><td>ZD-04 Nueva Vida - El Mirador</td><td>reubicar</td><td class="n">70</td><td class="n">12 → 0</td><td class="n">30</td><td class="n">3.516</td></tr>
-<tr><td>6</td><td>ZI-04 Los Almendros - Brisas del Sur</td><td>mitigar</td><td class="n">90</td><td class="n">10 → 0</td><td class="n">20</td><td class="n">2.711</td></tr>
-<tr><td>7</td><td>ZI-02 El Carmen - El Centro</td><td>mitigar</td><td class="n">55</td><td class="n">6 → 0</td><td class="n">30</td><td class="n">2.665</td></tr>
-<tr><td>8</td><td>ZI-03 Santa Inés - San Rafael</td><td>mitigar</td><td class="n">50</td><td class="n">5 → 0</td><td class="n">30</td><td class="n">1.937</td></tr>
-<tr><td>9</td><td>ZD-02 Loma Verde</td><td>reubicar</td><td class="n">75</td><td class="n">5 → 0</td><td class="n">35</td><td class="n">1.950</td></tr>
-<tr><td>10</td><td>ZD-05 Las Palmas</td><td>reubicar</td><td class="n">45</td><td class="n">5 → 0</td><td class="n">35</td><td class="n">1.741</td></tr>
-<tr><td>11</td><td>ZD-03 Los Pinos - La Colina</td><td>reubicar</td><td class="n">80</td><td class="n">4 → 0</td><td class="n">30</td><td class="n">2.078</td></tr>
-<tr><td>12</td><td>ZF-01 Villa Linda</td><td>vigilar</td><td class="n">50</td><td class="n">3 → 1</td><td class="n">—</td><td class="n">26</td></tr>
-<tr><td>13</td><td>ZI-06 Puerto Nuevo</td><td>mitigar</td><td class="n">45</td><td class="n">1 → 0</td><td class="n">25</td><td class="n">1.748</td></tr>
-<tr><td>14</td><td>ZF-02 Humedal Norte</td><td>vigilar</td><td class="n">40</td><td class="n">0 → 0</td><td class="n">—</td><td class="n">26</td></tr>
-</table>
-<p><b>Costeo</b> con <code>costos_referencia.csv</code> (ficticio) <span class="sup">Supuesto nuestro</span> en cantidades: reubicación $135 M por hogar; mejoramiento $28 M por vivienda; muro 12 m y drenaje 12 m por vivienda en ladera; limpieza del cauce $120.000 por metro y año durante 4 años en el tramo de amenaza alta; franja cortafuego de 30 m a $4,5 M/ha; visita técnica $350.000. Total: reubicar $19.048 M (91 inmuebles, 555 personas), mitigar $15.558 M, vigilar $99 M, comunicar $0. <b>Plan: $34.705 M</b>, frente a $67.905 M de reubicar todo lo alto y crítico y $252.741 M de canalizar los cauces.</p>
+<!-- ===================== 9 ALERTA Y PROPAGACIÓN ===================== -->
+<section class="seccion">
+  <div class="cab"><div class="num">9</div><div><h2>Alerta temprana y propagación</h2><p class="lead">Capas que dicen cuándo actuar y hasta dónde llega el daño. No cambian el puntaje, la medida ni la meta.</p></div></div>
+  <h3>Alerta por umbral de lluvia</h3>
+  <p>Cada zona de inundación y deslizamiento tiene un <b>umbral de lluvia en mm/h</b> (tabla de la sección 8). Cuando la lluvia de la hora en la estación que cubre la zona llega al umbral, la zona queda «en alerta» (<code>GET /api/alertas/lluvia</code>, exportable en CAP 1.2). Es una medida no estructural del Decreto 1807 de 2014, art. 20 <span class="tag ofi">Oficial</span>. Ejemplo de la demo: el 20 de septiembre de 2026 a la 1 p. m. caen <b>47 mm/h</b> en la Estación Norte; ZI-06 llega al <b>188 %</b> de su umbral y ZI-07 al 118 %.</p>
+  <h3>Ciclo automático: analizar → medir → alertar → avisar</h3>
+  <div class="tres">
+    <div class="caja"><h4>Cada 15 minutos</h4><p class="small">El servidor toma los datos validados, calcula las métricas, compara la lluvia (Open-Meteo, o el sample en la fecha de la demo) con cada umbral y prepara el aviso. Código: <code>server/monitoreo/ciclo.js</code>.</p></div>
+    <div class="caja"><h4>Solo a quien aceptó</h4><p class="small">Los avisos van solo a hogares con <code>acepta_notificaciones = True</code> (Ley 1581). En ZI-06: 46 hogares reciben el mensaje, 7 se omiten por no aceptar y 6 sin canal digital reciben visita o la alerta general.</p></div>
+    <div class="caja"><h4>Humano en el circuito</h4><p class="small">En modo prueba el aviso sale solo, pero únicamente a los números de prueba, con tope diario y sin repetir zona y hora. En modo real espera la aprobación de Prevención.</p></div>
+  </div>
+  <p><b>Canales:</b> SMS (SendBlue, ZommIA o Twilio), WhatsApp (línea oficial de Meta o sandbox de Twilio) y llamada de Twilio que lee el aviso con la voz local de QVAC. Los proveedores solo transportan el mensaje. El agente ciudadano responde por SMS y WhatsApp con QVAC y, ante peligro, primero indica llamar al 123.</p>
+  <h3>Qué puede pasar y cuándo (plan territorial)</h3>
+  <p>Para cada zona: emergencias por año entre 2015 y 2026 y probabilidad de al menos una el próximo año con un modelo de Poisson, <code>P = 1 − e<sup>−λ</sup></code> <span class="tag sup">Supuesto nuestro</span>; lluvia mediana del día de los eventos; horas de septiembre por encima del umbral; y estacionalidad, que muestra las dos temporadas de lluvias del Caribe (abril–junio y septiembre–noviembre). Las acciones se ordenan por los tres procesos de la Ley 1523: conocimiento, reducción y manejo. No es un pronóstico oficial.</p>
 
-<h2 class="salto">6. Alerta temprana por lluvia</h2>
-<ul>
-  <li>Cada zona tiene un <b>umbral de lluvia en mm/h</b> (tabla de la sección 5; las zonas de incendio no usan umbral de lluvia). Cuando la lluvia de la hora en la estación que cubre la zona llega al umbral, la zona queda «en alerta» (<code>GET /api/alertas/lluvia</code>, exportable en CAP 1.2). Es una medida no estructural del Decreto 1807 de 2014, art. 20 <span class="ofi">Oficial</span>. No cambia el puntaje ni la meta.</li>
-  <li><b>Ciclo automático</b> (<code>server/monitoreo/ciclo.js</code>), cada 15 minutos: analizar (datos validados) → medir (métricas del modelo) → alertar (lluvia contra umbral; la lluvia viene de Open-Meteo o, en la demo, del sample en una fecha fija: 2026-09-20 13:00, 47 mm/h en la Estación Norte, ZI-06 al 188 % y ZI-07 al 118 %) → avisar.</li>
-  <li><b>Avisos</b>: solo a hogares con <code>acepta_notificaciones = True</code> (Ley 1581). En modo prueba el aviso sale solo, pero únicamente a los números de prueba, con tope diario y sin repetir la misma zona para la misma hora. En modo real espera la aprobación de Prevención.</li>
-  <li><b>Qué puede pasar</b> (plan territorial): emergencias por año 2015–2026 y probabilidad de al menos una el próximo año con un modelo de Poisson, <code>P = 1 − e^(−λ)</code> <span class="sup">Supuesto nuestro</span>; la estacionalidad muestra las dos temporadas de lluvia del Caribe (abril–junio y septiembre–noviembre). No es un pronóstico oficial.</li>
-</ul>
+  <h3>Propagación en cascada</h3>
+  <table>
+    <thead><tr><th>Amenaza</th><th>Origen</th><th>Cómo se propaga</th><th>Corta la cadena</th></tr></thead>
+    <tbody>
+    <tr><td><b>Inundación</b></td><td>Punto de desborde: primer punto del cauce que cruza la amenaza alta</td><td>Aguas abajo; expuestos los inmuebles a ≤ 30 m de la línea (ronda hídrica, Decreto 2811 de 1974, art. 83)</td><td>Limpieza del cauce y alerta por umbral</td></tr>
+    <tr><td><b>Deslizamiento</b></td><td>Inmuebles críticos o altos en amenaza alta</td><td>Ladera abajo, radio 20 m + 1 m por punto de pendiente (tope 80 m) <span class="tag sup">Supuesto</span>, simplificación de Flow-R sin modelo de terreno</td><td>Muro y drenaje, o reubicación</td></tr>
+    <tr><td><b>Incendio</b></td><td>Inmuebles a ≤ 30 m de la vegetación</td><td>Saltos a vecinas a ≤ 10 m (≤ 15 m si una es de madera o recuperados), hasta 3 saltos <span class="tag sup">Supuesto</span></td><td>Franja cortafuego de 30 m</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>Zona</th><th>Origen</th><th class="n">Viviendas expuestas</th><th class="n">Personas</th><th class="n">Vulnerables</th><th class="n">Por propagación</th><th class="n">Histórico prom. / máx.</th></tr></thead>
+    <tbody>
+    <tr><td>ZI-01</td><td>desborde</td><td class="n">21</td><td class="n">118</td><td class="n">39</td><td class="n">22</td><td class="n">5 / 12</td></tr>
+    <tr><td>ZI-07</td><td>desborde</td><td class="n">20</td><td class="n">102</td><td class="n">36</td><td class="n">20</td><td class="n">4,1 / 12</td></tr>
+    <tr><td>ZD-01</td><td>17 viviendas</td><td class="n">19</td><td class="n">117</td><td class="n">39</td><td class="n">2</td><td class="n">8,8 / 35</td></tr>
+    <tr><td>ZD-03</td><td>12 viviendas</td><td class="n">16</td><td class="n">70</td><td class="n">24</td><td class="n">4</td><td class="n">8,9 / 35</td></tr>
+    <tr><td>ZI-05</td><td>desborde</td><td class="n">16</td><td class="n">87</td><td class="n">23</td><td class="n">16</td><td class="n">6,3 / 20</td></tr>
+    <tr><td>ZD-04</td><td>13 viviendas</td><td class="n">15</td><td class="n">63</td><td class="n">21</td><td class="n">3</td><td class="n">5,2 / 20</td></tr>
+    <tr><td>ZI-04</td><td>desborde</td><td class="n">15</td><td class="n">87</td><td class="n">24</td><td class="n">15</td><td class="n">4,1 / 20</td></tr>
+    <tr><td>ZD-05</td><td>8 viviendas</td><td class="n">10</td><td class="n">45</td><td class="n">12</td><td class="n">2</td><td class="n">4,7 / 20</td></tr>
+    <tr><td>ZF-01</td><td>9 viviendas</td><td class="n">9</td><td class="n">37</td><td class="n">9</td><td class="n">0</td><td class="n">2,3 / 3</td></tr>
+    <tr><td>ZI-03</td><td>desborde</td><td class="n">9</td><td class="n">50</td><td class="n">15</td><td class="n">9</td><td class="n">4,7 / 8</td></tr>
+    <tr><td>ZD-02</td><td>8 viviendas</td><td class="n">8</td><td class="n">37</td><td class="n">10</td><td class="n">1</td><td class="n">6,4 / 20</td></tr>
+    <tr><td>ZI-02</td><td>desborde</td><td class="n">8</td><td class="n">34</td><td class="n">12</td><td class="n">8</td><td class="n">5,5 / 12</td></tr>
+    <tr><td>ZI-06</td><td>desborde</td><td class="n">5</td><td class="n">44</td><td class="n">9</td><td class="n">5</td><td class="n">11,7 / 35</td></tr>
+    <tr><td>ZF-02</td><td>2 viviendas</td><td class="n">2</td><td class="n">14</td><td class="n">4</td><td class="n">0</td><td class="n">35 / 35</td></tr>
+    </tbody>
+  </table>
+  <p class="small">Lectura: en inundación las expuestas quedan entre 0,1 y 2 veces el máximo histórico, razonable para una exposición potencial. En ladera la propagación suma pocas viviendas porque casi todas las vecinas ladera abajo ya son origen. En incendio no hay saltos con los supuestos actuales, y el histórico de ZF-02 (35 viviendas en un evento) muestra que la cadena de fuego está subestimada en zonas densas: es el primer parámetro a revisar con datos reales.</p>
+</section>
 
-<h2>7. Propagación en cascada</h2>
-<p>Capa de lectura que responde dónde empieza el riesgo y hasta dónde puede llegar; <b>no cambia el puntaje, la medida ni la meta</b>. Inundación: aguas abajo del punto de desborde, inmuebles a ≤ 30 m del cauce (ronda hídrica). Deslizamiento: ladera abajo en un radio de 20 m + 1 m por punto de pendiente, con tope de 80 m <span class="sup">Supuesto nuestro</span>, simplificación de Flow-R a falta de modelo de terreno. Incendio: saltos entre viviendas a ≤ 10 m (≤ 15 m si una es de madera o materiales recuperados), hasta 3 saltos <span class="sup">Supuesto nuestro</span>. Ejemplo ZI-01: 22 inmuebles, 118 personas y 39 vulnerables en 2,1 km aguas abajo; corta la cadena la limpieza del cauce y la alerta a 25 mm/h.</p>
+<!-- ===================== 10 IA ===================== -->
+<section class="seccion">
+  <div class="cab"><div class="num">10</div><div><h2>Papel de la IA (QVAC de Tether)</h2><p class="lead">Toda la inferencia usa QVAC. Ninguna IA cerrada en la nube.</p></div></div>
+  <div class="dos">
+    <div class="caja clave"><h4>Qué hace</h4><p class="small">Redacta la explicación de un puntaje, el resumen de una zona, la ficha para la familia y las respuestas del chat y del agente ciudadano, siempre sobre los números del modelo y con fuentes de la base de conocimiento (<code>data/kb/</code>: Ley 1523, Decreto 1807, SGC 2016, IDEAM 2017, UNGRD 2025, Ley 1581, entre otras). Cada texto pide validar con un técnico.</p></div>
+    <div class="caja aviso"><h4>Qué no hace</h4><p class="small">No calcula puntajes, no asigna medidas, no ordena zonas, no decide a quién avisar ni envía nada por su cuenta. Si la IA no está lista, sale una plantilla con los mismos datos.</p></div>
+  </div>
+  <table>
+    <thead><tr><th style="width:42%">Qué</th><th>Dónde corre</th></tr></thead>
+    <tbody>
+    <tr><td>Texto del chat, resúmenes de zona e indicadores, decisión de herramientas</td><td><b>QVAC Fabric del evento</b> (el servidor que la organización ofrece en el punto 3 del reto) si <code>QVAC_PROVEEDOR=fabric</code>; si no, o si Fabric falla, Qwen3 1.7B en el equipo</td></tr>
+    <tr><td>Todo lo que trae un inmueble (<code>INM-</code>), un hogar, un teléfono, una dirección o una cédula</td><td><b>Siempre en el equipo</b>. El filtro <code>aptaFabric</code> (<code>server/ia/fabric.js</code>) bloquea esos patrones, incluidas direcciones con nomenclatura («Calle 52 # 28-26») y celulares de Colombia que escriba la ciudadanía</td></tr>
+    <tr><td>Embeddings y búsqueda (GTE-Large), rerank (BGE), voz a texto (Whisper), texto a voz (Supertonic, también el audio de las llamadas), OCR (docTR)</td><td><b>Siempre en el equipo</b> con <code>@qvac/sdk</code>, en CPU</td></tr>
+    <tr><td>SMS, WhatsApp y llamada</td><td>Los proveedores solo transportan el mensaje; ninguno genera texto ni voz</td></tr>
+    </tbody>
+  </table>
+  <div class="caja oscura"><b>Cómo se verifica.</b> <code>test/sin-nube.test.js</code> falla si aparece en las dependencias o en el código un SDK o un host de IA en la nube (OpenAI, Anthropic, Google, OpenRouter, Groq, Mistral, Cohere, Hugging Face, Replicate, Together, Bedrock, Azure OpenAI), si se llama un modelo con el AI SDK o si se importa <code>@ai-sdk/gateway</code>. Todas las llamadas de inferencia salen de <code>@qvac/sdk</code> o del cliente de Fabric. Con el wifi apagado y <code>QVAC_PROVEEDOR=local</code>, el chat, la voz y el OCR siguen funcionando.</div>
+  <p class="small muted">Medido en CPU sin GPU: Fabric responde en 1 a 2 s; Qwen3 1.7B local unos 25 s por respuesta; Whisper tiny transcribe 9,8 s de audio en 1,7 s; Supertonic 2 genera voz en 0,57 s; docTR lee una imagen en 1,9 s. En 13 preguntas de prueba, la respuesta correcta sale primera en 12 con GTE y en 13 con rerank.</p>
+</section>
 
-<h2>8. Papel de la IA (QVAC de Tether)</h2>
-<ul>
-  <li><b>Qué hace:</b> redacta la explicación de un puntaje, el resumen de una zona, la ficha para la familia y las respuestas del chat y del agente ciudadano, siempre sobre los números del modelo y con fuentes de la base de conocimiento (<code>data/kb/</code>: Ley 1523, Decreto 1807, SGC 2016, IDEAM 2017, UNGRD 2025, Ley 1581, entre otras). Cada texto pide validar con un técnico. Si la IA no está, sale una plantilla con los mismos datos.</li>
-  <li><b>Qué no hace:</b> no calcula puntajes, no asigna medidas, no ordena zonas, no decide a quién avisar.</li>
-  <li><b>Dónde corre:</b> toda la inferencia usa QVAC. En el equipo, con <code>@qvac/sdk</code> en CPU: Qwen3 1.7B (texto), GTE-Large (embeddings), BGE (rerank), Whisper (voz a texto), Supertonic (texto a voz, también el audio de las llamadas) y docTR (OCR). Con red, el texto que no trae datos de viviendas ni hogares puede ir a <b>QVAC Fabric del evento</b>, el servidor que la organización pone a disposición en el punto 3 del reto. El filtro <code>aptaFabric</code> bloquea identificadores de inmuebles y hogares, teléfonos, direcciones y cédulas; eso se responde en el equipo. Si Fabric falla, responde el modelo local. Ninguna IA cerrada en la nube: lo verifica <code>test/sin-nube.test.js</code>.</li>
-</ul>
+<!-- ===================== 11 REPRODUCIR ===================== -->
+<section class="seccion">
+  <div class="cab"><div class="num">11</div><div><h2>Cómo reproducir y verificar</h2><p class="lead">Con Node.js 26. Sin ninguna llave, la app funciona con los datos de muestra en una fecha fija.</p></div></div>
+  <div class="formula" style="font-size:9.5pt">
+    npm ci && npm --prefix web ci && npm --prefix web run build<br>
+    node scripts/modelo.js <span class="s">              # limpia, calcula y exporta data/derivados/</span><br>
+    node scripts/verificar-contrato.js <span class="s">  # forma del contrato y ausencia de NaN</span><br>
+    npm test <span class="s">                            # más de 250 pruebas automáticas</span><br>
+    DEMO=1 QVAC_PROVEEDOR=local npm start <span class="s">  # http://localhost:4321 y /app/</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:36%">Prueba</th><th>Qué comprueba de este documento</th></tr></thead>
+    <tbody>
+    <tr><td><code>test/modelo.test.js</code>, <code>test/modelo-auditoria.test.js</code></td><td>Fórmula, pesos, niveles, reglas de medida, meta, costeo y que la suma de aportes sea el puntaje</td></tr>
+    <tr><td><code>test/validacion.test.js</code></td><td>Cada regla de limpieza y validación, con sus casos</td></tr>
+    <tr><td><code>test/monitoreo.test.js</code>, <code>test/notificaciones*.test.js</code></td><td>Ciclo de alertas, lista blanca, tope diario y aprobación, con proveedores simulados que nunca envían nada</td></tr>
+    <tr><td><code>test/sin-nube.test.js</code>, <code>test/atribucion.test.js</code></td><td>Ninguna IA cerrada; filtro de datos sensibles hacia Fabric</td></tr>
+    <tr><td><code>scripts/verificar-contrato.js</code></td><td>Forma de los datos y de la API según <code>contrato/CONTRATO.md</code></td></tr>
+    </tbody>
+  </table>
+  <div class="caja aviso"><b>Fecha de corte.</b> La regla de fechas futuras usa la fecha del día (<code>fecha_corte: null</code> en <code>territorios/barranquilla.json</code>). Al correr el modelo otro día solo cambia el texto de una línea del registro de calidad; las cifras no cambian. Para un resultado idéntico byte a byte, fije <code>fecha_corte</code>.</div>
+  <h3>Glosario</h3>
+  <table>
+    <tbody>
+    <tr><td style="width:24%"><b>Amenaza</b></td><td>Condición del sitio: qué tan probable y fuerte puede ser el evento (inundación, deslizamiento, incendio).</td></tr>
+    <tr><td><b>Vulnerabilidad física</b></td><td>Qué tanto resiste la vivienda: material, estado, informalidad, muro, alcantarillado, emergencias previas.</td></tr>
+    <tr><td><b>Vulnerabilidad social</b></td><td>Qué tanto le cuesta a la familia protegerse y recuperarse: niños, mayores, discapacidad, Sisbén, tenencia.</td></tr>
+    <tr><td><b>Exposición</b></td><td>Lo que puede perderse en el sitio: personas y bienes.</td></tr>
+    <tr><td><b>Mitigable / no mitigable</b></td><td>Si una obra en el sitio baja el riesgo lo suficiente (Decreto 1807 de 2014, art. 18).</td></tr>
+    <tr><td><b>Ronda hídrica</b></td><td>Faja de hasta 30 m junto al cauce que no se debe ocupar (Decreto 2811 de 1974, art. 83).</td></tr>
+    <tr><td><b>CAP 1.2</b></td><td>Formato estándar internacional para alertas públicas.</td></tr>
+    <tr><td><b>QVAC Fabric</b></td><td>Servidor de inferencia de QVAC; el del evento lo ofrece la organización del reto.</td></tr>
+    </tbody>
+  </table>
+</section>
 
-<h2>9. Cómo reproducir y verificar</h2>
-<div class="formula">npm ci && npm --prefix web ci && npm --prefix web run build
-node scripts/modelo.js               # limpia, calcula y exporta data/derivados/
-node scripts/verificar-contrato.js   # forma del contrato y ausencia de NaN
-npm test                             # 249 pruebas automáticas</div>
-<p><b>Fecha de corte.</b> La regla de fechas futuras usa la fecha del día (<code>fecha_corte: null</code> en <code>territorios/barranquilla.json</code>), así que el texto de una línea del registro de calidad cambia según el día en que se corra; las cifras no cambian. Para una auditoría con resultado idéntico byte a byte, fije <code>fecha_corte</code>.</p>
-<p><b>Pruebas que cubren este documento:</b> <code>test/modelo.test.js</code> y <code>test/modelo-auditoria.test.js</code> (fórmula, pesos, niveles, reglas, meta y suma de aportes), <code>test/validacion.test.js</code> (reglas de limpieza), <code>test/monitoreo.test.js</code> (ciclo de alertas con proveedores simulados), <code>test/sin-nube.test.js</code> (ninguna IA cerrada).</p>
-
-<h2>10. Limitaciones</h2>
-<ul>
-  <li>Los pesos, los cortes y los efectos de las medidas son decisiones del equipo, explícitas y versionadas (<code>GET /api/modelo</code>), no calibradas con daños observados: los eventos vienen por zona y no por vivienda.</li>
-  <li>Los datos son sintéticos y los costos ficticios. Con datos reales, las capas oficiales de la Alcaldía (Inundación2024 y Remoción2024) reemplazan <code>zonas_amenaza.geojson</code>; el detalle por hogar exige convenio (Ley 1581, art. 10 a).</li>
-  <li>La prueba de mitigabilidad es una aproximación por puntaje, no la evaluación completa del Decreto 1807, art. 18.</li>
-  <li>La propagación es exposición potencial, no una predicción; la de incendio está subestimada en zonas densas con los supuestos actuales.</li>
-  <li>El filtro hacia Fabric funciona por patrones: un texto libre podría traer un dato identificable que no detecte. Por eso las fichas y explicaciones de inmuebles siempre se generan en el equipo.</li>
-</ul>
-<p class="small muted">Detalle completo: <code>docs/modelo.md</code>, <code>docs/flujo-alertas.md</code>, <code>docs/arquitectura.md</code> y <code>docs/trazabilidad.md</code>.</p>
+<!-- ===================== 12 SUPUESTOS Y FUENTES ===================== -->
+<section class="seccion">
+  <div class="cab"><div class="num">12</div><div><h2>Supuestos, limitaciones y fuentes</h2><p class="lead">Lo que decidimos nosotros, lo que todavía no sabemos y de dónde sale lo oficial.</p></div></div>
+  <h3>Supuestos nuestros (no están en ninguna fuente oficial)</h3>
+  <ul>
+    <li>Los exponentes 0,35 / 0,45 / 0,20, la mezcla 0,6 V física + 0,4 V social y todos los pesos internos.</li>
+    <li>Los cortes 75 / 65 / 50 y la categoría «crítico».</li>
+    <li>El mapeo de material a tipología SGC (recuperados F; madera y bahareque E; mixto D; bloque informal D; bloque formal B), los valores de conservación Regular 0,25 y Malo 0,75, los cortes de fragilidad 0,9 / 0,7 y no usar la edad.</li>
+    <li>«No mitigable» en la capa oficial = el plan reubica (reglas R1, R1L y R1M).</li>
+    <li>Los efectos de las medidas (sección 7) y las cantidades del costeo (sección 8).</li>
+    <li>El sentido del flujo (orden de los puntos del cauce), el radio por pendiente y las distancias de salto del fuego.</li>
+  </ul>
+  <h3>Limitaciones</h3>
+  <ul>
+    <li>Los pesos no están calibrados con daños observados: los eventos vienen por zona y no por vivienda.</li>
+    <li>Los datos son sintéticos y los costos ficticios. Con datos reales, las capas oficiales de la Alcaldía (Inundación2024 y Remoción2024) reemplazan <code>zonas_amenaza.geojson</code>; el detalle por hogar exige convenio (Ley 1581, art. 10 a).</li>
+    <li>La prueba de mitigabilidad es una aproximación por puntaje, no la evaluación técnica, financiera y urbanística completa del Decreto 1807, art. 18.</li>
+    <li>La propagación es exposición potencial, no una predicción; la de incendio está subestimada en zonas densas.</li>
+    <li>El filtro hacia Fabric funciona por patrones: un texto libre podría traer un dato identificable que no detecte. Por eso las fichas y explicaciones de inmuebles siempre se generan en el equipo, y Prevención puede pasar todo a modo local.</li>
+  </ul>
+  <h3>Validación con datos abiertos</h3>
+  <p>Los datos abiertos reales <b>no entran al puntaje</b>; sirven para comprobar el diseño. Los registros de la UNGRD para el Atlántico (2019, 2020 y 2023–2025, en datos.gov.co) muestran 552 incendios de cobertura vegetal, 184 vendavales, 160 inundaciones y 43 movimientos en masa; en Barranquilla, 14 inundaciones, 4 movimientos en masa y 4 incendios de cobertura vegetal. Eso respalda incluir las tres amenazas y dar peso a las emergencias históricas.</p>
+  <h3>Fuentes oficiales</h3>
+  <table>
+    <thead><tr><th style="width:38%">Fuente</th><th>Qué tomamos</th></tr></thead>
+    <tbody>
+    <tr><td>Ley 1523 de 2012</td><td>Definición de riesgo (art. 4); gestión del riesgo en el ordenamiento y control de la ocupación (arts. 40 y 41); procesos de conocimiento, reducción y manejo</td></tr>
+    <tr><td>Decreto 1807 de 2014 (compilado en el Decreto 1077 de 2015)</td><td>Categorías alto, medio y bajo; mitigable o no mitigable (art. 18); alerta temprana como medida no estructural (art. 20); reasentamiento y suelo de protección</td></tr>
+    <tr><td>SGC 2016, guía de movimientos en masa</td><td>Fragilidad por tipología (Tablas 4-10 a 4-12) y prueba de mitigabilidad (§6.3)</td></tr>
+    <tr><td>Protocolo MinAmbiente 2014 (POMCA Mallorquín, CRA 2025)</td><td>Matriz cualitativa amenaza × vulnerabilidad</td></tr>
+    <tr><td>IDEAM 2017, mapas de inundación</td><td>Umbrales hidráulicos (h &gt; 1 m, v &gt; 1 m/s): trabajo futuro, el sample no trae esos datos</td></tr>
+    <tr><td>UNGRD 2025, guía del PMGRD</td><td>Poblaciones prioritarias (menores, adultos mayores, discapacidad, pobreza)</td></tr>
+    <tr><td>Decreto 2811 de 1974, art. 83</td><td>Ronda hídrica de hasta 30 m</td></tr>
+    <tr><td>Ley 1581 de 2012</td><td>Protección de datos personales: minimización por rol y consentimiento para avisos</td></tr>
+    </tbody>
+  </table>
+  <p class="small muted">Detalle en el repositorio: <code>docs/modelo.md</code>, <code>docs/flujo-alertas.md</code>, <code>docs/arquitectura.md</code>, <code>docs/trazabilidad.md</code> y <code>docs/auditoria/README.md</code>.</p>
+</section>
 </body>
 </html>
