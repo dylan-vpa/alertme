@@ -122,6 +122,12 @@ test('QVAC Fabric: solo el servidor del evento, por HTTPS; nunca una API de nube
   assert.equal(aptaFabric({ tipo: 'explicar', sistema: '', usuario: '' }), false);
   assert.equal(aptaFabric({ tipo: 'preguntar', sistema: '', usuario: 'Datos de INM-00352: 4 personas' }), false);
   assert.equal(aptaFabric({ tipo: 'chat-zonas', sistema: 'zonas', usuario: 'resumen' }), true);
+  // Lo que escribe la ciudadanía por SMS o WhatsApp: una dirección o un celular no salen a Fabric.
+  assert.equal(aptaFabric({ tipo: 'preguntar', sistema: '', usuario: 'vivo en la Calle 52 # 28-26, ¿estoy en riesgo?' }), false);
+  assert.equal(aptaFabric({ tipo: 'preguntar', sistema: '', usuario: 'cra 43 no 70-12' }), false);
+  assert.equal(aptaFabric({ tipo: 'preguntar', sistema: '', usuario: 'llámenme al 300 123 4567' }), false);
+  assert.equal(aptaFabric({ tipo: 'preguntar', sistema: '', usuario: 'mi número es +573001234567' }), false);
+  assert.equal(aptaFabric({ tipo: 'preguntar', sistema: '', usuario: '¿qué hago si el arroyo crece? Plan de $34.705 M, 1.791 personas' }), true);
 
   // Con un destino no permitido no se hace ninguna petición.
   const antes = { p: process.env.QVAC_PROVEEDOR, u: process.env.QVAC_FABRIC_URL };

@@ -32,9 +32,9 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 - Las rutas por inmueble u hogar responden 403 al rol público. El mapa público no lleva puntos de vivienda; al GeoJSON se le quitan coordenadas e identificadores.
 - Mensajes dirigidos solo a hogares con `acepta_notificaciones = True`: en ZI-06, la zona en alerta de la demo, se envían 46, 6 no tienen canal digital (se les avisa por visita o alerta general) y se omiten 7 sin consentimiento; en ZI-01, 96, 10 y 25. Las alertas generales por zona no tienen esa restricción, como dice el reto.
 - Teléfonos siempre enmascarados. Sin nombres ni documentos.
-- La IA corre en local: no hay transferencia a terceros ni a la nube.
+- La IA es QVAC. Lo que trae datos de un inmueble u hogar se procesa en el equipo; a Fabric del evento solo va texto sin esos datos (filtro `aptaFabric`). Ninguna IA de terceros.
 - **Base legal:** la Ley 1581, art. 10 a), permite a la entidad pública usar los datos para sus funciones (gestión del riesgo, Ley 1523) sin autorización individual. Si nosotros operamos la herramienta, lo hacemos como encargados del tratamiento por convenio con la alcaldía y solo para esa finalidad.
-- **Límite honesto:** en la demo el rol va en una cabecera, sin login. En producción va detrás de la autenticación de la entidad (está en `docs/integracion.md`).
+- Login local con usuarios, contraseñas con scrypt, sesiones, CSRF, límite de intentos y auditoría (`docs/seguridad.md`). El modo demo (rol en una cabecera, sin login) solo arranca en `127.0.0.1`.
 
 ## 4. ¿Cuánto cuesta?
 
@@ -42,7 +42,7 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 
 - Plan: reubicar $19.048 M, mitigar con limpieza de cauces $15.558 M, vigilar con franjas cortafuego $99 M, comunicar $0.
 - Comparación: reubicar todo lo alto y crítico costaría $67.905 M; canalizar todos los cauces, $252.741 M. El plan cuesta la mitad de reubicar todo y deja 5 críticos de 110.
-- Tecnología: software libre (Node, React, MapLibre, QVAC), un servidor y un portátil con unos 8 GB de RAM, sin GPU ni nube obligatoria.
+- Tecnología: software libre (Node, React, MapLibre, QVAC), un servidor y un portátil con unos 8 GB de RAM, sin GPU ni nube obligatoria. La mensajería (SMS, WhatsApp, llamada) sí tiene costo por mensaje con el proveedor que elija la Alcaldía.
 - Mantenimiento: un técnico actualiza los CSV o conecta los lectores y vuelve a correr `node scripts/modelo.js`.
 - No damos cifras de hardware ni de personal: no las calculamos.
 
@@ -58,27 +58,27 @@ Respuestas de 20 a 30 segundos. Primero la frase en negrita; después, el respal
 - Estándares abiertos: GeoJSON, API REST documentada, CAP 1.2 para alertas.
 - **Límite honesto:** los adaptadores de las fuentes nacionales están documentados pero todavía no construidos.
 
-## 6. ¿Por qué IA local y no ChatGPT o una API en la nube?
+## 6. ¿Por qué QVAC y no ChatGPT o una API en la nube?
 
 **Por los datos de los hogares, por la emergencia y por el costo.**
 
-- Datos sensibles (Ley 1581): con QVAC no salen del equipo.
+- Datos sensibles (Ley 1581): con QVAC, lo que trae datos de un hogar se procesa en el equipo.
 - En una emergencia se cae internet; la herramienta sigue funcionando.
 - $0 por consulta, sin contrato con un proveedor.
 - Corre en CPU: Qwen3 1.7B y GTE-Large, unos 1,5 GB de modelos que se descargan una vez.
 - La IA no decide: puntaje, medida y meta son reglas auditables. La IA redacta sobre esos datos, cita sus fuentes y pide validar con un técnico.
 
-## 7. Jurado de Tether: ¿cómo sé que no hay nube?
+## 7. Jurado de Tether: ¿cómo sé que no hay IA cerrada en la nube?
 
-**Cero llamadas a IA en la nube: toda la inferencia corre con el SDK de QVAC en este portátil, en CPU.**
+**Toda la inferencia es QVAC: el SDK en este portátil y, para el texto sin datos de hogares, el servidor Fabric del evento, que el reto permite (punto 3). Cero IAs cerradas.**
 
 - Modelos: `QWEN3_1_7B_INST_Q4` (LLM) y `GTE_LARGE_FP16` (embeddings), cargados con `loadModel` de `@qvac/sdk` (`server/ia/qvac.js`).
 - `test/sin-nube.test.js` falla si aparece un proveedor de IA en la nube en las dependencias o en el código, o si se llama un modelo con otra librería.
-- La demo se hace con el wifi apagado.
-- No usamos el servidor de inferencia compartido del evento: el modelo cabe en un PC de oficina. Hay una opción configurable para QVAC Fabric del evento, apagada por defecto.
-- La app elige el LLM según la RAM del equipo (`getSystemResources` y `assessModelFit`) y lo muestra: «Inferencia: 100 % QVAC local».
-- **Topología:** un solo equipo, sin puertos abiertos hacia internet; otro equipo de la red usa la IA abriendo la app que sirve este PC. **Túnel Holesail: evaluado, no habilitado.** En este PC lo bloquea Smart App Control, el celular necesitaría la app Holesail Go y el túnel dejaría abierto el modo demo. **Inferencia P2P:** el SDK 0.26 no trae inferencia delegada (su RPC de GGML presta cómputo, pero el cliente necesita los pesos). Detalle en `docs/roadmap.md` y `docs/arquitectura.md`.
-- **También con QVAC, medido en CPU sin GPU:** dictado por voz con Whisper tiny (9,8 s de audio transcritos en 1,7 s), «Escuchar» con Supertonic 2 (0,57 s; se avisa que es voz sintética; es el audio que usarían las llamadas vía ZommIA), OCR de escaneados con docTR (1,9 s por imagen) y rerank con BGE.
+- **Fabric del evento** (`QVAC_PROVEEDOR=fabric`): responde en 1 a 2 s frente a unos 25 s del modelo local en CPU. El filtro `aptaFabric` (`server/ia/fabric.js`) solo deja salir tareas sin datos de viviendas u hogares y bloquea `INM-`, `id_hogar`, teléfonos, direcciones y cédulas. Si Fabric falla, responde el modelo local. Solo se admite el host del evento.
+- **100 % local cuando se quiera:** Prevención lo cambia en Configuración → Servicios, y con el wifi apagado la app sigue respondiendo con el modelo local. La app elige el LLM según la RAM (`getSystemResources` y `assessModelFit`).
+- **Canales:** SendBlue, Twilio y Meta solo transportan mensajes. Las respuestas del agente ciudadano y el audio de las llamadas los genera QVAC. Las llamadas con agente de voz de ZommIA están apagadas (`NOTIF_LLAMADAS_ZOMMIA=0`) porque usarían su IA en la nube.
+- **Topología:** un solo equipo; para los mensajes entrantes solo se publica el webhook por HTTPS, con secreto de firma; otro equipo de la red usa la IA abriendo la app que sirve este PC. **Túnel Holesail: evaluado, no habilitado.** En este PC lo bloquea Smart App Control, el celular necesitaría la app Holesail Go y el túnel dejaría abierto el modo demo. **Inferencia P2P:** el SDK 0.26 no trae inferencia delegada (su RPC de GGML presta cómputo, pero el cliente necesita los pesos). Detalle en `docs/roadmap.md` y `docs/arquitectura.md`.
+- **También con QVAC, medido en CPU sin GPU:** dictado por voz con Whisper tiny (9,8 s de audio transcritos en 1,7 s), «Escuchar» con Supertonic 2 (0,57 s; se avisa que es voz sintética; es el audio de las llamadas de alerta por Twilio), OCR de escaneados con docTR (1,9 s por imagen) y rerank con BGE.
 - **Calidad de la búsqueda:** en 13 preguntas de prueba, la respuesta correcta sale primera en 12 con GTE y en 13 con rerank (`node scripts/medir-rerank.js`).
 
 ## Otras que pueden salir

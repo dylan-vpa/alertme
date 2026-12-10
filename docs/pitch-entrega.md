@@ -2,7 +2,7 @@
 
 Contra el documento del reto («Entregables» y «Criterios de evaluación»). Se entrega al cierre del día 2, **a mediodía**, en un repositorio público o un ZIP. **El reto no pide video**; se recomienda uno corto solo como respaldo de la demo.
 
-Estado revisado el 9 de diciembre de 2026 sobre `main` fc0a135.
+Estado revisado el 9 de diciembre de 2026 sobre `main` fc0a135; la parte de repositorio y auditoría, el 10 de diciembre (ver `docs/auditoria/README.md`).
 
 ## Los cinco entregables
 
@@ -19,7 +19,7 @@ Estado revisado el 9 de diciembre de 2026 sobre `main` fc0a135.
 
 | Pide el reto | Dónde está | Estado |
 |---|---|---|
-| Repositorio abierto | Por crear | ☐ **Requiere el OK de Dylan** |
+| Repositorio abierto | github.com/dylan-vpa/alertme, hoy **privado** | ☐ **Hacerlo público: lo hace Dylan en GitHub** (también destraba Actions y el APK) |
 | Desglose arquitectónico con la ruta de datos e inferencia | `docs/arquitectura.md` (integrador) y lámina «Todo corre en este portátil» | ☐ |
 | Pasos de configuración | `README.md` | ☐ Probar desde un clon limpio |
 | Demo en vivo en hardware local | `docs/demo.md`, con el wifi apagado | ☐ Ensayo |
@@ -44,12 +44,12 @@ Bonus (al menos uno en la demo): notificaciones simuladas, ficha para la familia
 
 ## Repositorio
 
-- ☐ **No hay remoto configurado.** Crear el repositorio en GitHub y decidir si es público. *Requiere el OK de Dylan: no se publica nada sin él.*
+- ☐ El repositorio existe (github.com/dylan-vpa/alertme) y es privado. Hacerlo público antes de entregar. *Lo decide y lo hace Dylan.*
 - ☐ Integrar en `main` las ramas que vayan a la entrega (`feat/roles`, validación de datos, pruebas, esta rama de pitch). Lo hace el integrador.
-- ☐ Revisar que no haya secretos ni datos reales: `.env` está ignorado; `data/sample/` es sintético.
+- ☑ Secretos: revisado todo el historial el 10 de diciembre, sin llaves (`docs/auditoria/README.md`, sección 4). Rotar las llaves que pasaron por el chat.
 - ☐ README: la tabla de entregables apunta a `docs/pitch.md`; añadir el deck y el guion (`docs/deck/index.html`, `docs/demo.md`).
 - ☐ `node scripts/verificar-contrato.js` sin errores en la versión final.
-- ☐ Licencia: el README dice «código del equipo para el hackatón». Si el repositorio será público, decidir una licencia abierta (por ejemplo MIT); suma en interoperabilidad. *Decisión de Dylan.*
+- ☑ Licencia MIT en `LICENSE` (propuesta del 10 de diciembre; Dylan puede cambiarla).
 
 ## ZIP de respaldo
 

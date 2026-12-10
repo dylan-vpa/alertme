@@ -152,9 +152,9 @@ Se clasifica con el puntaje redondeado a 1 decimal, el mismo que ve el usuario (
 | Nivel | Puntaje | Qué significa | Inmuebles | Personas |
 |---|---|---|---|---|
 | **Crítico** | ≥ 75 | Los factores altos a la vez (media ponderada ≥ 0,75) | **110 (12,1 %)** | 705 |
-| **Alto** | 65 – 75 | Dos factores altos y uno intermedio | **237 (26,0 %)** | 1.245 |
-| **Medio** | 50 – 65 | Factores intermedios | **381 (41,9 %)** | 1.909 |
-| **Bajo** | < 50 | Al menos un factor bajo (lejos de la amenaza, vivienda sólida) | **182 (20,0 %)** | 701 |
+| **Alto** | 65 – 75 | Dos factores altos y uno intermedio | **238 (26,2 %)** | 1.248 |
+| **Medio** | 50 – 65 | Factores intermedios | **379 (41,6 %)** | 1.888 |
+| **Bajo** | < 50 | Al menos un factor bajo (lejos de la amenaza, vivienda sólida) | **183 (20,1 %)** | 719 |
 
 Los cortes son redondos y se interpretan en la escala de los componentes. Los recalibramos tras cambiar los pesos y se mantienen: los críticos quedan en el **12 % del total**, dentro de la meta del 10–12 %. Que todos los inmuebles estén en zona de amenaza explica que haya pocos en "bajo". No hay inmuebles en amenaza baja que sean críticos: 98 críticos están en amenaza alta y 12 en media. Hay 15 inmuebles en amenaza alta que quedan en "bajo" (vivienda sólida, lejos del cauce). Eso muestra que el modelo no se limita a copiar `nivel_amenaza`.
 
@@ -184,7 +184,7 @@ Las reglas se aplican en orden y gana la primera que se cumple. **La medida depe
 | **R2** | **vigilar** | Construcción nueva de 2026 que no cumple R1 ni R1L | No se invierte en obra sobre una ocupación reciente en zona de amenaza: primero visita técnica y control urbano (Ley 1523, arts. 40 y 41: la gestión del riesgo entra en el ordenamiento territorial y en el control de la ocupación) | **31** |
 | **R3F** | **vigilar** | *Incendio forestal:* riesgo crítico o alto | La vivienda no se interviene: franja cortafuego en el borde de la vegetación, vigilancia en temporada seca y plan de evacuación | **15** |
 | **R3** | **mitigar** | *Inundación o deslizamiento:* riesgo crítico o alto | La obra baja la amenaza y el mejoramiento baja la vulnerabilidad física | **222** |
-| **R4** | **vigilar** | Riesgo medio en amenaza alta | Seguimiento con visita técnica y monitoreo en lluvias | **113** |
+| **R4** | **vigilar** | Riesgo medio en amenaza alta | Seguimiento con visita técnica y monitoreo en lluvias | **115** |
 | **R5** | **comunicar** | Riesgo medio o bajo | Información, plan familiar de emergencia y alerta temprana | **436** |
 
 Total: 91 reubicar (555 personas, 141 hogares), 222 mitigar, 161 vigilar y 436 comunicar. De los 110 críticos: 91 se reubican (20 de ellos por la prueba de mitigabilidad), 11 se mitigan, 5 se vigilan por ser construcciones de 2026 y 3 se vigilan con franja cortafuego.
@@ -219,9 +219,9 @@ Se recalcula el puntaje con la misma fórmula, cambiando solo lo que la medida m
 | Nivel | Antes: inmuebles / personas | Después: inmuebles / personas |
 |---|---|---|
 | Crítico | 110 / 705 | **5 / 36** |
-| Alto | 237 / 1.245 | 31 / 177 |
-| Medio | 381 / 1.909 | 576 / 3.001 |
-| Bajo | 182 / 701 | 298 / 1.346 |
+| Alto | 238 / 1.248 | 31 / 177 |
+| Medio | 379 / 1.888 | 576 / 3.001 |
+| Bajo | 183 / 719 | 298 / 1.346 |
 
 - **Meta: los inmuebles críticos pasan de 110 a 5 (−95 %)**, y los altos y críticos juntos de 348 a 36.
 - **1.791 personas** (327 inmuebles) bajan al menos un nivel de riesgo.
@@ -236,6 +236,8 @@ Se recalcula el puntaje con la misma fórmula, cambiando solo lo que la medida m
 **Orden de las zonas** (criterios en cascada): 1) número de inmuebles críticos; 2) personas vulnerables (menores de 5, mayores, discapacidad) en esos críticos; 3) personas vulnerables en inmuebles altos y críticos; 4) emergencias históricas de la zona. Primero va donde hay más vidas en riesgo crítico. Las emergencias históricas solo desempatan, porque ya están dentro de la amenaza.
 
 **Medida principal:** la medida que cubre más personas en riesgo alto o crítico de la zona. `regla` es un texto para el funcionario: por qué la zona va en ese orden, qué se hace con cuántos inmuebles y personas, la meta de la zona y el costeo.
+
+> Las columnas de costo de esta tabla son de una versión anterior del costeo (antes de sumar las visitas técnicas sin vigencia). La fuente de verdad es `data/derivados/plan_por_zona.csv` (`costo_total_cop`); el total del plan sigue en $34.705 M.
 
 | Orden | Zona | Principal | Inmuebles | Personas | Críticos antes → después | Vulnerables en críticos | Eventos | Costo del plan (M$) | Mitigar o franja (M$) | Reubicar alto+crítico (M$) | Canalizar (M$) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
