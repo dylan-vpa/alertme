@@ -12,7 +12,6 @@ import { useConversacionActual } from './components/espacio/conversacion-actual'
 import './components/espacio/paneles-base';
 import './components/campanas/paneles-campanas';
 import './components/ciudadania/paneles-ciudadania';
-import { PanelCiudadania } from './components/ciudadania/PanelCiudadania';
 import { EVENTO_SESION_VENCIDA, RUTA_LOGIN, useSesion } from './lib/sesion';
 import { useConversaciones } from './lib/conversaciones';
 import { puedeVer, type ParamsPanel } from './lib/paneles';
@@ -62,7 +61,7 @@ export default function App() {
     // Al cambiar de rol se descartan de inmediato los inmuebles en memoria: cada rol recibe solo lo que puede ver
     // (campo: datos físicos y conteos; ciudadanía: nada por inmueble).
     setD((p) => ({ ...p, inmuebles: [] }));
-    if ((rol !== 'funcionario' && (vista === 'config' || vista === 'ciudadania')) || (vista === 'usuarios' && !sesion.admin)) setVista('asistente');
+    if ((rol !== 'funcionario' && vista === 'config') || (vista === 'usuarios' && !sesion.admin)) setVista('asistente');
     Promise.all([
       api.zonas(rol), api.plan(rol), api.indicadores(rol), api.agregados(rol, 'zona'), api.agregados(rol, 'barrio'),
       rol !== 'publico' ? api.inmuebles(rol) : Promise.resolve([] as InmuebleRiesgo[]),
@@ -126,7 +125,7 @@ export default function App() {
     <PanelesFlotantes p={paneles} rol={rol}
       base={{ rol, d, sel, alInmueble: abrir, alZona: (z) => control.current?.aplicar({ tipo: 'zona', id_zona: z }), abrirPanel, preguntar: (t) => control.current?.enviar(t) }} />
   );
-  const titulo = vista === 'ciudadania' ? 'Ciudadanía' : vista === 'config' ? 'Configuración' : vista === 'usuarios' ? 'Usuarios' : conv.titulo;
+  const titulo = vista === 'config' ? 'Configuración' : vista === 'usuarios' ? 'Usuarios' : conv.titulo;
 
   if (!sesion || sinAcceso) return null;
 
@@ -147,12 +146,6 @@ export default function App() {
           {/* Ventanas flotantes: sobre el chat y el mapa, sin bloquearlos. */}
           {ventanas}
         </div>
-        {/* Ciudadanía a pantalla completa (Prevención y admin): lo mismo que el panel, sin tener que buscarlo. */}
-        {vista === 'ciudadania' && rol === 'funcionario' && (
-          <div className="absolute inset-0 overflow-y-auto"><div className="mx-auto max-w-7xl">
-            <PanelCiudadania rol={rol} d={d} params={{}} sel={sel} alZona={(z) => abrirPanel('plan', { zona: z })} abrirPanel={abrirPanel} preguntar={(t) => control.current?.enviar(t)} />
-          </div></div>
-        )}
         {vista === 'config' && rol === 'funcionario' && <VistaConfig rol={rol} />}
         {vista === 'usuarios' && sesion?.admin && sesion.usuario && <VistaUsuarios yo={sesion.usuario} />}
       </main>

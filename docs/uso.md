@@ -58,7 +58,7 @@ Luego abra http://app.localhost:4321 (lleva al ingreso de la app) y http://local
 
 ### Ciudadanía e integraciones
 
-- **Ciudadanía** (en la barra lateral, para Prevención y admin; también como panel con el ícono de personas o Ctrl+K «Ciudadanía»): quién se inscribió a las alertas desde la página pública (dirección o barrio, zona, exposición, canal y teléfono enmascarado) y cuántas consultas de riesgo se hicieron, por día, por forma de buscar, por resultado y por zona. Las consultas son conteos anónimos.
+- **Panel Ciudadanía** (ícono de personas arriba o Ctrl+K «Ciudadanía»; lo ven Prevención y admin): quién se inscribió a las alertas desde la página pública (dirección o barrio, zona, exposición, canal y teléfono enmascarado) y cuántas consultas de riesgo se hicieron, por día, por forma de buscar, por resultado y por zona. Las consultas son conteos anónimos.
 - **Configuración → Integraciones**: la fecha y hora exactas de los datos de muestra, y los interruptores de las APIs en tiempo real (lugares, lluvia). «Probar conexión» hace una consulta real. Las llaves se escriben en `.env`, nunca en la pantalla.
 
 ## Admin
